@@ -36,3 +36,8 @@ test("snapshot outgoing TypeError diagnosed separately and suppresses dispatch",
   const result=await tick(state,{probe:()=>probe(async()=>{throw new TypeError("PRIVATE");},now),recover:async()=>{recovered++},notify:async()=>{recovered++},save:async()=>{}},now);
   assert.equal(result.diagnostics.snapshot,"snapshot-fetch-type-error");assert.equal(recovered,0);assert.equal(result.action,"probe-unverified");
 });
+
+import handler,{dispatchNasdaq} from "./worker.mjs";
+test("Nasdaq uses only existing :02 and :32 ticks",async()=>{let calls=0;const env={NASDAQ_COLLECTOR:{fetch:async(url,init)=>{calls++;assert.equal(url,"https://nasdaq.internal/refresh");assert.equal(init.method,"POST");return Response.json({status:"ok"});}}};for(const m of [2,17,32,47])await dispatchNasdaq(env,Date.UTC(2026,11,1,12,m));assert.equal(calls,2);});
+test("Nasdaq failure cannot prevent existing Energy watchdog",async()=>{let calls=0;const tasks=[];const env={NASDAQ_COLLECTOR:{fetch:async()=>{throw Error("PRIVATE")}},WATCHDOG:{idFromName:n=>{assert.equal(n,"energy-production");return n},get:()=>({fetch:async()=>{calls++;return Response.json({action:"none"});}})}};await handler.scheduled({scheduledTime:Date.UTC(2026,11,1,12,2)},env,{waitUntil:p=>tasks.push(p)});assert.equal(calls,1);assert.deepEqual(await Promise.all(tasks),["service-error"]);});
+test("Energy watchdog errors still propagate",async()=>{const env={WATCHDOG:{idFromName:n=>n,get:()=>({fetch:async()=>Response.json({action:"recovery-check-failed"})})}};await assert.rejects(handler.scheduled({scheduledTime:now},env,{waitUntil:()=>{}}),/Watchdog action failed/);});

@@ -110,9 +110,23 @@ export class Watchdog{
     }finally{this.busy=false;}
   }
 }
+// Optional private service dispatch, independent of the Energy watchdog.
+export async function dispatchNasdaq(env,scheduledTime){
+  if(!env.NASDAQ_COLLECTOR||!Number.isFinite(scheduledTime))return "disabled";
+  const minute=new Date(scheduledTime).getUTCMinutes();
+  if(minute!==2&&minute!==32)return "not-due";
+  try{
+    const r=await env.NASDAQ_COLLECTOR.fetch("https://nasdaq.internal/refresh",{method:"POST"});
+    const result=await r.json();
+    const status=typeof result?.status==="string"&&/^[a-z0-9_]{1,60}$/.test(result.status)?result.status:"invalid-response";
+    console.log("Nordl Nasdaq dispatch",JSON.stringify({status:r.ok?status:"service-http-"+r.status}));
+    return r.ok?status:"service-http-"+r.status;
+  }catch{console.log("Nordl Nasdaq dispatch",JSON.stringify({status:"service-error"}));return "service-error";}
+}
 export default{
   fetch(){return new Response("Not found",{status:404});},
   async scheduled(controller,env,ctx){
+    if(env.NASDAQ_COLLECTOR)ctx.waitUntil(dispatchNasdaq(env,controller.scheduledTime));
     const stub=env.WATCHDOG.get(env.WATCHDOG.idFromName("energy-production"));
     const r=await stub.fetch("https://watchdog.internal/tick",{method:"POST"});
     if(!r.ok)throw Error("Watchdog execution failed");
