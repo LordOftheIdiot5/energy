@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated": "2026-12-01T22:28:02+00:00",
+ "generated": "2026-12-01T23:28:20+00:00",
  "notice": "Own versioned collection of cleared open-source observations; revisions retained. GIE AGSI included with mandatory attribution; Nordic reseller, GB, Yahoo and unchecked sources excluded.",
  "partitions": [
   {
@@ -13,16 +13,16 @@
   {
    "kind": "day-ahead",
    "month": "2026-12",
-   "rows": 12,
+   "rows": 24,
    "path": "archive/day-ahead/2026-12.json",
-   "sha256": "813ad73152f72c319e27132712ad189d6a7d4eb542130c0e9f5a139bbf916e32"
+   "sha256": "d8743f80271c762edc3603e99a17dd5c1f3c98c8f57d0d531d8f32fcc5567bdc"
   },
   {
    "kind": "entsoe-series",
    "month": "2026-11",
-   "rows": 152,
+   "rows": 171,
    "path": "archive/entsoe-series/2026-11.json",
-   "sha256": "fd4a12e7bc995efe8df2fde0c4d65f731864e9acad8ec5377230ab0df7d8996a"
+   "sha256": "ab17545ffc11e07943ec335ee3e1d23f8fa261759c07ce85b667230c19c25f45"
   },
   {
    "kind": "gas-storage",
@@ -30,6 +30,13 @@
    "rows": 206,
    "path": "archive/gas-storage/2026-11.json",
    "sha256": "23344102d4a23a6a5dbfab67ce8405af25946a087e9f5c1f19689e26759ee7c0"
+  },
+  {
+   "kind": "gas-storage",
+   "month": "2026-12",
+   "rows": 6,
+   "path": "archive/gas-storage/2026-12.json",
+   "sha256": "57d791302886f26726c4c2eb801321a1ac70b8ca0eaed22c70b4ab6fd3c30d5b"
   },
   {
    "kind": "snow-water",
@@ -48,9 +55,9 @@
   {
    "kind": "weather-forecast",
    "month": "2026-12",
-   "rows": 197,
+   "rows": 206,
    "path": "archive/weather-forecast/2026-12.json",
-   "sha256": "f804e29d0d8f553f7d9a428e62c543be186064752de0ceedd2a0ff71a356c29e"
+   "sha256": "f999c9502651fe7014fbda9157b25661162b501645d28b56ae021ba96c0f7386"
   }
  ]
 }
