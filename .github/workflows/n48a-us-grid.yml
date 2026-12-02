@@ -1,0 +1,99 @@
+name: N48a US operating grid
+on:
+  pull_request:
+    paths:
+      - 'scripts/eia930_us_grid.py'
+      - 'tests/test_eia930_us_grid.py'
+      - 'tests/test_us_grid_browser.cjs'
+      - 'us-grid.*'
+      - 'scripts/build_public_site.py'
+      - 'index.html'
+      - '.github/workflows/n48a-us-grid.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/eia930_us_grid.py'
+      - '.github/workflows/n48a-us-grid.yml'
+  schedule:
+    - cron: '15 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: eia930-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_eia930_us_grid.py -v
+      - name: Acquire actual EIA-930 current half-year source
+        run: |
+          python scripts/eia930_us_grid.py --out "$RUNNER_TEMP/n48a/us-grid.json"
+          cp "$RUNNER_TEMP/n48a/us-grid.json" data/us-grid-v1.json
+      - name: Build and verify public artifact
+        run: |
+          python scripts/build_public_site.py --out "$RUNNER_TEMP/energy-public"
+          test -f "$RUNNER_TEMP/energy-public/data/us-grid-v1.json"
+      - name: Browser acceptance on proposed changes
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+          python -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/n48a.log 2>&1 &
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_us_grid_browser.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: n48a-us-grid-review
+          path: ${{ runner.temp }}/n48a/
+          retention-days: 7
+          if-no-files-found: error
+  refresh:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: n48a-us-grid-review
+          path: ${{ runner.temp }}/n48a
+      - name: Promote only validated latest snapshot (existing hourly Fetch deploys it)
+        run: |
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from eia930_us_grid import validate_public
+          p=Path(os.environ["RUNNER_TEMP"])/"n48a"/"us-grid.json"
+          new=json.loads(p.read_text());validate_public(new)
+          dest=Path("data/us-grid-v1.json")
+          if dest.exists():
+              old=json.loads(dest.read_text());validate_public(old)
+              if new["date"]<old["date"] or new["retrievedAt"]<old["retrievedAt"]:raise ValueError("refusing regression")
+          dest.write_bytes(p.read_bytes())
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/us-grid-v1.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Update validated EIA-930 US grid snapshot"
+          git pull --rebase origin main
+          git push origin HEAD:main
