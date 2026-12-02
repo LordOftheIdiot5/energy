@@ -1,0 +1,30 @@
+name: N48a US operating grid
+on:
+  pull_request:
+    paths:
+      - 'scripts/eia930_us_grid.py'
+      - 'tests/test_eia930_us_grid.py'
+      - '.github/workflows/n48a-us-grid.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_eia930_us_grid.py -v
+      - name: Acquire actual EIA-930 current half-year source
+        run: python scripts/eia930_us_grid.py --out "$RUNNER_TEMP/n48a/us-grid.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: n48a-us-grid-review
+          path: ${{ runner.temp }}/n48a/us-grid.json
+          retention-days: 7
+          if-no-files-found: error
