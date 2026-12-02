@@ -27,10 +27,10 @@ def fetch(url):
     return raw
 def time_utc(text):
     s=text.strip()
-    for fmt in ("%m/%d/%Y %H:%M:%S","%m/%d/%Y %H:%M","%Y-%m-%d %H:%M:%S","%Y-%m-%d %H:%M","%Y-%m-%dT%H:%M:%SZ"):
+    for fmt in ("%m/%d/%Y %H:%M:%S","%m/%d/%Y %H:%M","%m/%d/%Y %I:%M:%S %p","%m/%d/%Y %I:%M %p","%Y-%m-%d %H:%M:%S","%Y-%m-%d %H:%M","%Y-%m-%dT%H:%M:%SZ","%Y-%m-%dT%H:%M:%S","%Y-%m-%d %H:%M:%S+00:00","%Y-%m-%dT%H:%M:%S+00:00","%Y-%m-%dT%H:%M:%S.000Z"):
         try:d=datetime.strptime(s,fmt).replace(tzinfo=timezone.utc);break
         except ValueError:pass
-    else:raise ValueError("UTC time schema")
+    else:raise ValueError("UTC time schema: "+repr(s[:80]))
     if d.minute or d.second:raise ValueError("not hour ending")
     return d
 def value(s):
