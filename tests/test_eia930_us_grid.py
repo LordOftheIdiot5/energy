@@ -23,6 +23,7 @@ class Grid(unittest.TestCase):
         self.assertEqual(row["forecastErrorMWh"],480)
         self.assertEqual(row["interchangeMWhReportedSign"],-2400)
         self.assertEqual(row["hourly"][-1]["hourEndingUtc"],"2026-12-02T00:00:00+00:00")
+        self.assertTrue(e.validate_public(r))
     def test_no_fill(self):
         with self.assertRaises(ValueError):e.summarize(fixture(skip=("PJM",1)),NOW,e.url_for(NOW.date()))
     def test_duplicate_conflict(self):
@@ -34,6 +35,10 @@ class Grid(unittest.TestCase):
         for s in ("nan","infinity","2,1","900000000"):
             with self.assertRaises(ValueError):e.value(s)
         with self.assertRaises(ValueError):e.time_utc("2026-12-01 01:30")
+    def test_public_validation(self):
+        r=e.summarize(fixture(),NOW,e.url_for(NOW.date()))
+        r["authorities"][0]["demandMWh"]+=1
+        with self.assertRaises(ValueError):e.validate_public(r)
     def test_source_age(self):
         with self.assertRaises(ValueError):e.summarize(fixture(),NOW+timedelta(days=9),e.url_for(NOW.date()))
 if __name__=="__main__":unittest.main()
