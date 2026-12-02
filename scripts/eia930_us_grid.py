@@ -101,11 +101,43 @@ def summarize(raw,now,source_url):
         "dataStatus":"preliminary_reported_values","units":{"hourly":"MW","dailyEnergy":"MWh"},
         "dayDefinition":"24 UTC hours ending 01:00 through 00:00 next day",
         "quality":quality,"authorities":authorities}
+
+def validate_public(d):
+    """Validate the bounded derived snapshot before the allowlisted site build."""
+    if d.get("schemaVersion")!=1 or d.get("source")!="U.S. Energy Information Administration, Form EIA-930" or d.get("methodologyUrl")!=SOURCE or d.get("rightsUrl")!=RIGHTS or d.get("dataStatus")!="preliminary_reported_values" or d.get("units")!={"hourly":"MW","dailyEnergy":"MWh"} or not re.fullmatch(r"[a-f0-9]{64}",d.get("sourceSha256","")):raise ValueError("US grid provenance")
+    day=date.fromisoformat(d["date"]);retrieved=datetime.fromisoformat(d["retrievedAt"])
+    if retrieved.tzinfo is None or retrieved.utcoffset()!=timedelta(0) or not 1<=(retrieved.date()-day).days<=7 or d["sourceUrl"]!=url_for(retrieved.date()-timedelta(days=1)):raise ValueError("US grid date provenance")
+    auth=d["authorities"]
+    if not isinstance(auth,list) or not 7<=len(auth)<=100 or d["authorityCount"]!=len(auth) or d["coreCount"]!=7:raise ValueError("US grid coverage")
+    codes=set()
+    for r in auth:
+        ba=r["code"]
+        if ba in codes or not re.fullmatch(r"[A-Z0-9]{2,8}",ba) or r["name"]!=CORE.get(ba,ba) or r["coreMarket"]!=(ba in CORE) or r["date"]!=str(day) or r["hours"]!=24:raise ValueError("US grid identity")
+        codes.add(ba)
+        arr=r["hourly"];start=datetime.combine(day,datetime.min.time(),timezone.utc)
+        if len(arr)!=24 or [x["hourEndingUtc"] for x in arr]!=[(start+timedelta(hours=h)).isoformat() for h in range(1,25)]:raise ValueError("US grid hour alignment")
+        for x in arr:
+            for k in ("demandMW","forecastMW","generationMW","interchangeMW"):
+                v=x[k]
+                if v is None and k in ("forecastMW","interchangeMW"):continue
+                if type(v) not in (int,float) or not math.isfinite(v) or abs(v)>2e6 or k in ("demandMW","forecastMW") and v<=0:raise ValueError("US grid measurement")
+        for k,out in (("demandMW","demandMWh"),("generationMW","generationMWh"),("forecastMW","forecastMWh"),("interchangeMW","interchangeMWhReportedSign")):
+            v=round(sum(x[k] for x in arr),3) if all(x[k] is not None for x in arr) else None
+            if r[out]!=v:raise ValueError("US grid inconsistent daily total")
+        if r["peakDemandMW"]!=max(x["demandMW"] for x in arr):raise ValueError("US grid peak")
+        daily=r["daily"];days=[date.fromisoformat(x["date"]) for x in daily]
+        if not days or days!=sorted(set(days)) or days[-1]!=day or days[0]<day-timedelta(days=13):raise ValueError("US grid history scope")
+        for x in daily:
+            if x["hours"]!=24 or type(x["demandMWh"]) not in (int,float) or x["demandMWh"]<=0 or type(x["generationMWh"]) not in (int,float) or not all(math.isfinite(x[k]) for k in ("demandMWh","generationMWh","peakDemandMW")):raise ValueError("US grid history")
+        if any(daily[-1][k]!=r[k] for k in ("demandMWh","generationMWh","forecastMWh","interchangeMWhReportedSign","peakDemandMW","forecastErrorMWh")):raise ValueError("US grid history mismatch")
+    if not set(CORE)<=codes:raise ValueError("US grid incomplete core")
+    return True
+
 def main():
     p=argparse.ArgumentParser();p.add_argument("--out",required=True);a=p.parse_args()
     now=datetime.now(timezone.utc)
     url=url_for(now.date()-timedelta(days=1))
-    raw=fetch(url);doc=summarize(raw,now,url)
+    raw=fetch(url);doc=summarize(raw,now,url);validate_public(doc)
     out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(doc,ensure_ascii=False,separators=(",",":"),allow_nan=False)+"\n")
     print("EIA930_GRID "+json.dumps({k:doc[k] for k in ("date","sourceRows","authorityCount","coreCount","sourceFirstHourEndingUtc","sourceLastHourEndingUtc","sourceSha256")}))
