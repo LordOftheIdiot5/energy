@@ -1,0 +1,114 @@
+"""N48a: bounded, keyless EIA-930 balancing-authority operating-grid snapshot.
+EIA public-domain source; raw reported values, not imputed/adjusted. No national
+total or inference of data-centre load, capacity shortage, price, or reliability.
+UTC hour-ending intervals; signed interchange is retained as reported by EIA.
+"""
+import argparse,csv,hashlib,io,json,math,re
+from collections import defaultdict,Counter
+from datetime import datetime,date,timedelta,timezone
+from pathlib import Path
+from urllib.request import Request,urlopen
+ROOT=Path(__file__).resolve().parents[1]
+BASE="https://www.eia.gov/electricity/gridmonitor/sixMonthFiles/"
+SOURCE="https://www.eia.gov/electricity/930-content/about.html"
+RIGHTS="https://www.eia.gov/about/copyrights_reuse.php"
+MAX_BYTES=256*1024*1024
+MAX_ROWS=750000
+CORE={"CISO":"California ISO","ERCO":"ERCOT","ISNE":"ISO New England","MISO":"Midcontinent ISO","NYIS":"New York ISO","PJM":"PJM Interconnection","SWPP":"Southwest Power Pool"}
+COLS={"ba":"Balancing Authority","region":"Region","time":"UTC Time at End of Hour","demandMW":"Demand (MW)","forecastMW":"Demand Forecast (MW)","generationMW":"Net Generation (MW)","interchangeMW":"Total Interchange (MW)"}
+def url_for(day):
+    return BASE+f"EIA930_BALANCE_{day.year}_{'Jan_Jun' if day.month<=6 else 'Jul_Dec'}.csv"
+def fetch(url):
+    if not re.fullmatch(re.escape(BASE)+r"EIA930_BALANCE_\d{4}_(?:Jan_Jun|Jul_Dec)\.csv",url):raise ValueError("source URL")
+    with urlopen(Request(url,headers={"User-Agent":"Nordl Energy research (+https://energy.nordl.dev/)","Accept-Encoding":"identity"}),timeout=90) as r:
+        if r.status!=200 or r.geturl()!=url:raise ValueError("source response")
+        raw=r.read(MAX_BYTES+1)
+    if not 0<len(raw)<=MAX_BYTES:raise ValueError("source size")
+    return raw
+def time_utc(text):
+    s=text.strip()
+    for fmt in ("%m/%d/%Y %H:%M:%S","%m/%d/%Y %H:%M","%Y-%m-%d %H:%M:%S","%Y-%m-%d %H:%M","%Y-%m-%dT%H:%M:%SZ"):
+        try:d=datetime.strptime(s,fmt).replace(tzinfo=timezone.utc);break
+        except ValueError:pass
+    else:raise ValueError("UTC time schema")
+    if d.minute or d.second:raise ValueError("not hour ending")
+    return d
+def value(s):
+    s=s.strip()
+    if s in {"","NA","N/A","NaN","null","-"}:return None
+    if not re.fullmatch(r"[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?",s):raise ValueError("numeric schema")
+    n=float(s.replace(",",""))
+    if not math.isfinite(n) or abs(n)>2e6:raise ValueError("numeric bounds")
+    return int(n) if n.is_integer() else n
+def normalize(raw,now,window_days=14):
+    reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig"),newline=""))
+    headers=reader.fieldnames or []
+    if len(set(headers))!=len(headers) or not set(COLS.values())<=set(headers):
+        raise ValueError("EIA balance header mismatch: "+json.dumps(headers))
+    grouped=defaultdict(dict);count=Counter();first=last=None
+    begin=now.date()-timedelta(days=window_days+2)
+    for i,r in enumerate(reader,1):
+        if i>MAX_ROWS:raise ValueError("row cap")
+        if None in r or any(r[k] is None for k in COLS.values()):raise ValueError("row width")
+        ba=r[COLS["ba"]].strip();region=r[COLS["region"]].strip()
+        if not re.fullmatch(r"[A-Z0-9]{2,8}",ba):raise ValueError("BA code")
+        dt=time_utc(r[COLS["time"]]); first=min(first,dt) if first else dt;last=max(last,dt) if last else dt
+        if dt>now or (dt-timedelta(microseconds=1)).date()<begin:continue
+        row={k:value(r[col]) for k,col in COLS.items() if k.endswith("MW")}
+        if row["demandMW"] is not None and row["demandMW"]<=0:row["demandMW"]=None;count["nonpositiveDemand"]+=1
+        if row["forecastMW"] is not None and row["forecastMW"]<=0:row["forecastMW"]=None
+        day=(dt-timedelta(microseconds=1)).date()
+        if day>=now.date():continue
+        key=(ba,day);hour=dt.isoformat()
+        item={"hourEndingUtc":hour,"region":region,**row}
+        old=grouped[key].get(hour)
+        if old is not None and old!=item:raise ValueError("conflicting duplicate BA hour")
+        if old is not None:count["identicalDuplicates"]+=1
+        grouped[key][hour]=item
+    return grouped,dict(count),i if 'i' in locals() else 0,first,last
+def summarize(raw,now,source_url):
+    grouped,quality,rows,first,last=normalize(raw,now)
+    complete={}
+    for (ba,day),byhour in grouped.items():
+        arr=sorted(byhour.values(),key=lambda x:x["hourEndingUtc"])
+        if len(arr)!=24 or any(r["demandMW"] is None or r["generationMW"] is None for r in arr):continue
+        if len({r["region"] for r in arr})!=1:continue
+        # The 24 unique UTC hour endings are required; no missing hour fill.
+        start=datetime.combine(day,datetime.min.time(),timezone.utc)
+        if [r["hourEndingUtc"] for r in arr]!=[(start+timedelta(hours=h)).isoformat() for h in range(1,25)]:continue
+        def total(k):return round(sum(r[k] for r in arr),3) if all(r[k] is not None for r in arr) else None
+        forecast=total("forecastMW"); interchange=total("interchangeMW")
+        peak=max(arr,key=lambda r:r["demandMW"])
+        complete[(ba,day)]={"date":str(day),"region":arr[0]["region"],"hours":24,
+            "demandMWh":total("demandMW"),"generationMWh":total("generationMW"),
+            "forecastMWh":forecast,"interchangeMWhReportedSign":interchange,
+            "peakDemandMW":peak["demandMW"],"peakHourEndingUtc":peak["hourEndingUtc"],
+            "forecastErrorMWh":round(total("demandMW")-forecast,3) if forecast is not None else None,
+            "hourly":arr}
+    common=[d for d in {d for _,d in complete} if all((ba,d) in complete for ba in CORE)]
+    if not common:raise ValueError("no aligned complete core day")
+    day=max(common)
+    if not 1<=(now.date()-day).days<=7:raise ValueError("source older than seven days")
+    authorities=[]
+    for ba in sorted({b for b,d in complete if d==day}):
+        rec=complete[(ba,day)]
+        daily=[{k:v for k,v in x.items() if k!="hourly"} for (b,d),x in sorted(complete.items()) if b==ba and day-timedelta(days=13)<=d<=day]
+        authorities.append({"code":ba,"name":CORE.get(ba,ba),"coreMarket":ba in CORE,**rec,"daily":daily})
+    return {"schemaVersion":1,"source":"U.S. Energy Information Administration, Form EIA-930",
+        "sourceUrl":source_url,"methodologyUrl":SOURCE,"rightsUrl":RIGHTS,"sourceSha256":hashlib.sha256(raw).hexdigest(),
+        "retrievedAt":now.isoformat(),"sourceFirstHourEndingUtc":first.isoformat(),"sourceLastHourEndingUtc":last.isoformat(),
+        "date":str(day),"sourceRows":rows,"authorityCount":len(authorities),"coreCount":len(CORE),
+        "dataStatus":"preliminary_reported_values","units":{"hourly":"MW","dailyEnergy":"MWh"},
+        "dayDefinition":"24 UTC hours ending 01:00 through 00:00 next day",
+        "quality":quality,"authorities":authorities}
+def main():
+    p=argparse.ArgumentParser();p.add_argument("--out",required=True);a=p.parse_args()
+    now=datetime.now(timezone.utc)
+    url=url_for(now.date()-timedelta(days=1))
+    raw=fetch(url);doc=summarize(raw,now,url)
+    out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
+    out.write_text(json.dumps(doc,ensure_ascii=False,separators=(",",":"),allow_nan=False)+"\n")
+    print("EIA930_GRID "+json.dumps({k:doc[k] for k in ("date","sourceRows","authorityCount","coreCount","sourceFirstHourEndingUtc","sourceLastHourEndingUtc","sourceSha256")}))
+    for r in doc["authorities"]:
+        if r["coreMarket"]:print("EIA930_CORE "+json.dumps({k:r[k] for k in ("code","date","peakDemandMW","demandMWh","generationMWh","forecastErrorMWh")}))
+if __name__=="__main__":main()
