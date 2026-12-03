@@ -32,6 +32,27 @@ def normalize(payload,today):
         if (today-d).days>180 or not prior:raise ValueError("stale or missing year comparison")
         out.append({"id":sid,**SERIES[sid],"source":"https://fred.stlouisfed.org/series/"+sid,"observations":rows,"latest":latest["period"],"yearOverYearPct":round((latest["value"]/prior["value"]-1)*100,3)})
     return {"schemaVersion":1,"retrievedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"source":API,"frequency":"monthly","seasonalAdjustment":"not seasonally adjusted","notice":"BLS producer price indexes, not transaction prices, shortages or volume. Distinct scopes and index bases; observations may be revised.","series":sorted(out,key=lambda x:x["id"])}
+def validate_public(d):
+    if set(d)!={"schemaVersion","retrievedAt","source","frequency","seasonalAdjustment","notice","series"} or d["schemaVersion"]!=1 or d["source"]!=API or d["frequency"]!="monthly" or d["seasonalAdjustment"]!="not seasonally adjusted" or not isinstance(d["notice"],str):raise ValueError("publication schema")
+    stamp=dt.datetime.fromisoformat(d["retrievedAt"])
+    if stamp.tzinfo is None or stamp>dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5):raise ValueError("retrieval time")
+    if len(d["series"])!=2 or {s["id"] for s in d["series"]}!=set(SERIES):raise ValueError("series")
+    for s in d["series"]:
+        sid=s["id"]
+        if set(s)!={"id","label","base","source","observations","latest","yearOverYearPct"} or any(s[k]!=v for k,v in SERIES[sid].items()) or s["source"]!="https://fred.stlouisfed.org/series/"+sid:raise ValueError("series metadata")
+        obs=s["observations"]
+        if not 13<=len(obs)<=120:raise ValueError("observations")
+        values={}
+        for row in obs:
+            if set(row)!={"period","value","preliminary"} or type(row["preliminary"]) is not bool:raise ValueError("row")
+            date=dt.date.fromisoformat(row["period"]);v=row["value"]
+            if date.day!=1 or date>=stamp.date().replace(day=1) or type(v) not in (int,float) or not math.isfinite(v) or v<=0 or row["period"] in values:raise ValueError("observation")
+            values[row["period"]]=v
+        latest=obs[-1]["period"];date=dt.date.fromisoformat(latest)
+        previous=values.get(date.replace(year=date.year-1).isoformat())
+        if list(values)!=sorted(values) or latest!=s["latest"] or not previous or (stamp.date()-date).days>180 or s["yearOverYearPct"]!=round((values[latest]/previous-1)*100,3):raise ValueError("period or comparison")
+    return True
+
 def acquire():
     today=dt.datetime.now(dt.timezone.utc).date()
     body=json.dumps({"seriesid":list(SERIES),"startyear":str(today.year-7),"endyear":str(today.year)}).encode()
@@ -42,5 +63,5 @@ def acquire():
     return normalize(json.loads(raw),today)
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--out",required=True,type=Path);a=p.parse_args()
-    d=acquire();a.out.parent.mkdir(parents=True,exist_ok=True);a.out.write_text(json.dumps(d,indent=2)+"\n")
+    d=acquire();validate_public(d);a.out.parent.mkdir(parents=True,exist_ok=True);a.out.write_text(json.dumps(d,indent=2)+"\n")
     print(json.dumps([{"id":s["id"],"latest":s["latest"],"value":s["observations"][-1]["value"],"rows":len(s["observations"]),"yoy":s["yearOverYearPct"]} for s in d["series"]]))
