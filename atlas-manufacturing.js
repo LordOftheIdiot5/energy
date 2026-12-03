@@ -28,14 +28,14 @@ if(typeof module!=="undefined"&&module.exports){module.exports={join,filter,boun
 const $=id=>document.getElementById(id),host=$("atlasMap"),toggle=$("globalManufacturing");if(!host||!toggle)return;
 const E=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=String(text);return a;};
 const link=(text,url)=>Object.assign(E("a",text),{href:url,target:"_blank",rel:"noopener noreferrer"});
-let map=null,active=false,doc=null,pending=null,failed=false,rows=[],markers=[];
+let map=null,active=false,doc=null,pending=null,failed=false,rows=[],markers=[],fitPending=false;
 const units={USDm:"million USD",CADm:"million CAD",CADm_per_year:"million CAD/year",multiple:"×",multiple_lower_bound:"× (lower bound)",percent_upper_bound:"% (upper bound)"};
 function clear(){for(const m of markers)m.remove();markers=[];host.dataset.manufacturingMarkers="0";}
 function inspect(r,focus=false){
  if(!r)return;const box=$("manufacturingInspector");box.hidden=false;
  box.replaceChildren(E("h3",r.company+" · "+r.location),E("p",r.equipment+" · "+states[r.status]+" · reported "+r.reported),E("p","Target: "+(r.target||"Not established")+" · "+r.precision+" reference, not factory coordinates"),E("p",r.note));
  for(const m of r.metrics){if(Array.isArray(m)&&m.length===3&&Number.isFinite(m[1])&&units[m[2]])box.append(E("p",m[0]+": "+m[1]+" "+units[m[2]]));}
- box.append(link("Issuer project disclosure",r.source),E("p"),link("Geographic reference · GeoNames CC BY 4.0",r.placeSource),E("p"),link("Stockwatch company research","https://stocks.nordl.dev/company.html?id="+encodeURIComponent(r.listingId)),E("p"),Object.assign(E("a","Manufacturing evidence tracker →"),{href:"grid-supply.html#exp-manufacturing-live"}));
+ box.append(link("Issuer project disclosure",r.source),E("p"),link("Geographic reference · GeoNames CC BY 4.0",r.placeSource),E("p"),link("Stockwatch company research","https://stocks.nordl.dev/company.html?ticker="+encodeURIComponent(r.listingId)),E("p"),Object.assign(E("a","Manufacturing evidence tracker →"),{href:"grid-supply.html#exp-manufacturing-live"}));
  if(focus&&active&&map)map.jumpTo({center:r.coordinates,zoom:r.precision==="state"?5:r.precision==="county"?7:8});
 }
 function draw(){
@@ -48,13 +48,13 @@ function update(){
  const s=$("manufacturingResults");s.replaceChildren(Object.assign(E("option","Choose a project"),{value:""}),...rows.map(r=>Object.assign(E("option",r.company+" · "+r.location),{value:r.id})));
  $("manufacturingInspector").hidden=true;host.dataset.manufacturingRecords=String(rows.length);
  $("manufacturingStatus").textContent=!toggle.checked?"Manufacturing layer off":failed?"Manufacturing register unavailable; toggle to retry":!doc?"Loading reviewed projects…":rows.length+" matching reference locations · "+doc.mapped.length+"/"+doc.total+" projects geographically matched · "+(active?"not factory coordinates":"open detailed map to see markers");
- draw();
+ draw();if(active&&rows.length&&fitPending){fitPending=false;fit();}
 }
 function opts(id,values){const s=$(id);s.replaceChildren(Object.assign(E("option","All"),{value:""}),...values.map(v=>Object.assign(E("option",states[v]||v),{value:v})));}
 async function load(){if(!toggle.checked||doc){update();return;}failed=false;update();try{if(!pending)pending=window.NordlData.json("data/grid-manufacturing-projects-v1.json").then(join);doc=await pending;for(const [id,key] of [["manufacturingCountry","country"],["manufacturingEquipment","equipment"],["manufacturingStage","status"]])opts(id,[...new Set(doc.mapped.map(r=>r[key]))].sort());}catch{failed=true;}finally{pending=null;update();}}
-function fit(){if(!active||!map){$("atlasDetailed").click();return;}const b=bounds(rows);if(!b)return;const [[w,s],[e,n]]=b;map.fitBounds([[w===e?w-.1:w,s===n?s-.1:s],[w===e?e+.1:e,n===s?n+.1:n]],{padding:45,maxZoom:7,duration:0});}
+function fit(){if(!toggle.checked){toggle.checked=true;fitPending=true;load();}if(!active||!map){fitPending=true;$("atlasDetailed").click();return;}const b=bounds(rows);if(!b){fitPending=true;return;}fitPending=false;const [[w,s],[e,n]]=b;map.fitBounds([[w===e?w-.1:w,s===n?s-.1:s],[w===e?e+.1:e,n===s?n+.1:n]],{padding:45,maxZoom:rows.some(r=>r.precision==='state')?5:7,duration:0});}
 function attach(m,on){if(m!==map)clear();map=m;active=!!on;if(toggle.checked&&!doc&&!pending&&!failed)load();else update();}
-toggle.addEventListener("change",load);for(const id of ["manufacturingCountry","manufacturingEquipment","manufacturingStage"])$(id).addEventListener("change",update);
+toggle.addEventListener("change",()=>{if(!toggle.checked)fitPending=false;load();});for(const id of ["manufacturingCountry","manufacturingEquipment","manufacturingStage"])$(id).addEventListener("change",update);
 $("manufacturingResults").addEventListener("change",()=>inspect(rows.find(r=>r.id===$("manufacturingResults").value),true));
 $("manufacturingFit").addEventListener("click",fit);
 window.NordlManufacturingAtlas={attach,getBounds:()=>bounds(rows),getMap:()=>map};
