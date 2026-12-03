@@ -120,6 +120,11 @@ def stage(root,out):
         from transformer_ppi_n53 import validate_public as validate_ppi
         validate_ppi(load(ppi))
         copy(root,out,"data/transformer-ppi-v1.json")
+    imports=root/"data/equipment-port-imports-v1.json"
+    if imports.exists():
+        from equipment_port_imports_n53 import validate_public as validate_imports
+        validate_imports(load(imports))
+        copy(root,out,"data/equipment-port-imports-v1.json")
     assert_public(out)
     print("Public artifact:",len(list(out.rglob("*.html"))),"HTML pages")
 if __name__=="__main__":
