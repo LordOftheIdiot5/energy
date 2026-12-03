@@ -10,11 +10,41 @@ function finite(v){return typeof v==='number'&&Number.isFinite(v);}
 function avg(v){return Array.isArray(v)&&v.length&&v.every(finite)?v.reduce((a,b)=>a+b,0)/v.length:null;}
 function priceRows(d){const m=new Map();for(const z of d.zones||[]){const n=avg(z.today?.eur);if(n!==null&&window.NordlData.comparable(z))m.set(z.zone,[z.zone,n*100]);}for(const z of d.europe||[]){const n=avg(z.cents);if(n!==null&&window.NordlData.comparable(z)&&!m.has(z.zone))m.set(z.zone,[z.zone,n]);}return [...m.values()].sort((a,b)=>a[1]-b[1]);}
 function chart(id,title,rows,unit,range){const p=get('preview-'+id);p.replaceChildren(node('strong','',title));const selected=rows.filter(r=>finite(r[1])).slice(0,6);if(!selected.length){p.append(node('span','','Not available in published snapshot'));return;}const lo=range?range[0]:Math.min(0,...selected.map(r=>r[1])),hi=range?range[1]:Math.max(0,...selected.map(r=>r[1])),span=hi-lo||1,position=v=>Math.max(0,Math.min(100,(v-lo)/span*100));for(const [name,val,normal] of selected){const row=node('div','en-preview-row'),track=node('div','en-preview-track'),bar=node('i',val<0?'neg':'');const start=position(0),end=position(val);bar.style.left=Math.min(start,end)+'%';bar.style.width=Math.abs(end-start)+'%';track.append(bar);if(finite(normal)){const mark=node('em');mark.style.left=position(normal)+'%';track.append(mark);}row.append(node('span','',String(name)),track,node('b','',val.toFixed(1)+unit));p.append(row);}}
-function render(d){gasAvailable=!!d.gasStorage?.countries?.length;const p=priceRows(d);chart('prices','Selected low/high zones · EUR cents/kWh',p.length>6?[...p.slice(0,3),...p.slice(-3)]:p,'');chart('grid','Reported generation mix · MW',Object.entries(d.grid?.mix||{}).filter(r=>['hydro','wind','nuclear','thermal','other'].includes(r[0])),'');chart('hydro','Reservoir fill · line = seasonal normal',Object.entries(d.reservoirs?.zones||{}).filter(r=>finite(r[1].fill)).map(([k,v])=>[k,v.fill*100,finite(v.normal)?v.normal*100:null]),'%',[0,100]);chart('fuels','Published daily change · %',(d.commodities||[]).map(c=>[c.name,c.changePct]),'%');chart('weather','Reported temperature · °C',Object.entries(d.weather||{}).map(([k,v])=>[k,v.tempNow]),'°');route();}
+// Published policy intentionally excludes legacy Statnett generation mix and
+// vendor commodity quotes. Use independently approved, dated source datasets.
+let previewRun=0;
+function previewNote(id,message,warning=false){
+ const p=get('preview-'+id);const n=node('span','en-preview-source',message);
+ if(warning){n.setAttribute('data-preview-warning','true');n.style.color='var(--ink)';}
+ p.append(n);p.dataset.previewStatus=warning?'degraded':'available';
+}
+function fallbackPreview(id,title,reason){
+ chart(id,title,[],'');const p=get('preview-'+id);p.replaceChildren(node('strong','',title));
+ previewNote(id,reason,true);
+}
+function ageDays(date){const t=Date.parse(date);return Number.isFinite(t)?Math.max(0,Math.floor((Date.now()-t)/86400000)):Infinity;}
+async function approvedPreviews(){
+ const seq=++previewRun;
+ const results=await Promise.allSettled([window.NordlData.json('data/us-grid-v1.json'),window.NordlData.json('data/economic-reference-v1.json')]);
+ if(seq!==previewRun)return;
+ const grid=results[0].status==='fulfilled'?results[0].value:null;
+ const core=(grid?.authorities||[]).filter(r=>r.coreMarket===true&&r.date===grid.date&&r.hours===24&&finite(r.peakDemandMW)&&r.peakDemandMW>0);
+ if(grid?.schemaVersion===1&&grid.source==='U.S. Energy Information Administration, Form EIA-930'&&core.length===7&&Number.isFinite(Date.parse(grid.date))){
+  chart('grid','US grid · reported peak demand (GW)',core.sort((a,b)=>b.peakDemandMW-a.peakDemandMW).map(r=>[r.code,r.peakDemandMW/1000]),'');
+  previewNote('grid','EIA-930 · complete UTC day '+grid.date+' · individual peaks, not simultaneous · Nordic mix not published',ageDays(grid.date)>3);
+ }else fallbackPreview('grid','Grid observations','US grid snapshot unavailable; Nordic generation mix is not cleared for publication. Open grid research for sources.');
+ const economic=results[1].status==='fulfilled'?results[1].value:null;
+ const rows=(economic?.series||[]).filter(r=>['eia:RBRTE','eia:RWTC'].includes(r.key)&&r.provider==='eia'&&r.unit==='USD/barrel'&&finite(r.value)&&r.value>0&&Number.isFinite(Date.parse(r.period)));
+ if(rows.length){
+  chart('fuels','Crude oil spot prices · USD/barrel',rows.map(r=>[r.key==='eia:RBRTE'?'Brent':'WTI',r.value]),'');
+  previewNote('fuels','EIA · '+rows.map(r=>(r.key==='eia:RBRTE'?'Brent ':'WTI ')+r.period).join(' · ')+' · dated spot observations, not live quotes',rows.length!==2||rows.some(r=>ageDays(r.period)>7));
+ }else fallbackPreview('fuels','Commodity observations','Approved EIA spot-price series unavailable. Open commodity research for source status.');
+}
+function render(d){gasAvailable=!!d.gasStorage?.countries?.length;const p=priceRows(d);chart('prices','Selected low/high zones · EUR cents/kWh',p.length>6?[...p.slice(0,3),...p.slice(-3)]:p,'');fallbackPreview('grid','Grid observations','Loading approved EIA grid observations…');chart('hydro','Reservoir fill · line = seasonal normal',Object.entries(d.reservoirs?.zones||{}).filter(r=>finite(r[1].fill)).map(([k,v])=>[k,v.fill*100,finite(v.normal)?v.normal*100:null]),'%',[0,100]);fallbackPreview('fuels','Commodity observations','Loading approved EIA commodity observations…');chart('weather','Reported temperature · °C',Object.entries(d.weather||{}).map(([k,v])=>[k,v.tempNow]),'°');route();approvedPreviews();}
 function calc(usage,rate,fixed){return usage*rate+fixed;}
 function evEnergy(km,per100,eff){return km/100*per100/(eff/100);}
 function calculate(){const read=id=>get(id).valueAsNumber;const money=v=>new Intl.NumberFormat(undefined,{style:'currency',currency:get('currencyIn').value}).format(v);if(get('enCostForm').checkValidity()){const m=calc(read('usageIn'),read('rateIn'),read('fixedIn'));get('costOut').textContent=money(m)+' / month • '+money(m*12)+' / year';}else get('costOut').textContent='Enter valid values.';if(get('enEvForm').checkValidity()&&get('rateIn').checkValidity()){const e=evEnergy(read('distanceIn'),read('efficiencyIn'),read('lossIn'));get('evOut').textContent=money(e*read('rateIn'))+' / month • '+e.toFixed(1)+' kWh from grid';}else get('evOut').textContent='Enter valid values.';}
 for(const id of ['enCostForm','enEvForm']){get(id).addEventListener('submit',e=>e.preventDefault());get(id).addEventListener('input',calculate);get(id).addEventListener('change',calculate);}
 const tool=node('div','en-tool-preview');for(const [t,s] of [['kWh','Household & equipment'],['EV','Charging costs']]){const d=node('div');d.append(node('b','',t),node('span','',s));tool.append(d);}get('preview-calculators').replaceChildren(node('strong','','Estimate costs using your own tariff'),tool);
-window.addEventListener('energy:snapshot',e=>render(e.detail));window.addEventListener('energy:unavailable',()=>{for(const c of cats)if(c[0]!=='calculators')get('preview-'+c[0]).textContent='Data unavailable';route();});calculate();if(typeof DATA!=='undefined'&&DATA)render(DATA);else route();
+window.addEventListener('energy:snapshot',e=>render(e.detail));window.addEventListener('energy:unavailable',()=>{for(const c of cats)if(c[0]!=='calculators')get('preview-'+c[0]).textContent='Data unavailable';route();approvedPreviews();});calculate();if(typeof DATA!=='undefined'&&DATA)render(DATA);else route();
 })();
