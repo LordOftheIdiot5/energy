@@ -1,7 +1,7 @@
 import datetime as dt,sys,unittest,copy
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from ted_grid_procurement_n53 import normalize
+from ted_grid_procurement_n53 import normalize,project_public,validate_public,API,DOC,CPV
 class TestTED(unittest.TestCase):
  def setUp(self):
   self.start=dt.date(2026,11,1);self.end=dt.date(2026,11,30)
@@ -20,4 +20,14 @@ class TestTED(unittest.TestCase):
  def test_hierarchical_search_exclusion(self):
   d=self.run_row(dict(self.row,**{"classification-cpv":["31214520"]}))
   self.assertEqual(d["excludedUnverifiedCpv"],1);self.assertEqual(d["reviewedNotices"],0);self.assertEqual(d["returnedNotices"],1)
+ def test_public_projection(self):
+  raw=normalize({"totalNoticeCount":1,"notices":[self.row]},self.start,self.end)
+  d=project_public({"schemaVersion":1,"retrievedAt":"2026-12-03T14:00:00+00:00","source":API,"documentation":DOC,"windowStart":self.start.isoformat(),"windowEnd":self.end.isoformat(),"codes":CPV,**raw})
+  self.assertTrue(validate_public(d))
+  self.assertNotIn("title",d["rows"][0]);self.assertNotIn("reportedWinnerNames",d["rows"][0]);self.assertNotIn("buyerNames",d["rows"][0])
+  for key,val in [("source","https://example.com"),("returnedNotices",2),("reviewedNotices",0)]:
+   bad=copy.deepcopy(d);bad[key]=val
+   with self.assertRaises(ValueError):validate_public(bad)
+  bad=copy.deepcopy(d);bad["rows"][0]["buyerNames"]=["test"]
+  with self.assertRaises(ValueError):validate_public(bad)
 if __name__=="__main__":unittest.main()
