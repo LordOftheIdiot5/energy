@@ -72,8 +72,8 @@ def acquire():
         temp.seek(0)
         with zipfile.ZipFile(temp) as z:
             print("CENSUS_ARCHIVE_MEMBERS",json.dumps([{"name":i.filename,"bytes":i.file_size} for i in z.infolist()[:20]]),flush=True)
-            expected="DPORTHS6I"+period.strftime("%y%m")+".TXT"
-            members=[i for i in z.infolist() if Path(i.filename).name.upper()==expected]
+            expected={prefix+period.strftime("%y%m")+".TXT" for prefix in ("DPORTHS6I","PORTHS6MM")}
+            members=[i for i in z.infolist() if Path(i.filename).name.upper() in expected]
             if len(members)!=1 or members[0].file_size>1_900_000_000:raise ValueError("archive member or bound")
             with z.open(members[0]) as stream:d=parse(stream,period)
     return {"schemaVersion":1,"retrievedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"source":url,"layout":LAYOUT,"sourceSha256":h.hexdigest(),"sourceBytes":size,"notice":"Census general imports by port of unlading and origin. Reported selected port/country records, not independently reconciled national totals; no importer or supplier identity. Containerized vessel value is a subset of vessel value. USD, not units or physical equipment capacity.",**d}
