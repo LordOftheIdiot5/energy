@@ -18,3 +18,25 @@ a.append(g);const details=el("details",""),sum=el("summary","Monthly observation
 }
 fetch("data/transformer-ppi-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("missing snapshot");return r.json()}).then(d=>{if(d.schemaVersion!==1||!Array.isArray(d.series)||d.series.length!==2||!d.series.every(s=>Array.isArray(s.observations)&&s.observations.length>=13&&s.observations.every(r=>Number.isFinite(r.value)&&r.value>0&&Number.isFinite(Date.parse(r.period)))))throw Error("invalid snapshot");const note=el("p","Published BLS series · Retrieved "+d.retrievedAt.slice(0,10)+" · Separate index scales; source observations may be revised.");const cards=d.series.map(s=>render(s,d.retrievedAt));host.replaceChildren(note,...cards);document.querySelector(".exp-price").hidden=true;const label=document.querySelector("#producer-prices .en-eyebrow");label.textContent="BLS / MONTHLY · PUBLISHED SERIES";}).catch(()=>{host.textContent="Historical series not yet published or temporarily unavailable. The verified October 2026 observations above remain available.";});
 })();
+
+
+(()=>{"use strict";
+const host=document.getElementById("exp-imports-live");if(!host)return;
+const el=(tag,text)=>{const a=document.createElement(tag);a.textContent=text;return a};
+const usd=v=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:2}).format(v);
+function card(label,value,note){const a=el("article","");a.append(el("small",label),el("strong",value),el("small",note));return a}
+function ranked(rows,key,title){const a=el("article","");a.className="panel";a.append(el("h3",title));const max=Math.max(1,...rows.map(r=>r.valueUSD));for(const r of rows.slice().sort((x,y)=>y.valueUSD-x.valueUSD).slice(0,8)){const row=el("div","");row.className="exp-barline";const bar=el("div","");bar.className="exp-track";const i=el("i","");i.className="planned";i.style.width=100*r.valueUSD/max+"%";bar.append(i);row.append(el("span",r[key]),bar,el("b",usd(r.valueUSD)));a.append(row)}return a}
+function draw(d){
+ const rows=d.categories;if(d.schemaVersion!==1||!Array.isArray(rows)||rows.length!==8||rows.some(r=>!Number.isSafeInteger(r.reportedPortValueUSD)||r.reportedPortValueUSD<0||!Array.isArray(r.origins)||!Array.isArray(r.ports)))throw Error("snapshot");
+ const date=d.period.slice(0,7),sum=rows.filter(r=>r.hs6!=="850440").reduce((n,r)=>n+r.reportedPortValueUSD,0),conv=rows.find(r=>r.hs6==="850440");
+ const label=el("p","Observation month "+date+" · Retrieved "+d.retrievedAt.slice(0,10)+" · "+d.selectedRows.toLocaleString("en-US")+" selected source records.");
+ const k=el("div","");k.className="exp-kpis";k.append(card("Transformer categories",usd(sum),"Seven selected HS6 categories"),card("Static converters",usd(conv.reportedPortValueUSD),"Broad HS 850440"));
+ const controls=el("div","");controls.className="section-title";const h=el("h3","Equipment breakdown"),l=el("label","Select HS6 category ");const select=el("select","");select.id="exp-import-category";for(const r of rows){const o=el("option",r.hs6+" · "+r.label);o.value=r.hs6;select.append(o)}select.value="850423";l.append(select);controls.append(h,l);
+ const totals=el("div","");totals.className="exp-company-grid";const details=el("div","");details.className="exp-charts";
+ function change(){const r=rows.find(r=>r.hs6===select.value);totals.replaceChildren(card("Reported port value",usd(r.reportedPortValueUSD),"USD · "+date),card("Vessel value",usd(r.vesselValueUSD),"Subset of reported value"),card("Air value",usd(r.airValueUSD),"Subset of reported value"));details.replaceChildren(ranked(r.origins,"countryCode","Largest origin codes"),ranked(r.ports,"portCode","Largest port of unlading codes"))}
+ select.addEventListener("change",change);change();
+ const note=el("p","Official Census country and port codes. Ranked by reported import value, not equipment units. Vessel and containerized vessel values are not additive.");
+ host.replaceChildren(label,k,controls,totals,details,note);document.getElementById("exp-imports-fallback").hidden=true;
+}
+fetch("data/equipment-port-imports-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("unavailable");return r.json()}).then(draw).catch(()=>{host.textContent="Validated monthly breakdown not available. The dated September source-review figures remain above.";});
+})();
