@@ -1,0 +1,34 @@
+name: N57g manufacturing evidence workspace
+on:
+  pull_request:
+    paths:
+      - 'data/grid-manufacturing-projects-v1.json'
+      - 'scripts/grid_manufacturing_validation.py'
+      - 'tests/*manufacturing*n57g*'
+      - 'grid-supply.html'
+      - 'energy-expansion-n54b.js'
+      - 'scripts/build_public_site.py'
+      - '.github/workflows/manufacturing-projects-n57g.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m unittest discover -s tests -p test_manufacturing_n57g.py -v
+          python scripts/build_public_site.py --out "$RUNNER_TEMP/n57g-public"
+          test -f "$RUNNER_TEMP/n57g-public/data/grid-manufacturing-projects-v1.json"
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+          python -m http.server 8776 --bind 127.0.0.1 --directory "$RUNNER_TEMP/n57g-public" >/tmp/n57g.log 2>&1 &
+          ENERGY_TEST_URL=http://127.0.0.1:8776/ node tests/test_manufacturing_browser_n57g.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n57g-manufacturing-screenshots
+          path: visual-audit/n57g/
+          if-no-files-found: warn
