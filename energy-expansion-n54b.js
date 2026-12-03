@@ -40,3 +40,30 @@ function draw(d){
 }
 fetch("data/equipment-port-imports-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("unavailable");return r.json()}).then(draw).catch(()=>{host.textContent="Validated monthly breakdown not available. The dated September source-review figures remain above.";});
 })();
+
+
+(()=>{"use strict";
+const host=document.getElementById("exp-ted-live");if(!host)return;
+const el=(tag,value)=>{const a=document.createElement(tag);a.textContent=value;return a};
+const labelType=t=>t==="can-standard"?"Award notice":"Competition notice";
+function draw(d){
+ if(d.schemaVersion!==1||!Array.isArray(d.rows)||!d.codes||d.rows.length!==d.reviewedNotices||!d.rows.length||d.rows.length>500||d.rows.some(r=>!/^\d{1,8}-20\d{2}$/.test(r.publicationNumber)||!["can-standard","cn-standard"].includes(r.noticeType)||!Array.isArray(r.matchedCpv)||!r.matchedCpv.length||r.matchedCpv.some(c=>!Object.hasOwn(d.codes,c))||!Array.isArray(r.buyerCountries)))throw Error("snapshot");
+ const rows=d.rows;
+ const summary=el("p",d.windowStart+" through "+d.windowEnd+" · "+d.reviewedNotices+" exact matches of "+d.returnedNotices+" returned notices; "+d.excludedUnverifiedCpv+" broader matches excluded. "+(d.truncated?"Bounded sample: "+d.totalMatchingNotices+" API matches.":"All "+d.totalMatchingNotices+" API matches retrieved.")+" Retrieved "+d.retrievedAt.slice(0,10)+".");
+ const grid=el("div","");grid.className="exp-kpis";
+ for(const [label,n] of [["Competition notices",rows.filter(r=>r.noticeType==="cn-standard").length],["Award notices",rows.filter(r=>r.noticeType==="can-standard").length]]){const card=el("article","");card.append(el("small",label),el("strong",String(n)),el("small","Exact equipment classification matches"));grid.append(card)}
+ const filters=el("div","");filters.className="exp-ted-filters";
+ function filter(label,choices){const l=el("label",label),s=el("select","");for(const [v,t] of choices){const o=el("option",t);o.value=v;s.append(o)}l.append(s);filters.append(l);return s}
+ const type=filter("Notice type",[["all","All notices"],["cn-standard","Competition"],["can-standard","Award"]]);type.id="exp-ted-type";
+ const cpv=filter("Equipment",[["all","All equipment"],...Object.entries(d.codes).map(([v,t])=>[v,v+" · "+t])]);cpv.id="exp-ted-cpv";
+ const country=filter("Buyer country code",[["all","All countries"],...[...new Set(rows.flatMap(r=>r.buyerCountries))].sort().map(v=>[v,v])]);country.id="exp-ted-country";
+ const status=el("p","");status.id="exp-ted-count";status.setAttribute("role","status");
+ const wrap=el("div","");wrap.className="table-wrap";wrap.setAttribute("tabindex","0");wrap.setAttribute("role","region");wrap.setAttribute("aria-label","Procurement notices");
+ const table=el("table",""),thead=el("thead",""),tr=el("tr","");for(const h of ["Publication date","Type","Equipment","Buyer country codes","Official notice"])tr.append(el("th",h));thead.append(tr);const tbody=el("tbody","");tbody.id="exp-ted-rows";table.append(thead,tbody);wrap.append(table);
+ const more=el("button","Show more notices");more.type="button";more.className="en-button";let limit=25;
+ function render(){const shown=rows.filter(r=>(type.value==="all"||r.noticeType===type.value)&&(cpv.value==="all"||r.matchedCpv.includes(cpv.value))&&(country.value==="all"||r.buyerCountries.includes(country.value))).slice().sort((a,b)=>b.publicationDate.localeCompare(a.publicationDate)||b.publicationNumber.localeCompare(a.publicationNumber));tbody.replaceChildren();for(const r of shown.slice(0,limit)){const line=el("tr","");for(const v of [r.publicationDate,labelType(r.noticeType),r.matchedCpv.map(c=>d.codes[c]).join(" · "),r.buyerCountries.join(", ")||"Not supplied"])line.append(el("td",v));const td=el("td",""),a=el("a",r.publicationNumber+" ↗");a.href="https://ted.europa.eu/en/notice/-/detail/"+r.publicationNumber;td.append(a);line.append(td);tbody.append(line)}status.textContent="Showing "+Math.min(limit,shown.length)+" of "+shown.length+" matching notices.";more.hidden=shown.length<=limit;}
+ for(const s of [type,cpv,country])s.addEventListener("change",()=>{limit=25;render()});more.addEventListener("click",()=>{limit+=25;render()});
+ host.replaceChildren(summary,grid,filters,status,wrap,more);render();
+}
+fetch("data/grid-procurement-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("unavailable");return r.json()}).then(draw).catch(()=>{host.textContent="Validated procurement index not available. Use the official TED search linked below; no notice counts are inferred.";});
+})();

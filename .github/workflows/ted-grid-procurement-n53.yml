@@ -4,23 +4,97 @@ on:
     paths:
       - 'scripts/ted_grid_procurement_n53.py'
       - 'tests/test_ted_grid_procurement_n53.py'
+      - 'tests/test_ted_procurement_browser.cjs'
+      - 'grid-supply.html'
+      - 'energy-expansion-n54b.*'
+      - 'scripts/build_public_site.py'
       - '.github/workflows/ted-grid-procurement-n53.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/ted_grid_procurement_n53.py'
+      - '.github/workflows/ted-grid-procurement-n53.yml'
+  schedule:
+    - cron: '20 6 * * 1-5'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: grid-procurement-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   review:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_ted_grid_procurement_n53.py -v
-      - run: python scripts/ted_grid_procurement_n53.py --out "$RUNNER_TEMP/n53c/ted-review.json"
+      - run: |
+          python scripts/ted_grid_procurement_n53.py --out "$RUNNER_TEMP/n53c/ted-review.json"
+          cp "$RUNNER_TEMP/n53c/ted-review.json" data/grid-procurement-v1.json
+          python scripts/build_public_site.py --out "$RUNNER_TEMP/n53c-public"
+          test -f "$RUNNER_TEMP/n53c-public/data/grid-procurement-v1.json"
+      - name: Browser acceptance
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+          python -m http.server 8773 --bind 127.0.0.1 --directory "$RUNNER_TEMP/n53c-public" >/tmp/n53c.log 2>&1 &
+          ENERGY_TEST_URL=http://127.0.0.1:8773/ node tests/test_ted_procurement_browser.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: n53c-ted-grid-procurement-review
           path: ${{ runner.temp }}/n53c/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: n53c-procurement-browser
+          path: visual-audit/n53c/
+          if-no-files-found: warn
+  refresh:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: n53c-ted-grid-procurement-review
+          path: ${{ runner.temp }}/n53c
+      - name: Promote validated notice metadata
+        run: |
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from ted_grid_procurement_n53 import validate_public
+          p=Path(os.environ["RUNNER_TEMP"])/"n53c/ted-review.json"
+          new=json.loads(p.read_text());validate_public(new)
+          dest=Path("data/grid-procurement-v1.json")
+          if dest.exists():
+              old=json.loads(dest.read_text());validate_public(old)
+              if new["windowEnd"]<old["windowEnd"] or new["retrievedAt"]<old["retrievedAt"]:raise ValueError("refusing regression")
+              if new["windowEnd"]==old["windowEnd"] and all(new[k]==old[k] for k in ("rows","totalMatchingNotices","returnedNotices","excludedUnverifiedCpv")):raise SystemExit(0)
+          dest.write_bytes(p.read_bytes())
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/grid-procurement-v1.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Update validated grid procurement notice index"
+          git pull --rebase origin main
+          git push origin HEAD:main

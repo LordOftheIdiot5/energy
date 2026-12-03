@@ -125,6 +125,11 @@ def stage(root,out):
         from equipment_port_imports_n53 import validate_public as validate_imports
         validate_imports(load(imports))
         copy(root,out,"data/equipment-port-imports-v1.json")
+    procurement=root/"data/grid-procurement-v1.json"
+    if procurement.exists():
+        from ted_grid_procurement_n53 import validate_public as validate_procurement
+        validate_procurement(load(procurement))
+        copy(root,out,"data/grid-procurement-v1.json")
     assert_public(out)
     print("Public artifact:",len(list(out.rglob("*.html"))),"HTML pages")
 if __name__=="__main__":
