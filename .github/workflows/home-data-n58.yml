@@ -1,0 +1,32 @@
+name: N58 homepage data acceptance
+on:
+  pull_request:
+    paths:
+      - 'portal.js'
+      - 'portal.css'
+      - 'index.html'
+      - 'tests/test_home_data_n58.cjs'
+      - '.github/workflows/home-data-n58.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --check portal.js
+          python scripts/build_public_site.py --out "$RUNNER_TEMP/n58-public"
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+          python -m http.server 8779 --bind 127.0.0.1 --directory "$RUNNER_TEMP/n58-public" >/tmp/n58.log 2>&1 &
+          ENERGY_TEST_URL=http://127.0.0.1:8779/ node tests/test_home_data_n58.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n58-energy-home-data
+          path: visual-audit/n58/
+          if-no-files-found: warn
+          retention-days: 7
