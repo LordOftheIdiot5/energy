@@ -1,0 +1,38 @@
+name: N54d global grid requirements
+on:
+  pull_request:
+    paths:
+      - 'grid-supply.html'
+      - 'data/grid-supply-v1.json'
+      - 'scripts/grid_supply_validation.py'
+      - 'tests/test_grid_supply_n52.py'
+      - '.github/workflows/global-grid-requirements-n54d.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_grid_supply_n52.py -v
+      - run: |
+          python scripts/build_public_site.py --out "$RUNNER_TEMP/n54d-public"
+          test -f "$RUNNER_TEMP/n54d-public/data/grid-supply-v1.json"
+          grep -q 'id="global-requirements"' "$RUNNER_TEMP/n54d-public/grid-supply.html"
+      - name: Browser acceptance
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+          python -m http.server 8769 --bind 127.0.0.1 --directory "$RUNNER_TEMP/n54d-public" >/tmp/n54d.log 2>&1 &
+          ENERGY_TEST_URL=http://127.0.0.1:8769/ node tests/test_expansion_browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n54d-global-grid-browser
+          path: visual-audit/n54b/
+          if-no-files-found: warn
