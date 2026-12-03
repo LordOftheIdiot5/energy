@@ -1,0 +1,26 @@
+name: N53b US equipment port import review
+on:
+  pull_request:
+    paths:
+      - 'scripts/equipment_port_imports_n53.py'
+      - 'tests/test_equipment_port_imports_n53.py'
+      - '.github/workflows/equipment-port-imports-n53.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_equipment_port_imports_n53.py -v
+      - run: python scripts/equipment_port_imports_n53.py --out "$RUNNER_TEMP/n53b/imports.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: n53b-equipment-port-imports-review
+          path: ${{ runner.temp }}/n53b/
+          if-no-files-found: error
