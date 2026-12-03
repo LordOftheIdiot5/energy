@@ -1,5 +1,5 @@
 """N53b: review Census monthly port imports, HS6 equipment categories; no API key."""
-import argparse, datetime as dt, hashlib, io, json, re, tempfile, urllib.request, zipfile
+import argparse, datetime as dt, hashlib, json, re, tempfile, urllib.request, urllib.error, zipfile
 from collections import defaultdict
 from pathlib import Path
 INDEX="https://www.census.gov/foreign-trade/data/dataproducts.html"
@@ -51,10 +51,19 @@ def acquire():
     with urllib.request.urlopen(urllib.request.Request(INDEX,headers=ua),timeout=30) as resp:
         html=resp.read(4_000_001)
     if len(html)>4_000_000:raise ValueError("index bound")
-    period,url=select_links(html.decode("utf-8"),dt.datetime.now(dt.timezone.utc).date())[0]
+    links=select_links(html.decode("utf-8"),dt.datetime.now(dt.timezone.utc).date())
     h=hashlib.sha256()
     with tempfile.TemporaryFile() as temp:
-        with urllib.request.urlopen(urllib.request.Request(url,headers=ua),timeout=120) as resp:
+        for period,url in links[:4]:
+            print("CENSUS_PORT_CANDIDATE",period.isoformat(),url,flush=True)
+            try:
+                response=urllib.request.urlopen(urllib.request.Request(url,headers=ua),timeout=120)
+                break
+            except urllib.error.HTTPError as error:
+                if error.code!=404:raise
+                print("CENSUS_PORT_NOT_POSTED",period.isoformat(),flush=True)
+        else:raise ValueError("No accessible file among four latest linked months")
+        with response as resp:
             size=0
             while chunk:=resp.read(1024*1024):
                 size+=len(chunk)
