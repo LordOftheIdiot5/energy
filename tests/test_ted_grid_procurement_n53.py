@@ -14,7 +14,10 @@ class TestTED(unittest.TestCase):
   row=dict(self.row,**{"notice-type":"cn-standard"})
   self.assertEqual(self.run_row(row)["rows"][0]["reportedWinnerNames"],[])
  def test_invalid(self):
-  for key,val in [("publication-number","bad"),("publication-date","20261030"),("classification-cpv",["99999999"]),("notice-type","can-modif")]:
+  for key,val in [("publication-number","bad"),("publication-date","20261030"),("notice-type","can-modif")]:
    with self.assertRaises(ValueError):self.run_row(dict(self.row,**{key:val}))
   with self.assertRaises(ValueError):normalize({"totalNoticeCount":2,"notices":[self.row,self.row]},self.start,self.end)
+ def test_hierarchical_search_exclusion(self):
+  d=self.run_row(dict(self.row,**{"classification-cpv":["31214520"]}))
+  self.assertEqual(d["excludedUnverifiedCpv"],1);self.assertEqual(d["reviewedNotices"],0);self.assertEqual(d["returnedNotices"],1)
 if __name__=="__main__":unittest.main()
