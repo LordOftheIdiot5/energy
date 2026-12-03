@@ -2,8 +2,8 @@
 from datetime import date
 from urllib.parse import urlsplit
 import math
-ALLOWED={"www.entsoe.eu","www.energy.gov","www.iea.org","www.siemens-energy.com","www.hitachienergy.com","www.gevernova.com","investors.nkt.com","koncar.hr","americas.hammondpowersolutions.com","www.clevelandcliffs.com"}
-KINDS={"planned_additions","approximate_planned_additions","lower_bound_planned_additions","projected_growth","historical_lead_time","historical_approximate_change","approximate_investment_requirement"}
+ALLOWED={"www.entsoe.eu","www.energy.gov","www.iea.org","www.siemens-energy.com","www.hitachienergy.com","www.gevernova.com","investors.nkt.com","koncar.hr","americas.hammondpowersolutions.com","www.clevelandcliffs.com","www.misoenergy.org","www.pib.gov.in","www.aemo.com.au","www.ieso.ca","www.statnett.no","www.neso.energy"}
+KINDS={"planned_additions","approximate_planned_additions","lower_bound_planned_additions","projected_growth","historical_lead_time","historical_approximate_change","approximate_investment_requirement","approved_portfolio_estimate","planned_total","projected_total","planned_investment_range"}
 EVENTS={"announced_investment","completed_acquisition","signed_contract","reported_period_end_backlog","announced_facility_lease","announced_capacity_project"}
 def url(v):
     u=urlsplit(v)
