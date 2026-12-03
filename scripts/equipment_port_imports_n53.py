@@ -71,6 +71,7 @@ def acquire():
                 h.update(chunk);temp.write(chunk)
         temp.seek(0)
         with zipfile.ZipFile(temp) as z:
+            print("CENSUS_ARCHIVE_MEMBERS",json.dumps([{"name":i.filename,"bytes":i.file_size} for i in z.infolist()[:20]]),flush=True)
             expected="DPORTHS6I"+period.strftime("%y%m")+".TXT"
             members=[i for i in z.infolist() if Path(i.filename).name.upper()==expected]
             if len(members)!=1 or members[0].file_size>1_900_000_000:raise ValueError("archive member or bound")
