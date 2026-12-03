@@ -130,6 +130,11 @@ def stage(root,out):
         from ted_grid_procurement_n53 import validate_public as validate_procurement
         validate_procurement(load(procurement))
         copy(root,out,"data/grid-procurement-v1.json")
+    labels=root/"data/census-trade-labels-v1.json"
+    if labels.exists():
+        from census_trade_labels_n57f import validate as validate_labels
+        validate_labels(load(labels))
+        copy(root,out,"data/census-trade-labels-v1.json")
     assert_public(out)
     print("Public artifact:",len(list(out.rglob("*.html"))),"HTML pages")
 if __name__=="__main__":
