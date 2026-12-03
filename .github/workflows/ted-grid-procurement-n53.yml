@@ -1,0 +1,26 @@
+name: N53c European grid procurement review
+on:
+  pull_request:
+    paths:
+      - 'scripts/ted_grid_procurement_n53.py'
+      - 'tests/test_ted_grid_procurement_n53.py'
+      - '.github/workflows/ted-grid-procurement-n53.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_ted_grid_procurement_n53.py -v
+      - run: python scripts/ted_grid_procurement_n53.py --out "$RUNNER_TEMP/n53c/ted-review.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: n53c-ted-grid-procurement-review
+          path: ${{ runner.temp }}/n53c/
+          if-no-files-found: error
