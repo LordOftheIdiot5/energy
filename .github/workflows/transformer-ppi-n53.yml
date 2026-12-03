@@ -1,0 +1,26 @@
+name: N53 transformer producer prices
+on:
+  pull_request:
+    paths:
+      - 'scripts/transformer_ppi_n53.py'
+      - 'tests/test_transformer_ppi_n53.py'
+      - '.github/workflows/transformer-ppi-n53.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_transformer_ppi_n53.py -v
+      - run: python scripts/transformer_ppi_n53.py --out "$RUNNER_TEMP/n53/transformer-ppi.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: n53-transformer-ppi-review
+          path: ${{ runner.temp }}/n53/
+          if-no-files-found: error
