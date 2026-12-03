@@ -38,7 +38,7 @@ function draw(d,labels){
  const note=el("p",(labels?"Official Census Schedule C/D directory names · retrieved "+labels.retrievedAt.slice(0,10)+". Original codes retained; unmatched names are not inferred. ":"Official directory unavailable; original codes retained without names. ")+"Customs ports include land and air facilities. Ranked by reported import value, not equipment units. Vessel and containerized vessel values are not additive.");
  host.replaceChildren(label,k,controls,totals,details,note);document.getElementById("exp-imports-fallback").hidden=true;
 }
-const labelRequest=fetch("data/census-trade-labels-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("labels");return r.json()}).then(d=>{if(d.schemaVersion!==1||typeof d.retrievedAt!=="string"||!d.countries||!d.ports||![d.countries,d.ports].every(x=>Object.entries(x).every(([k,v])=>/^\\d{4}$/.test(k)&&typeof v==="string"&&v.length>0&&v.length<=160)))throw Error("labels schema");return d}).catch(()=>null);
+const labelRequest=fetch("data/census-trade-labels-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("labels");return r.json()}).then(d=>{if(d.schemaVersion!==1||typeof d.retrievedAt!=="string"||!d.countries||!d.ports||![d.countries,d.ports].every(x=>Object.entries(x).every(([k,v])=>/^[0-9]{4}$/.test(k)&&typeof v==="string"&&v.length>0&&v.length<=160)))throw Error("labels schema");return d}).catch(()=>null);
 Promise.all([fetch("data/equipment-port-imports-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("unavailable");return r.json()}),labelRequest]).then(([d,labels])=>draw(d,labels)).catch(()=>{host.textContent="Validated monthly breakdown not available. The dated September source-review figures remain above.";});
 })();
 
