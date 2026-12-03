@@ -1,0 +1,69 @@
+name: N57f Census trade directory labels
+on:
+  pull_request:
+    paths:
+      - 'scripts/census_trade_labels_n57f.py'
+      - 'tests/test_census_trade_labels_n57f.py'
+      - 'scripts/build_public_site.py'
+      - '.github/workflows/census-trade-labels-n57f.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/census_trade_labels_n57f.py'
+      - '.github/workflows/census-trade-labels-n57f.yml'
+  schedule:
+    - cron: '50 5 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m unittest discover -s tests -p test_census_trade_labels_n57f.py -v
+      - run: |
+          python scripts/census_trade_labels_n57f.py --out data/census-trade-labels-v1.json
+          python scripts/build_public_site.py --out "$RUNNER_TEMP/n57f-public"
+          test -f "$RUNNER_TEMP/n57f-public/data/census-trade-labels-v1.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: census-trade-labels
+          path: data/census-trade-labels-v1.json
+  promote:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: review
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: census-trade-labels
+          path: "${{ runner.temp }}/n57f"
+      - run: |
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from census_trade_labels_n57f import validate
+          src=Path(os.environ["RUNNER_TEMP"])/"n57f/census-trade-labels-v1.json"
+          d=json.loads(src.read_text());validate(d)
+          dest=Path("data/census-trade-labels-v1.json")
+          if dest.exists():
+              old=json.loads(dest.read_text());validate(old)
+              if d["retrievedAt"]<old["retrievedAt"]:raise ValueError("regression")
+              if all(d[k]==old[k] for k in ("countries","ports")):raise SystemExit(0)
+          dest.write_bytes(src.read_bytes())
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/census-trade-labels-v1.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Refresh official Census trade labels"
+          git pull --rebase origin main
+          git push origin HEAD:main
