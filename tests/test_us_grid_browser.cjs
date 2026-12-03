@@ -13,7 +13,7 @@ const assert=require("node:assert/strict");
   assert.match(await page.locator("#status").textContent(),/Latest complete common UTC day:/);
   assert.equal(await page.locator("body").getAttribute("data-theme"),theme);
   assert.equal(await page.locator("#enNav a[href=\"us-grid.html\"][aria-current=\"page\"]").count(),1);
-  if(width===1440){assert(await page.locator("#enNav").isVisible());assert(await page.locator(".us-grid-page").evaluate(e=>e.getBoundingClientRect().width>1000));}else{await page.locator("#enMenu").click();assert(await page.locator("#enNav").isVisible());await page.keyboard.press("Escape");assert.equal(await page.locator("#enMenu").getAttribute("aria-expanded"),"false");}
+  if(width===1440){assert(await page.locator("#enNav").isVisible());assert(await page.locator(".us-grid-page").evaluate(e=>e.getBoundingClientRect().width>1000));}else{await page.locator("#enMenu").click();await page.locator("#enNav").waitFor({state:"visible"});assert.equal(await page.locator("#enMenu").getAttribute("aria-expanded"),"true");await page.keyboard.press("Escape");assert.equal(await page.locator("#enMenu").getAttribute("aria-expanded"),"false");}
   await page.locator("#enTheme").click();assert.notEqual(await page.locator("body").getAttribute("data-theme"),theme);
   assert.ok(await page.locator("#grid-rows tr").count()>=7);
   assert.equal(await page.locator("#authority").inputValue(),"PJM");
