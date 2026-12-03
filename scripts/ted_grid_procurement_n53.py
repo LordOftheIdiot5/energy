@@ -31,7 +31,7 @@ def normalize(payload,start,end):
     total=payload["totalNoticeCount"]
     notices=payload["notices"]
     if type(total) is not int or total<0 or not isinstance(notices,list) or len(notices)>100 or total<len(notices):raise ValueError("response bounds")
-    seen=set();rows=[]
+    seen=set();rows=[];excluded=0
     for n in notices:
         ident=one(n,"publication-number")
         if not re.fullmatch(r"\d{1,8}-20\d{2}",ident) or ident in seen:raise ValueError("notice identity")
@@ -46,13 +46,14 @@ def normalize(payload,start,end):
         matched=sorted(set(codes)&CPV.keys())
         if not matched:
             print("TED_CPV_MISMATCH",json.dumps({"publicationNumber":ident,"classificationCpv":codes[:100],"requested":list(CPV)}),flush=True)
-            raise ValueError("CPV mismatch")
+            excluded+=1
+            continue
         titles=strings(n.get("notice-title"))
         if not titles:raise ValueError("missing title")
         buyers=strings(n.get("buyer-name"))
         winners=strings(n.get("winner-name")) if typ=="can-standard" else []
         rows.append({"publicationNumber":ident,"publicationDate":d.isoformat(),"noticeType":typ,"title":titles[0],"matchedCpv":matched,"buyerNames":buyers,"buyerCountries":strings(n.get("buyer-country")),"reportedWinnerNames":winners,"reportedWinnerCountries":strings(n.get("winner-country")) if typ=="can-standard" else [],"source":"https://ted.europa.eu/en/notice/-/detail/"+ident})
-    return {"totalMatchingNotices":total,"reviewedNotices":len(rows),"truncated":total>len(rows),"rows":rows}
+    return {"totalMatchingNotices":total,"reviewedNotices":len(rows),"excludedUnverifiedCpv":excluded,"returnedNotices":len(notices),"truncated":total>len(notices),"rows":rows}
 def acquire():
     end=dt.datetime.now(dt.timezone.utc).date()-dt.timedelta(days=1);start=end-dt.timedelta(days=29)
     query="classification-cpv IN ("+" ".join(CPV)+") AND notice-type IN (can-standard cn-standard) AND publication-date>="+start.strftime("%Y%m%d")+" AND publication-date<="+end.strftime("%Y%m%d")+" SORT BY publication-date DESC"
@@ -63,9 +64,9 @@ def acquire():
     if len(raw)>12_000_000:raise ValueError("response limit")
     result=normalize(json.loads(raw),start,end)
     if not result["rows"]:raise ValueError("no actual notices in review window")
-    return {"schemaVersion":1,"retrievedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"source":API,"documentation":DOC,"windowStart":start.isoformat(),"windowEnd":end.isoformat(),"codes":CPV,"query":query,"notice":"Bounded notice-level sample, not exhaustive awards or contract counts. Winner names are as reported in award notices, not verified issuer identities. No contract-value attribution or summation; lots, framework agreements and amendments require separate review.",**result}
+    return {"schemaVersion":1,"retrievedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"source":API,"documentation":DOC,"windowStart":start.isoformat(),"windowEnd":end.isoformat(),"codes":CPV,"query":query,"notice":"Bounded notice-level sample; hierarchy-expanded search results without exact reviewed CPV codes are excluded and counted. Not exhaustive awards or contract counts. Winner names are as reported in award notices, not verified issuer identities. No contract-value attribution or summation; lots, framework agreements and amendments require separate review.",**result}
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--out",required=True,type=Path);a=p.parse_args()
     d=acquire();a.out.parent.mkdir(parents=True,exist_ok=True);a.out.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n")
-    print(json.dumps({k:d[k] for k in ("windowStart","windowEnd","totalMatchingNotices","reviewedNotices","truncated")}))
+    print(json.dumps({k:d[k] for k in ("windowStart","windowEnd","totalMatchingNotices","returnedNotices","reviewedNotices","excludedUnverifiedCpv","truncated")}))
     print("NOTICE_TYPES",json.dumps({t:sum(r["noticeType"]==t for r in d["rows"]) for t in TYPES}))
