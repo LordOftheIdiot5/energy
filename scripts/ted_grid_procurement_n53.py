@@ -34,7 +34,8 @@ def normalize(payload,start,end):
     seen=set();rows=[];excluded=0
     for n in notices:
         ident=one(n,"publication-number")
-        if not re.fullmatch(r"\d{1,8}-20\d{2}",ident) or ident in seen:raise ValueError("notice identity")
+        if not re.fullmatch(r"\d{1,8}-20\d{2}",ident):raise ValueError("invalid publication number "+repr(ident[:40]))
+        if ident in seen:raise ValueError("duplicate publication number "+ident)
         seen.add(ident)
         date=one(n,"publication-date")[:10]
         if re.fullmatch(r"\d{8}",date):date=dt.datetime.strptime(date,"%Y%m%d").date().isoformat()
@@ -56,18 +57,18 @@ def normalize(payload,start,end):
     return {"totalMatchingNotices":total,"reviewedNotices":len(rows),"excludedUnverifiedCpv":excluded,"returnedNotices":len(notices),"truncated":total>len(notices),"rows":rows}
 def acquire_review():
     end=dt.datetime.now(dt.timezone.utc).date()-dt.timedelta(days=1);start=end-dt.timedelta(days=29)
-    query="classification-cpv IN ("+" ".join(CPV)+") AND notice-type IN (can-standard cn-standard) AND publication-date>="+start.strftime("%Y%m%d")+" AND publication-date<="+end.strftime("%Y%m%d")+" SORT BY publication-date DESC"
+    query="classification-cpv IN ("+" ".join(CPV)+") AND notice-type IN (can-standard cn-standard) AND publication-date>="+start.strftime("%Y%m%d")+" AND publication-date<="+end.strftime("%Y%m%d")+" SORT BY publication-number DESC"
     notices=[];total=None
-    for page in range(1,6):
-        body={"query":query,"fields":FIELDS,"limit":100,"page":page,"scope":"ALL","paginationMode":"PAGE_NUMBER"}
+    for page in range(1,3):
+        body={"query":query,"fields":FIELDS,"limit":250,"page":page,"scope":"ALL","paginationMode":"PAGE_NUMBER"}
         req=urllib.request.Request(API,data=json.dumps(body).encode(),headers={"Content-Type":"application/json","User-Agent":"Nordl public procurement research"})
         with urllib.request.urlopen(req,timeout=60) as response:
             raw=response.read(12_000_001)
         if len(raw)>12_000_000:raise ValueError("response limit")
         payload=json.loads(raw);count=payload["totalNoticeCount"];batch=payload["notices"]
-        if type(count) is not int or count<0 or not isinstance(batch,list) or len(batch)>100:raise ValueError("page bounds")
+        if type(count) is not int or count<0 or not isinstance(batch,list) or len(batch)>250:raise ValueError("page bounds")
         if total is None:total=count
-        if total!=count or len(batch)!=min(100,max(0,total-len(notices))):raise ValueError("unstable pagination")
+        if total!=count or len(batch)!=min(250,max(0,total-len(notices))):raise ValueError("unstable pagination")
         notices.extend(batch)
         if len(notices)>=total:break
     result=normalize({"totalNoticeCount":total,"notices":notices},start,end)
