@@ -44,7 +44,9 @@ def normalize(payload,start,end):
         if typ not in TYPES:raise ValueError("notice type")
         codes=sorted(set(strings(n.get("classification-cpv"))))
         matched=sorted(set(codes)&CPV.keys())
-        if not matched:raise ValueError("CPV mismatch")
+        if not matched:
+            print("TED_CPV_MISMATCH",json.dumps({"publicationNumber":ident,"classificationCpv":codes[:100],"requested":list(CPV)}),flush=True)
+            raise ValueError("CPV mismatch")
         titles=strings(n.get("notice-title"))
         if not titles:raise ValueError("missing title")
         buyers=strings(n.get("buyer-name"))
