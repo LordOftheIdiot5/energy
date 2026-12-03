@@ -1,0 +1,26 @@
+const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=require("node:fs");
+(async()=>{const browser=await chromium.launch({headless:true,args:["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}),base=process.env.ENERGY_TEST_URL||"http://127.0.0.1:8778/";
+try{fs.mkdirSync("visual-audit/n57m",{recursive:true});for(const width of [1440,390]){
+ const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.goto(base+"#energyMap",{waitUntil:"domcontentloaded"});
+ await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
+ await page.locator("#globalManufacturing").check();
+ await page.waitForFunction(()=>document.querySelector("#atlasMap").dataset.manufacturingMarkers==="8",null,{timeout:30000});
+ await page.locator("#manufacturingFit").click();
+ assert.match(await page.locator("#manufacturingStatus").innerText(),/8\/8 projects geographically matched/);
+ const panel=page.locator("#globalManufacturing").locator('xpath=ancestor::div[contains(@class,"atlas-digital-controls")]');
+ await panel.locator("details").evaluate(e=>e.open=true);
+ await page.locator("#manufacturingCountry").selectOption("US");
+ assert.equal(await page.locator("#atlasMap").getAttribute("data-manufacturing-markers"),"6");
+ await page.locator("#manufacturingResults").selectOption("mississippi-enr");
+ assert.match(await page.locator("#manufacturingInspector").innerText(),/state reference, not factory coordinates/);
+ assert.equal(await page.locator('#manufacturingInspector a[href*="stocks.nordl.dev/company.html?ticker="]').count(),1);
+ assert.ok(await page.locator('#manufacturingInspector a[href*="geonames.org/4436296"]').count());
+ await page.locator("#atlasMap").scrollIntoViewIfNeeded();
+ await page.screenshot({path:"visual-audit/n57m/map-"+width+".png"});
+ await page.locator("#manufacturingInspector").scrollIntoViewIfNeeded();
+ await page.screenshot({path:"visual-audit/n57m/inspector-"+width+".png"});
+ await page.locator("#globalManufacturing").uncheck();assert.equal(await page.locator("#atlasMap").getAttribute("data-manufacturing-markers"),"0");
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+4));assert.deepEqual(errors,[]);
+ console.log("PASS manufacturing atlas "+width+" · 8 references · US filter 6 · state scope · toggle off");await page.close();
+}}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

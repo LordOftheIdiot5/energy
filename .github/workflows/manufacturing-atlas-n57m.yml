@@ -1,0 +1,38 @@
+name: N57m manufacturing atlas
+on:
+  pull_request:
+    paths:
+      - 'atlas-manufacturing.js'
+      - 'energy-atlas.js'
+      - 'index.html'
+      - 'data/grid-manufacturing-projects-v1.json'
+      - 'tests/*n57m*'
+      - 'scripts/build_public_site.py'
+      - '.github/workflows/manufacturing-atlas-n57m.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          node --check atlas-manufacturing.js
+          node tests/test_manufacturing_atlas_n57m.cjs
+          python scripts/build_public_site.py --out "$RUNNER_TEMP/n57m-public"
+          test -f "$RUNNER_TEMP/n57m-public/atlas-manufacturing.js"
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+          python -m http.server 8778 --bind 127.0.0.1 --directory "$RUNNER_TEMP/n57m-public" >/tmp/n57m.log 2>&1 &
+          ENERGY_TEST_URL=http://127.0.0.1:8778/ node tests/test_manufacturing_atlas_browser_n57m.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n57m-manufacturing-atlas-screenshots
+          path: visual-audit/n57m/
+          if-no-files-found: warn
+          retention-days: 7

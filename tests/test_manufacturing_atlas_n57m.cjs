@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),{join,filter,bounds}=require("../atlas-manufacturing.js");
+const d=JSON.parse(fs.readFileSync("data/grid-manufacturing-projects-v1.json","utf8")),v=join(d);
+assert.equal(v.total,8);assert.equal(v.mapped.length,8);
+assert.equal(filter(v.mapped,"US").length,6);assert.equal(filter(v.mapped,"SE").length,1);assert.equal(filter(v.mapped,"DE").length,1);
+assert.deepEqual(v.mapped.filter(r=>r.precision==="county"||r.precision==="state").map(r=>r.id),["utah-ls","mississippi-enr"]);
+assert.ok(v.mapped.every(r=>r.placeSource.startsWith("https://www.geonames.org/")&&r.coordinates.every(Number.isFinite)));
+assert.ok(bounds(v.mapped)[0][0]<-100);assert.equal(bounds([]),null);
+const changed=structuredClone(d);changed.rows[0].location="Unverified new location";assert.equal(join(changed).mapped.length,7);
+const duplicate=structuredClone(d);duplicate.rows.push(duplicate.rows[0]);assert.throws(()=>join(duplicate));
+console.log("PASS manufacturing joins, filters, geographic precision, source labels and bounds");
