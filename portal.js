@@ -14,13 +14,13 @@ function chart(id,title,rows,unit,range){const p=get('preview-'+id);p.replaceChi
 // vendor commodity quotes. Use independently approved, dated source datasets.
 let previewRun=0;
 function previewNote(id,message,warning=false){
- const p=get('preview-'+id);const n=node('span','en-preview-source',message);
+ const p=get('preview-'+id);const n=node('span','en-preview-source',(warning?'Warning: ':'')+message);
  if(warning){n.setAttribute('data-preview-warning','true');n.style.color='var(--ink)';}
  p.append(n);p.dataset.previewStatus=warning?'degraded':'available';
 }
 function fallbackPreview(id,title,reason){
  chart(id,title,[],'');const p=get('preview-'+id);p.replaceChildren(node('strong','',title));
- previewNote(id,reason,true);
+ previewNote(id,reason,true);if(reason.startsWith('Loading'))p.dataset.previewStatus='loading';
 }
 function ageDays(date){const t=Date.parse(date);return Number.isFinite(t)?Math.max(0,Math.floor((Date.now()-t)/86400000)):Infinity;}
 async function approvedPreviews(){
@@ -31,13 +31,13 @@ async function approvedPreviews(){
  const core=(grid?.authorities||[]).filter(r=>r.coreMarket===true&&r.date===grid.date&&r.hours===24&&finite(r.peakDemandMW)&&r.peakDemandMW>0);
  if(grid?.schemaVersion===1&&grid.source==='U.S. Energy Information Administration, Form EIA-930'&&core.length===7&&Number.isFinite(Date.parse(grid.date))){
   chart('grid','US grid · reported peak demand (GW)',core.sort((a,b)=>b.peakDemandMW-a.peakDemandMW).map(r=>[r.code,r.peakDemandMW/1000]),'');
-  previewNote('grid','EIA-930 · complete UTC day '+grid.date+' · individual peaks, not simultaneous · Nordic mix not published',ageDays(grid.date)>3);
+  previewNote('grid','EIA-930 · complete UTC day '+grid.date+' · individual peaks, not simultaneous · Nordic mix not published'+(ageDays(grid.date)>3?' · older observation':''),ageDays(grid.date)>3);
  }else fallbackPreview('grid','Grid observations','US grid snapshot unavailable; Nordic generation mix is not cleared for publication. Open grid research for sources.');
  const economic=results[1].status==='fulfilled'?results[1].value:null;
  const rows=(economic?.series||[]).filter(r=>['eia:RBRTE','eia:RWTC'].includes(r.key)&&r.provider==='eia'&&r.unit==='USD/barrel'&&finite(r.value)&&r.value>0&&Number.isFinite(Date.parse(r.period)));
  if(rows.length){
   chart('fuels','Crude oil spot prices · USD/barrel',rows.map(r=>[r.key==='eia:RBRTE'?'Brent':'WTI',r.value]),'');
-  previewNote('fuels','EIA · '+rows.map(r=>(r.key==='eia:RBRTE'?'Brent ':'WTI ')+r.period).join(' · ')+' · dated spot observations, not live quotes',rows.length!==2||rows.some(r=>ageDays(r.period)>7));
+  previewNote('fuels','EIA · '+rows.map(r=>(r.key==='eia:RBRTE'?'Brent ':'WTI ')+r.period).join(' · ')+' · dated spot observations, not live quotes'+(rows.some(r=>ageDays(r.period)>7)?' · older observations':''),rows.length!==2||rows.some(r=>ageDays(r.period)>7));
  }else fallbackPreview('fuels','Commodity observations','Approved EIA spot-price series unavailable. Open commodity research for source status.');
 }
 function render(d){gasAvailable=!!d.gasStorage?.countries?.length;const p=priceRows(d);chart('prices','Selected low/high zones · EUR cents/kWh',p.length>6?[...p.slice(0,3),...p.slice(-3)]:p,'');fallbackPreview('grid','Grid observations','Loading approved EIA grid observations…');chart('hydro','Reservoir fill · line = seasonal normal',Object.entries(d.reservoirs?.zones||{}).filter(r=>finite(r[1].fill)).map(([k,v])=>[k,v.fill*100,finite(v.normal)?v.normal*100:null]),'%',[0,100]);fallbackPreview('fuels','Commodity observations','Loading approved EIA commodity observations…');chart('weather','Reported temperature · °C',Object.entries(d.weather||{}).map(([k,v])=>[k,v.tempNow]),'°');route();approvedPreviews();}
