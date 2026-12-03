@@ -112,6 +112,9 @@ def stage(root,out):
         from eia930_us_grid import validate_public
         validate_public(load(usgrid))
         copy(root,out,"data/us-grid-v1.json")
+    from grid_manufacturing_validation import validate as validate_manufacturing
+    validate_manufacturing(load(root/"data/grid-manufacturing-projects-v1.json"))
+    copy(root,out,"data/grid-manufacturing-projects-v1.json")
     from grid_supply_validation import validate as validate_grid_supply
     validate_grid_supply(load(root/"data/grid-supply-v1.json"))
     copy(root,out,"data/grid-supply-v1.json")
