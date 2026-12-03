@@ -1,0 +1,1 @@
+(()=>{"use strict";const nav=document.getElementById("enNav"),menu=document.getElementById("enMenu");for(const a of nav.querySelectorAll('a[href^="#"]'))a.addEventListener("click",()=>{nav.classList.remove("open");menu?.setAttribute("aria-expanded","false")});})();
