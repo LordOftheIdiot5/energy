@@ -115,6 +115,11 @@ def stage(root,out):
     from grid_supply_validation import validate as validate_grid_supply
     validate_grid_supply(load(root/"data/grid-supply-v1.json"))
     copy(root,out,"data/grid-supply-v1.json")
+    ppi=root/"data/transformer-ppi-v1.json"
+    if ppi.exists():
+        from transformer_ppi_n53 import validate_public as validate_ppi
+        validate_ppi(load(ppi))
+        copy(root,out,"data/transformer-ppi-v1.json")
     assert_public(out)
     print("Public artifact:",len(list(out.rglob("*.html"))),"HTML pages")
 if __name__=="__main__":
