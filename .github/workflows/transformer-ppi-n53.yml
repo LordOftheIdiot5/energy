@@ -4,23 +4,98 @@ on:
     paths:
       - 'scripts/transformer_ppi_n53.py'
       - 'tests/test_transformer_ppi_n53.py'
+      - 'tests/test_expansion_browser.cjs'
+      - 'grid-supply.html'
+      - 'energy-expansion-n54b.*'
+      - 'scripts/build_public_site.py'
       - '.github/workflows/transformer-ppi-n53.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/transformer_ppi_n53.py'
+      - '.github/workflows/transformer-ppi-n53.yml'
+  schedule:
+    - cron: '25 5 1,16 * *'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: transformer-ppi-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   source:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_transformer_ppi_n53.py -v
-      - run: python scripts/transformer_ppi_n53.py --out "$RUNNER_TEMP/n53/transformer-ppi.json"
+      - run: |
+          python scripts/transformer_ppi_n53.py --out "$RUNNER_TEMP/n53/transformer-ppi.json"
+          cp "$RUNNER_TEMP/n53/transformer-ppi.json" data/transformer-ppi-v1.json
+          python scripts/build_public_site.py --out "$RUNNER_TEMP/energy-public"
+          test -f "$RUNNER_TEMP/energy-public/data/transformer-ppi-v1.json"
+      - name: Browser acceptance
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+          python -m http.server 8769 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/n54b.log 2>&1 &
+          ENERGY_TEST_URL=http://127.0.0.1:8769/ node tests/test_expansion_browser.cjs
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: n53-transformer-ppi-review
           path: ${{ runner.temp }}/n53/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: n54b-expansion-browser
+          path: visual-audit/n54b/
+          if-no-files-found: warn
+  refresh:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: n53-transformer-ppi-review
+          path: ${{ runner.temp }}/n53
+      - name: Promote validated monthly snapshot
+        run: |
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from transformer_ppi_n53 import validate_public
+          p=Path(os.environ["RUNNER_TEMP"])/"n53/transformer-ppi.json"
+          new=json.loads(p.read_text());validate_public(new)
+          dest=Path("data/transformer-ppi-v1.json")
+          if dest.exists():
+              old=json.loads(dest.read_text());validate_public(old)
+              prior={s["id"]:s["latest"] for s in old["series"]}
+              if any(s["latest"]<prior[s["id"]] for s in new["series"]) or new["retrievedAt"]<old["retrievedAt"]:raise ValueError("refusing regression")
+          dest.write_bytes(p.read_bytes())
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/transformer-ppi-v1.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Update validated transformer producer price snapshot"
+          git pull --rebase origin main
+          git push origin HEAD:main
