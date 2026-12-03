@@ -8,7 +8,8 @@ function validate(d){
  if(!d||d.schemaVersion!==1||d.source!=="U.S. Energy Information Administration, Form EIA-930"||d.dataStatus!=="preliminary_reported_values"||!Array.isArray(d.authorities)||d.authorityCount!==d.authorities.length||d.coreCount!==7||d.authorities.length>100||!/^\d{4}-\d\d-\d\d$/.test(d.date)||!/^[a-f0-9]{64}$/.test(d.sourceSha256))throw Error("Invalid EIA snapshot");
  const seen=new Set(),core=new Set();
  const start=Date.parse(d.date+"T00:00:00Z");
- if(!Number.isFinite(start)||start+86400000>Date.now()||Date.parse(d.retrievedAt)>Date.now()+120000)throw Error("Invalid source date");
+ const retrieved=Date.parse(d.retrievedAt),last=Date.parse(d.sourceLastHourEndingUtc);
+ if(!Number.isFinite(start)||!Number.isFinite(retrieved)||!Number.isFinite(last)||start+86400000>Date.now()||retrieved>Date.now()+120000||last<start+86400000)throw Error("Invalid source date");
  for(const r of d.authorities){
   if(seen.has(r.code)||!/^[A-Z0-9]{2,8}$/.test(r.code)||r.date!==d.date||r.hours!==24||!Array.isArray(r.hourly)||r.hourly.length!==24||!Array.isArray(r.daily)||r.daily.length>14)throw Error("Invalid authority");
   seen.add(r.code);if(r.coreMarket)core.add(r.code);
@@ -40,7 +41,8 @@ function render(d){
  };
  $("authority").addEventListener("change",update);update();
  const age=(Date.now()-Date.parse(d.date+"T00:00:00Z"))/86400000;
- $("status").textContent=(age>3?"Older source snapshot — ":"")+"Latest complete common UTC day: "+d.date+" · Retrieved "+d.retrievedAt+" · preliminary EIA reported data.";
+ const retrievalHours=Math.max(0,Math.floor((Date.now()-Date.parse(d.retrievedAt))/3600000));
+ $("status").textContent=(age>3?"Older source snapshot — ":"")+"Latest complete common UTC day: "+d.date+" · Latest hour in source file: "+d.sourceLastHourEndingUtc+" · Retrieved "+d.retrievedAt+" ("+retrievalHours+" hours ago)"+(retrievalHours>=36?" · Collection overdue; last validated data retained":"")+" · preliminary EIA reported data. Source-file recency does not establish complete recent coverage for each authority.";
 }
 async function load(){try{const r=await fetch("/data/us-grid-v1.json",{cache:"no-cache",signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error("source unavailable");render(validate(await r.json()))}catch{$("status").textContent="No validated US operating-grid snapshot is available. See the official EIA source below; no values have been fabricated."}}
 load();
