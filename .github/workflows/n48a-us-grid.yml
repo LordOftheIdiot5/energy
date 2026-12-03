@@ -75,7 +75,7 @@ jobs:
         with:
           name: n48a-us-grid-review
           path: ${{ runner.temp }}/n48a
-      - name: Promote only validated latest snapshot (existing hourly Fetch deploys it)
+      - name: Promote only validated latest snapshot
         run: |
           python - <<'PY'
           import json,os,sys
@@ -89,6 +89,7 @@ jobs:
               old=json.loads(dest.read_text());validate_public(old)
               if new["date"]<old["date"] or new["retrievedAt"]<old["retrievedAt"]:raise ValueError("refusing regression")
           dest.write_bytes(p.read_bytes())
+          print("EIA930_PROMOTED",json.dumps({k:new[k] for k in ("date","retrievedAt","sourceLastHourEndingUtc","authorityCount","coreCount")}))
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -97,3 +98,61 @@ jobs:
           git commit -m "Update validated EIA-930 US grid snapshot"
           git pull --rebase origin main
           git push origin HEAD:main
+
+  # The bot's snapshot commit does not trigger a downstream push workflow.
+  # Publish validated main directly, under the existing shared Pages lock;
+  # do not depend on a later Fetch run that may be skipped by freshness guard.
+  deploy:
+    needs: refresh
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Explicitly main, not this run's own SHA: that commit predates the one
+      # the fetch just pushed, so checking it out would republish the data
+      # this run has already replaced.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Build allowlisted publication artifact
+        run: python3 scripts/build_public_site.py --out "$RUNNER_TEMP/energy-public"
+      - name: Stage validated optional Atlas tile delivery
+        continue-on-error: true
+        uses: ./.github/actions/stage-atlas-tiles
+        with:
+          public-dir: ${{ runner.temp }}/energy-public
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        id: upload
+        with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/energy-public
+      - name: Confirm uploaded Pages artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          for i in $(seq 1 12); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$ARTIFACT_NAME" --jq '.artifacts[] | select(.expired == false) | .id' | grep -Fxq "$ARTIFACT_ID"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Expected uploaded artifact not visible via Actions API"
+          exit 1
+      - id: deployment
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
