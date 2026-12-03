@@ -8,7 +8,14 @@
     "doe": "https://www.energy.gov/oe/supply-chain-and-market-analysis",
     "doe2026": "https://www.energy.gov/oe/articles/innovative-solutions-grid-equipment-shortages",
     "iea": "https://www.iea.org/reports/building-the-future-transmission-grid/executive-summary",
-    "iea2026": "https://www.iea.org/reports/electricity-2026/grids"
+    "iea2026": "https://www.iea.org/reports/electricity-2026/grids",
+    "miso": "https://www.misoenergy.org/planning/long-range-transmission-planning/",
+    "india": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2291650&lang=1&reg=48",
+    "aemo": "https://www.aemo.com.au/-/media/files/major-publications/isp/2026/2026-integrated-system-plan-isp.pdf#page=18",
+    "ieso": "https://www.ieso.ca/Sector-Participants/Planning-and-Forecasting/Annual-Planning-Outlook/2026-APO-Summary",
+    "statnett": "https://www.statnett.no/om-statnett/nyheter-og-pressemeldinger/nyhetsarkiv-2026/geopolitisk-uro-og-krevende-leverandormarkeder-gir-dyrere-nettprosjekter/",
+    "doeNeeds": "https://www.energy.gov/oe/national-transmission-needs-study",
+    "neso": "https://www.neso.energy/publications/beyond-2030"
   },
   "indicators": [
     {
@@ -125,6 +132,128 @@
       "kind": "approximate_investment_requirement",
       "source": "iea2026",
       "note": "Derived from IEA's roughly 50% increase from USD 400bn; investment requirement, not contracted spending."
+    },
+    {
+      "id": "us-miso-investment",
+      "region": "United States · MISO Midwest",
+      "equipment": "Tranche 2.1 transmission portfolio",
+      "value": 21.8,
+      "unit": "USD bn",
+      "period": "Approved Dec 2024",
+      "kind": "approved_portfolio_estimate",
+      "source": "miso",
+      "note": "24 projects and 323 facilities; approved portfolio estimate, not procurement awards."
+    },
+    {
+      "id": "us-miso-lines",
+      "region": "United States · MISO Midwest",
+      "equipment": "Tranche 2.1 backbone",
+      "value": 3631,
+      "unit": "miles",
+      "period": "Approved Dec 2024",
+      "kind": "approved_portfolio_estimate",
+      "source": "miso",
+      "note": "High-voltage network program; not a nationwide transmission total."
+    },
+    {
+      "id": "india-grid-length",
+      "region": "India",
+      "equipment": "Transmission network",
+      "value": 648000,
+      "unit": "circuit km",
+      "baseline": 509000,
+      "baselineUnit": "circuit km",
+      "period": "June 2026 → 2032",
+      "kind": "planned_total",
+      "source": "india",
+      "published": "2026-07-30",
+      "note": "National plan endpoint, not additions. Difference 139,000 circuit km."
+    },
+    {
+      "id": "india-transform-capacity",
+      "region": "India",
+      "equipment": "Transformation capacity",
+      "value": 2345,
+      "unit": "GVA",
+      "baseline": 1478,
+      "baselineUnit": "GVA",
+      "period": "June 2026 → 2032",
+      "kind": "planned_total",
+      "source": "india",
+      "published": "2026-07-30",
+      "note": "Target installed transformation capacity. Difference 867 GVA; no unit count inferred."
+    },
+    {
+      "id": "india-peak",
+      "region": "India",
+      "equipment": "Peak electricity demand",
+      "value": 388,
+      "unit": "GW",
+      "period": "2032",
+      "kind": "projected_total",
+      "source": "india",
+      "published": "2026-07-30",
+      "note": "Projection cited by the July 2026 Ministry of Power release, not measured load."
+    },
+    {
+      "id": "au-lines",
+      "region": "Australia · NEM",
+      "equipment": "New transmission",
+      "value": 6000,
+      "unit": "km",
+      "baseline": 44000,
+      "baselineUnit": "km",
+      "period": "To 2050",
+      "kind": "approximate_planned_additions",
+      "source": "aemo",
+      "published": "2026-06-25",
+      "note": "Step Change scenario; includes committed and anticipated projects. NEM only; not all Australia."
+    },
+    {
+      "id": "ca-on-lines",
+      "region": "Canada · Ontario",
+      "equipment": "Transmission projects",
+      "value": 1800,
+      "unit": "km",
+      "period": "2026 Annual Planning Outlook",
+      "kind": "lower_bound_planned_additions",
+      "source": "ieso",
+      "note": "More than 1,800 km planned or under development; not all Canada."
+    },
+    {
+      "id": "ca-on-demand",
+      "region": "Canada · Ontario",
+      "equipment": "Electricity demand",
+      "value": 65,
+      "unit": "% growth",
+      "period": "To 2050",
+      "kind": "projected_growth",
+      "source": "ieso",
+      "note": "2026 outlook reference projection; not a transmission equipment count."
+    },
+    {
+      "id": "ca-on-dc",
+      "region": "Canada · Ontario",
+      "equipment": "Data-centre share of electricity demand",
+      "value": 8.6,
+      "unit": "%",
+      "period": "2050",
+      "kind": "projected_total",
+      "source": "ieso",
+      "note": "Reference scenario share of demand, not measured load or national Canadian share."
+    },
+    {
+      "id": "no-investment",
+      "region": "Norway",
+      "equipment": "Statnett investment portfolio",
+      "value": 150,
+      "upper": 200,
+      "unit": "NOK bn",
+      "period": "2025–2034",
+      "kind": "planned_investment_range",
+      "source": "statnett",
+      "published": "2026-10-05",
+      "note": "2025 system plan range reiterated in October 2026; new plan expected December 2026. Includes transmission and digitalisation, not committed orders."
     }
   ],
   "events": [
