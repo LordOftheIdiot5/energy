@@ -1,0 +1,19 @@
+name: N70 EIA state renewable source review
+on:
+  pull_request:
+    paths:
+      - 'scripts/review_eia_state_renewables_n70.py'
+      - '.github/workflows/eia-state-renewables-review-n70.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pip install openpyxl==3.1.5
+      - run: python -u scripts/review_eia_state_renewables_n70.py
