@@ -5,6 +5,9 @@ on:
       - 'solar-wind.*'
       - 'renewable-generation.js'
       - 'gb-renewable-mix.js'
+      - 'ember-renewables.js'
+      - 'scripts/ember_renewables.py'
+      - 'tests/test_ember_renewables*'
       - 'scripts/gb_renewable_mix.py'
       - 'tests/test_gb_renewable_mix*'
       - 'scripts/solar_wind.py'
@@ -25,18 +28,22 @@ jobs:
       - run: |
           python -m unittest discover -s tests -p test_solar_wind.py -v
           python -m unittest discover -s tests -p test_gb_renewable_mix.py -v
+          python -m unittest discover -s tests -p test_ember_renewables.py -v
+          node --check ember-renewables.js
           node --check gb-renewable-mix.js
           node --check solar-wind.js
           node --check renewable-generation.js
           node --test tests/test_solar_wind_generation.cjs
           python scripts/build_public_site.py --out "$RUNNER_TEMP/n60-public"
           python scripts/gb_renewable_mix.py --root "$RUNNER_TEMP/n60-public/data"
+          python scripts/ember_renewables.py --root "$RUNNER_TEMP/n60-public/data"
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium
           python -m http.server 8782 --bind 127.0.0.1 --directory "$RUNNER_TEMP/n60-public" >/tmp/n60.log 2>&1 &
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_solar_wind_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_solar_wind_generation_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_gb_renewable_mix_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_ember_renewables_browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
