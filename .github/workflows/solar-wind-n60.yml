@@ -7,6 +7,8 @@ on:
       - 'gb-renewable-mix.js'
       - 'ember-renewables.js'
       - 'eia-state-renewables.js'
+      - 'norway-renewables.js'
+      - 'tests/test_norway_renewables_browser.cjs'
       - 'scripts/eia_state_renewables.py'
       - 'tests/test_eia_state_renewables*'
       - 'scripts/ember_renewables.py'
@@ -35,6 +37,7 @@ jobs:
           python -m pip install openpyxl==3.1.5
           python -m unittest discover -s tests -p test_eia_state_renewables.py -v
           node --check eia-state-renewables.js
+          node --check norway-renewables.js
           node --check ember-renewables.js
           node --check gb-renewable-mix.js
           node --check solar-wind.js
@@ -51,6 +54,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_solar_wind_generation_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_gb_renewable_mix_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_ember_renewables_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_norway_renewables_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_eia_state_renewables_browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()

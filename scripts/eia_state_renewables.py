@@ -34,6 +34,7 @@ def row_projection(kind,row,status,now):
         year,state,producer,fuel,value=row[:5]
     if producer!=PRODUCER or fuel not in FUELS:return None
     state=str(state).strip().upper()
+    if kind=="capacity" and state=="US":state="US-TOTAL" # observed EIA capacity aggregate alias
     if state not in STATES:raise ValueError("state "+state)
     if type(year) is not int or not 1990<=year<=(now.year if kind=="monthly" else now.year-1):raise ValueError("year")
     if kind=="monthly":

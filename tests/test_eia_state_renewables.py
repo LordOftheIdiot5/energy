@@ -17,3 +17,6 @@ class StateTests(unittest.TestCase):
     def test_month_status(self):
         self.assertEqual(row_projection("monthly",(2026,9,"US-Total","Total Electric Power Industry","Wind",1),"Preliminary",NOW)[:4],("US-TOTAL","2026-09","wind","Preliminary"))
         with self.assertRaises(ValueError):row_projection("monthly",(2026,12,"TX","Total Electric Power Industry","Wind",1),"Preliminary",NOW)
+
+    def test_capacity_national_alias(self):
+        self.assertEqual(row_projection("capacity",(2025,"US","Total Electric Power Industry","Wind",0,0,2,1),"Final",NOW)[0],"US-TOTAL")
