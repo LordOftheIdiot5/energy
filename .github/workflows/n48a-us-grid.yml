@@ -5,6 +5,10 @@ on:
       - 'scripts/eia930_us_grid.py'
       - 'tests/test_eia930_us_grid.py'
       - 'tests/test_eia930_fuel_audit.py'
+      - 'tests/test_eia930_renewables.py'
+      - 'tests/test_us_renewables_browser.cjs'
+      - 'renewable-generation.js'
+      - 'solar-wind.html'
       - 'tests/test_us_grid_browser.cjs'
       - 'us-grid.*'
       - 'scripts/build_public_site.py'
@@ -38,6 +42,7 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_eia930_us_grid.py -v
       - run: python -m unittest discover -s tests -p test_eia930_fuel_audit.py -v
+      - run: python -m unittest discover -s tests -p test_eia930_renewables.py -v
       - name: Acquire actual EIA-930 current half-year source
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
@@ -57,12 +62,20 @@ jobs:
           npx playwright install chromium
           python -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/n48a.log 2>&1 &
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_us_grid_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_us_renewables_browser.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: n48a-us-grid-review
           path: ${{ runner.temp }}/n48a/
           retention-days: 7
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: n63-us-renewables-browser
+          path: visual-audit/n63/
+          if-no-files-found: warn
+          retention-days: 7
   refresh:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: source
