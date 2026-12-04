@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/nordic-observations.yml
       - scripts/nordic_observations.py
+      - scripts/nordic_recovery_guard.py
       - scripts/nordic_backfill.py
       - scripts/ssb_energy.py
       - scripts/energinet_energy.py
@@ -34,15 +35,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
+      - name: Check delayed recovery against current main snapshot
+        if: inputs.recovery == true
+        id: recovery_guard
+        run: python scripts/nordic_recovery_guard.py --output "$GITHUB_OUTPUT"
       - name: Collect and validate only Nordic observations
         env:
           NVE_HYDAPI_KEY: ${{ secrets.NVE_HYDAPI_KEY }}
           FINGRID_API_KEY: ${{ secrets.FINGRID_API_KEY }}
           RECOVERY: ${{ inputs.recovery || false }}
+          RECOVER_FI: ${{ steps.recovery_guard.outputs.fi }}
+          RECOVER_DK: ${{ steps.recovery_guard.outputs.dk }}
         run: |
           if [ "$RECOVERY" = true ]; then
-            python -u scripts/nordic_observations.py --fingrid-only
-            python -u scripts/energinet_energy.py
+            if [ "$RECOVER_FI" = true ]; then python -u scripts/nordic_observations.py --fingrid-only; fi
+            if [ "$RECOVER_DK" = true ]; then python -u scripts/energinet_energy.py; fi
           else
           python -u scripts/nordic_observations.py
           python -u scripts/nordic_backfill.py
