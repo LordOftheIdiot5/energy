@@ -17,6 +17,8 @@ on:
     paths:
       - .github/workflows/fetch.yml
       - scripts/fetch.py
+      - scripts/gb_renewable_mix.py
+      - tests/test_gb_renewable_mix.py
       - scripts/publish_fetch.sh
       - scripts/freshness_guard.py
       - tests/test_asset_reference.py
