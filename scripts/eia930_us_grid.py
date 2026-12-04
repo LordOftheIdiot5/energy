@@ -131,15 +131,103 @@ def validate_public(d):
             if x["hours"]!=24 or type(x["demandMWh"]) not in (int,float) or x["demandMWh"]<=0 or type(x["generationMWh"]) not in (int,float) or not all(math.isfinite(x[k]) for k in ("demandMWh","generationMWh","peakDemandMW")):raise ValueError("US grid history")
         if any(daily[-1][k]!=r[k] for k in ("demandMWh","generationMWh","forecastMWh","interchangeMWhReportedSign","peakDemandMW","forecastErrorMWh")):raise ValueError("US grid history mismatch")
     if not set(CORE)<=codes:raise ValueError("US grid incomplete core")
+    validate_renewables(d)
     return True
 
+def fuel_audit(raw,doc):
+    """Report exact renewable columns and non-null coverage for the existing aligned day.
+    Never classify storage variants as interchangeable, publish raw rows or change the grid snapshot."""
+    reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig"),newline=""))
+    headers=reader.fieldnames or []
+    if len(set(headers))!=len(headers) or not set(COLS.values())<=set(headers):raise ValueError("fuel audit header")
+    fields=[h for h in headers if re.search(r"\b(?:wind|solar)\b",h,re.I) and re.search(r"\bMW\b",h,re.I)]
+    if not fields or len(fields)>40:raise ValueError("renewable columns missing or excessive")
+    day=date.fromisoformat(doc["date"])
+    start=datetime.combine(day,datetime.min.time(),timezone.utc)
+    by_ba={r["code"]:{} for r in doc["authorities"]}
+    for i,r in enumerate(reader,1):
+        if i>MAX_ROWS:raise ValueError("fuel audit row cap")
+        ba=r[COLS["ba"]].strip()
+        if ba not in by_ba:continue
+        dt=time_utc(r[COLS["time"]])
+        if not start<dt<=start+timedelta(days=1):continue
+        values=tuple(value(r[h]) for h in fields)
+        prior=by_ba[ba].get(dt)
+        if prior is not None and prior!=values:raise ValueError("conflicting fuel duplicate")
+        by_ba[ba][dt]=values
+    counts=[]
+    for ba,rows in sorted(by_ba.items()):
+        if set(rows)!={start+timedelta(hours=h) for h in range(1,25)}:raise ValueError("fuel audit misaligned")
+        counts.append({"code":ba,"coreMarket":ba in CORE,"fields":[{"column":h,"reportedHours":sum(v[j] is not None for v in rows.values()),"zeroHours":sum(v[j]==0 for v in rows.values()),"negativeHours":sum(v[j] is not None and v[j]<0 for v in rows.values())} for j,h in enumerate(fields)]})
+    return {"schemaVersion":1,"purpose":"source_schema_review_not_public_generation","sourceUrl":doc["sourceUrl"],"sourceSha256":doc["sourceSha256"],"retrievedAt":doc["retrievedAt"],"date":doc["date"],"columns":fields,"authorities":counts}
+
+
+RENEWABLE_COLUMNS={
+    "solarWithoutStorageMW":"Net Generation (MW) from Solar without Integrated Battery Storage",
+    "solarWithStorageMW":"Net Generation (MW) from Solar with Integrated Battery Storage",
+    "windWithoutStorageMW":"Net Generation (MW) from Wind without Integrated Battery Storage",
+    "windWithStorageMW":"Net Generation (MW) from Wind with Integrated Battery Storage",
+}
+def renewable_projection(raw,doc):
+    """Use only the four observed unadjusted EIA columns. Never combine storage classes."""
+    reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig"),newline=""))
+    headers=reader.fieldnames or []
+    if len(set(headers))!=len(headers) or not set(RENEWABLE_COLUMNS.values())<=set(headers):raise ValueError("unapproved EIA renewable schema")
+    day=date.fromisoformat(doc["date"])
+    start=datetime.combine(day,datetime.min.time(),timezone.utc)
+    times=[start+timedelta(hours=i) for i in range(1,25)]
+    by_ba={r["code"]:{} for r in doc["authorities"]}
+    for i,r in enumerate(reader,1):
+        if i>MAX_ROWS:raise ValueError("renewable row cap")
+        ba=r[COLS["ba"]].strip()
+        if ba not in by_ba:continue
+        dt=time_utc(r[COLS["time"]])
+        if not start<dt<=times[-1]:continue
+        row={k:value(r[v]) for k,v in RENEWABLE_COLUMNS.items()}
+        prior=by_ba[ba].get(dt)
+        if prior is not None and prior!=row:raise ValueError("conflicting renewable duplicate")
+        by_ba[ba][dt]=row
+    result=[]
+    for a in doc["authorities"]:
+        rows=by_ba[a["code"]]
+        if set(rows)!=set(times):raise ValueError("renewable hourly alignment")
+        result.append({"code":a["code"],"hourly":[{"hourEndingUtc":t.isoformat(),**rows[t]} for t in times]})
+    for a in result:
+        if a["code"] in CORE and not any(r["solarWithoutStorageMW"] is not None or r["windWithoutStorageMW"] is not None for r in a["hourly"]):raise ValueError("missing core renewable observations")
+    return {"schemaVersion":1,"dataStatus":"preliminary_reported_values","units":"MW","columns":RENEWABLE_COLUMNS,"date":doc["date"],"sourceSha256":doc["sourceSha256"],"authorities":result}
+def validate_renewables(d):
+    r=d.get("renewableGeneration")
+    if r is None:return
+    if r.get("schemaVersion")!=1 or r.get("dataStatus")!="preliminary_reported_values" or r.get("units")!="MW" or r.get("columns")!=RENEWABLE_COLUMNS or r.get("date")!=d["date"] or r.get("sourceSha256")!=d["sourceSha256"]:raise ValueError("renewable source provenance")
+    if not isinstance(r.get("authorities"),list) or [a["code"] for a in r["authorities"]]!=[a["code"] for a in d["authorities"]]:raise ValueError("renewable authority scope")
+    for a,b in zip(r["authorities"],d["authorities"]):
+        if len(a["hourly"])!=24 or [x["hourEndingUtc"] for x in a["hourly"]]!=[x["hourEndingUtc"] for x in b["hourly"]]:raise ValueError("renewable alignment")
+        for x in a["hourly"]:
+            if set(x)!={"hourEndingUtc",*RENEWABLE_COLUMNS}:raise ValueError("renewable schema")
+            if any(v is not None and (type(v) not in (int,float) or not math.isfinite(v) or abs(v)>2e6) for k,v in x.items() if k!="hourEndingUtc"):raise ValueError("invalid renewable observation")
+        if a["code"] in CORE and not any(x["solarWithoutStorageMW"] is not None or x["windWithoutStorageMW"] is not None for x in a["hourly"]):raise ValueError("missing core renewable observations")
+
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--out",required=True);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--out",required=True);p.add_argument("--fuel-audit");a=p.parse_args()
     now=datetime.now(timezone.utc)
     url=url_for(now.date()-timedelta(days=1))
     raw=fetch(url);doc=summarize(raw,now,url);validate_public(doc)
+    try:
+        doc['renewableGeneration']=renewable_projection(raw,doc)
+        validate_public(doc)
+    except ValueError as exc:
+        doc.pop('renewableGeneration',None)
+        if a.fuel_audit:raise
+        print('EIA930_RENEWABLE_UNAVAILABLE '+str(exc),flush=True)
     out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(doc,ensure_ascii=False,separators=(",",":"),allow_nan=False)+"\n")
+    if a.fuel_audit:
+        report=fuel_audit(raw,doc)
+        dest=Path(a.fuel_audit);dest.parent.mkdir(parents=True,exist_ok=True)
+        dest.write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
+        print("EIA930_FUEL_HEADERS "+json.dumps(report["columns"]))
+        for r in report["authorities"]:
+            if r["coreMarket"]:print("EIA930_FUEL_CORE "+json.dumps(r))
     print("EIA930_GRID "+json.dumps({k:doc[k] for k in ("date","sourceRows","authorityCount","coreCount","sourceFirstHourEndingUtc","sourceLastHourEndingUtc","sourceSha256")}))
     for r in doc["authorities"]:
         if r["coreMarket"]:print("EIA930_CORE "+json.dumps({k:r[k] for k in ("code","date","peakDemandMW","demandMWh","generationMWh","forecastErrorMWh")}))
