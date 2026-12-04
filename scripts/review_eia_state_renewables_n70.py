@@ -27,6 +27,7 @@ def audit(kind, filename):
     try:
         for ws in wb:
             header = None
+            preview = []
             cats = Counter()
             sectors = Counter()
             states = defaultdict(set)
@@ -40,12 +41,14 @@ def audit(kind, filename):
                     raise ValueError("row limit")
                 if header is None:
                     labels = [str(x or "").strip() for x in row]
-                    folded = [x.casefold() for x in labels]
+                    if len(preview) < 12:
+                        preview.append(labels[:24])
+                    folded = [" ".join(x.casefold().split()) for x in labels]
                     def locate(test):
                         return next((i for i, x in enumerate(folded) if test(x)), None)
-                    idx = {"year": locate(lambda x: x == "year"),
+                    idx = {"year": locate(lambda x: x == "year" or x.startswith("year ")),
                            "state": locate(lambda x: x == "state" or x.startswith("state ")),
-                           "fuel": locate(lambda x: "energy source" in x or x == "fuel"),
+                           "fuel": locate(lambda x: "energy source" in x or x in ("fuel", "fuel type", "primary fuel")),
                            "sector": locate(lambda x: "producer" in x or "sector" in x),
                            "month": locate(lambda x: x == "month")}
                     if all(idx[k] is not None for k in ("year", "state", "fuel", "sector")):
@@ -68,10 +71,12 @@ def audit(kind, filename):
                 if not any(x in fuel.casefold() for x in ("wind", "solar", "photovoltaic")):
                     continue
                 states[fuel].add(state)
-                dates[fuel].add((str(year), str(get("month") or "")))
+                dates[fuel].add((int(year), int(get("month") or 0)))
                 counts[fuel] += 1
                 if len(samples) < 6:
                     samples.append(list(row))
+            if not header:
+                print("EIA_STATE_UNRECOGNIZED " + json.dumps({"kind":kind,"sheet":ws.title,"preview":preview}),flush=True)
             if header:
                 found.append({"sheet": ws.title, "sourceRows": total, "fuelLabels": dict(cats), "producerLabels": dict(sectors), "renewableRows": dict(counts), "stateLabels": {k: sorted(v) for k,v in states.items()}, "periodCounts": {k: len(v) for k,v in dates.items()}, "periodBounds": {k: [min(v), max(v)] for k,v in dates.items()}, "samples": samples})
     finally:
