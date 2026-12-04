@@ -885,6 +885,11 @@ def main() -> int:
         refresh_gb_mix(OUT.parent)
     except Exception as e:
         print('  ! GB renewable mix:',type(e).__name__,'; last-good source retained')
+    try:
+        from ember_renewables import refresh as refresh_ember
+        refresh_ember(OUT.parent)
+    except Exception as e:
+        print('  ! Ember renewable series:',type(e).__name__,'; last-good source retained')
     stories = []
     payload = {
         "generated": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),

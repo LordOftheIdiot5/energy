@@ -18,6 +18,8 @@ on:
       - .github/workflows/fetch.yml
       - scripts/fetch.py
       - scripts/gb_renewable_mix.py
+      - scripts/ember_renewables.py
+      - tests/test_ember_renewables.py
       - tests/test_gb_renewable_mix.py
       - scripts/publish_fetch.sh
       - scripts/freshness_guard.py
