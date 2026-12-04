@@ -10,7 +10,7 @@ def technology(value):
     v = str(value).strip().lower()
     if v in ("solar", "solar photovoltaic", "solar pv", "solar photovoltaics", "solar thermal", "solar thermal with energy storage", "solar thermal without energy storage"):
         return "Solar"
-    if v in ("wind", "onshore wind", "offshore wind", "wind onshore", "wind offshore"):
+    if v in ("wind", "onshore wind", "offshore wind", "wind onshore", "wind offshore", "onshore wind turbine", "offshore wind turbine"):
         return "Wind"
     return None
 
@@ -48,7 +48,7 @@ def project(data_dir):
     return {"schema_version":1,"sources":[
         {"id":"wri","label":"World · historical plant inventory","release":"2021 / v1.3.0","source":wri["source"],"rights":wri["license"],"attribution":wri["attribution"],"scope":"Historical mapped power plants; not current operating capacity. Geography = country.","default_status":"Historical reference","rows":aggregate(wri["rows"],"country_name","fuel",None,"capacity_mw")},
         {"id":"eia","label":"United States · generator inventory","release":eia["release"],"source":eia["source"],"rights":eia["rights"],"attribution":eia["attribution"],"scope":"Preliminary EIA mapped generator units, including Puerto Rico; inventory category is not independently verified operation. Geography = state/territory.","default_status":"operating","rows":aggregate(eia["rows"],"state","technology","inventory","nameplate_mw")},
-        {"id":"repd","label":"Great Britain · project register","release":uk["release"],"source":uk["source"],"rights":uk["license"],"attribution":uk["attribution"],"scope":"Mapped DESNZ planning records by reported development status; capacity is not actual output. Geography = country.","default_status":"", "rows":aggregate(uk["rows"],"country","technology","status","reported_mw")}
+        {"id":"repd","label":"Great Britain · project register","release":uk["release"],"source":uk["source"],"rights":uk["license"],"attribution":uk["attribution"],"scope":"Mapped DESNZ planning records by reported development status; capacity is not actual output. Geography = country.","default_status":"Operational" if any(r.get("status")=="Operational" and technology(r.get("technology")) for r in uk["rows"]) else "", "rows":aggregate(uk["rows"],"country","technology","status","reported_mw")}
     ]}
 
 def stage(data_dir,out):
