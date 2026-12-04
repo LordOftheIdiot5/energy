@@ -133,13 +133,47 @@ def validate_public(d):
     if not set(CORE)<=codes:raise ValueError("US grid incomplete core")
     return True
 
+def fuel_audit(raw,doc):
+    """Report exact renewable columns and non-null coverage for the existing aligned day.
+    Never classify storage variants as interchangeable, publish raw rows or change the grid snapshot."""
+    reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig"),newline=""))
+    headers=reader.fieldnames or []
+    if len(set(headers))!=len(headers) or not set(COLS.values())<=set(headers):raise ValueError("fuel audit header")
+    fields=[h for h in headers if re.search(r"\b(?:wind|solar)\b",h,re.I) and re.search(r"\bMW\b",h,re.I)]
+    if not fields or len(fields)>40:raise ValueError("renewable columns missing or excessive")
+    day=date.fromisoformat(doc["date"])
+    start=datetime.combine(day,datetime.min.time(),timezone.utc)
+    by_ba={r["code"]:{} for r in doc["authorities"]}
+    for i,r in enumerate(reader,1):
+        if i>MAX_ROWS:raise ValueError("fuel audit row cap")
+        ba=r[COLS["ba"]].strip()
+        if ba not in by_ba:continue
+        dt=time_utc(r[COLS["time"]])
+        if not start<dt<=start+timedelta(days=1):continue
+        values=tuple(value(r[h]) for h in fields)
+        prior=by_ba[ba].get(dt)
+        if prior is not None and prior!=values:raise ValueError("conflicting fuel duplicate")
+        by_ba[ba][dt]=values
+    counts=[]
+    for ba,rows in sorted(by_ba.items()):
+        if set(rows)!={start+timedelta(hours=h) for h in range(1,25)}:raise ValueError("fuel audit misaligned")
+        counts.append({"code":ba,"coreMarket":ba in CORE,"fields":[{"column":h,"reportedHours":sum(v[j] is not None for v in rows.values()),"zeroHours":sum(v[j]==0 for v in rows.values()),"negativeHours":sum(v[j] is not None and v[j]<0 for v in rows.values())} for j,h in enumerate(fields)]})
+    return {"schemaVersion":1,"purpose":"source_schema_review_not_public_generation","sourceUrl":doc["sourceUrl"],"sourceSha256":doc["sourceSha256"],"retrievedAt":doc["retrievedAt"],"date":doc["date"],"columns":fields,"authorities":counts}
+
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--out",required=True);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--out",required=True);p.add_argument("--fuel-audit");a=p.parse_args()
     now=datetime.now(timezone.utc)
     url=url_for(now.date()-timedelta(days=1))
     raw=fetch(url);doc=summarize(raw,now,url);validate_public(doc)
     out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(doc,ensure_ascii=False,separators=(",",":"),allow_nan=False)+"\n")
+    if a.fuel_audit:
+        report=fuel_audit(raw,doc)
+        dest=Path(a.fuel_audit);dest.parent.mkdir(parents=True,exist_ok=True)
+        dest.write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
+        print("EIA930_FUEL_HEADERS "+json.dumps(report["columns"]))
+        for r in report["authorities"]:
+            if r["coreMarket"]:print("EIA930_FUEL_CORE "+json.dumps(r))
     print("EIA930_GRID "+json.dumps({k:doc[k] for k in ("date","sourceRows","authorityCount","coreCount","sourceFirstHourEndingUtc","sourceLastHourEndingUtc","sourceSha256")}))
     for r in doc["authorities"]:
         if r["coreMarket"]:print("EIA930_CORE "+json.dumps({k:r[k] for k in ("code","date","peakDemandMW","demandMWh","generationMWh","forecastErrorMWh")}))

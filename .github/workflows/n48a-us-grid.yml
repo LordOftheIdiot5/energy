@@ -4,6 +4,7 @@ on:
     paths:
       - 'scripts/eia930_us_grid.py'
       - 'tests/test_eia930_us_grid.py'
+      - 'tests/test_eia930_fuel_audit.py'
       - 'tests/test_us_grid_browser.cjs'
       - 'us-grid.*'
       - 'scripts/build_public_site.py'
@@ -36,9 +37,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_eia930_us_grid.py -v
+      - run: python -m unittest discover -s tests -p test_eia930_fuel_audit.py -v
       - name: Acquire actual EIA-930 current half-year source
         run: |
-          python scripts/eia930_us_grid.py --out "$RUNNER_TEMP/n48a/us-grid.json"
+          python scripts/eia930_us_grid.py --out "$RUNNER_TEMP/n48a/us-grid.json" --fuel-audit "$RUNNER_TEMP/n48a/renewable-field-audit.json"
           cp "$RUNNER_TEMP/n48a/us-grid.json" data/us-grid-v1.json
       - name: Build and verify public artifact
         run: |
