@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'solar-wind.*'
+      - 'renewable-generation.js'
       - 'scripts/solar_wind.py'
       - 'scripts/build_public_site.py'
       - 'tests/test_solar_wind*'
@@ -21,11 +22,14 @@ jobs:
       - run: |
           python -m unittest discover -s tests -p test_solar_wind.py -v
           node --check solar-wind.js
+          node --check renewable-generation.js
+          node --test tests/test_solar_wind_generation.cjs
           python scripts/build_public_site.py --out "$RUNNER_TEMP/n60-public"
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium
           python -m http.server 8782 --bind 127.0.0.1 --directory "$RUNNER_TEMP/n60-public" >/tmp/n60.log 2>&1 &
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_solar_wind_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_solar_wind_generation_browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
