@@ -150,10 +150,11 @@ def refresh_fingrid(directory,key,get=request):
         time.sleep(2.1)
     if not rows:raise ValueError("No Fingrid observations returned")
     store(directory,"fingrid",rows,stamp)
-def refresh(directory):
+def refresh(directory, fingrid_only=False):
     if os.environ.get("NORDIC_OBSERVATIONS_DEDICATED")=="1":
         print("Nordic observations: dedicated collector owns these files");return
     for provider,names,fn in (("hydapi",("NVE_HYDAPI_KEY","HYDAPI_API_KEY","HYDAPI_KEY","NVE_HYDAPI_API_KEY"),refresh_hydapi),("fingrid",("FINGRID_API_KEY","FINGRID_KEY"),refresh_fingrid)):
+        if fingrid_only and provider!="fingrid":continue
         key=next((os.environ.get(n) for n in names if os.environ.get(n)),None)
         if not key:print(provider+": missing repository secret; retaining existing observations");continue
         try:fn(directory,key)
@@ -168,4 +169,7 @@ def public_files(directory):
             if d.get("provider")!=provider or d.get("license")!=LICENSES[provider] or d.get("attribution")!=SOURCES[provider] or d.get("schema_version")!=1 or not isinstance(d.get("rows"),list):raise ValueError("Observation publication schema")
             if p.parent.name==provider and (not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])",p.stem) or d.get("month")!=p.stem):raise ValueError("Observation archive path")
             yield p.relative_to(directory).as_posix()
-if __name__=="__main__":refresh(Path(__file__).resolve().parents[1]/"data")
+if __name__=="__main__":
+    import argparse
+    p=argparse.ArgumentParser();p.add_argument("--fingrid-only",action="store_true");a=p.parse_args()
+    refresh(Path(__file__).resolve().parents[1]/"data",fingrid_only=a.fingrid_only)

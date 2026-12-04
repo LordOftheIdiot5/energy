@@ -1,6 +1,7 @@
 // Independent watchdog. No public control endpoint; no credentials in source.
 const SNAPSHOT="https://energy.nordl.dev/data/energy.json";
 const RUNS="https://api.github.com/repos/LordOftheIdiot5/energy/actions/workflows/fetch.yml";
+const NORDIC_RUNS="https://api.github.com/repos/LordOftheIdiot5/energy/actions/workflows/nordic-observations.yml";
 const MIN=60000, MAX=2_000_000;
 const active=["queued","in_progress","pending","waiting","requested"];
 // Invoke the runtime fetch on its owning global; never leak URLs (Telegram includes a token).
@@ -51,20 +52,20 @@ export async function probe(fetcher=runtimeFetch,now=Date.now()){
   if(!Number.isFinite(t)||t>now||!Array.isArray(d.zones)||!d.zones.length||!Array.isArray(d.europe))throw new Diagnostic("invalid-snapshot");
   return Math.floor((now-t)/MIN);
 }
-async function github(env,path,init={},fetcher=runtimeFetch){
+async function github(env,path,init={},fetcher=runtimeFetch,workflow=RUNS){
   if(!env.GITHUB_DISPATCH_TOKEN)throw new Diagnostic("missing-github-secret");
-  const r=await request(RUNS+path,{...init,headers:{"Authorization":"Bearer "+env.GITHUB_DISPATCH_TOKEN,"Accept":"application/vnd.github+json","Content-Type":"application/json","User-Agent":"Nordl-energy-watchdog"}},fetcher);
+  const r=await request(workflow+path,{...init,headers:{"Authorization":"Bearer "+env.GITHUB_DISPATCH_TOKEN,"Accept":"application/vnd.github+json","Content-Type":"application/json","User-Agent":"Nordl-energy-watchdog"}},fetcher);
   if(!r.ok)throw new Diagnostic("github-http-"+r.status);
   return r;
 }
-export async function recover(env,fetcher=runtimeFetch){
+export async function recover(env,fetcher=runtimeFetch,workflow=RUNS){
   // Fail closed if any active-state read fails. Workflow concurrency handles check/dispatch races.
   for(const status of active){
-    const d=await json(await github(env,"/runs?branch=main&status="+status+"&per_page=1",{},fetcher));
+    const d=await json(await github(env,"/runs?branch=main&status="+status+"&per_page=1",{},fetcher,workflow));
     if(!Number.isInteger(d.total_count)||d.total_count<0)throw new Diagnostic("invalid-run-count");
     if(d.total_count>0)return "already-active";
   }
-  const r=await github(env,"/dispatches",{method:"POST",body:JSON.stringify({ref:"main",inputs:{recovery:"true"}})},fetcher);
+  const r=await github(env,"/dispatches",{method:"POST",body:JSON.stringify({ref:"main",inputs:{recovery:"true"}})},fetcher,workflow);
   if(![200,204].includes(r.status))throw new Diagnostic("unexpected-dispatch-reply");
   return "dispatch-accepted";
 }
@@ -96,6 +97,48 @@ export async function tick(state,io,now=Date.now()){
   await io.save(state);
   return {age,failures:state.failures,action,alertOpen:!!state.alertOpen,diagnostics};
 }
+// Nordic collection and source vintage are independent from energy.json.
+export async function probeNordic(fetcher=runtimeFetch,now=Date.now()){
+  const sources={};
+  for(const [name,provider,ids,fields] of [["dk","energinet",["DK1","DK2"],["OnshoreWindPower","OffshoreWindPower","SolarPower"]],["fi","fingrid",["181"],["value"]]]){
+    try{
+      const d=await json(await request("https://energy.nordl.dev/data/"+provider+"-v1.json",{headers:{"Cache-Control":"no-cache"}},fetcher));
+      const generated=Date.parse(d.generated);
+      if(d.schema_version!==1||d.provider!==provider||d.license!=="https://creativecommons.org/licenses/by/4.0/"||!Array.isArray(d.rows)||d.rows.length>20000||!Number.isFinite(generated)||generated>now+120000)throw new Diagnostic("invalid-nordic-snapshot");
+      const latest=ids.map(id=>{
+        const times=d.rows.filter(r=>r.id===id&&fields.every(k=>typeof r[k]==="number"&&Number.isFinite(r[k]))&&(name!=="fi"||r.datasetId===181&&r.unit==="MW")).map(r=>Date.parse(r.endTime)).filter(t=>Number.isFinite(t)&&t<=now+120000);
+        if(!times.length)throw new Diagnostic("missing-nordic-series");
+        return Math.max(...times);
+      });
+      sources[name]={collectionAge:Math.max(0,Math.floor((now-generated)/MIN)),observationAge:Math.max(0,Math.floor((now-Math.min(...latest))/MIN))};
+    }catch(e){sources[name]={error:codeOf(e)};}
+  }
+  return sources;
+}
+export async function recoverNordic(env,fetcher=runtimeFetch){return recover(env,fetcher,NORDIC_RUNS);}
+export async function tickNordic(state,io,now=Date.now()){
+  const sources=await io.probe();
+  state.failures=state.failures||{};
+  for(const name of ["dk","fi"])state.failures[name]=sources[name].error?(state.failures[name]||0)+1:0;
+  const actionable=Object.entries(sources).filter(([name,d])=>d.error?state.failures[name]>=2&&!["runtime-type-error","snapshot-fetch-type-error","snapshot-body-type-error"].includes(d.error):d.collectionAge>=120&&d.observationAge>=180);
+  const stale=Object.entries(sources).filter(([name,d])=>d.error?state.failures[name]>=2&&!["runtime-type-error","snapshot-fetch-type-error","snapshot-body-type-error"].includes(d.error):d.observationAge>=360);
+  let action="none";const diagnostics={};
+  // Respect upstream lag: recent collection with delayed observations does not trigger another acquisition.
+  // Two-hour recovery cooldown even after a failed dispatch; active-run checks still mandatory.
+  if(actionable.length&&(!state.lastAttempt||now-state.lastAttempt>=120*MIN)){
+    state.lastAttempt=now;await io.save(state);
+    try{action=await io.recover();}catch(e){action="recovery-check-failed";diagnostics.github=codeOf(e);}
+  }
+  if(stale.length&&(!state.alertOpen||now-(state.lastAlert||0)>=120*MIN)){
+    const msg=stale.map(([name,d])=>name.toUpperCase()+": "+(d.error?"source unavailable":d.observationAge+" min since observation; collection "+d.collectionAge+" min ago")).join("; ");
+    try{await io.notify("Nordl Nordic generation freshness alert: "+msg+". Recovery: "+action+". https://energy.nordl.dev/solar-wind.html");state.alertOpen=true;state.lastAlert=now;}catch(e){diagnostics.telegram=codeOf(e);}
+  }else if(state.alertOpen&&Object.values(sources).every(d=>!d.error&&d.observationAge<180)){
+    try{await io.notify("Nordl Nordic generation recovered. https://energy.nordl.dev/solar-wind.html");state.alertOpen=false;}catch(e){diagnostics.telegram=codeOf(e);}
+  }
+  await io.save(state);
+  return {sources,action,alertOpen:!!state.alertOpen,diagnostics};
+}
+
 export class Watchdog{
   constructor(state,env){this.state=state;this.env=env;this.busy=false;}
   async fetch(req){
@@ -103,8 +146,11 @@ export class Watchdog{
     if(this.busy)return Response.json({action:"already-checking"});
     this.busy=true;
     try{
-      const saved=await this.state.storage.get("state")||{};
-      const result=await tick(saved,{probe:()=>probe(),recover:()=>recover(this.env),notify:m=>notify(this.env,m),save:s=>this.state.storage.put("state",s)});
+      const nordic=new URL(req.url).pathname==="/nordic-tick";
+      const key=nordic?"nordic-state":"state";
+      const saved=await this.state.storage.get(key)||{};
+      const io={probe:nordic?()=>probeNordic():()=>probe(),recover:nordic?()=>recoverNordic(this.env):()=>recover(this.env),notify:m=>notify(this.env,m),save:s=>this.state.storage.put(key,s)};
+      const result=await (nordic?tickNordic:tick)(saved,io);
       console.log("Nordl watchdog",JSON.stringify(result));
       return Response.json(result);
     }finally{this.busy=false;}
@@ -123,10 +169,22 @@ export async function dispatchNasdaq(env,scheduledTime){
     return r.ok?status:"service-http-"+r.status;
   }catch{console.log("Nordl Nasdaq dispatch",JSON.stringify({status:"service-error"}));return "service-error";}
 }
+export async function dispatchNordicWatchdog(env,scheduledTime){
+  if(!Number.isFinite(scheduledTime))return "not-due";
+  const minute=new Date(scheduledTime).getUTCMinutes();
+  if(minute!==17&&minute!==47)return "not-due";
+  try{
+    const stub=env.WATCHDOG.get(env.WATCHDOG.idFromName("nordic-generation"));
+    const r=await stub.fetch("https://watchdog.internal/nordic-tick",{method:"POST"});
+    if(!r.ok)return "service-http-"+r.status;
+    const d=await r.json();return d.action||"invalid-response";
+  }catch{return "service-error";}
+}
 export default{
   fetch(){return new Response("Not found",{status:404});},
   async scheduled(controller,env,ctx){
     if(env.NASDAQ_COLLECTOR)ctx.waitUntil(dispatchNasdaq(env,controller.scheduledTime));
+    if([17,47].includes(new Date(controller.scheduledTime).getUTCMinutes()))ctx.waitUntil(dispatchNordicWatchdog(env,controller.scheduledTime).then(status=>console.log('Nordic watchdog dispatch',JSON.stringify({status}))));
     const stub=env.WATCHDOG.get(env.WATCHDOG.idFromName("energy-production"));
     const r=await stub.fetch("https://watchdog.internal/tick",{method:"POST"});
     if(!r.ok)throw Error("Watchdog execution failed");
