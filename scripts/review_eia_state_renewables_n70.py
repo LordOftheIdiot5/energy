@@ -48,7 +48,7 @@ def audit(kind, filename):
                         return next((i for i, x in enumerate(folded) if test(x)), None)
                     idx = {"year": locate(lambda x: x == "year" or x.startswith("year ")),
                            "state": locate(lambda x: x == "state" or x.startswith("state ")),
-                           "fuel": locate(lambda x: "energy source" in x or x in ("fuel", "fuel type", "primary fuel")),
+                           "fuel": locate(lambda x: "energy source" in x or x in ("fuel", "fuel type", "fuel source", "primary fuel")),
                            "sector": locate(lambda x: "producer" in x or "sector" in x),
                            "month": locate(lambda x: x == "month")}
                     if all(idx[k] is not None for k in ("year", "state", "fuel", "sector")):
