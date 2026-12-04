@@ -880,6 +880,11 @@ def main() -> int:
         print("  ! economic reference:",type(e).__name__)
     from nordic_observations import refresh as refresh_observations
     refresh_observations(OUT.parent)
+    try:
+        from gb_renewable_mix import refresh as refresh_gb_mix
+        refresh_gb_mix(OUT.parent)
+    except Exception as e:
+        print('  ! GB renewable mix:',type(e).__name__,'; last-good source retained')
     stories = []
     payload = {
         "generated": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
