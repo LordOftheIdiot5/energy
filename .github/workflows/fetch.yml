@@ -19,6 +19,7 @@ on:
       - scripts/fetch.py
       - scripts/gb_renewable_mix.py
       - scripts/ember_renewables.py
+      - scripts/eia_state_renewables.py
       - tests/test_ember_renewables.py
       - tests/test_gb_renewable_mix.py
       - scripts/publish_fetch.sh
@@ -78,6 +79,10 @@ jobs:
           event="$EVENT_NAME"
           if [ "$RECOVERY" = true ]; then event=schedule; fi
           python scripts/freshness_guard.py --event "$event" --output "$GITHUB_OUTPUT"
+
+      - name: Install state workbook reader
+        if: steps.guard.outputs.mode == 'collect'
+        run: python -m pip install openpyxl==3.1.5
 
       - name: Offline regression tests
         if: steps.guard.outputs.mode == 'collect'

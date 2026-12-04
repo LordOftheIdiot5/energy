@@ -890,6 +890,11 @@ def main() -> int:
         refresh_ember(OUT.parent)
     except Exception as e:
         print('  ! Ember renewable series:',type(e).__name__,'; last-good source retained')
+    try:
+        from eia_state_renewables import refresh as refresh_state
+        refresh_state(OUT.parent)
+    except Exception as e:
+        print('  ! EIA state series:',type(e).__name__,'; last-good source retained')
     stories = []
     payload = {
         "generated": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
