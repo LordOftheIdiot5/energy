@@ -86,7 +86,7 @@ def places(data_dir,document,out):
             if sorted(map(key,actual))!=sorted(map(key,expected)) or len({r["id"] for r in rows})!=len(rows):raise ValueError("Place inventory mismatch")
             slug=ident+"-"+hashlib.sha256(g.encode()).hexdigest()[:16]+".json"
             doc={"schema_version":1,"source_id":ident,"region":g,"release":s["release"],"rows":sorted(rows,key=lambda r:(r["name"].casefold(),r["id"]))}
-            raw_bytes=(json.dumps(doc,ensure_ascii=False,allow_nan=False,separators=(",",":"))+"\\n").encode()
+            raw_bytes=(json.dumps(doc,ensure_ascii=False,allow_nan=False,separators=(",",":"))+"\n").encode()
             (out/slug).write_bytes(raw_bytes)
             s["geographies"].append({"region":g,"path":"data/renewable-places/"+slug,"records":len(rows)})
     return document
