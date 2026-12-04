@@ -1,6 +1,7 @@
 """Renewables projection of separately validated, already public inventories."""
 import json
 import math
+import hashlib
 from collections import defaultdict
 from pathlib import Path
 from eia_publication import check as check_eia
@@ -51,6 +52,45 @@ def project(data_dir):
         {"id":"repd","label":"Great Britain · project register","release":uk["release"],"source":uk["source"],"rights":uk["license"],"attribution":uk["attribution"],"scope":"Mapped DESNZ planning records by reported development status; capacity is not actual output. Geography = country.","default_status":"Operational" if any(r.get("status")=="Operational" and technology(r.get("technology")) for r in uk["rows"]) else "", "rows":aggregate(uk["rows"],"country","technology","status","reported_mw")}
     ]}
 
+def places(data_dir,document,out):
+    """Build per-geography partitions from the same approved mapped inventory.
+    No extra data rights or cross-source deduplication are assumed."""
+    root=Path(data_dir)
+    def load(name):return json.loads((root/name).read_text(encoding="utf-8"))
+    wri=check_wri(load("global-plants-wri-v130.json"))
+    eia=load("eia860m-generators-v1.json");check_eia(eia)
+    uk=load("uk-repd-projects-v1.json")
+    configs=[
+      ("wri",wri["rows"],"country_name","fuel",None,"capacity_mw","name","geometry"),
+      ("eia",eia["rows"],"state","technology","inventory","nameplate_mw","plant","coordinates"),
+      ("repd",uk["rows"],"country","technology","status","reported_mw","name","geometry"),
+    ]
+    out.mkdir(parents=True,exist_ok=True)
+    for ident,raw,region,tech,status,mw,name,geo in configs:
+        s=next(x for x in document["sources"] if x["id"]==ident)
+        groups=defaultdict(list)
+        for r in raw:
+            t=technology(r.get(tech))
+            if not t:continue
+            g=r.get(region) or "Not reported"
+            point=r[geo]
+            if len(point)!=2 or not all(type(v) in (int,float) and math.isfinite(v) for v in point) or abs(point[0])>180 or abs(point[1])>90 or not r.get(name) or not r.get("id"):raise ValueError("Invalid place")
+            groups[g].append({"id":r["id"],"name":r[name],"technology":t,"status":(r.get(status) or "Not classified") if status else "Historical reference","mw":r.get(mw),"coordinates":point})
+        s["geographies"]=[]
+        for g,rows in sorted(groups.items()):
+            # Reconcile the exact records and quantities with the published aggregates.
+            actual=aggregate(rows,"region","technology","status","mw")
+            # All place rows omit the redundant region field; compare per-group metrics.
+            expected=[r for r in s["rows"] if r["region"]==g]
+            key=lambda r:(r["technology"],r["status"],r["records"],r["missing_mw"],round(r["known_mw"],6))
+            if sorted(map(key,actual))!=sorted(map(key,expected)) or len({r["id"] for r in rows})!=len(rows):raise ValueError("Place inventory mismatch")
+            slug=ident+"-"+hashlib.sha256(g.encode()).hexdigest()[:16]+".json"
+            doc={"schema_version":1,"source_id":ident,"region":g,"release":s["release"],"rows":sorted(rows,key=lambda r:(r["name"].casefold(),r["id"]))}
+            raw_bytes=(json.dumps(doc,ensure_ascii=False,allow_nan=False,separators=(",",":"))+"\n").encode()
+            (out/slug).write_bytes(raw_bytes)
+            s["geographies"].append({"region":g,"path":"data/renewable-places/"+slug,"records":len(rows)})
+    return document
+
 def stage(data_dir,out):
-    d=project(data_dir)
+    d=places(data_dir,project(data_dir),Path(out).parent/"renewable-places")
     Path(out).write_text(json.dumps(d,ensure_ascii=False,allow_nan=False,separators=(",",":"))+"\n",encoding="utf-8")
