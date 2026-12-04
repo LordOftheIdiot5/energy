@@ -40,7 +40,11 @@ jobs:
       - run: python -m unittest discover -s tests -p test_eia930_fuel_audit.py -v
       - name: Acquire actual EIA-930 current half-year source
         run: |
-          python scripts/eia930_us_grid.py --out "$RUNNER_TEMP/n48a/us-grid.json" --fuel-audit "$RUNNER_TEMP/n48a/renewable-field-audit.json"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python scripts/eia930_us_grid.py --out "$RUNNER_TEMP/n48a/us-grid.json" --fuel-audit "$RUNNER_TEMP/n48a/renewable-field-audit.json"
+          else
+            python scripts/eia930_us_grid.py --out "$RUNNER_TEMP/n48a/us-grid.json"
+          fi
           cp "$RUNNER_TEMP/n48a/us-grid.json" data/us-grid-v1.json
       - name: Build and verify public artifact
         run: |
