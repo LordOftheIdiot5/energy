@@ -13,6 +13,11 @@ on:
   schedule:
     - cron: '8 * * * *'
   workflow_dispatch:
+    inputs:
+      recovery:
+        description: Recover recent Finnish and Danish observations only
+        type: boolean
+        default: false
 permissions:
   actions: read
   contents: write
@@ -33,13 +38,19 @@ jobs:
         env:
           NVE_HYDAPI_KEY: ${{ secrets.NVE_HYDAPI_KEY }}
           FINGRID_API_KEY: ${{ secrets.FINGRID_API_KEY }}
+          RECOVERY: ${{ inputs.recovery || false }}
         run: |
+          if [ "$RECOVERY" = true ]; then
+            python -u scripts/nordic_observations.py --fingrid-only
+            python -u scripts/energinet_energy.py
+          else
           python -u scripts/nordic_observations.py
           python -u scripts/nordic_backfill.py
           if [ -f data/energinet-v1.json ] && [ "$(date -u +%H)" = 10 ]; then python -u scripts/energinet_energy.py --history; elif [ -f data/energinet-v1.json ] && [ "$(date -u +%H)" = 11 ]; then python -u scripts/energinet_energy.py --refresh; else python -u scripts/energinet_energy.py; fi
           if [ ! -f data/ssb-08307-v1.json ] || [ ! -f data/ssb-14091-v1.json ] || [ ! -f data/ssb-14092-v1.json ] || [ ! -f data/ssb-14093-v1.json ] || [ "$(date -u +%H)" = 09 ]; then python -u scripts/ssb_energy.py; fi
           if [ ! -f "data/sodir-production/$(date -u +%Y).json" ] || [ "$(date -u +%H)" = 12 ]; then python -u scripts/sodir_production.py; elif [ "$(date -u +%H)" = 13 ]; then python -u scripts/sodir_production.py --history; fi
           if [ ! -f data/global-plants-wri-v130.json ]; then python -u scripts/global_assets.py; fi
+          fi
           python - <<'PY'
           import sys,json
           sys.path.insert(0,"scripts")

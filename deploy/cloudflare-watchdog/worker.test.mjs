@@ -41,3 +41,27 @@ import handler,{dispatchNasdaq} from "./worker.mjs";
 test("Nasdaq uses only existing :02 and :32 ticks",async()=>{let calls=0;const env={NASDAQ_COLLECTOR:{fetch:async(url,init)=>{calls++;assert.equal(url,"https://nasdaq.internal/refresh");assert.equal(init.method,"POST");return Response.json({status:"ok"});}}};for(const m of [2,17,32,47])await dispatchNasdaq(env,Date.UTC(2026,11,1,12,m));assert.equal(calls,2);});
 test("Nasdaq failure cannot prevent existing Energy watchdog",async()=>{let calls=0;const tasks=[];const env={NASDAQ_COLLECTOR:{fetch:async()=>{throw Error("PRIVATE")}},WATCHDOG:{idFromName:n=>{assert.equal(n,"energy-production");return n},get:()=>({fetch:async()=>{calls++;return Response.json({action:"none"});}})}};await handler.scheduled({scheduledTime:Date.UTC(2026,11,1,12,2)},env,{waitUntil:p=>tasks.push(p)});assert.equal(calls,1);assert.deepEqual(await Promise.all(tasks),["service-error"]);});
 test("Energy watchdog errors still propagate",async()=>{const env={WATCHDOG:{idFromName:n=>n,get:()=>({fetch:async()=>Response.json({action:"recovery-check-failed"})})}};await assert.rejects(handler.scheduled({scheduledTime:now},env,{waitUntil:()=>{}}),/Watchdog action failed/);});
+
+import {probeNordic,recoverNordic,tickNordic,dispatchNordicWatchdog} from "./worker.mjs";
+const ago=m=>new Date(now-m*minute).toISOString();
+test("Nordic raw observation ages independent of fresh general snapshot",async()=>{
+ const fetcher=async url=>url.endsWith("energinet-v1.json")?Response.json({schema_version:1,provider:"energinet",license:"https://creativecommons.org/licenses/by/4.0/",generated:ago(500),rows:["DK1","DK2"].map((id,i)=>({id,endTime:ago(500+i*60),OnshoreWindPower:10,OffshoreWindPower:0,SolarPower:2}))}):Response.json({schema_version:1,provider:"fingrid",license:"https://creativecommons.org/licenses/by/4.0/",generated:ago(10),rows:[{id:"181",datasetId:181,unit:"MW",endTime:ago(500),value:12}]});
+ assert.deepEqual(await probeNordic(fetcher,now),{dk:{collectionAge:500,observationAge:560},fi:{collectionAge:10,observationAge:500}});
+});
+test("Nordic source lag warns but does not blindly repeat recent acquisition",async()=>{
+ const calls=[],state={};const io={probe:async()=>({dk:{collectionAge:10,observationAge:500},fi:{collectionAge:10,observationAge:10}}),save:async()=>{},recover:async()=>{calls.push("recover");return "dispatch-accepted"},notify:async()=>calls.push("notify")};
+ await tickNordic(state,io,now);assert.deepEqual(calls,["notify"]);assert.equal(state.alertOpen,true);
+ io.probe=async()=>({dk:{collectionAge:500,observationAge:500},fi:{collectionAge:10,observationAge:10}});
+ await tickNordic(state,io,now+minute);await tickNordic(state,io,now+2*minute);assert.deepEqual(calls,["notify","recover"]);
+ io.probe=async()=>({dk:{collectionAge:10,observationAge:20},fi:{collectionAge:10,observationAge:10}});
+ await tickNordic(state,io,now+3*minute);assert.equal(state.alertOpen,false);assert.deepEqual(calls,["notify","recover","notify"]);
+});
+test("Nordic dispatch targets dedicated workflow and requires inactive queue",async()=>{
+ const calls=[];const f=async(url,init)=>{calls.push(url);assert(url.includes("/nordic-observations.yml/"));return url.endsWith("/dispatches")?new Response(null,{status:204}):Response.json({total_count:0});};
+ assert.equal(await recoverNordic({GITHUB_DISPATCH_TOKEN:"test"},f),"dispatch-accepted");assert.equal(calls.length,6);
+ assert.equal(await recoverNordic({GITHUB_DISPATCH_TOKEN:"test"},async()=>Response.json({total_count:1})),"already-active");
+});
+test("Nordic scheduled work is isolated and uses existing :17/:47 cron",async()=>{
+ let calls=0;const env={WATCHDOG:{idFromName:n=>{assert.equal(n,"nordic-generation");return n},get:()=>({fetch:async(url)=>{assert(url.endsWith("/nordic-tick"));calls++;return Response.json({action:"none"})}})}};
+ for(const m of [2,17,32,47])await dispatchNordicWatchdog(env,Date.UTC(2026,11,4,12,m));assert.equal(calls,2);
+});
