@@ -114,6 +114,8 @@ def stage(root,out):
         from eia_state_renewables import validate as validate_state
         validate_state(load(state))
         copy(root,out,"data/eia-state-renewables-v1.json")
+        # Same validated snapshot, alternate publication path for cached missing-file responses.
+        (out/"data/eia-state-renewables-delivery-v1.json").write_bytes((out/"data/eia-state-renewables-v1.json").read_bytes())
     ember=root/"data/ember-renewables-v1.json"
     if ember.exists():
         from ember_renewables import validate as validate_ember
