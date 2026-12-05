@@ -22,6 +22,7 @@
   get('enZoneSearch')?.addEventListener('input',filterZones);
   function element(tag,value){const e=document.createElement(tag);e.textContent=String(value);return e;}
   function kpi(label,value,note){const e=document.createElement('article');e.className='en-kpi';e.append(element('small',label),element('b',value),element('span',note));return e;}
+  const embeddedHydro=[...document.querySelectorAll('#enKpis [data-q03-retained]')].map(n=>n.cloneNode(true));
   function render(d){if(!get('enKpis'))return;const rows=[];
     for(const z of d.zones||[]){const v=z.today?.eur;if(window.NordlData.comparable(z)&&Array.isArray(v)&&v.length&&v.every(Number.isFinite))rows.push({code:z.zone,date:z.today.date,value:v.reduce((a,b)=>a+b,0)/v.length*100});}
     for(const z of d.europe||[]){const v=z.cents;if(window.NordlData.comparable(z)&&Array.isArray(v)&&v.length&&v.every(Number.isFinite)&&!rows.some(r=>r.code===z.zone))rows.push({code:z.zone,date:z.date,value:v.reduce((a,b)=>a+b,0)/v.length});}
@@ -48,7 +49,7 @@
     get('enHealth').replaceChildren(...cards,element('p','Collection time is not the observation time. Storage is weekly; forecasts have validity dates; market indicators may be delayed.'));filterZones();
   }
   window.addEventListener('energy:snapshot',e=>render(e.detail));
-  window.addEventListener('energy:unavailable',()=>{if(get('enKpis'))get('enKpis').replaceChildren(kpi('Data unavailable','—','No current values loaded'));if(get('enHealth'))get('enHealth').textContent='No snapshot available.';if(get('enTape'))get('enTape').textContent='Data unavailable';});
+  window.addEventListener('energy:unavailable',()=>{if(get('enKpis'))get('enKpis').replaceChildren(kpi('Data unavailable','—','No current values loaded; dated hydro reference below'),...embeddedHydro.map(n=>{const c=n.cloneNode(true);const note=c.querySelector('span');if(note)note.textContent+=' · refresh unavailable';return c}));if(get('enHealth'))get('enHealth').textContent='No snapshot available.';if(get('enTape'))get('enTape').textContent='Data unavailable';});
   // Existing inline fetch may complete before this deferred script in a cached load.
   if(typeof DATA!=='undefined'&&DATA)render(DATA);else if(get('stamp')?.classList.contains('stale')&&get('stamp').textContent==='could not load data')window.dispatchEvent(new Event('energy:unavailable'));
 })();
