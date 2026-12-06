@@ -44,6 +44,23 @@ def reference_zones(rows):
         row.update(displaySource=label,termsUrl=f"https://{host}/{terms}",reuseStatus="provider_public_display_upstream_review")
         out.append(row)
     return out
+GRID_MIX=("hydro","wind","thermal","nuclear","other","consumption")
+def _mw(v):
+    return isinstance(v,(int,float)) and not isinstance(v,bool) and v==v and 0<=v<=1_000_000
+def project_grid(g):
+    """Statnett generation mix and cross-border flows (open operational data): known fields only."""
+    if not isinstance(g,dict) or g.get("sourceUrl")!="https://driftsdata.statnett.no/" or not isinstance(g.get("checkedAt"),str):return {}
+    mix={k:round(g["mix"][k]) for k in GRID_MIX if isinstance(g.get("mix"),dict) and _mw(g["mix"].get(k))}
+    gen=g.get("generation")
+    if not _mw(gen) or not gen:return {}
+    by={cc:{k:round(v) for k,v in row.items() if k in GRID_MIX and _mw(v)} for cc,row in (g.get("byCountry") or {}).items() if isinstance(cc,str) and len(cc)==2 and cc.isalpha() and cc.isupper() and isinstance(row,dict)}
+    flows=[{"from":f["from"],"to":f["to"],"mw":round(f["mw"])} for f in (g.get("flows") or [])[:80]
+           if isinstance(f,dict) and all(isinstance(f.get(k),str) and 2<=len(f[k])<=12 and f[k].replace("_","").isalnum() for k in ("from","to")) and _mw(f.get("mw"))]
+    share=g.get("renewableShare")
+    out={"mix":mix,"byCountry":by,"generation":round(gen),"renewableShare":share if isinstance(share,(int,float)) and 0<=share<=100 else None,
+         "flows":flows,"source":"Statnett driftsdata","sourceUrl":"https://driftsdata.statnett.no/","checkedAt":g["checkedAt"]}
+    if g.get("stale") is True:out["stale"]=True
+    return out
 def project_snapshot(d):
     prices=[]
     for r in d.get("europe",[]):
@@ -52,12 +69,12 @@ def project_snapshot(d):
     gas=d.get("gasStorage") or {}
     # Retain the supported renderer schema, not unapproved values or derivatives.
     return {"generated":d["generated"],"zones":reference_zones(d.get("zones",[])),"europe":prices,
-        "marketIndex":None,"market":{},"grid":{},"fuel":{},"france":{},
+        "marketIndex":None,"market":{},"grid":project_grid(d.get("grid")),"fuel":{},"france":{},
         "commodities":[],"news":[],
         "reservoirs":fields(d.get("reservoirs") or {},("year","week","zones","national","stale")),
         "weather":{z:fields(w,WEATHER_FIELDS) for z,w in d.get("weather",{}).items() if z in SHARED_ZONES and isinstance(w,dict) and w.get("sourceUpdatedAt")},
         "gasStorage":{"source":"GIE AGSI","countries":[fields(r,GAS_FIELDS) for r in gas.get("countries",[])] if gas.get("source")=="GIE AGSI" else [],"status":gas.get("status","unavailable") if gas.get("source")=="GIE AGSI" else "unavailable"},
-        "publication":{"policy":"v90.1_open_projection","sources":{"reservoirs":"NVE / NLOD","weather":"MET Norway / CC BY 4.0","gasStorage":"GIE AGSI / attribution required","nordicPrices":"Provider-authorized public reference display; upstream commercial dataset rights pending"},"unavailable":{"marketIndex":"https://bmrs.elexon.co.uk/","market":"https://finance.yahoo.com/","commodities":"https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm","grid":"https://transparency.entsoe.eu/"}}}
+        "publication":{"policy":"v90.1_open_projection","sources":{"reservoirs":"NVE / NLOD","weather":"MET Norway / CC BY 4.0","gasStorage":"GIE AGSI / attribution required","grid":"Statnett driftsdata / open operational data","nordicPrices":"Provider-authorized public reference display; upstream commercial dataset rights pending"},"unavailable":{"marketIndex":"https://bmrs.elexon.co.uk/","market":"https://finance.yahoo.com/","commodities":"https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm"}}}
 def project_economic(d):
     rows=[]
     for r in d.get("series",[]):

@@ -842,7 +842,19 @@ def main() -> int:
         refresh_shared(OUT.parent / "entsoe-open.json", get_json)
     except Exception as e:
         print(f"  ! shared ENTSO-E: {type(e).__name__}")
-    fuel, france, grid = {}, {}, {}
+    fuel, france = {}, {}
+    # Nordic generation mix and cross-border flows from Statnett's open operational data.
+    print("\ngrid (Statnett)")
+    try:
+        grid = collect_grid()
+    except Exception as e:
+        print(f"  ! Statnett grid: {type(e).__name__}")
+        grid = {}
+    if grid.get("generation") or grid.get("flows"):
+        grid.update(source="Statnett driftsdata", sourceUrl="https://driftsdata.statnett.no/",
+                    checkedAt=datetime.now(timezone.utc).replace(microsecond=0).isoformat())
+    elif (previous.get("grid") or {}).get("generation"):
+        grid = {**previous["grid"], "stale": True}  # last good snapshot, clearly marked
     print("\nweather")
     snow_snapshot=None
     weather = collect_weather()
