@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {join} from "node:path";
+import {evaluate} from "./stockwatch-health.mjs";
+const root=process.argv[2];if(!root)throw Error("pinned replay root required");
+const now=Date.parse("2026-12-08T13:15:00Z");
+const get=(key,file)=>evaluate(key,JSON.parse(readFileSync(join(root,"data",file),"utf8")),now);
+const results={coverage:get("coverage","listing-coverage-v1.json"),signals:get("signals","signals.json"),sourceHealth:get("sourceHealth","source-health.json")};
+assert.deepEqual(results.coverage,{severity:"ok",listings:500,priced:152,missing:348,monitored:139});
+assert.deepEqual(results.signals,{severity:"ok",ageHours:0.2,companies:139});
+assert.deepEqual(results.sourceHealth,{severity:"warning",status:"degraded_or_unconfirmed",comparable:4,unconfirmed:132});
+console.log("CF_M02_PINNED_REPLAY "+JSON.stringify(results));
