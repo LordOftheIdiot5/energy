@@ -1,3 +1,4 @@
+import {queueStockwatchShadow} from "./stockwatch-shadow.mjs";
 // Independent watchdog. No public control endpoint; no credentials in source.
 const SNAPSHOT="https://energy.nordl.dev/data/energy.json";
 const RUNS="https://api.github.com/repos/LordOftheIdiot5/energy/actions/workflows/fetch.yml";
@@ -183,6 +184,7 @@ export async function dispatchNordicWatchdog(env,scheduledTime){
 export default{
   fetch(){return new Response("Not found",{status:404});},
   async scheduled(controller,env,ctx){
+    queueStockwatchShadow(controller,env,ctx);
     if(env.NASDAQ_COLLECTOR)ctx.waitUntil(dispatchNasdaq(env,controller.scheduledTime));
     if([17,47].includes(new Date(controller.scheduledTime).getUTCMinutes()))ctx.waitUntil(dispatchNordicWatchdog(env,controller.scheduledTime).then(status=>console.log('Nordic watchdog dispatch',JSON.stringify({status}))));
     const stub=env.WATCHDOG.get(env.WATCHDOG.idFromName("energy-production"));
