@@ -18,13 +18,26 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - run: node --test deploy/cloudflare-watchdog/worker.test.mjs
+      - run: node --test deploy/cloudflare-watchdog/worker.test.mjs deploy/cloudflare-watchdog/stockwatch-health.test.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Install exact deployment Wrangler (includes Miniflare/workerd)
         run: npm install --no-save --no-package-lock wrangler@4.164.0
       - name: Workerd runtime integration (no real secrets or external calls)
-        run: node --test deploy/cloudflare-watchdog/worker.runtime.test.mjs
+        run: node --test deploy/cloudflare-watchdog/worker.runtime.test.mjs deploy/cloudflare-watchdog/stockwatch-health.runtime.test.mjs
       - run: python -m unittest discover -s tests -p test_freshness_guard.py -v
       - run: python -m unittest discover -s tests -p test_nordic_recovery_guard.py -v
+      - name: Checkout pinned public Stockwatch replay (no credentials persisted)
+        uses: actions/checkout@v7
+        with:
+          repository: LordOfTheIdiot5/stockwatch
+          ref: 71eb5aa52fac1df98baa6d4502b0c3e395ab041a
+          path: _stockwatch_replay
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /data/listing-coverage-v1.json
+            /data/signals.json
+            /data/source-health.json
+      - run: node deploy/cloudflare-watchdog/stockwatch-health-replay.mjs _stockwatch_replay
