@@ -18,3 +18,8 @@ new_sqlite_classes = ["Watchdog"]
 [[services]]
 binding = "NASDAQ_COLLECTOR"
 service = "stockwatch-nasdaq-cloud-collector"
+
+# Private official archive readiness only; default unarmed, no new cron.
+[[services]]
+binding = "OFFICIAL_ARCHIVE"
+service = "nordl-official-archive"

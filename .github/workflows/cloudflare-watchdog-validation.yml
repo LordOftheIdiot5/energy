@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - run: node --test deploy/cloudflare-watchdog/worker.test.mjs deploy/cloudflare-watchdog/stockwatch-health.test.mjs deploy/cloudflare-watchdog/stockwatch-shadow.test.mjs
+      - run: node --test deploy/cloudflare-watchdog/worker.test.mjs deploy/cloudflare-watchdog/stockwatch-health.test.mjs deploy/cloudflare-watchdog/stockwatch-shadow.test.mjs deploy/cloudflare-watchdog/archive-readiness.test.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
