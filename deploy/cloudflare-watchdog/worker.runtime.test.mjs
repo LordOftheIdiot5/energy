@@ -6,7 +6,7 @@ import {Miniflare,convertV4MiniflareOptions} from "miniflare";
 const fixture=fileURLToPath(new URL("./runtime-fixture.mjs",import.meta.url));
 const worker=fileURLToPath(new URL("./worker.mjs",import.meta.url));
 test("actual workerd Request construction for snapshot and guarded GitHub dispatch",async()=>{
- const mf=new Miniflare(convertV4MiniflareOptions({modules:[fixture,worker,...["stockwatch-shadow.mjs","stockwatch-health.mjs","stockwatch-health-fixture.mjs","archive-readiness.mjs"].map(name=>fileURLToPath(new URL("./"+name,import.meta.url)))].map(path=>({type:"ESModule",path,contents:readFileSync(path,"utf8")})),compatibilityDate:"2026-11-20"}));
+ const mf=new Miniflare(convertV4MiniflareOptions({modules:[fixture,worker,...["stockwatch-shadow.mjs","stockwatch-health.mjs","stockwatch-health-fixture.mjs","archive-readiness.mjs","archive-port-canary.mjs"].map(name=>fileURLToPath(new URL("./"+name,import.meta.url)))].map(path=>({type:"ESModule",path,contents:readFileSync(path,"utf8")})),compatibilityDate:"2026-11-20"}));
  try{
   const a=await (await mf.dispatchFetch("http://localhost/probe")).json();
   assert.equal(a.age,1);assert.equal(a.trace[0].redirect,"manual");
