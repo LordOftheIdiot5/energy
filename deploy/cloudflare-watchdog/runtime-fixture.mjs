@@ -1,4 +1,5 @@
 import {queueStockwatchShadow} from "./stockwatch-shadow.mjs";
+import {queueFirstPortSourceCheck,FIRST_DIGEST} from "./archive-source-check.mjs";
 import {probeStockwatch} from "./stockwatch-health.mjs";
 import {mockFetch} from "./stockwatch-health-fixture.mjs";
 import {probe,recover} from "./worker.mjs";
@@ -22,6 +23,14 @@ export default {async fetch(req) {
      const queued=queueStockwatchShadow(event,env,ctx,at,(_,t)=>probeStockwatch(mockFetch(trace),t),r=>receipts.push(r));
      const expired=queueStockwatchShadow(event,env,ctx,at+120001,()=>{throw Error("unexpected probe");});
      await Promise.all(tasks);return Response.json({queued,expired,receipts,trace});
+   }
+   if(path==="/source-check"){
+     const at=Date.parse("2026-12-09T15:17:00.000Z"),event={cron:"2,17,32,47 * * * *",scheduledTime:at};
+     const tasks=[],receipts=[],ctx={waitUntil:p=>tasks.push(p)};let calls=0;
+     const env={ARCHIVE_SOURCE_CHECK_ENABLED:"1",ARCHIVE_PORT_CANARY_ENABLED:"0",ARCHIVE_READINESS_ENABLED:"0",ARCHIVE_FIRST_POINTER_ENABLED:"0",ARCHIVE_SOURCE_CHECK_DIGEST:FIRST_DIGEST,ARCHIVE_SOURCE_CHECK_AT:new Date(at).toISOString(),ARCHIVE_SOURCE_CHECK_REVIEWED_AT:new Date(at-60000).toISOString(),ARCHIVE_SOURCE_CHECK_EXPIRES_AT:new Date(at+240000).toISOString(),OFFICIAL_ARCHIVE:{async runFirstPortSourceCheck(){calls++;return {scope:"first-private-port-source-check",publicPublication:false,status:"unchanged-verified",r2Writes:0,versionWrites:0,pointerWrites:0,claimWrites:1,receiptWrites:1,providerRequests:1,productionWrites:2,observations:225,series:15,responseSha:"a".repeat(64),checkedAt:new Date(at+1000).toISOString()};}}};
+     const queued=queueFirstPortSourceCheck(event,env,ctx,at+1000,r=>receipts.push(r));
+     const conflict=queueFirstPortSourceCheck(event,{...env,ARCHIVE_READINESS_ENABLED:"1"},ctx,at+1000,r=>receipts.push(r));
+     await Promise.all(tasks);return Response.json({queued,conflict,calls,receipts});
    }
    if(path==="/probe"||path==="/redirect")return Response.json({age:await probe(mocked,now),trace});
    if(path==="/recover")return Response.json({action:await recover({GITHUB_DISPATCH_TOKEN:"TESTONLY"},mocked),trace});
