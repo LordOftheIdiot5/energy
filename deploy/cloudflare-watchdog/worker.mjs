@@ -2,6 +2,7 @@ import {queueStockwatchShadow} from "./stockwatch-shadow.mjs";
 import {queueArchiveReadiness} from "./archive-readiness.mjs";
 import {queuePortCanary} from "./archive-port-canary.mjs";
 import {queueFirstPortPointer} from "./archive-first-pointer.mjs";
+import {queueFirstPortSourceCheck} from "./archive-source-check.mjs";
 // Independent watchdog. No public control endpoint; no credentials in source.
 const SNAPSHOT="https://energy.nordl.dev/data/energy.json";
 const RUNS="https://api.github.com/repos/LordOftheIdiot5/energy/actions/workflows/fetch.yml";
@@ -188,9 +189,14 @@ export default{
   fetch(){return new Response("Not found",{status:404});},
   async scheduled(controller,env,ctx){
     queueStockwatchShadow(controller,env,ctx);
-    queueArchiveReadiness(controller,env,ctx);
-    queuePortCanary(controller,env,ctx);
-    queueFirstPortPointer(controller,env,ctx);
+    // A source-check arm is exclusive; conflicting archive flags fail closed.
+    if(env.ARCHIVE_SOURCE_CHECK_ENABLED==="1"){
+      queueFirstPortSourceCheck(controller,env,ctx);
+    }else{
+      queueArchiveReadiness(controller,env,ctx);
+      queuePortCanary(controller,env,ctx);
+      queueFirstPortPointer(controller,env,ctx);
+    }
     if(env.NASDAQ_COLLECTOR)ctx.waitUntil(dispatchNasdaq(env,controller.scheduledTime));
     if([17,47].includes(new Date(controller.scheduledTime).getUTCMinutes()))ctx.waitUntil(dispatchNordicWatchdog(env,controller.scheduledTime).then(status=>console.log('Nordic watchdog dispatch',JSON.stringify({status}))));
     const stub=env.WATCHDOG.get(env.WATCHDOG.idFromName("energy-production"));
