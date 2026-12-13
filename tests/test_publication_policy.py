@@ -48,7 +48,8 @@ class PublicationPolicy(unittest.TestCase):
         kept=project_snapshot({**d,"europe":[sample]})["europe"]
         self.assertEqual([r["zone"] for r in kept],["SE3"])
         self.assertEqual(kept[0]["licenseInfo"],EDS_LICENSE)
-        self.assertIn("edsPrices",project_snapshot(d)["publication"]["sources"])
+        # Existing snapshots must stay fixed points of the projection (build gate assert_public).
+        self.assertEqual(project_snapshot(d),d)
         bad=[{**sample,"zone":"SE4"},{**sample,"zone":"NO1"},
              {**sample,"licenseInfo":EDS_LICENSE+" private use only"},{**sample,"licenseInfo":"CC BY 4.0"},
              {**sample,"sourceUrl":"http://api.energidataservice.dk/dataset/DayAheadPrices?x"},
