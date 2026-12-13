@@ -6,7 +6,7 @@ import argparse,json,math
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
-from price_rights import permitted
+from price_rights import permitted,eds_permitted
 from shared_energy import validate_shared
 
 PRICE_FIELDS=("date","complete","marketType","intervalSeconds","startsUtc","cents","points","min","max","mean","zone","name","country","unit","priceSource","licenseInfo","sourceUrl","retrievedAt","stale")
@@ -64,7 +64,10 @@ def project_grid(g):
 def project_snapshot(d):
     prices=[]
     for r in d.get("europe",[]):
-        if r.get("marketType")=="day_ahead" and r.get("complete") is True and permitted(r.get("zone"),r.get("licenseInfo")) and approved_url(r.get("sourceUrl"),"api.energy-charts.info") and r.get("unit")=="eurocent/kWh":
+        energy_charts=permitted(r.get("zone"),r.get("licenseInfo")) and approved_url(r.get("sourceUrl"),"api.energy-charts.info")
+        # Separate explicit Energi Data Service allowlist (zone set, licence text, host and path).
+        eds=eds_permitted(r.get("zone"),r.get("licenseInfo"),r.get("sourceUrl"))
+        if r.get("marketType")=="day_ahead" and r.get("complete") is True and (energy_charts or eds) and r.get("unit")=="eurocent/kWh":
             prices.append(fields(r,PRICE_FIELDS))
     gas=d.get("gasStorage") or {}
     # Retain the supported renderer schema, not unapproved values or derivatives.
