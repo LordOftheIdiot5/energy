@@ -22,7 +22,7 @@ const routePattern='**/data/energy.json?cb=*';
       assert.match(await page.locator('#enKpis').innerText(),/refresh unavailable/);
       assert.match(await page.locator('#staleBar').innerText(),/No current values can be verified/i);
       assert.equal(await page.locator('#staleBar button').innerText(),'Retry snapshot');
-      assert.match(await page.locator('#visualStamp').innerText(),/Data unavailable/i);
+      const legacy=page.locator('#overviewLegacyResearch');assert.equal(await legacy.getAttribute('open'),null);await legacy.locator('summary').first().click();assert.ok(await page.locator('#visualStamp').isVisible());assert.match(await page.locator('#visualStamp').innerText(),/Data unavailable/i);
       assert.match(await page.locator('#monitorWindows').innerText(),/No complete source price series/i);
       assert.equal(await page.locator('#staleBar a').getAttribute('href'),'https://www.nordpoolgroup.com/');
       await page.unroute(routePattern);

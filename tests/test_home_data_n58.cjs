@@ -7,7 +7,7 @@ try{for(const width of [1920,1440,390]){
  for(const id of ['grid','fuels']){
   const p=page.locator('#preview-'+id);
   await page.waitForFunction(id=>['available','degraded'].includes(document.getElementById('preview-'+id)?.dataset.previewStatus),id,{timeout:30000});
-  assert.ok(await p.locator('.en-preview-row').count()>0,id+' blank despite published approved source');
+  assert.ok(await p.isVisible(),id+' homepage preview must remain directly visible');assert.ok(await p.locator('.en-preview-row').count()>0,id+' blank despite published approved source');
   assert.match(await p.innerText(),/EIA/);
  }
  assert.match(await page.locator('#preview-grid').innerText(),/peak demand.*GW/i);

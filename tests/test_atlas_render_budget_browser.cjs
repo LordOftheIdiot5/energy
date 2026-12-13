@@ -32,9 +32,11 @@ const measure=async page=>page.evaluate(()=>({landPaints:Number(document.getElem
      'Content-Type':'application/octet-stream'},body:archive.subarray(start,end+1)});
    });
    await page.goto(BASE,{waitUntil:'domcontentloaded'});
-   await page.waitForTimeout(300);
-   assert.equal(requests.length,0,'Homepage must not preload optional Atlas archives');
-   await page.goto(BASE+'#energyMap',{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>document.querySelector('#globalWri').checked&&((Number(document.querySelector('#atlasMap').dataset.globalAssetRecords)>30000)||document.querySelectorAll('#atlasWorldFallback .world-cell').length>0),null,{timeout:65000});
+   assert.deepEqual(requests,['/data/global-plants-wri-v130.json'],'Homepage may load only its single default historical WRI archive');
+   // Force a new document rather than a same-document hash navigation: this tests the direct-entry default.
+   const direct=new URL(BASE);direct.searchParams.set('review','direct-atlas');direct.hash='energyMap';requests.length=0;
+   await page.goto(direct.href,{waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
    await page.waitForTimeout(250);
    assert.equal(requests.length,0,'Disabled Atlas layers must not fetch optional sources');
