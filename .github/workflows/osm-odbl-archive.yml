@@ -4,7 +4,10 @@ on:
     branches: [main]
     paths:
       - scripts/osm_publication.py
+      - scripts/osm_datacentres.py
+      - scripts/osm_extract_sources.py
       - tests/test_osm_publication.py
+      - tests/test_osm_datacentres.py
       - .github/workflows/osm-odbl-archive.yml
   push:
     branches: [main]
