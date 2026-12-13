@@ -78,7 +78,9 @@ function focusOverview(scope){
  if(scope.key==='region:World'){const w=host.clientWidth,h=host.clientHeight;map.jumpTo({center:[0,0],zoom:Math.max(map.getMinZoom(),Math.log2(Math.max(1,Math.min(w,h*1.8)-16)/512)),bearing:0,pitch:0});status.textContent='World view · historical infrastructure and selected published layers.';return;}
  if(scope.key.startsWith('region:')){const bounds=regionBounds[scope.name];if(bounds){map.fitBounds(bounds,{padding:25,duration:0,maxZoom:5});status.textContent=scope.name+' viewport · map layers retain their own coverage.';}return;}
  if(!doc){status.textContent='Waiting for historical infrastructure coverage…';return;}
- const code=scope.key.slice(8),pts=doc.rows.filter(r=>r.country===code&&Array.isArray(r.geometry)&&r.geometry.length===2&&r.geometry.every(Number.isFinite)).map(r=>r.geometry);
+ // Camera only: frame the mainland where remote territories (Svalbard) would stretch the box and push the mainland off-screen.
+ const mainland={NOR:p=>p[1]<74};
+ const code=scope.key.slice(8),pts=doc.rows.filter(r=>r.country===code&&Array.isArray(r.geometry)&&r.geometry.length===2&&r.geometry.every(Number.isFinite)&&(!mainland[code]||mainland[code](r.geometry))).map(r=>r.geometry);
  if(!pts.length){status.textContent='No historical plant coordinates available for '+scope.name+'; map remains at previous extent.';return;}
  let west=Math.min(...pts.map(x=>x[0])),east=Math.max(...pts.map(x=>x[0])),south=Math.min(...pts.map(x=>x[1])),north=Math.max(...pts.map(x=>x[1]));
  if(east-west>180){status.textContent=scope.name+' spans the antimeridian or widely separated assets; use manual map zoom.';return;}

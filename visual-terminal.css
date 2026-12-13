@@ -35,7 +35,7 @@ body[data-workspace="overview"] #overview h1{font-size:clamp(26px,3vw,40px);marg
 #globalOverviewStatus{margin:7px 0 0}
 #g01AtlasLink{display:none}
 body[data-workspace="overview"] #g01AtlasLink{display:block;margin:0 0 8px}
-body[data-workspace="overview"] #energyMap > :not(h2):not(.sub):not(.en-map-layout):not(.atlas-quick-nav):not(#g01AtlasLink):not(#g01MapStatus):not(#overviewLayers):not(#overviewMapNotes):not(#overviewMapActions):not(#roomHeadline):not(.en-map-credit):not(.terminal-hint){display:none}
+body[data-workspace="overview"] #energyMap > :not(h2):not(.sub):not(.en-map-layout):not(.atlas-quick-nav):not(#g01AtlasLink):not(#g01MapStatus):not(#overviewLayers):not(#overviewMapNotes):not(#overviewMapActions):not(#roomHeadline):not(#roomPriceNow):not(.en-map-credit):not(.terminal-hint){display:none}
 body[data-workspace="overview"] #energyMap > .atlas-quick-nav{margin-top:12px}
 body[data-workspace="overview"] #energyMap .en-map-layout{grid-template-columns:minmax(0,3fr) minmax(180px,1fr)}
 body[data-workspace="overview"] #energyMap #atlasMap:not([hidden]){height:clamp(340px,42vw,570px);min-height:0}
@@ -239,3 +239,20 @@ body[data-workspace="overview"] #atlasMap .finland-system-marker{display:grid;ju
 body[data-workspace="overview"] #atlasMap .finland-system-marker span{display:block;color:var(--ink);white-space:normal}
 body[data-workspace="overview"] .global-overview[data-room-panel="system"] #overviewOperationalStats article.primary-operational strong{font-size:clamp(19px,1.65vw,25px);white-space:nowrap;line-height:1.15}
 @media(max-width:520px){body[data-workspace="overview"] #overview .overview-scope label{flex:1 1 100%;gap:6px}body[data-workspace="overview"] #overview .overview-scope select{width:auto;flex:1;min-width:0}body[data-workspace="overview"] .global-overview[data-room-panel="system"] #overviewOperationalStats article.primary-operational strong{font-size:21px}}
+/* G06a electricity price now (country scopes) */
+#roomPriceNow{display:none}body[data-workspace="overview"] #roomPriceNow:not([hidden]){display:block;margin:0 0 10px;padding:10px 12px;background:var(--panel-lit);border:1px solid var(--line);border-radius:7px}
+#roomPriceNow .price-now-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+#roomPriceNow h3{margin:0;font-size:14px}#roomPriceNow .price-now-head span,#roomPriceNow small{font-size:11px;color:var(--muted)}
+#roomPriceNow .price-now-single{margin:6px 0 2px}#roomPriceNow .price-now-single strong{font-size:clamp(24px,2.6vw,36px)}
+#roomPriceNow .price-now-bars{list-style:none;margin:6px 0 4px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
+#roomPriceNow .price-now-bars li{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"z v" "b b";align-items:baseline;gap:3px 6px;font-size:12px}
+#roomPriceNow .price-now-bars b{grid-area:z}#roomPriceNow .price-now-bars span{grid-area:v;text-align:right;font-variant-numeric:tabular-nums;font-size:15px;font-weight:700}
+#roomPriceNow .price-now-bars i{grid-area:b;display:block;height:5px;border-radius:3px;background:var(--accent);min-width:2px}
+#roomPriceNow .price-now-bars li:first-child i{background:#3ecf8e}#roomPriceNow .price-now-bars li:first-child b::after{content:" · cheapest";font-weight:400;color:var(--muted);font-size:10px}
+/* G06a: on desktop the overview map stays in view beside the taller readings panel instead of leaving empty space below it */
+@media(min-width:1151px){body[data-workspace="overview"] #energyMap .en-map-layout>.en-map-frame{position:sticky;top:12px;align-self:start;z-index:1}}
+/* G06a overlapping atlas labels become dots; full label on hover/focus */
+#atlasMap .atlas-observation.atlas-observation--compact{padding:0;width:13px;height:13px;min-width:0;border-radius:50%;background:var(--marker-color);gap:0}
+#atlasMap .atlas-observation.atlas-observation--compact>*{display:none}
+#atlasMap .atlas-observation.atlas-observation--compact:hover,#atlasMap .atlas-observation.atlas-observation--compact:focus-visible{width:auto;height:auto;padding:4px 6px;border-radius:7px;background:#132d40;gap:4px;z-index:6}
+#atlasMap .atlas-observation.atlas-observation--compact:hover>*,#atlasMap .atlas-observation.atlas-observation--compact:focus-visible>*{display:inline}
