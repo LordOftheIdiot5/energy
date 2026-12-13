@@ -779,6 +779,35 @@ def collect_grid() -> dict:
 
 
 # ------------------------------------------------------------- weather
+def wind_vector_fields(doc, lat, lon):
+    """MET model point, not an observation or a spatial grid."""
+    try:
+        props = doc["properties"]
+        meta = props["meta"]
+        step = props["timeseries"][0]
+        details = step["data"]["instant"]["details"]
+        units = meta["units"]
+        coordinates = doc["geometry"]["coordinates"]
+        speed, direction = details.get("wind_speed"), details.get("wind_from_direction")
+        if doc["geometry"]["type"] != "Point" or len(coordinates) < 2:
+            return {}
+        if not all(number(x) for x in coordinates[:2]) or abs(coordinates[0]-lon) > .001 or abs(coordinates[1]-lat) > .001:
+            return {}
+        if units.get("wind_speed") != "m/s" or units.get("wind_from_direction") != "degrees":
+            return {}
+        if not number(speed) or not 0 <= speed <= 150 or not number(direction) or not 0 <= direction <= 360:
+            return {}
+        valid = datetime.fromisoformat(step["time"].replace("Z","+00:00"))
+        updated = datetime.fromisoformat(meta["updated_at"].replace("Z","+00:00"))
+        if valid.utcoffset() != timedelta(0) or updated.utcoffset() != timedelta(0):
+            return {}
+        return {"windPoint":[coordinates[0],coordinates[1]],"windFromDegrees":direction%360,
+                "windValidAt":step["time"],"windVectorSource":"MET Norway Locationforecast 2.0",
+                "windVectorLicense":"https://creativecommons.org/licenses/by/4.0/"}
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+        return {}
+
+
 def collect_weather() -> dict:
     zones = {}
     for zone, (place, lat, lon) in ZONE_WEATHER.items():
@@ -812,6 +841,7 @@ def collect_weather() -> dict:
         }
         from hydro_extended import point_weather
         zones[zone].update(point_weather(steps))
+        zones[zone].update(wind_vector_fields(d, lat, lon))
         zones[zone]["sourceUpdatedAt"]=d.get("properties",{}).get("meta",{}).get("updated_at")
         zones[zone]["retrievedAt"]=datetime.now(timezone.utc).isoformat()
         print(f"  {zone}  {place:<13} {now.get('air_temperature')}C  "
