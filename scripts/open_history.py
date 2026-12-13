@@ -56,7 +56,7 @@ def append(directory,payload,snow=None):
         if zone not in ("NO1","NO2","NO3","NO4","NO5","SE1","SE2","SE3","SE4"):continue
         try:day=datetime.fromisoformat(w["sourceUpdatedAt"].replace("Z","+00:00")).date().isoformat()
         except (ValueError,TypeError):continue
-        record={k:w[k] for k in ("place","sourceUpdatedAt","forecastStart","forecastEnd","tempNow","windNow","tempMin","tempMax","windMean","hours","heatingDegreeHours","precipCoverageHours","precipMm","coldPrecipMm","positiveDegreeHours") if k in w}
+        record={k:w[k] for k in ("place","sourceUpdatedAt","forecastStart","forecastEnd","tempNow","windNow","windPoint","windFromDegrees","windValidAt","windVectorSource","windVectorLicense","tempMin","tempMax","windMean","hours","heatingDegreeHours","precipCoverageHours","precipMm","coldPrecipMm","positiveDegreeHours") if k in w}
         record.update({"zone":zone,"source":"https://api.met.no/weatherapi/locationforecast/2.0/","attribution":"MET Norway; Nordl derived point summaries","license":"https://creativecommons.org/licenses/by/4.0/","note":"Modelled point forecast, not observed weather; precipitation/heat proxies are Nordl calculations."})
         added+=partition(directory,"weather-forecast",day,record,w.get("retrievedAt",stamp))
     # GIE Transparency Platforms expressly permit repackaging with attribution.

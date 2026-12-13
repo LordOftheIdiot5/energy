@@ -10,7 +10,7 @@ from price_rights import permitted
 from shared_energy import validate_shared
 
 PRICE_FIELDS=("date","complete","marketType","intervalSeconds","startsUtc","cents","points","min","max","mean","zone","name","country","unit","priceSource","licenseInfo","sourceUrl","retrievedAt","stale")
-WEATHER_FIELDS=("place","tempNow","windNow","tempMin","tempMax","windMean","heatingDegreeHours","hours","forecastStart","forecastEnd","precipCoverageHours","precipMm","coldPrecipMm","positiveDegreeHours","method","sourceUpdatedAt","retrievedAt","stale")
+WEATHER_FIELDS=("place","tempNow","windNow","windPoint","windFromDegrees","windValidAt","windVectorSource","windVectorLicense","tempMin","tempMax","windMean","heatingDegreeHours","hours","forecastStart","forecastEnd","precipCoverageHours","precipMm","coldPrecipMm","positiveDegreeHours","method","sourceUpdatedAt","retrievedAt","stale")
 GAS_FIELDS=("code","name","fullPct","changePct","twh","date","stale")
 EIA_KEYS={"eia:RBRTE","eia:RWTC"}
 SHARED_ZONES=set("NO1 NO2 NO3 NO4 NO5 SE1 SE2 SE3 SE4 DK1 DK2 FI DE-LU FR NL".split())
