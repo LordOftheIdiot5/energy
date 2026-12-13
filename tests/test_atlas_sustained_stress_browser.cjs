@@ -7,6 +7,10 @@ const PUB=process.env.ATLAS_PUBLIC_DIR;
 if(!PUB)throw Error('ATLAS_PUBLIC_DIR must point to rights-allowlisted staged website');
 const index=JSON.parse(fs.readFileSync(path.join(PUB,'data/atlas-tiles/index-v1.json'),'utf8'));
 const archive=fs.readFileSync(path.join(PUB,'data/atlas-tiles',index.path));
+const allWidths=[1440,1024,390];
+const requested=process.env.ATLAS_STRESS_WIDTH;
+if(requested!==undefined&&!allWidths.map(String).includes(requested))throw Error('ATLAS_STRESS_WIDTH must be 1440, 1024 or 390');
+const widths=requested===undefined?allWidths:[Number(requested)];
 const output='/tmp/atlas-v90g4e-stress';
 fs.mkdirSync(output,{recursive:true});
 const cameras=[
@@ -17,7 +21,8 @@ const cameras=[
 function percentile(values,p){const a=values.slice().sort((x,y)=>x-y);return a.length?a[Math.floor((a.length-1)*p)]:null;}
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- try{for(const width of [1440,1024,390]){
+ try{for(const width of widths){
+  console.log('START sustained atlas stress',JSON.stringify({width,passes:6,camerasPerPass:cameras.length}));
   const page=await browser.newPage({viewport:{width,height:930}});
   const errors=[],requests=[],responses=[];let ranges=0,rangeBytes=0;
   page.on('pageerror',e=>errors.push(String(e)));
@@ -48,6 +53,8 @@ function percentile(values,p){const a=values.slice().sort((x,y)=>x-y);return a.l
   await page.evaluate(()=>{window.__stressFrames=[];window.__stressActive=true;let last=0;function tick(t){if(!window.__stressActive)return;if(last)window.__stressFrames.push(t-last);last=t;requestAnimationFrame(tick);}requestAnimationFrame(tick);});
   const samples=[];
   for(let pass=0;pass<6;pass++){
+   const started=Date.now();
+   console.log('START stress pass',JSON.stringify({width,pass:pass+1,total:6}));
    const before=await page.evaluate(()=>Number(document.getElementById('atlasMap').dataset.gpuFeatureScans||0));
    for(const [lng,lat,zoom] of cameras){
     await page.evaluate(coords=>window.NordlEnergyAtlas.getMap().jumpTo({center:[coords[0],coords[1]],zoom:coords[2],bearing:0,pitch:0}),[lng,lat,zoom]);
@@ -67,6 +74,7 @@ function percentile(values,p){const a=values.slice().sort((x,y)=>x-y);return a.l
    const counters=await page.evaluate(()=>{const h=document.getElementById('atlasMap');return {records:Number(h.dataset.globalAssetRecords||0),gdwRecords:Number(h.dataset.gdwAssetRecords||0),gpuScans:Number(h.dataset.gpuFeatureScans||0),renderer:h.dataset.globalRenderer,visible:Number(h.dataset.globalVisibleSymbols||0),gdwRenderer:h.dataset.gdwRenderer};});
    assert.ok(counters.records>30000&&counters.gdwRecords===41145&&counters.visible>0,'Approved sources disappeared after stress');
    samples.push({pass:pass+1,heapMiB,fullScansInPass:scanned-before,counters});
+   console.log('PASS stress pass',JSON.stringify({width,pass:pass+1,total:6,elapsedMs:Date.now()-started,heapMiB,fullScans:scanned-before}));
   }
   const frameDeltas=await page.evaluate(()=>{window.__stressActive=false;return window.__stressFrames.slice();});
   const actual=frameDeltas.filter(v=>Number.isFinite(v)&&v>=0);
