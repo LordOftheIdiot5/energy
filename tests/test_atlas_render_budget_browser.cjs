@@ -41,11 +41,15 @@ const measure=async page=>page.evaluate(()=>({landPaints:Number(document.getElem
    await page.waitForTimeout(250);
    assert.equal(requests.length,0,'Disabled Atlas layers must not fetch optional sources');
    await page.locator('#globalWri').check();
+   assert.ok(await page.locator('#globalMarketOverlay').isChecked(),'Enabling infrastructure must preserve the independent market layer');
    await page.waitForFunction(()=>Number(document.getElementById('atlasMap').dataset.globalVisibleSymbols)>0&&Number(document.getElementById('atlasMap').dataset.globalAssetRecords)>30000,null,{timeout:65000});
    const one=await measure(page);
    assert.ok(one.filterPasses>=1,'Filter instrumentation was not used');
    assert.equal(requests.filter(p=>p==='/data/global-plants-wri-v130.json').length,1);
    assert.ok(!requests.some(p=>/\/gdw\/|\/osm-odbl\/|\/osm-grid-odbl\//.test(p)),'Unselected rights-scoped sources loaded');
+   // Natural Earth infrastructure-only budget intentionally excludes regional market geometry.
+   await page.locator('#globalMarketOverlay').uncheck();
+   assert.ok(await page.locator('#globalWri').isChecked(),'Market toggle must not disable the infrastructure archive');
    await page.locator('#atlasWorld').click();
    await page.waitForFunction(()=>document.getElementById('atlasMap').dataset.worldBasemap==='natural-earth-5.1.2',null,{timeout:20000});
    const svg1=await page.locator('#atlasMap .atlas-local-world path').getAttribute('d');
