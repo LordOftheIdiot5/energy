@@ -6,7 +6,7 @@ import argparse,json,math
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
-from price_rights import permitted
+from price_rights import permitted,eds_permitted
 from shared_energy import validate_shared
 
 PRICE_FIELDS=("date","complete","marketType","intervalSeconds","startsUtc","cents","points","min","max","mean","zone","name","country","unit","priceSource","licenseInfo","sourceUrl","retrievedAt","stale")
@@ -64,7 +64,10 @@ def project_grid(g):
 def project_snapshot(d):
     prices=[]
     for r in d.get("europe",[]):
-        if r.get("marketType")=="day_ahead" and r.get("complete") is True and permitted(r.get("zone"),r.get("licenseInfo")) and approved_url(r.get("sourceUrl"),"api.energy-charts.info") and r.get("unit")=="eurocent/kWh":
+        energy_charts=permitted(r.get("zone"),r.get("licenseInfo")) and approved_url(r.get("sourceUrl"),"api.energy-charts.info")
+        # Separate explicit Energi Data Service allowlist (zone set, licence text, host and path).
+        eds=eds_permitted(r.get("zone"),r.get("licenseInfo"),r.get("sourceUrl"))
+        if r.get("marketType")=="day_ahead" and r.get("complete") is True and (energy_charts or eds) and r.get("unit")=="eurocent/kWh":
             prices.append(fields(r,PRICE_FIELDS))
     gas=d.get("gasStorage") or {}
     # Retain the supported renderer schema, not unapproved values or derivatives.
@@ -74,7 +77,7 @@ def project_snapshot(d):
         "reservoirs":fields(d.get("reservoirs") or {},("year","week","zones","national","stale")),
         "weather":{z:fields(w,WEATHER_FIELDS) for z,w in d.get("weather",{}).items() if z in SHARED_ZONES and isinstance(w,dict) and w.get("sourceUpdatedAt")},
         "gasStorage":{"source":"GIE AGSI","countries":[fields(r,GAS_FIELDS) for r in gas.get("countries",[])] if gas.get("source")=="GIE AGSI" else [],"status":gas.get("status","unavailable") if gas.get("source")=="GIE AGSI" else "unavailable"},
-        "publication":{"policy":"v90.1_open_projection","sources":{"reservoirs":"NVE / NLOD","weather":"MET Norway / CC BY 4.0","gasStorage":"GIE AGSI / attribution required","grid":"Statnett driftsdata / open operational data","nordicPrices":"Provider-authorized public reference display; upstream commercial dataset rights pending"},"unavailable":{"marketIndex":"https://bmrs.elexon.co.uk/","market":"https://finance.yahoo.com/","commodities":"https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm"}}}
+        "publication":{"policy":"v90.1_open_projection","sources":{"reservoirs":"NVE / NLOD","weather":"MET Norway / CC BY 4.0","gasStorage":"GIE AGSI / attribution required","grid":"Statnett driftsdata / open operational data","edsPrices":"Energi Data Service / Energinet: free reuse incl. commercial; Source: Energinet","nordicPrices":"Provider-authorized public reference display; upstream commercial dataset rights pending"},"unavailable":{"marketIndex":"https://bmrs.elexon.co.uk/","market":"https://finance.yahoo.com/","commodities":"https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm"}}}
 def project_economic(d):
     rows=[]
     for r in d.get("series",[]):

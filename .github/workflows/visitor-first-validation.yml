@@ -8,6 +8,7 @@ on:
       - visual-terminal.js
       - daily-monitor.js
       - tests/test_visitor_recovery_browser.cjs
+      - tests/test_gb_system.cjs
       - .github/workflows/visitor-first-validation.yml
   workflow_dispatch:
 permissions:
@@ -18,6 +19,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - name: GB control-room source helpers
+        run: node --check visual-terminal.js && node tests/test_gb_system.cjs
       - name: Build the rights-allowlisted public site
         run: python3 scripts/build_public_site.py --out "$RUNNER_TEMP/energy-public"
       - name: Install Chromium test runner

@@ -117,9 +117,15 @@ function weatherDrivers(key,d){
 // World and Europe expose only the actually published European market sample.
 const europeanRoomZones=new Set(Object.values(roomZones).flat());
 const regionalSample=key=>key==='region:World'||key==='region:Europe';
+// Same two rights gates as scripts/price_rights.py: open Energy-Charts CC BY zones, or the explicit Energi Data Service allowlist.
+const edsZones=new Set(['SE3']);
+function openPriceRow(z){
+ if(z.sourceUrl.startsWith('https://api.energy-charts.info/'))return typeof z.licenseInfo==='string'&&z.licenseInfo.includes('CC BY 4.0');
+ return edsZones.has(z.zone)&&z.sourceUrl.startsWith('https://api.energidataservice.dk/dataset/DayAheadPrices?')&&typeof z.licenseInfo==='string'&&z.licenseInfo.startsWith('Source: Energinet.');
+}
 function scopedMarketSeries(key,doc,series){
  const zones=roomScopeZones(key),allowed=z=>regionalSample(key)?europeanRoomZones.has(z):zones.includes(z);
- return (series||[]).filter(s=>allowed(s.zone)&&Array.isArray(s.values)&&s.values.length>0&&s.values.every(finite)&&Array.isArray(s.times)&&s.times.length===s.values.length&&[900,3600].includes(s.step)&&s.times.every((t,i)=>finite(t)&&(!i||t-s.times[i-1]===s.step*1000))&&(s.local===true?doc?.publication?.sources?.nordicPrices==='Provider-authorized public reference display; upstream commercial dataset rights pending'&&/^(NOK|SEK)\/kWh$/.test(s.unit):s.local===false&&s.unit==='EUR cents/kWh'&&doc?.europe?.some(z=>z.zone===s.zone&&z.date===s.date&&z.sourceUrl===s.sourceUrl&&typeof z.sourceUrl==='string'&&z.sourceUrl.startsWith('https://api.energy-charts.info/')&&typeof z.licenseInfo==='string'&&z.licenseInfo.includes('CC BY 4.0'))));
+ return (series||[]).filter(s=>allowed(s.zone)&&Array.isArray(s.values)&&s.values.length>0&&s.values.every(finite)&&Array.isArray(s.times)&&s.times.length===s.values.length&&[900,3600].includes(s.step)&&s.times.every((t,i)=>finite(t)&&(!i||t-s.times[i-1]===s.step*1000))&&(s.local===true?doc?.publication?.sources?.nordicPrices==='Provider-authorized public reference display; upstream commercial dataset rights pending'&&/^(NOK|SEK)\/kWh$/.test(s.unit):s.local===false&&s.unit==='EUR cents/kWh'&&doc?.europe?.some(z=>z.zone===s.zone&&z.date===s.date&&z.sourceUrl===s.sourceUrl&&typeof z.sourceUrl==='string'&&openPriceRow(z))));
 }
 function currentMarketReadings(series,now){
  if(!finite(now))return [];
@@ -135,7 +141,25 @@ function priceNow(key,market,now){
 function scopedFlowRows(key,rows){
  const zones=roomScopeZones(key);return (rows||[]).filter(r=>regionalSample(key)?europeanRoomZones.has(r.from)&&europeanRoomZones.has(r.to):zones.includes(r.from)||zones.includes(r.to));
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={priceNow,zoneLanding,scopedMarketSeries,currentMarketReadings,scopedFlowRows,localLanding,resolveLanding,weatherDrivers,headlineReadings,norwaySystem,roomScopeZones,roomMix,priceSeries,europeanPriceSeries,availablePrices,reservoirRows,worldRenewableSummary,geographyOptions,scopedHistory,operationalSummary,operationalHistory,operationalRevision,observationTime};return;}
+// GB system readings (UK room): Elexon BMRS fuel outturn and NESO Carbon Intensity API. Pure, validated projections.
+const gbFuelGroups=[['wind','Wind',k=>k==='WIND'],['gas','Gas',k=>k==='CCGT'||k==='OCGT'],['nuclear','Nuclear',k=>k==='NUCLEAR'],['biomass','Biomass',k=>k==='BIOMASS'],['hydro','Hydro',k=>k==='NPSHYD'],['storage','Pumped storage',k=>k==='PS'],['coal','Coal',k=>k==='COAL'],['oil','Oil',k=>k==='OIL'],['other','Other',k=>k==='OTHER'],['imports','Imports',k=>/^INT[A-Z0-9]{2,8}$/.test(k)]];
+function gbFuelMix(d){
+ if(d?.schemaVersion!==1||d.provider!=='Elexon Insights (BMRS)'||d.scope!=='GB_transmission_generation_outturn_by_fuel'||d.units!=='MW'||d.intervalMinutes!==30||typeof d.attribution!=='string'||!d.attribution.includes('Elexon Limited')||!Array.isArray(d.rows)||!d.rows.length)return null;
+ const r=d.rows.at(-1),start=Date.parse(r?.startUtc);if(!Number.isFinite(start)||!r.fuels||typeof r.fuels!=='object'||r.startUtc!==d.latestSourceTime)return null;
+ const groups=[];for(const [key,label,match] of gbFuelGroups){const vals=Object.entries(r.fuels).filter(([k])=>match(k)).map(([,v])=>v);if(!vals.length)continue;if(!vals.every(finite))return null;groups.push({key,label,mw:vals.reduce((a,v)=>a+Math.max(0,v),0)});}
+ const total=groups.reduce((a,g)=>a+g.mw,0);if(!(total>0))return null;
+ return {start,end:start+1800000,settlementPeriod:r.settlementPeriod,total,groups:groups.map(g=>({...g,share:g.mw/total*100})),attribution:d.attribution,sourceUrl:d.sourceUrl};
+}
+function gbCarbon(d,now){
+ const iso=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/.test(s)?Date.parse(s):NaN,val=v=>v===null||(Number.isInteger(v)&&v>=0&&v<=2000);
+ if(d?.schemaVersion!==1||d.provider!=='NESO Carbon Intensity API'||d.scope!=='GB_national_carbon_intensity'||d.units!=='gCO2/kWh'||d.licenseUrl!=='https://creativecommons.org/licenses/by/4.0/'||!Array.isArray(d.rows))return null;
+ const rows=[];for(const r of d.rows){const a=iso(r?.fromUtc),b=iso(r?.toUtc);if(!Number.isFinite(a)||b-a!==1800000||!val(r.forecast)||!val(r.actual)||!['very low','low','moderate','high','very high'].includes(r.index))return null;rows.push({start:a,end:b,forecast:r.forecast,actual:r.actual,index:r.index});}
+ if(!finite(now))return null;const current=rows.find(r=>r.start<=now&&now<r.end);if(!current)return null;
+ const ahead=rows.filter(r=>r.start>current.start&&r.forecast!==null);const pick=f=>ahead.length?ahead.reduce((a,r)=>f(r.forecast,a.forecast)?r:a):null;
+ const actual=[...rows].reverse().find(r=>r.end<=now&&r.actual!==null)||null;
+ return {current,ahead,low:pick((x,y)=>x<y),high:pick((x,y)=>x>y),lastActual:actual,horizonEnd:ahead.length?ahead.at(-1).end:current.end,attribution:d.attribution};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={gbFuelMix,gbCarbon,priceNow,zoneLanding,scopedMarketSeries,currentMarketReadings,scopedFlowRows,localLanding,resolveLanding,weatherDrivers,headlineReadings,norwaySystem,roomScopeZones,roomMix,priceSeries,europeanPriceSeries,availablePrices,reservoirRows,worldRenewableSummary,geographyOptions,scopedHistory,operationalSummary,operationalHistory,operationalRevision,observationTime};return;}
 const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';
 if(!$('visualTitle'))return;
 const el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=String(t);return n;};
@@ -242,9 +266,47 @@ function renderPriceNow(scope,name,market){
  else{const max=Math.max(...p.rows.map(r=>r.value),0),list=el('ol');list.className='price-now-bars';for(const [i,r] of p.rows.entries()){const li=el('li'),bar=el('i');bar.style.width=(max>0&&r.value>0?Math.max(3,r.value/max*100):0)+'%';li.append(el('b',r.zone),bar,el('span',fmt(r.value)));list.append(li);}host.append(list);}
  host.append(el('small','Day-ahead price for the current delivery interval by bidding zone, before grid fees and taxes. '+(p.sources.length?'Source: '+p.sources.join(', ')+'.':'')));
 }
+const gbColors={wind:'#4fb3ff',gas:'#f39c4a',nuclear:'#b48cff',biomass:'#8bc34a',hydro:'#26c6da',storage:'#5c7dd6',coal:'#8a8a8a',oil:'#a1887f',other:'#bdbdbd',imports:'#e0c14f'};
+let gbDocs={fuel:null,carbon:null,at:0,pending:null};
+function loadGbSystem(){
+ if(gbDocs.pending)return gbDocs.pending;
+ const get=async name=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch('data/'+name,{cache:'no-cache',signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);return await r.json();}catch{return null;}finally{clearTimeout(t);}};
+ gbDocs.pending=Promise.all([get('gb-fuel-mix-v1.json'),get('gb-carbon-intensity-v1.json')]).then(([fuel,carbon])=>{
+  // Never replace a reading with an older source vintage.
+  if(fuel&&(!gbDocs.fuel||Date.parse(fuel.latestSourceTime)>=Date.parse(gbDocs.fuel.latestSourceTime)))gbDocs.fuel=fuel;
+  if(carbon&&(!gbDocs.carbon||Date.parse(carbon.collectedAt)>=Date.parse(gbDocs.carbon.collectedAt)))gbDocs.carbon=carbon;
+  gbDocs.at=Date.now();}).finally(()=>{gbDocs.pending=null;if(activeScope==='country:GBR')renderGbSystem('country:GBR');});
+ return gbDocs.pending;
+}
+function renderGbSystem(scope){
+ const host=$('roomGbSystem');if(!host)return;
+ if(scope!=='country:GBR'){host.hidden=true;host.replaceChildren();return;}
+ host.hidden=false;if(!gbDocs.pending&&(!gbDocs.at||Date.now()-gbDocs.at>300000))loadGbSystem();
+ const hhmm=t=>new Date(t).toISOString().slice(11,16),day=t=>new Date(t).toISOString().slice(0,10),fmt=n=>Math.round(n).toLocaleString('en-GB');
+ const mix=gbFuelMix(gbDocs.fuel),carbon=gbCarbon(gbDocs.carbon,Date.now());host.replaceChildren();
+ const fuel=el('div');fuel.className='gb-fuel';const fh=el('div');fh.className='price-now-head';fh.append(el('h3','Great Britain · generation by fuel'));fuel.append(fh);
+ if(mix){fh.append(el('span',day(mix.start)+' '+hhmm(mix.start)+'–'+hhmm(mix.end)+' UTC · settlement period '+mix.settlementPeriod+' · half-hour average, reported outturn'));
+  const bar=el('div');bar.className='gb-mix-bar';bar.setAttribute('role','img');bar.setAttribute('aria-label','Generation by fuel: '+mix.groups.filter(g=>g.mw>0).map(g=>g.label+' '+g.share.toFixed(1)+'%').join(', '));
+  for(const g of mix.groups){if(!(g.mw>0))continue;const s=el('i');s.style.width=g.share+'%';s.style.background=gbColors[g.key];s.title=g.label+' '+fmt(g.mw)+' MW';bar.append(s);}
+  const legend=el('ul');legend.className='gb-mix-legend';for(const g of [...mix.groups].sort((a,b)=>b.mw-a.mw)){const li=el('li'),dot=el('i');dot.style.background=gbColors[g.key];li.append(dot,el('b',g.label),el('span',fmt(g.mw)+' MW · '+g.share.toFixed(1)+'%'));legend.append(li);}
+  fuel.append(el('p',fmt(mix.total)+' MW transmission-metered total'),bar,legend,el('small','Elexon BMRS generation outturn by fuel. Excludes embedded solar and most embedded wind, so not total demand; imports are interconnector flows into GB. '+mix.attribution+'.'));}
+ else fuel.append(el('p',gbDocs.at?'Generation by fuel unavailable: no validated Elexon snapshot.':'Loading Elexon generation by fuel…'));
+ const co=el('div');co.className='gb-carbon';const ch=el('div');ch.className='price-now-head';ch.append(el('h3','Carbon intensity · Great Britain'));co.append(ch);
+ if(carbon){const c=carbon.current;ch.append(el('span',hhmm(c.start)+'–'+hhmm(c.end)+' UTC · national, half-hour'));
+  const now=el('div');now.className='room-readings';
+  now.append(roomCard('Now · forecast',c.forecast===null?'Unavailable':c.forecast+' gCO2/kWh',c.index+' · NESO forecast for the current half-hour'));
+  const act=roomCard('Now · actual',c.actual===null?'Not yet published':c.actual+' gCO2/kWh','NESO estimated outturn; published after the period');act.classList.toggle('gb-pending',c.actual===null);now.append(act);
+  if(carbon.lastActual&&carbon.lastActual!==c)now.append(roomCard('Last published actual',carbon.lastActual.actual+' gCO2/kWh',hhmm(carbon.lastActual.start)+'–'+hhmm(carbon.lastActual.end)+' UTC'));
+  co.append(now);
+  if(carbon.ahead.length){const max=Math.max(...carbon.ahead.map(r=>r.forecast),1),spark=el('div');spark.className='gb-carbon-spark';spark.setAttribute('role','img');spark.setAttribute('aria-label','Forecast carbon intensity to '+hhmm(carbon.horizonEnd)+' UTC, from '+carbon.low.forecast+' to '+carbon.high.forecast+' gCO2/kWh');for(const r of carbon.ahead){const b=el('i');b.style.height=Math.max(4,r.forecast/max*100)+'%';b.dataset.index=r.index;b.title=hhmm(r.start)+' UTC · forecast '+r.forecast+' gCO2/kWh · '+r.index;spark.append(b);}
+   co.append(el('p','Forecast to '+day(carbon.horizonEnd)+' '+hhmm(carbon.horizonEnd)+' UTC: lowest '+carbon.low.forecast+' at '+hhmm(carbon.low.start)+', highest '+carbon.high.forecast+' at '+hhmm(carbon.high.start)+' UTC (gCO2/kWh, forecast).'),spark);}
+  co.append(el('small','Forecast values are NESO forecasts, not measurements. '+carbon.attribution+'.'));}
+ else co.append(el('p',gbDocs.at?'Carbon intensity unavailable: no validated NESO snapshot covering the current half-hour.':'Loading NESO carbon intensity…'));
+ host.append(fuel,co);
+}
 function renderRoomExtras(){
  const scope=activeScope||'region:World',name=scopeChoices.find(x=>x.key===scope)?.name||'World',zones=roomScopeZones(scope);
- $('roomScopeLabel').textContent=name+' · '+(Object.hasOwn(opFiles,scope)?'published system readings':'source-scoped research');const market=scopedMarketSeries(scope,snap,snap?M.marketSeries(snap):[]);renderDriverCoverage(scope,market);renderPriceNow(scope,name,market);
+ $('roomScopeLabel').textContent=name+' · '+(Object.hasOwn(opFiles,scope)?'published system readings':'source-scoped research');const market=scopedMarketSeries(scope,snap,snap?M.marketSeries(snap):[]);renderDriverCoverage(scope,market);renderPriceNow(scope,name,market);renderGbSystem(scope);
  if(roomPanel==='market'){
   const host=$('roomMarket');roomHeading(host,name+' · electricity markets',regionalSample(scope)?'Available European bidding-zone sample, not a world or regional average. Currencies are not compared.':'Day-ahead delivery intervals, not a national spot-price aggregate.');
   const available=market;

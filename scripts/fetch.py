@@ -22,7 +22,7 @@ import statistics
 import time
 import urllib.parse
 import urllib.request
-from price_rights import OPEN_ZONES, permitted, eur_mwh
+from price_rights import OPEN_ZONES, EDS_ZONES, permitted, eds_permitted, eur_mwh
 from datetime import date, datetime, timedelta, timezone
 from delivery_prices import nordic_day, european_day, bounds, LOCAL, number
 from pathlib import Path
@@ -61,6 +61,10 @@ EUROPE_ZONES = [
     ("PL", "Poland", "PL"), ("IT-North", "Italy north", "IT"),
     ("NO2", "Southern Norway", "NO"), ("SE4", "Southern Sweden", "SE"),
 ]
+
+# Zones Energy-Charts does not openly cover, from Energi Data Service
+# (Energinet, free reuse incl. commercial with credit). Same row shape.
+EDS_EUROPE_ZONES = [("SE3", "Central Sweden", "SE")]
 
 # energy-charts throttles hard - a tight loop gets 429 after three or four
 # calls - so requests are spaced and retried. A zone that still fails keeps
@@ -362,6 +366,18 @@ def _great_britain() -> dict | None:
     }
 
 
+def _eds_zone(code: str, name: str, country: str) -> dict | None:
+    from eds_prices import url as eds_url, delivery_row
+    day = datetime.now(LOCAL).date()
+    try:
+        source = eds_url(code, day)
+        return delivery_row(get_json(source, timeout=25), code, name, country, day,
+                            source, datetime.now(timezone.utc).isoformat())
+    except Exception as e:
+        print(f"  ! {code} (Energi Data Service): {type(e).__name__}: {e}")
+        return None
+
+
 def collect_europe() -> list[dict]:
     previous = _previous_europe()
     out, reused = [], 0
@@ -378,6 +394,20 @@ def collect_europe() -> list[dict]:
             print(f"  {code:<9}{name:<16}{row['min']:>6.2f}-{row['max']:>6.2f} "
                   f"c/kWh{flag}")
         time.sleep(EUROPE_GAP_SECONDS)
+
+    for code, name, country in EDS_EUROPE_ZONES:
+        if code not in EDS_ZONES or code in OPEN_ZONES:
+            continue
+        row = _eds_zone(code, name, country)
+        prior = previous.get(code)
+        if row is None and prior and eds_permitted(code, prior.get("licenseInfo"), prior.get("sourceUrl")):
+            row = dict(prior, stale=True)
+            reused += 1
+        if row:
+            out.append(row)
+            flag = " (kept from last run)" if row.get("stale") else ""
+            print(f"  {code:<9}{name:<16}{row['min']:>6.2f}-{row['max']:>6.2f} "
+                  f"c/kWh (Energi Data Service){flag}")
 
     if reused:
         print(f"  ({reused} kept from the previous run after throttling)")
@@ -927,6 +957,16 @@ def main() -> int:
         refresh_gb_mix(OUT.parent)
     except Exception as e:
         print('  ! GB renewable mix:',type(e).__name__,'; last-good source retained')
+    try:
+        from gb_carbon_intensity import refresh as refresh_gb_carbon
+        refresh_gb_carbon(OUT.parent)
+    except Exception as e:
+        print('  ! GB carbon intensity:',type(e).__name__,'; last-good source retained')
+    try:
+        from gb_fuel_mix import refresh as refresh_gb_fuel
+        refresh_gb_fuel(OUT.parent)
+    except Exception as e:
+        print('  ! GB fuel mix (Elexon):',type(e).__name__,'; last-good source retained')
     try:
         from ember_renewables import refresh as refresh_ember
         refresh_ember(OUT.parent)

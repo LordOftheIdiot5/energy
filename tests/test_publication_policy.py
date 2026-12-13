@@ -40,6 +40,31 @@ class PublicationPolicy(unittest.TestCase):
         sample=d["europe"][0]
         bad=[{**sample,"licenseInfo":"private use only"},{**sample,"sourceUrl":"https://api.energy-charts.info.example.com/price"},{**sample,"zone":"FI"},{**sample,"marketType":"market_index"}]
         self.assertFalse(project_snapshot({**d,"europe":bad})["europe"])
+    def test_eds_explicit_allowlist(self):
+        from price_rights import EDS_LICENSE,eds_permitted
+        d=json.loads((DATA/"energy.json").read_text())
+        sample={**d["europe"][0],"zone":"SE3","name":"Central Sweden","country":"SE","priceSource":"Energi Data Service / Energinet (DayAheadPrices)","licenseInfo":EDS_LICENSE,
+                "sourceUrl":"https://api.energidataservice.dk/dataset/DayAheadPrices?start=2026-12-12T23:00&end=2026-12-13T23:00&timezone=UTC"}
+        kept=project_snapshot({**d,"europe":[sample]})["europe"]
+        self.assertEqual([r["zone"] for r in kept],["SE3"])
+        self.assertEqual(kept[0]["licenseInfo"],EDS_LICENSE)
+        self.assertIn("edsPrices",project_snapshot(d)["publication"]["sources"])
+        bad=[{**sample,"zone":"SE4"},{**sample,"zone":"NO1"},
+             {**sample,"licenseInfo":EDS_LICENSE+" private use only"},{**sample,"licenseInfo":"CC BY 4.0"},
+             {**sample,"sourceUrl":"http://api.energidataservice.dk/dataset/DayAheadPrices?x"},
+             {**sample,"sourceUrl":"https://api.energidataservice.dk.example.com/dataset/DayAheadPrices"},
+             {**sample,"sourceUrl":"https://api.energidataservice.dk/dataset/Elspotprices?x"},
+             {**sample,"sourceUrl":"https://api.energy-charts.info/price?bzn=SE3"},
+             {**sample,"complete":False},{**sample,"unit":"EUR/MWh"}]
+        self.assertFalse(project_snapshot({**d,"europe":bad})["europe"])
+        # The EDS licence never widens the Energy-Charts gate, and vice versa.
+        self.assertFalse(eds_permitted("SE3","CC BY 4.0",sample["sourceUrl"]))
+        self.assertFalse(eds_permitted("DK1",EDS_LICENSE,sample["sourceUrl"]))
+    def test_energy_charts_zones_unchanged(self):
+        from price_rights import OPEN_ZONES,EDS_ZONES
+        self.assertNotIn("SE3",OPEN_ZONES)
+        self.assertFalse(EDS_ZONES&OPEN_ZONES)
+        self.assertTrue({"DK1","DK2","NO2","SE4","DE-LU"}<=OPEN_ZONES)
     def test_economic(self):
         d=json.loads((DATA/"economic-reference-v1.json").read_text())
         self.assertEqual({r["key"] for r in project_economic(d)["series"]},{"eia:RBRTE","eia:RWTC"})

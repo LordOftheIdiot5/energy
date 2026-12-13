@@ -126,6 +126,12 @@ def stage(root,out):
         from gb_renewable_mix import validate as validate_gb_mix
         validate_gb_mix(load(gbmix))
         copy(root,out,"data/gb-renewable-mix-v1.json")
+    # GB carbon intensity (NESO Carbon Intensity API, CC BY 4.0) and GB fuel mix (Elexon BMRS, open data).
+    for name,module in (("gb-carbon-intensity-v1.json","gb_carbon_intensity"),("gb-fuel-mix-v1.json","gb_fuel_mix")):
+        path=root/"data"/name
+        if path.exists():
+            __import__(module).validate(load(path))
+            copy(root,out,"data/"+name)
     usgrid=root/"data/us-grid-v1.json"
     if usgrid.exists():
         from eia930_us_grid import validate_public

@@ -18,10 +18,16 @@ on:
       - .github/workflows/fetch.yml
       - scripts/fetch.py
       - scripts/gb_renewable_mix.py
+      - scripts/gb_carbon_intensity.py
+      - scripts/gb_fuel_mix.py
+      - scripts/eds_prices.py
       - scripts/ember_renewables.py
       - scripts/eia_state_renewables.py
       - tests/test_ember_renewables.py
       - tests/test_gb_renewable_mix.py
+      - tests/test_gb_carbon_intensity.py
+      - tests/test_gb_fuel_mix.py
+      - tests/test_eds_prices.py
       - scripts/publish_fetch.sh
       - scripts/freshness_guard.py
       - tests/test_asset_reference.py

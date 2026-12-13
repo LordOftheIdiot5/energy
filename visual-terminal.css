@@ -35,7 +35,7 @@ body[data-workspace="overview"] #overview h1{font-size:clamp(26px,3vw,40px);marg
 #globalOverviewStatus{margin:7px 0 0}
 #g01AtlasLink{display:none}
 body[data-workspace="overview"] #g01AtlasLink{display:block;margin:0 0 8px}
-body[data-workspace="overview"] #energyMap > :not(h2):not(.sub):not(.en-map-layout):not(.atlas-quick-nav):not(#g01AtlasLink):not(#g01MapStatus):not(#overviewLayers):not(#overviewMapNotes):not(#overviewMapActions):not(#roomHeadline):not(#roomPriceNow):not(.en-map-credit):not(.terminal-hint){display:none}
+body[data-workspace="overview"] #energyMap > :not(h2):not(.sub):not(.en-map-layout):not(.atlas-quick-nav):not(#g01AtlasLink):not(#g01MapStatus):not(#overviewLayers):not(#overviewMapNotes):not(#overviewMapActions):not(#roomHeadline):not(#roomPriceNow):not(#roomGbSystem):not(.en-map-credit):not(.terminal-hint){display:none}
 body[data-workspace="overview"] #energyMap > .atlas-quick-nav{margin-top:12px}
 body[data-workspace="overview"] #energyMap .en-map-layout{grid-template-columns:minmax(0,3fr) minmax(180px,1fr)}
 body[data-workspace="overview"] #energyMap #atlasMap:not([hidden]){height:clamp(340px,42vw,570px);min-height:0}
@@ -256,3 +256,14 @@ body[data-workspace="overview"] .global-overview[data-room-panel="system"] #over
 #atlasMap .atlas-observation.atlas-observation--compact>*{display:none}
 #atlasMap .atlas-observation.atlas-observation--compact:hover,#atlasMap .atlas-observation.atlas-observation--compact:focus-visible{width:auto;height:auto;padding:4px 6px;border-radius:7px;background:#132d40;gap:4px;z-index:6}
 #atlasMap .atlas-observation.atlas-observation--compact:hover>*,#atlasMap .atlas-observation.atlas-observation--compact:focus-visible>*{display:inline}
+
+#roomGbSystem{display:none}body[data-workspace="overview"] #roomGbSystem:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin:0 0 10px}
+#roomGbSystem>div{padding:10px 12px;background:var(--panel-lit);border:1px solid var(--line);border-radius:7px;min-width:0}
+#roomGbSystem h3{margin:0;font-size:14px}#roomGbSystem .price-now-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+#roomGbSystem .price-now-head span,#roomGbSystem small{font-size:11px;color:var(--muted)}#roomGbSystem p{margin:6px 0;font-size:13px}
+#roomGbSystem .gb-mix-bar{display:flex;height:14px;border-radius:4px;overflow:hidden;margin:6px 0;background:var(--line)}#roomGbSystem .gb-mix-bar i{display:block;height:100%}
+#roomGbSystem .gb-mix-legend{list-style:none;margin:4px 0 6px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:3px 10px;font-size:12px}
+#roomGbSystem .gb-mix-legend li{display:flex;align-items:center;gap:6px;min-width:0}#roomGbSystem .gb-mix-legend i{width:9px;height:9px;border-radius:2px;flex:none}#roomGbSystem .gb-mix-legend span{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+#roomGbSystem .gb-carbon-spark{display:flex;align-items:flex-end;gap:1px;height:42px;margin:4px 0}#roomGbSystem .gb-carbon-spark i{flex:1;min-width:1px;background:#e0c14f;border-radius:1px 1px 0 0}
+#roomGbSystem .gb-carbon-spark i[data-index="very low"],#roomGbSystem .gb-carbon-spark i[data-index="low"]{background:#3ecf8e}#roomGbSystem .gb-carbon-spark i[data-index="high"],#roomGbSystem .gb-carbon-spark i[data-index="very high"]{background:#ef6b5b}
+#roomGbSystem .room-reading.gb-pending strong{font-size:15px;color:var(--muted)}
