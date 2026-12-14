@@ -21,6 +21,9 @@ on:
       - tests/test_measured_flows.cjs
       - tests/test_measured_flows_browser.cjs
       - energy-pro.css
+      - overview-layout.css
+      - visual-terminal.js
+      - tests/test_overview_layout.cjs
       - scripts/sodir_production.py
       - scripts/energinet_energy.py
       - tests/test_energinet_energy.py
@@ -40,6 +43,7 @@ jobs:
           python -m unittest discover -s tests -v
           for f in *.js; do node --check "$f"; done
           node tests/test_visual_terminal.cjs
+          node tests/test_overview_layout.cjs
           node tests/test_energy_data_access.cjs
           node tests/test_daily_monitor.cjs
           node tests/test_measured_flows.cjs
