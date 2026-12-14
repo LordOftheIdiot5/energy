@@ -82,10 +82,11 @@ function roomMix(key,summary){
  const [total,wind,hydro]=rows.map(r=>r.value);if(total<=0||wind+hydro>total)return null;
  return [{label:'Wind',value:wind,share:wind/total*100},{label:'Hydro',value:hydro,share:hydro/total*100},{label:'Other production (remainder)',value:total-wind-hydro,share:(total-wind-hydro)/total*100}];
 }
+function cardTime(t){const ms=typeof t==='string'?Date.parse(t):NaN;return Number.isFinite(ms)?new Date(ms).toISOString().slice(0,16).replace('T',' ')+' UTC':null;}
 function headlineReadings(key,summary,d){
  if(!summary||!['country:NOR','country:FIN'].includes(key))return [];
- const cards=summary.cards.filter(k=>['Consumption','Production','Reported production subtotal'].includes(k.label)).map(k=>({label:k.label,value:!finite(k.value)?'Unavailable':k.unit==='MW'&&Math.abs(k.value)>=1000?(k.value/1000).toFixed(2)+' GW':k.value.toLocaleString('en-GB',{maximumFractionDigits:2})+' '+k.unit,note:key==='country:NOR'?'Statnett · interval unknown':'Reported interval end'}));
- if(key==='country:NOR'){const h=d?.reservoirs,ok=d?.publication?.sources?.reservoirs==='NVE / NLOD'&&Number.isInteger(h?.year)&&Number.isInteger(h?.week)&&h.week>=1&&h.week<=53&&finite(h?.national?.fill)&&h.national.fill>=0&&h.national.fill<=1;cards.push({label:'Reservoir fill',value:ok?(h.national.fill*100).toFixed(1)+'%':'Unavailable',note:ok?'NVE · '+h.year+' W'+h.week:'Weekly NVE observation'});}
+ const cards=summary.cards.filter(k=>['Consumption','Production','Reported production subtotal'].includes(k.label)).map(k=>({label:k.label,value:!finite(k.value)?'Unavailable':k.unit==='MW'&&Math.abs(k.value)>=1000?(k.value/1000).toFixed(2)+' GW':k.value.toLocaleString('en-GB',{maximumFractionDigits:2})+' '+k.unit,note:key==='country:NOR'?'Statnett · interval unknown':'Reported interval end',time:cardTime(k.period)}));
+ if(key==='country:NOR'){const h=d?.reservoirs,ok=d?.publication?.sources?.reservoirs==='NVE / NLOD'&&Number.isInteger(h?.year)&&Number.isInteger(h?.week)&&h.week>=1&&h.week<=53&&finite(h?.national?.fill)&&h.national.fill>=0&&h.national.fill<=1;cards.push({label:'Reservoir fill',value:ok?(h.national.fill*100).toFixed(1)+'%':'Unavailable',note:ok?'NVE · weekly observation':'Weekly NVE observation',time:ok?h.year+' W'+h.week:null});}
  return cards;
 }
 // Local-default candidates require complete country landing-page acceptance before release.
@@ -159,7 +160,14 @@ function gbCarbon(d,now){
  const actual=[...rows].reverse().find(r=>r.end<=now&&r.actual!==null)||null;
  return {current,ahead,low:pick((x,y)=>x<y),high:pick((x,y)=>x>y),lastActual:actual,horizonEnd:ahead.length?ahead.at(-1).end:current.end,attribution:d.attribution};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={gbFuelMix,gbCarbon,priceNow,zoneLanding,scopedMarketSeries,currentMarketReadings,scopedFlowRows,localLanding,resolveLanding,weatherDrivers,headlineReadings,norwaySystem,roomScopeZones,roomMix,priceSeries,europeanPriceSeries,availablePrices,reservoirRows,worldRenewableSummary,geographyOptions,scopedHistory,operationalSummary,operationalHistory,operationalRevision,observationTime};return;}
+// Visual standard v2 (13 Dec 2026): the overview map matches the readings column, within limits.
+// Desktop map height = the readings column's height, but never under `min` and never taller than the
+// viewport below the sticky header, so the sticky map stays fully visible while long readings scroll.
+function overviewMapHeight(readings,viewport,top,min=640,gap=16){if(!finite(readings)||!finite(viewport))return null;const room=viewport-(finite(top)?top:0)-gap;return Math.round(Math.max(min,Math.min(readings,room)));}
+// Splits a formatted reading such as "21.59 GW" or "61.6%" into number and unit for the KPI cards.
+// Anything that is not a plain number + unit (e.g. "Unavailable") stays whole.
+function splitReading(value){const v=String(value??'');const m=/^([-+−]?\d[\d.,]*)\s*(%|[^\d\s.,].{0,15})$/.exec(v);return m?{num:m[1],unit:m[2]}:{num:v,unit:''};}
+if(typeof module!=='undefined'&&module.exports){module.exports={overviewMapHeight,splitReading,gbFuelMix,gbCarbon,priceNow,zoneLanding,scopedMarketSeries,currentMarketReadings,scopedFlowRows,localLanding,resolveLanding,weatherDrivers,headlineReadings,norwaySystem,roomScopeZones,roomMix,priceSeries,europeanPriceSeries,availablePrices,reservoirRows,worldRenewableSummary,geographyOptions,scopedHistory,operationalSummary,operationalHistory,operationalRevision,observationTime};return;}
 const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';
 if(!$('visualTitle'))return;
 const el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=String(t);return n;};
@@ -230,7 +238,8 @@ function roomTrend(host,series,unit){
  series.forEach((line,i)=>{let prev=null,d='';for(const p of line.rows){if(!finite(p.value)||!finite(p.t)){prev=null;continue;}d+=(prev&&p.t-prev.t<=line.maxGap?'L':'M')+x(p.t).toFixed(1)+' '+y(p.value).toFixed(1);prev=p;}svg.append(s('path',{d,fill:'none',stroke:colors[i%colors.length],'stroke-width':1.8,'vector-effect':'non-scaling-stroke'}));});
  host.append(svg,el('small',new Date(start).toISOString().slice(11,16)+' → '+new Date(end).toISOString().slice(11,16)+' UTC · '+unit+' · '+series.map(a=>a.label).join(' / ')+' · reported intervals'));
 }
-function renderHeadline(key,summary,d){const host=$('roomHeadline'),cards=$('roomHeadlineCards'),source=$('roomHeadlineSource'),rows=headlineReadings(key,summary,d);cards.replaceChildren(...rows.map(r=>roomCard(r.label,r.value,r.note)));source.textContent=rows.length?summary.source+' · '+(summary.cards[0]?.period||'timestamp unavailable'):'';host.hidden=!rows.length;}
+function headlineCard(r){const a=el('article');a.className='room-reading room-kpi';const v=el('strong'),parts=splitReading(r.value),num=el('span',parts.num);num.className='room-kpi-num';v.append(num);if(parts.unit){const u=el('span',parts.unit);u.className='room-kpi-unit';v.append(u);}else v.classList.add('room-kpi-text');const meta=el('span');meta.className='room-kpi-meta';if(r.time){meta.append(el('time',r.time),' · ');}meta.append(r.note);a.append(el('small',r.label),v,meta);return a;}
+function renderHeadline(key,summary,d){const host=$('roomHeadline'),cards=$('roomHeadlineCards'),source=$('roomHeadlineSource'),rows=headlineReadings(key,summary,d);cards.replaceChildren(...rows.map(headlineCard));source.textContent=rows.length?summary.source+' · '+(summary.cards[0]?.period||'timestamp unavailable'):'';host.hidden=!rows.length;}
 function roomOperational(key,d,summary){
  renderHeadline(key,summary,d);const reservoirHost=$('roomReservoirZones');reservoirHost.replaceChildren();
  const mix=$('roomOperationalMix'),trend=$('roomOperationalTrend');mix.replaceChildren();trend.replaceChildren();
@@ -368,4 +377,14 @@ function hydro(){const target=$('visualHydro'),rows=reservoirRows(snap);target.r
 function render(d){snap=d;const select=$('visualZone'),previous=select.value;all=M.marketSeries(d);const zones=[...new Set(all.map(r=>r.zone))];select.replaceChildren(...zones.map(z=>{const o=el('option',z);o.value=z;return o;}));if(zones.includes(previous))select.value=previous;else if(zones.includes('NO3'))select.value='NO3';select.disabled=!zones.length;dates();const time=Date.parse(d.generated);$('visualStamp').textContent=Number.isFinite(time)?'Snapshot '+new Date(time).toLocaleString():'Snapshot time unavailable';price();hydro();renderRoomExtras();}
 $('visualZone').addEventListener('change',()=>{dates();price();});dateSelect.addEventListener('change',price);
 window.addEventListener('energy:snapshot',e=>render(e.detail));window.addEventListener('energy:unavailable',()=>{snap=null;all=[];dates();$('visualStamp').textContent='Data unavailable';price();hydro();renderRoomExtras();});if(typeof DATA!=='undefined'&&DATA)render(DATA);
+// Visual standard v2: on desktop the overview map follows the readings column (rule: overviewMapHeight).
+// Only sets two CSS variables; the CSS keeps a fixed fallback height when this does not run.
+(()=>{const layout=document.querySelector('#energyMap .en-map-layout'),side=layout?.querySelector('.atlas-inspectors');if(!layout||!side||typeof ResizeObserver==='undefined')return;
+ const wide=matchMedia('(min-width:1151px)');let frame=0;
+ const sync=()=>{frame=0;if(document.body.dataset.workspace!=='overview'||!wide.matches){layout.style.removeProperty('--overview-map-h');layout.style.removeProperty('--overview-sticky-top');return;}
+  const bar=document.querySelector('.en-top'),top=Math.round((bar&&getComputedStyle(bar).position==='sticky'?bar.getBoundingClientRect().height:0)+12);
+  const h=overviewMapHeight(side.getBoundingClientRect().height,innerHeight,top);layout.style.setProperty('--overview-sticky-top',top+'px');if(h)layout.style.setProperty('--overview-map-h',h+'px');};
+ const queue=()=>{if(!frame)frame=requestAnimationFrame(sync);};
+ new ResizeObserver(queue).observe(side);addEventListener('resize',queue);wide.addEventListener('change',queue);
+ new MutationObserver(queue).observe(document.body,{attributes:true,attributeFilter:['data-workspace']});queue();})();
 })();

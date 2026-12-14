@@ -1,0 +1,53 @@
+/* Visual standard v2 — Energy overview layout (13 Dec 2026). Loaded last; overview workspace only.
+   1. Full width on wide screens (up to 2400 px).
+   2. Map and readings columns the same height on desktop: visual-terminal.js sets --overview-map-h
+      from the readings column (overviewMapHeight: at least 640 px, at most the viewport under the
+      sticky header). The map stays sticky (G06a).
+   3. Headline KPI cards: one large value + unit, time and source, higher contrast. */
+
+@media (min-width:1600px){
+  body[data-workspace="overview"] .en-main>.page{max-width:2400px;margin-inline:0 auto}
+}
+
+@media (min-width:1151px){
+  /* overflow:hidden on the panel made it a scroll container, so the G06a sticky map never stuck; clip keeps the clipping without that. */
+  body[data-workspace="overview"] #energyMap.en-map-panel{overflow:clip}
+  body[data-workspace="overview"] #energyMap .en-map-layout{grid-template-columns:minmax(0,1.8fr) minmax(340px,1fr);gap:16px;align-items:start}
+  body[data-workspace="overview"] #energyMap .en-map-layout>.en-map-frame{box-sizing:border-box;position:sticky;top:var(--overview-sticky-top,12px);align-self:start;
+    height:var(--overview-map-h,clamp(640px,calc(100vh - 110px),1100px));min-height:640px}
+  body[data-workspace="overview"] #energyMap .en-map-frame>#atlasMap:not([hidden]),
+  body[data-workspace="overview"] #energyMap .en-map-frame>#atlasWorldFallback:not([hidden]),
+  body[data-workspace="overview"] #energyMap .en-map-frame>#mapSVG:not([hidden]){height:100%;min-height:0;max-height:none}
+}
+@media (min-width:1151px) and (max-width:1399px){
+  body[data-workspace="overview"] #energyMap .en-map-layout{grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr)}
+}
+
+/* Headline KPI cards */
+body[data-workspace="overview"] #roomHeadlineCards{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+body[data-workspace="overview"] #roomHeadlineCards .room-kpi{gap:8px;padding:16px 18px;background:var(--panel-lit);border:1px solid var(--line);border-radius:12px;align-content:start}
+body[data-workspace="overview"] #roomHeadlineCards .room-kpi small{font:700 13px/1.3 Manrope,var(--sans);color:var(--ink);letter-spacing:.01em}
+body[data-workspace="overview"] #roomHeadlineCards .room-kpi strong{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px;font-size:inherit;line-height:1}
+body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-num{font:800 clamp(32px,2.7vw,52px)/1 Manrope,var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.025em;color:var(--ink)}
+body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-unit{font:700 clamp(16px,1.15vw,22px)/1 Manrope,var(--sans);color:var(--accent)}
+body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-text .room-kpi-num{font-size:20px;color:var(--muted)}
+body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-meta{font-size:12px;line-height:1.4;color:color-mix(in srgb,var(--ink) 74%,transparent)}
+body[data-workspace="overview"] #roomHeadlineCards .room-kpi-meta time{color:var(--ink);font-variant-numeric:tabular-nums}
+body[data-workspace="overview"] #roomHeadlineSource{font-size:12px;color:color-mix(in srgb,var(--ink) 66%,transparent);margin:6px 2px}
+
+/* Electricity price now: larger values, same content */
+body[data-workspace="overview"] #roomPriceNow .price-now-bars{gap:8px 14px}
+body[data-workspace="overview"] #roomPriceNow .price-now-bars{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+body[data-workspace="overview"] #roomPriceNow .price-now-bars li{grid-template-columns:1fr;grid-template-areas:"z" "v" "b";gap:5px;font-size:13px}
+body[data-workspace="overview"] #roomPriceNow .price-now-bars b{font-size:14px;color:var(--ink)}
+body[data-workspace="overview"] #roomPriceNow .price-now-bars span{text-align:left;font-size:clamp(20px,1.5vw,28px);line-height:1;color:var(--ink)}
+
+@media (max-width:520px){
+  body[data-workspace="overview"] #roomHeadlineCards{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  body[data-workspace="overview"] #roomHeadlineCards .room-kpi{padding:9px 8px;gap:5px;border-radius:9px}
+  body[data-workspace="overview"] #roomHeadlineCards .room-kpi small{font-size:11px}
+  body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-num{font-size:22px}
+  body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-unit{font-size:13px}
+  body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-meta{font-size:10px;overflow-wrap:anywhere}
+  body[data-workspace="overview"] #roomHeadlineSource{font-size:10px}
+}
