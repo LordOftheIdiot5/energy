@@ -43,6 +43,7 @@ jobs:
         env:
           NVE_HYDAPI_KEY: ${{ secrets.NVE_HYDAPI_KEY }}
           FINGRID_API_KEY: ${{ secrets.FINGRID_API_KEY }}
+          FINGRID_EXTRA_FEEDS: ${{ vars.FINGRID_EXTRA_FEEDS }}
           RECOVERY: ${{ inputs.recovery || false }}
           RECOVER_FI: ${{ steps.recovery_guard.outputs.fi }}
           RECOVER_DK: ${{ steps.recovery_guard.outputs.dk }}

@@ -146,7 +146,7 @@ def collect_fingrid_rows(key, get, *, profile="core", stamp=None, pause=time.sle
     """
     ids=dataset_ids(profile)
     stamp=stamp or now();end=datetime.fromisoformat(stamp)
-    if profile=="expanded":
+    if profile!="core":
         end=datetime.fromtimestamp(int(end.timestamp())//180*180,tz=timezone.utc)
     start=end-timedelta(hours=24);rows=[]
     for dataset in ids:
@@ -154,7 +154,7 @@ def collect_fingrid_rows(key, get, *, profile="core", stamp=None, pause=time.sle
         try:
             data=get(url,key)
             normalized=fg_rows(data,dataset)
-            if profile=="expanded":
+            if profile!="core":
                 raw=data.get("data") if isinstance(data,dict) else data
                 if any(not isinstance(r,dict) or r.get("datasetId")!=dataset or "value" not in r for r in raw):
                     raise ValueError("Invalid Fingrid raw identity")
@@ -169,10 +169,17 @@ def collect_fingrid_rows(key, get, *, profile="core", stamp=None, pause=time.sle
     if not rows:raise ValueError("No Fingrid observations returned")
     return rows
 
-def refresh_fingrid(directory,key,get=request):
+def refresh_fingrid(directory,key,get=request,extra=None,pause=time.sleep):
     stamp=now()
-    # Production stays on the four-series v1 contract until coordinated cutover.
-    store(directory,"fingrid",collect_fingrid_rows(key,get,stamp=stamp),stamp)
+    # Core feeds: unchanged path, monthly archive + the four-series fingrid-v1.json contract.
+    store(directory,"fingrid",collect_fingrid_rows(key,get,stamp=stamp,pause=pause),stamp)
+    # E2: the four extra feeds go to the monthly archive only, never to fingrid-v1.json.
+    # Owner switch FINGRID_EXTRA_FEEDS=on; any failure here leaves the core feeds already stored.
+    if (os.environ.get("FINGRID_EXTRA_FEEDS") if extra is None else extra)!="on":return
+    try:rows=collect_fingrid_rows(key,get,profile="extra",stamp=stamp,pause=pause)
+    except Exception as e:
+        print("fingrid extra feeds:",type(e).__name__,"; core feeds stored, extra feeds skipped");return
+    store(directory,"fingrid",rows,stamp,archive_only=True)
 def refresh(directory, fingrid_only=False):
     if os.environ.get("NORDIC_OBSERVATIONS_DEDICATED")=="1":
         print("Nordic observations: dedicated collector owns these files");return
