@@ -3,27 +3,19 @@
  "provider": "NESO Carbon Intensity API",
  "sourceUrl": "https://carbonintensity.org.uk/",
  "apiUrls": [
-  "https://api.carbonintensity.org.uk/intensity/2026-12-14T07:00Z/pt24h",
-  "https://api.carbonintensity.org.uk/intensity/2026-12-14T07:00Z/fw48h"
+  "https://api.carbonintensity.org.uk/intensity/2026-12-14T07:30Z/pt24h",
+  "https://api.carbonintensity.org.uk/intensity/2026-12-14T07:30Z/fw48h"
  ],
  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
  "attribution": "Carbon Intensity API, National Energy System Operator (NESO), CC BY 4.0",
- "sourceSha256": "c1183ced9a00cbccf69fb129bdced3d1eb311aeaf6dbd521920b86ac82927cd0",
- "collectedAt": "2026-12-14T07:19:42.819645+00:00",
- "currentPeriodUtc": "2026-12-14T07:00Z",
+ "sourceSha256": "f9fe847c8e16860479f1c34d552286e1a85e937df9ed3a677a6886339aba699d",
+ "collectedAt": "2026-12-14T07:49:14.987302+00:00",
+ "currentPeriodUtc": "2026-12-14T07:30Z",
  "latestSourceTime": "2026-12-14T09:00Z",
  "scope": "GB_national_carbon_intensity",
  "units": "gCO2/kWh",
  "note": "Half-hour national intensity. 'forecast' is NESO's forecast for the period; 'actual' is NESO's estimated outturn, null until published. Periods after the current one are forecasts only.",
  "rows": [
-  {
-   "fromUtc": "2026-12-13T06:30Z",
-   "toUtc": "2026-12-13T07:00Z",
-   "forecast": 75,
-   "actual": 56,
-   "index": "low",
-   "status": "past"
-  },
   {
    "fromUtc": "2026-12-13T07:00Z",
    "toUtc": "2026-12-13T07:30Z",
@@ -404,7 +396,7 @@
    "fromUtc": "2026-12-14T06:30Z",
    "toUtc": "2026-12-14T07:00Z",
    "forecast": 98,
-   "actual": 136,
+   "actual": 140,
    "index": "moderate",
    "status": "past"
   },
@@ -412,9 +404,9 @@
    "fromUtc": "2026-12-14T07:00Z",
    "toUtc": "2026-12-14T07:30Z",
    "forecast": 115,
-   "actual": null,
+   "actual": 146,
    "index": "moderate",
-   "status": "current"
+   "status": "past"
   },
   {
    "fromUtc": "2026-12-14T07:30Z",
@@ -422,7 +414,7 @@
    "forecast": 126,
    "actual": null,
    "index": "moderate",
-   "status": "forecast"
+   "status": "current"
   },
   {
    "fromUtc": "2026-12-14T08:00Z",
