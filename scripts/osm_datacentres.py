@@ -5,7 +5,9 @@ from pathlib import Path
 from urllib.request import Request,urlopen
 REGIONS={"IS":"iceland","LU":"luxembourg"}
 LICENSE="https://opendatacommons.org/licenses/odbl/1-0/"
-ATTRIBUTION="© OpenStreetMap contributors; Geofabrik regional extract; selected and normalized by Nordl"
+def attribution(provider):
+    return f"© OpenStreetMap contributors; {provider} regional extract; selected and normalized by Nordl"
+ATTRIBUTION=attribution("Geofabrik")
 def classified(tags):
     return any(tags.get(k)==v for k,v in (("telecom","data_center"),("building","data_center"),("industrial","data_centre"),("industrial","data_center")))
 def record(kind,ident,tags,lon,lat):
@@ -33,22 +35,16 @@ def extract(path):
             except (ValueError,RuntimeError):rejected+=1
     Handler().apply_file(str(path),locations=True,idx="flex_mem")
     return sorted(rows.values(),key=lambda x:x["id"]),rejected
-def collect(region,root):
-    slug=REGIONS[region];url=f"https://download.geofabrik.de/europe/{slug}-latest.osm.pbf"
+def collect(region,root,*,run=subprocess.run,sources=None):
+    # Same approved providers and transport-only fallback as the grid collectors
+    # (osm_extract_sources): a Geofabrik outage (curl 7, 7 Dec 2026) no longer
+    # fails the weekly archive; access or size denials still never fall back.
+    from osm_extract_sources import download
     with tempfile.TemporaryDirectory() as tmp:
-        p=Path(tmp)/"extract.osm.pbf";h=hashlib.sha256();size=0
-        # The initial hosted runner had no route to the resolved source address.
-        # Force IPv4, retry transient transport errors, and keep the bounded download.
-        headers=Path(tmp)/"headers.txt"
-        subprocess.run(["curl","--ipv4","--fail","--location","--retry","2","--retry-delay","3","--connect-timeout","20","--max-time","180","--max-filesize","150000000","--user-agent","Nordl Energy (https://energy.nordl.dev/)","--dump-header",str(headers),"--output",str(p),url],check=True)
-        modified=next((line.split(":",1)[1].strip() for line in reversed(headers.read_text(errors="replace").splitlines()) if line.lower().startswith("last-modified:")),None)
-        with p.open("rb") as src:
-            while chunk:=src.read(1024*1024):
-                size+=len(chunk)
-                if size>150_000_000:raise ValueError("Regional extract exceeds pilot cap")
-                h.update(chunk)
+        p,source=download(region,tmp,run,sources=sources)
+        url=source["source"];modified=source["source_last_modified"];size=source["source_bytes"]
         rows,rejected=extract(p)
-    doc={"schema_version":1,"provider":"osm","region":region,"source":url,"source_sha256":h.hexdigest(),"source_last_modified":modified,"retrieved":datetime.now(timezone.utc).isoformat(),"license":LICENSE,"attribution":ATTRIBUTION,"source_notice":"Named, explicitly tagged OSM objects only. Counts are mapped source records, not unique verified facilities. Missing means unknown. No capacity, connectivity or operational status inferred. ODbL derived database kept separate.","rejected_tagged_objects":rejected,"rows":rows}
+    doc={"schema_version":1,"provider":"osm","region":region,"source":url,"source_sha256":source["source_sha256"],"source_last_modified":modified,"retrieved":datetime.now(timezone.utc).isoformat(),"license":LICENSE,"attribution":attribution(source["extract_provider"]),"source_notice":"Named, explicitly tagged OSM objects only. Counts are mapped source records, not unique verified facilities. Missing means unknown. No capacity, connectivity or operational status inferred. ODbL derived database kept separate.","rejected_tagged_objects":rejected,"rows":rows}
     root.mkdir(parents=True,exist_ok=True);p=root/f"{region.lower()}-datacentres.json";temp=p.with_suffix(".tmp");temp.write_text(json.dumps(doc,ensure_ascii=False,indent=2));temp.replace(p)
     print("OSM pilot",region,"records",len(rows),"excluded tagged objects",rejected,"source bytes",size)
 if __name__=="__main__":
