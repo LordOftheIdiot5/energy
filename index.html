@@ -520,7 +520,7 @@ function monthLabel(key) {
 function renderPump(d) {
   const f = d.fuel || {};
   const fuels = f.fuels || [];
-  if (!fuels.length) { $("pumpRows").innerHTML = d.publication ? `<p class="v901-reference">Fuel-price model inputs await clearance. <a href="https://www.ssb.no/en/energi-og-industri/energi/statistikk/sal-av-petroleumsprodukt">Statistics Norway petroleum data</a>.</p>` : ""; return; }
+  if (!fuels.length) { $("pumpRows").innerHTML = d.publication ? `<p class="v901-reference"><strong>Pump prices are not collected yet.</strong> This model needs rights-cleared refined-product prices, which are not in the published snapshot, so no figures are shown in their place. Observed national averages: <a href="https://www.ssb.no/en/energi-og-industri/olje-og-gass/statistikk/sal-av-petroleumsprodukt">Statistics Norway, sales of petroleum products</a>.</p>` : ""; return; }
   const PARTS = [
     ["productNok", "Product", "#58b9ff"],
     ["roadTax", "Road duty", "#f09243"],
