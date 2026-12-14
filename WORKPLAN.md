@@ -357,3 +357,7 @@ Continue detached candidate 32945acd15d37d91abb038420bf890bb61b0f116; existing v
 
 ## 2026-12-14 — E1: land C01 eight-feed profile + C03 projection (no production change)
 Cherry-picked 32945acd (C01) and 672d452a (C03) from the detached candidate chain onto main; the candidate branch itself is unchanged. Production `refresh_fingrid` still collects the four core feeds and writes the same files. C05 (4119d9fd, `fingrid_archive_delta.py`) and C06 (855879e, storage rehearsal) are **superseded** by Stockwatch C08d (LordOftheIdiot5/stockwatch#569), the live nightly private archive of `data/observations/fingrid/<month>.json` (R2 `archive/fingrid/v1/` + D1 index); they are not landed, to avoid a second writer. Next: E2 (collect all eight feeds hourly, `fingrid-v1.json` stays core) and C09 read side; see nordl-platform docs/E-STEP-FINGRID-EIGHT-FEED-PLAN.md.
+
+
+## 2026-12-14 — E2: four extra Fingrid feeds to the monthly archive (owner switch)
+The hourly collector keeps the four core feeds on their unchanged path (monthly archive + four-series `fingrid-v1.json`). When repository variable `FINGRID_EXTRA_FEEDS` is `on`, it also collects 188/194/187/183 with the strict expanded checks and writes them to the monthly archive only. Any failure in the extra feeds is logged and skipped; core feeds are already stored. Fingrid requests 96 -> 192/day at the hourly cadence. Stockwatch C08d archives the extra rows automatically. Tests: tests/test_fingrid_extra_feeds.py.

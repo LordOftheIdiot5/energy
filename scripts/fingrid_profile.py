@@ -14,6 +14,8 @@ def dataset_ids(profile):
         return tuple(CORE)
     if profile == "expanded":
         return tuple(NAMES)
+    if profile == "extra":
+        return tuple(EXTRA)
     raise ValueError("Unknown Fingrid profile")
 
 
