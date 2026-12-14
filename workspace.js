@@ -43,7 +43,7 @@
     );
     const stamp=Date.parse(d.generated), hours=(Date.now()-stamp)/36e5;
     const status=!Number.isFinite(stamp)||hours<-.1?'Unknown snapshot time':hours>3?'Stale snapshot':'Published snapshot';
-    get('enTape').textContent=status+' · '+(Number.isFinite(stamp)?new Date(stamp).toLocaleString():'timestamp unavailable')+(rows.length?' · '+rows.length+' usable price zones':'');
+    get('enTape').textContent=status+' · '+(Number.isFinite(stamp)?new Date(stamp).toISOString().slice(0,16).replace('T',' ')+' UTC':'timestamp unavailable')+(rows.length?' · '+rows.length+' usable price zones':'');
     const counts=[['Power price zones',rows.length],['Hydro areas',Object.keys(d.reservoirs?.zones||{}).length],['Weather areas',Object.keys(d.weather||{}).length],['Grid flow links',(d.grid?.flows||[]).length],['Commodity series',(d.commodities||[]).length],['Gas storage countries',(d.gasStorage?.countries||[]).length],['Company margin models',(d.market?.margins||[]).length],['Project news',(d.news||[]).length]];
     const cards=counts.map(([name,n])=>{const e=document.createElement('article');e.append(element('b',name),element('span',n?n+' entries in snapshot':'Not available in snapshot'));return e;});
     get('enHealth').replaceChildren(...cards,element('p','Collection time is not the observation time. Storage is weekly; forecasts have validity dates; market indicators may be delayed.'));filterZones();
