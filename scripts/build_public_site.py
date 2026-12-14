@@ -80,6 +80,9 @@ def stage(root,out):
         copy(root,out,"data/"+name)
         item=load(root/"data"/name)
         observations.append({"path":name,"provider":item["provider"],"rows":len(item["rows"]),"generated":item.get("generated"),"month":item.get("month"),"year":item.get("year"),"license":item["license"],"attribution":item["attribution"],"sha256":sha(root/"data"/name)})
+    # C09: eight-feed Fingrid projection, generated per build from the monthly archive (never committed).
+    from fingrid_v2 import publish as publish_fingrid_v2
+    publish_fingrid_v2(root/"data",out/"data/fingrid-v2.json")
     from hydapi_relationships import generate as generate_relationships
     from hydro_transfer_network import generate as generate_transfer
     for derived in (generate_relationships(out/"data"),generate_transfer(out/"data")):

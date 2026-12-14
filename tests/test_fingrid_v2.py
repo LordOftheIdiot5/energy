@@ -83,6 +83,26 @@ class FingridV2Tests(unittest.TestCase):
             self.assertEqual(doc["schema_version"], 2)
             self.assertFalse(doc["publicAuthorized"])
 
+    def test_publish_marks_public_with_notes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "data"
+            write(data, "2026-12", [DEC])
+            out = Path(tmp) / "site" / "data" / "fingrid-v2.json"
+            doc = fingrid_v2.publish(data, out, CUTOFF)
+            saved = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual(doc, saved)
+        self.assertTrue(saved["publicAuthorized"])
+        self.assertFalse(saved["aggregateAuthorized"])
+        self.assertEqual(set(saved["notes"]), {"183", "187", "193", "194"})
+        self.assertEqual(saved["attribution"], "Fingrid / data.fingrid.fi")
+        self.assertEqual(len(saved["feeds"]), 8)
+
+    def test_publish_skips_when_no_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "site" / "data" / "fingrid-v2.json"
+            self.assertIsNone(fingrid_v2.publish(Path(tmp) / "data", out, CUTOFF))
+            self.assertFalse(out.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
