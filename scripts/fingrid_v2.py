@@ -4,9 +4,9 @@ Reads data/observations/fingrid/<previous month>.json and <current month>.json, 
 newest completed 3-minute slot that the archive actually holds at the cutoff, and runs
 fingrid_projection.project(). No network, no credentials, nothing written under data/.
 
-Not published: the output is written only to --out (a temporary path in the hourly run)
-and keeps publicAuthorized false. Publishing needs the owner's public-display OK
-(nordl-platform docs/C09-FINGRID-PROJECTION-PLAN.md, gate 3).
+Published (owner OK 2026-12-14, C09 gate 3) only through publish(), which build_public_site.py
+calls for each site build. Nothing is ever written under data/ or committed. The CLI builds an
+unpublished copy (publicAuthorized false) for checks.
 """
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -58,6 +58,35 @@ def build(directory, known_at):
     return project(docs, interval_end=end.isoformat(), known_at=cutoff.isoformat())
 
 
+NOTES = {
+    "183": "Activated peak-load power. Fingrid: includes peak-load reserve activations and trial runs during the winter period.",
+    "187": "Fingrid: positive = transmission from Finland to Norway; negative = from Norway to Finland.",
+    "193": "Operator-calculated by Fingrid, not a direct measurement.",
+    "194": "Fingrid's dataset page does not state the sign. Checked on 2026-12-14: values track production minus "
+           "consumption (within about 40 MW), so negative values correspond to net import into Finland.",
+}
+
+
+def publish(directory, out, known_at=None):
+    """Owner public-display OK, 2026-12-14 (C09 gate 3): write the public copy into the site build only.
+
+    Never written under data/. A projection that cannot be built is skipped (Live falls back to v1).
+    """
+    known = known_at or datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    try:
+        doc = build(directory, known)
+    except (ValueError, KeyError, OSError) as e:
+        print("fingrid-v2: not published this build:", type(e).__name__, e)
+        return None
+    doc = {**doc, "publicAuthorized": True, "notes": NOTES,
+           "authorization": "Owner public-display OK 2026-12-14 (nordl-platform C09 gate 3)"}
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(doc, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+    print("fingrid-v2 published to site build: intervalEnd", doc["intervalEnd"], "bytes", out.stat().st_size)
+    return doc
+
+
 def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--data", default=str(Path(__file__).resolve().parents[1] / "data"))
@@ -67,12 +96,12 @@ def main(argv=None):
     out = Path(a.out).resolve()
     data = Path(a.data).resolve()
     if out.is_relative_to(data):
-        raise SystemExit("fingrid-v2 is not published yet; write it outside data/")
+        raise SystemExit("fingrid-v2 is never written under data/; the site build publishes it")
     known = a.known_at or datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     doc = build(data, known)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, separators=(",", ":"), allow_nan=False), encoding="utf-8")
-    print("fingrid-v2 (not published): intervalEnd", doc["intervalEnd"], "knownAt", doc["knownAt"], "bytes", out.stat().st_size)
+    print("fingrid-v2 (check copy): intervalEnd", doc["intervalEnd"], "knownAt", doc["knownAt"], "bytes", out.stat().st_size)
     for f in doc["feeds"]:
         print(" ", f["datasetId"], f["status"], f["value"], f"{f['coverage']}/{f['expected']}")
     return doc
