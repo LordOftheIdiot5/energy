@@ -6,11 +6,12 @@ from urllib.parse import urlencode
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
 from hydro_extended import write_json
+from fingrid_profile import CORE, NAMES, dataset_ids, validate_expanded
 NVE="https://hydapi.nve.no/api/v1/"
 FG="https://data.fingrid.fi/api/datasets/"
 LICENSES={"hydapi":"https://data.norge.no/nlod/","fingrid":"https://creativecommons.org/licenses/by/4.0/"}
 SOURCES={"hydapi":"NVE HydAPI","fingrid":"Fingrid / data.fingrid.fi"}
-FG_IDS={192:"Electricity production",193:"Electricity consumption",181:"Wind power production",191:"Hydro power production"}
+FG_IDS=CORE
 STATION=re.compile(r"^\d+\.\d+\.\d+$")
 PARAMS={1000:"Water stage",1001:"Discharge",1003:"Water temperature"}
 def number(v):return type(v) in (int,float) and math.isfinite(v)
@@ -86,7 +87,7 @@ def fg_rows(d,dataset):
         try:a=utc(r["startTime"]);z=utc(r["endTime"])
         except (KeyError,ValueError,TypeError):continue
         if (datetime.fromisoformat(z)-datetime.fromisoformat(a)).total_seconds()!=180:continue
-        result.append({"id":str(dataset),"datasetId":dataset,"name":FG_IDS[dataset],"unit":"MW","time":a,"endTime":z,"value":r["value"]})
+        result.append({"id":str(dataset),"datasetId":dataset,"name":NAMES[dataset],"unit":"MW","time":a,"endTime":z,"value":r["value"]})
     return result
 def store(directory,provider,rows,stamp,archive_only=False):
     root=Path(directory)/"observations"/provider;root.mkdir(parents=True,exist_ok=True)
@@ -139,17 +140,39 @@ def refresh_hydapi(directory,key,get=request):
                 time.sleep(1)
     if not rows:raise ValueError("No HydAPI observations returned")
     store(root,"hydapi",rows,stamp)
-def refresh_fingrid(directory,key,get=request):
-    stamp=now();end=datetime.fromisoformat(stamp);start=end-timedelta(hours=24);rows=[]
-    for dataset in FG_IDS:
+def collect_fingrid_rows(key, get, *, profile="core", stamp=None, pause=time.sleep):
+    """Shared existing acquisition path; expanded is opt-in and returns rows only.
+    The caller must authorize acquisition and persist to the appropriate archive.
+    """
+    ids=dataset_ids(profile)
+    stamp=stamp or now();end=datetime.fromisoformat(stamp)
+    if profile=="expanded":
+        end=datetime.fromtimestamp(int(end.timestamp())//180*180,tz=timezone.utc)
+    start=end-timedelta(hours=24);rows=[]
+    for dataset in ids:
         url=FG+str(dataset)+"/data?"+urlencode({"startTime":start.isoformat(),"endTime":end.isoformat(),"format":"json","pageSize":1000})
-        try:rows.extend(fg_rows(get(url,key),dataset))
+        try:
+            data=get(url,key)
+            normalized=fg_rows(data,dataset)
+            if profile=="expanded":
+                raw=data.get("data") if isinstance(data,dict) else data
+                if any(not isinstance(r,dict) or r.get("datasetId")!=dataset or "value" not in r for r in raw):
+                    raise ValueError("Invalid Fingrid raw identity")
+                if len(normalized)!=sum(r["value"] is not None for r in raw):
+                    raise ValueError("Invalid Fingrid non-null observation")
+                normalized=validate_expanded(normalized,dataset,start,end)
+            rows.extend(normalized)
         except HTTPError as e:
             if e.code in (401,403,429):raise
             print("Fingrid dataset",dataset,"HTTP",e.code)
-        time.sleep(2.1)
+        pause(2.1)
     if not rows:raise ValueError("No Fingrid observations returned")
-    store(directory,"fingrid",rows,stamp)
+    return rows
+
+def refresh_fingrid(directory,key,get=request):
+    stamp=now()
+    # Production stays on the four-series v1 contract until coordinated cutover.
+    store(directory,"fingrid",collect_fingrid_rows(key,get,stamp=stamp),stamp)
 def refresh(directory, fingrid_only=False):
     if os.environ.get("NORDIC_OBSERVATIONS_DEDICATED")=="1":
         print("Nordic observations: dedicated collector owns these files");return
