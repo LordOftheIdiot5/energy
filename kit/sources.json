@@ -1,0 +1,160 @@
+{
+ "schema": 1,
+ "generated": "2026-12-14T23:33:57+00:00",
+ "register": {
+  "repo": "nordl-platform",
+  "path": "docs/COVERAGE-REGISTER.json",
+  "commit": "ac2aa9e"
+ },
+ "rule": "Unknown permissions are treated as restricted until verified.",
+ "sources": [
+  {
+   "id": "EN-DA-ENERGYCHARTS",
+   "name": "Day-ahead prices via Energy-Charts (CC BY zones only)",
+   "source": "Energy-Charts API (Fraunhofer ISE)",
+   "termsUrl": "https://api.energy-charts.info/",
+   "frequency": "every 30 min",
+   "archive": "Kept history in git (appended)",
+   "commercialClass": "derived_intelligence_only",
+   "permissionsChecked": "2026-12-14 (repo licence string only; provider page not re-read)",
+   "permissions": {
+    "internal_research": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (CC BY 4.0 per zone licence field)"
+    },
+    "permanent_retention": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (CC BY 4.0 per zone licence field)"
+    },
+    "public_display": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (CC BY 4.0 per zone licence field)"
+    },
+    "commercial_redistribution": {
+     "status": "unknown"
+    },
+    "derived_analytics": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (CC BY 4.0 per zone licence field)"
+    },
+    "api_delivery": {
+     "status": "unknown"
+    },
+    "broadcast": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (CC BY 4.0 per zone licence field)"
+    }
+   }
+  },
+  {
+   "id": "EN-DA-NO-HKS",
+   "name": "Norway NO1-NO5 day-ahead prices (hvakosterstrommen.no)",
+   "source": "hvakosterstrommen.no strompris API",
+   "termsUrl": "https://www.hvakosterstrommen.no/strompris-api",
+   "frequency": "every 30 min",
+   "archive": "Only previous versions in git; no dated archive",
+   "commercialClass": "internal_or_display_only",
+   "permissionsChecked": "2026-12-14 (repo catalog-v1.json; provider page fetched, no licence text found)",
+   "permissions": {
+    "internal_research": {
+     "status": "allowed_with_conditions",
+     "conditions": "provider permits public use (catalog)"
+    },
+    "permanent_retention": {
+     "status": "not_allowed"
+    },
+    "public_display": {
+     "status": "allowed_with_conditions",
+     "conditions": "provider permits public use with attribution (catalog-v1); upstream Nord Pool data"
+    },
+    "commercial_redistribution": {
+     "status": "not_allowed"
+    },
+    "derived_analytics": {
+     "status": "unknown"
+    },
+    "api_delivery": {
+     "status": "not_allowed"
+    },
+    "broadcast": {
+     "status": "unknown"
+    }
+   }
+  },
+  {
+   "id": "EN-DA-SE-EPJ",
+   "name": "Sweden SE1-SE4 day-ahead prices (elprisetjustnu.se)",
+   "source": "elprisetjustnu.se elpris-api",
+   "termsUrl": "https://www.elprisetjustnu.se/elpris-api",
+   "frequency": "every 30 min",
+   "archive": "Only previous versions in git; no dated archive",
+   "commercialClass": "internal_or_display_only",
+   "permissionsChecked": "2026-12-14 (repo catalog-v1.json)",
+   "permissions": {
+    "internal_research": {
+     "status": "allowed_with_conditions",
+     "conditions": "provider permits public use"
+    },
+    "permanent_retention": {
+     "status": "not_allowed"
+    },
+    "public_display": {
+     "status": "allowed_with_conditions",
+     "conditions": "provider permits public use"
+    },
+    "commercial_redistribution": {
+     "status": "not_allowed"
+    },
+    "derived_analytics": {
+     "status": "unknown"
+    },
+    "api_delivery": {
+     "status": "not_allowed"
+    },
+    "broadcast": {
+     "status": "unknown"
+    }
+   }
+  },
+  {
+   "id": "EN-NVE-RESERVOIR",
+   "name": "NVE weekly reservoir statistics (magasinstatistikk)",
+   "source": "NVE biapi magasinstatistikk",
+   "termsUrl": "https://data.norge.no/nlod/",
+   "frequency": "weekly source, polled 30 min",
+   "archive": "Kept history in git (appended)",
+   "commercialClass": "needs_enrichment",
+   "permissionsChecked": "2026-12-14 (repo licence string only; provider page not re-read)",
+   "permissions": {
+    "internal_research": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (NLOD 2.0)"
+    },
+    "permanent_retention": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (NLOD 2.0)"
+    },
+    "public_display": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (NLOD 2.0)"
+    },
+    "commercial_redistribution": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (NLOD 2.0)"
+    },
+    "derived_analytics": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (NLOD 2.0)"
+    },
+    "api_delivery": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (NLOD 2.0)"
+    },
+    "broadcast": {
+     "status": "allowed_with_conditions",
+     "conditions": "attribution (NLOD 2.0)"
+    }
+   }
+  }
+ ]
+}
