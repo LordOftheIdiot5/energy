@@ -6,35 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "b0998247e4165c48b59730273068287048c9f5fbdbbe6cb5defea152b8bfa954",
- "collectedAt": "2026-12-14T07:49:16.385024+00:00",
- "latestSourceTime": "2026-12-14T07:00:00Z",
+ "sourceSha256": "220ab528d2f81629d833cb2b3363e7c45cafc9e0371c5caf163cc0025b72ee23",
+ "collectedAt": "2026-12-14T08:19:55.270182+00:00",
+ "latestSourceTime": "2026-12-14T07:30:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
  "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero).",
  "rows": [
-  {
-   "startUtc": "2026-12-13T08:00:00Z",
-   "settlementPeriod": 17,
-   "fuels": {
-    "BIOMASS": 1025,
-    "CCGT": 2500,
-    "COAL": 0,
-    "INTELEC": 620,
-    "INTFR": 1042,
-    "INTIFA2": 952,
-    "INTNED": 898,
-    "INTNEM": 998,
-    "INTVKL": 268,
-    "NPSHYD": 468,
-    "NUCLEAR": 4059,
-    "OCGT": 0,
-    "OIL": 0,
-    "OTHER": 173,
-    "WIND": 16356
-   }
-  },
   {
    "startUtc": "2026-12-13T08:30:00Z",
    "settlementPeriod": 18,
@@ -1008,6 +987,25 @@
     "OIL": 0,
     "OTHER": 645,
     "WIND": 16831
+   }
+  },
+  {
+   "startUtc": "2026-12-14T07:30:00Z",
+   "settlementPeriod": 16,
+   "fuels": {
+    "BIOMASS": 3122,
+    "CCGT": 13845,
+    "COAL": 0,
+    "INTEW": 42,
+    "INTGRNL": 90,
+    "INTIRL": 244,
+    "NPSHYD": 373,
+    "NUCLEAR": 4060,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 1415,
+    "PS": 16,
+    "WIND": 16677
    }
   }
  ]
