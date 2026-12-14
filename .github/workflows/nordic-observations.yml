@@ -71,6 +71,11 @@ jobs:
               if not p.exists() or not json.loads(p.read_text())["rows"]:
                   print("::warning::"+provider+" has no published observations yet")
           PY
+      - name: Build eight-feed Fingrid projection (C09a, not published)
+        # Built from the monthly archive into the runner's temp folder only: never committed,
+        # never on the site, publicAuthorized stays false until the owner's public-display OK.
+        continue-on-error: true
+        run: python -u scripts/fingrid_v2.py --out "$RUNNER_TEMP/fingrid-v2/fingrid-v2.json"
       - name: Publish independent data transaction
         run: |
           git config user.name "energy-observations"
