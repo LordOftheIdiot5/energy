@@ -83,10 +83,14 @@ function roomMix(key,summary){
  return [{label:'Wind',value:wind,share:wind/total*100},{label:'Hydro',value:hydro,share:hydro/total*100},{label:'Other production (remainder)',value:total-wind-hydro,share:(total-wind-hydro)/total*100}];
 }
 function cardTime(t){const ms=typeof t==='string'?Date.parse(t):NaN;return Number.isFinite(ms)?new Date(ms).toISOString().slice(0,16).replace('T',' ')+' UTC':null;}
+function reservoirReading(d){
+ const h=d?.reservoirs,ok=d?.publication?.sources?.reservoirs==='NVE / NLOD'&&Number.isInteger(h?.year)&&Number.isInteger(h?.week)&&h.week>=1&&h.week<=53&&finite(h?.national?.fill)&&h.national.fill>=0&&h.national.fill<=1;
+ return {label:'Reservoir fill',value:ok?(h.national.fill*100).toFixed(1)+'%':'Unavailable',note:ok?'NVE · weekly observation':'Weekly NVE observation',time:ok?h.year+' W'+h.week:null};
+}
 function headlineReadings(key,summary,d){
  if(!summary||!['country:NOR','country:FIN'].includes(key))return [];
  const cards=summary.cards.filter(k=>['Consumption','Production','Reported production subtotal'].includes(k.label)).map(k=>({label:k.label,value:!finite(k.value)?'Unavailable':k.unit==='MW'&&Math.abs(k.value)>=1000?(k.value/1000).toFixed(2)+' GW':k.value.toLocaleString('en-GB',{maximumFractionDigits:2})+' '+k.unit,note:key==='country:NOR'?'Statnett · interval unknown':'Reported interval end',time:cardTime(k.period)}));
- if(key==='country:NOR'){const h=d?.reservoirs,ok=d?.publication?.sources?.reservoirs==='NVE / NLOD'&&Number.isInteger(h?.year)&&Number.isInteger(h?.week)&&h.week>=1&&h.week<=53&&finite(h?.national?.fill)&&h.national.fill>=0&&h.national.fill<=1;cards.push({label:'Reservoir fill',value:ok?(h.national.fill*100).toFixed(1)+'%':'Unavailable',note:ok?'NVE · weekly observation':'Weekly NVE observation',time:ok?h.year+' W'+h.week:null});}
+ if(key==='country:NOR')cards.push(reservoirReading(d));
  return cards;
 }
 // Local-default candidates require complete country landing-page acceptance before release.
@@ -291,11 +295,11 @@ function dashboardLink(href,label,value,note){
 function updateGuideReadings(key,market){
  const guide=$('roomGuide');
  if(guide.hidden||!regionalSample(key)||!guide.children.length)return;
- const prices=guide.children[0],hydro=guide.children[2];
+ const prices=guide.querySelector('[href="#prices"]'),hydro=guide.querySelector('[href="#hydro"]');
  const count=currentMarketReadings(market,Date.now()).length;
  prices.querySelector('strong').textContent=count?count+' zones':'European zones';
  prices.querySelector('span').textContent=count?'Europe · current interval':'Day-ahead prices';
- const level=headlineReadings('country:NOR',{cards:[]},snap)[0];
+ const level=reservoirReading(snap);
  hydro.querySelector('strong').textContent=level.time?'Norway · '+level.value:'Norway';
  hydro.querySelector('span').textContent=(level.time||'Weekly')+' · NVE';
 }
@@ -327,7 +331,9 @@ function renderHeadline(key,summary,d){
     const twh=d?.reservoirs?.national?.twh;
     if(r.time&&finite(twh)&&twh>=0)meta.replaceChildren(el('time',r.time),' · NVE · '+twh.toFixed(1)+' TWh stored');
    }else{
-    if(production)title.textContent='Production subtotal';
+    if(production){
+     const link=el('a','Production subtotal ↗');link.href='#grid';title.replaceChildren(link);
+    }
     if(r.time)meta.replaceChildren(norway?'Checked ':'Interval end ',el('time',r.time));
    }
    cards.append(card);
@@ -374,11 +380,11 @@ function renderPriceNow(scope,name,market){
  host.replaceChildren();host.hidden=!roomScopeZones(scope).length;
  if(host.hidden)return;
  const head=el('div');head.className='price-now-head';
- const title=el('h3','Electricity prices');
+ const title=el('h3');
  const link=el('a','European zones ↗');link.href='#prices';
  head.append(title);host.append(head);
  if(!p){
-  head.append(link);
+  title.textContent='Electricity prices';head.append(link);
   host.append(el('p','No comparable prices for the current interval in '+name+'.'));
   return;
  }
@@ -412,7 +418,7 @@ function renderPriceNow(scope,name,market){
   item.append(zone,track,el('span',fmt(r.value)));list.append(item);
  }
  host.append(list,el('small','Day-ahead · excludes grid fees and taxes. '+p.sources.join(', ')));
- if(focused)host.querySelector('[data-period="'+focused+'"]')?.focus({preventScroll:true});
+ if(focused)(Array.from(head.querySelectorAll('button')).find(b=>b.dataset.period===focused)||link).focus({preventScroll:true});
 }
 const gbColors={wind:'#4fb3ff',gas:'#f39c4a',nuclear:'#b48cff',biomass:'#8bc34a',hydro:'#26c6da',storage:'#5c7dd6',coal:'#8a8a8a',oil:'#a1887f',other:'#bdbdbd',imports:'#e0c14f'};
 let gbDocs={fuel:null,carbon:null,at:0,pending:null};

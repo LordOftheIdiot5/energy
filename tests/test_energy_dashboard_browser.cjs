@@ -17,6 +17,7 @@ const base=process.env.ENERGY_TEST_URL||'http://127.0.0.1:8782/';
    assert.match(await cards.innerText(),/WRI 2021/);
    const prices=p.locator('#roomPriceNow');
    await p.waitForFunction(()=>document.querySelector('#enTape').textContent.includes('snapshot'));
+   await prices.waitFor();
    if(await prices.locator('li').count()){
     assert.match(await prices.innerText(),/NOK\/kWh/);
     assert.match(await prices.innerText(),/Oslo|Bergen|Trondheim|Tromsø|Kristiansand/);
@@ -25,7 +26,7 @@ const base=process.env.ENERGY_TEST_URL||'http://127.0.0.1:8782/';
      const interval=prices.locator('.price-delivery'),now=await interval.innerText();
      await next.click();
      assert.notEqual(await interval.innerText(),now);
-     await p.keyboard.press('Tab');
+     assert.equal(await next.getAttribute('aria-pressed'),'true');
      await prices.getByRole('button',{name:'Now'}).click();
      assert.equal(await interval.innerText(),now);
     }
@@ -34,6 +35,11 @@ const base=process.env.ENERGY_TEST_URL||'http://127.0.0.1:8782/';
     [...document.querySelectorAll('#roomHeadlineCards > *,#roomPriceNow li,#roomGuide a')].every(e=>e.scrollWidth<=e.clientWidth+1));
    assert.ok(await fits(),'Norway '+width);
    await p.locator('#enTheme').click();
+   await cards.getByRole('link',{name:/Infrastructure/i}).click();
+   await p.waitForURL('**#energyMap');
+   await p.locator('#energyMap').waitFor();
+   await p.goBack();
+   await cards.locator('[data-count]').waitFor();
    await p.locator('#overviewScope').selectOption('region:World');
    await p.locator('#roomGuide [data-count]').waitFor();
    assert.equal(await cards.isVisible(),false);
