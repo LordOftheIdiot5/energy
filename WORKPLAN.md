@@ -1,5 +1,9 @@
 # Nordl Energy — current workplan and handoff
 
+## 15 December 2026 — Part 2G · Electricity delivery comparisons
+
+Show the previous published delivery interval beside each current or next price. Require identical zones, units, duration and contiguous timestamps. Preserve signed and zero values. This uses the existing display-only day-ahead data and changes no sources, storage or schedules. Verify the offline dashboard test, allowlisted build and responsive dashboard before release. Production verification pending.
+
 ## 15 December 2026 — Part 2C · Energy overview
 
 [PR #174](https://github.com/LordOftheIdiot5/energy/pull/174) continues the existing control room. Mobile and desktop share the geography selector, map and source panels. Norway shows consumption, the reported production subtotal, weekly reservoir fill and stored energy, and historical plant records. Day-ahead comparisons require the same zones and unit for both intervals. The World view identifies European prices and Norwegian reservoirs as regional samples.
