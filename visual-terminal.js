@@ -133,6 +133,30 @@ function currentMarketReadings(series,now){
  const active=new Map();for(const s of series||[]){if(s.stale||![900,3600].includes(s.step))continue;for(const [i,t] of s.times.entries()){if(t<=now&&now<t+s.step*1000&&finite(s.values[i])){const rows=active.get(s.zone)||[];rows.push({zone:s.zone,unit:s.unit,value:s.values[i],start:t,end:t+s.step*1000,source:s.source});active.set(s.zone,rows);}}}
  return [...active.values()].filter(rows=>rows.length===1).map(rows=>rows[0]).sort((a,b)=>a.zone.localeCompare(b.zone));
 }
+function plantCoverage(doc){
+ const counts=new Map();
+ if(doc?.provider!=='wri-global'||doc.release!=='1.3.0'||doc.release_year!==2021||
+    doc.license!=='https://creativecommons.org/licenses/by/4.0/'||
+    !Array.isArray(doc.rows)||doc.rows.length<30000)return counts;
+ for(const row of doc.rows){
+  if(!/^[A-Z]{3}$/.test(row?.country))continue;
+  const key='country:'+row.country;
+  counts.set(key,(counts.get(key)||0)+1);
+ }
+ counts.set('region:World',doc.rows.length);
+ return counts;
+}
+function comparePeriods(key,market,now){
+ const current=priceNow(key,market,now);
+ const next=current&&priceNow(key,market,current.end);
+ const sameCoverage=next&&current.end===next.start&&next.unit===current.unit&&
+  next.rows.length===current.rows.length&&next.rows.every(r=>current.rows.some(c=>c.zone===r.zone));
+ return {current,next:sameCoverage?next:null};
+}
+function priceScale(values){
+ const min=Math.min(0,...values),range=Math.max(0,...values)-min||1;
+ return values.map(v=>({left:100*(Math.min(0,v)-min)/range,width:100*Math.abs(v)/range}));
+}
 function priceNow(key,market,now){
  const zones=roomScopeZones(key);if(!zones.length)return null;
  const rows=currentMarketReadings(market,now).filter(r=>zones.includes(r.zone));if(!rows.length)return null;
@@ -167,7 +191,7 @@ function overviewMapHeight(readings,viewport,top,min=640,gap=16){if(!finite(read
 // Splits a formatted reading such as "21.59 GW" or "61.6%" into number and unit for the KPI cards.
 // Anything that is not a plain number + unit (e.g. "Unavailable") stays whole.
 function splitReading(value){const v=String(value??'');const m=/^([-+−]?\d[\d.,]*)\s*(%|[^\d\s.,].{0,15})$/.exec(v);return m?{num:m[1],unit:m[2]}:{num:v,unit:''};}
-if(typeof module!=='undefined'&&module.exports){module.exports={overviewMapHeight,splitReading,gbFuelMix,gbCarbon,priceNow,zoneLanding,scopedMarketSeries,currentMarketReadings,scopedFlowRows,localLanding,resolveLanding,weatherDrivers,headlineReadings,norwaySystem,roomScopeZones,roomMix,priceSeries,europeanPriceSeries,availablePrices,reservoirRows,worldRenewableSummary,geographyOptions,scopedHistory,operationalSummary,operationalHistory,operationalRevision,observationTime};return;}
+if(typeof module!=='undefined'&&module.exports){module.exports={plantCoverage,comparePeriods,priceScale,overviewMapHeight,splitReading,gbFuelMix,gbCarbon,priceNow,zoneLanding,scopedMarketSeries,currentMarketReadings,scopedFlowRows,localLanding,resolveLanding,weatherDrivers,headlineReadings,norwaySystem,roomScopeZones,roomMix,priceSeries,europeanPriceSeries,availablePrices,reservoirRows,worldRenewableSummary,geographyOptions,scopedHistory,operationalSummary,operationalHistory,operationalRevision,observationTime};return;}
 const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';
 if(!$('visualTitle'))return;
 const el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=String(t);return n;};
@@ -239,7 +263,80 @@ function roomTrend(host,series,unit){
  host.append(svg,el('small',new Date(start).toISOString().slice(11,16)+' → '+new Date(end).toISOString().slice(11,16)+' UTC · '+unit+' · '+series.map(a=>a.label).join(' / ')+' · reported intervals'));
 }
 function headlineCard(r){const a=el('article');a.className='room-reading room-kpi';const v=el('strong'),parts=splitReading(r.value),num=el('span',parts.num);num.className='room-kpi-num';v.append(num);if(parts.unit){const u=el('span',parts.unit);u.className='room-kpi-unit';v.append(u);}else v.classList.add('room-kpi-text');const meta=el('span');meta.className='room-kpi-meta';if(r.time){meta.append(el('time',r.time),' · ');}meta.append(r.note);a.append(el('small',r.label),v,meta);return a;}
-function renderHeadline(key,summary,d){const host=$('roomHeadline'),cards=$('roomHeadlineCards'),source=$('roomHeadlineSource'),rows=headlineReadings(key,summary,d);cards.replaceChildren(...rows.map(headlineCard));source.textContent=rows.length?summary.source+' · '+(summary.cards[0]?.period||'timestamp unavailable'):'';host.hidden=!rows.length;}
+// Share the atlas promise. Count records once, independently of viewport and filters.
+let plantCounts=new Map();
+window.NordlData.when(['overview'],()=>window.NordlData.json('data/global-plants-wri-v130.json').then(doc=>{
+ plantCounts=plantCoverage(doc);
+ updatePlantLinks();
+}).catch(()=>{}));
+function updatePlantLinks(){
+ const n=plantCounts.get(activeScope);
+ for(const link of document.querySelectorAll('[data-plant-coverage]')){
+  link.toggleAttribute('data-count',!!n);
+  link.querySelector('strong').textContent=n?n.toLocaleString('en-GB'):'Open atlas';
+  link.querySelector('.room-kpi-meta').textContent=n?'Plant records · WRI 2021':'Global atlas · WRI 2021';
+ }
+}
+function plantLink(){
+ const a=el('a');a.href='#energyMap';a.className='room-kpi';a.dataset.plantCoverage='';
+ const note=el('span');note.className='room-kpi-meta';
+ a.append(el('small','Infrastructure ↗'),el('strong'),note);
+ return a;
+}
+function dashboardLink(href,label,value,note){
+ const a=el('a');a.href=href;
+ a.append(el('small',label+' ↗'),el('strong',value),el('span',note));
+ return a;
+}
+function updateGuideReadings(key,market){
+ const guide=$('roomGuide');
+ if(guide.hidden||!regionalSample(key)||!guide.children.length)return;
+ const prices=guide.children[0],hydro=guide.children[2];
+ const count=currentMarketReadings(market,Date.now()).length;
+ prices.querySelector('strong').textContent=count?count+' zones':'European zones';
+ prices.querySelector('span').textContent=count?'Europe · current interval':'Day-ahead prices';
+ const level=headlineReadings('country:NOR',{cards:[]},snap)[0];
+ hydro.querySelector('strong').textContent=level.time?'Norway · '+level.value:'Norway';
+ hydro.querySelector('span').textContent=(level.time||'Weekly')+' · NVE';
+}
+function renderGuide(key){
+ const guide=$('roomGuide');
+ guide.replaceChildren();
+ guide.hidden=!$('roomHeadline').hidden;
+ if(guide.hidden)return;
+ const year=worldRenewableSummary(scopeData,key);
+ const wind=year?.wind?.twh;
+ const generation=finite(wind)?wind.toLocaleString('en-GB',{maximumFractionDigits:1})+' TWh':'View series';
+ const prices=dashboardLink('#prices','Electricity prices','European zones','Day-ahead prices');
+ const power=dashboardLink('solar-wind.html','Wind production',generation,finite(wind)?'Ember · '+year.period+' annual':'Solar & wind');
+ const hydro=dashboardLink('#hydro','Reservoirs','Norway','Weekly · NVE');
+ guide.append(prices,power,hydro,plantLink());
+ updatePlantLinks();
+}
+function renderHeadline(key,summary,d){
+ const host=$('roomHeadline'),cards=$('roomHeadlineCards'),source=$('roomHeadlineSource');
+ const rows=headlineReadings(key,summary,d),norway=key==='country:NOR';
+ cards.replaceChildren();host.hidden=!rows.length;source.textContent='';
+ if(rows.length){
+  for(const r of rows){
+   const hydro=r.label==='Reservoir fill',production=r.label==='Reported production subtotal';
+   const card=headlineCard(r);
+   const title=card.querySelector('small'),meta=card.querySelector('.room-kpi-meta');
+   if(hydro){
+    const link=el('a','Reservoir fill ↗');link.href='#hydro';title.replaceChildren(link);
+    const twh=d?.reservoirs?.national?.twh;
+    if(r.time&&finite(twh)&&twh>=0)meta.replaceChildren(el('time',r.time),' · NVE · '+twh.toFixed(1)+' TWh stored');
+   }else{
+    if(production)title.textContent='Production subtotal';
+    if(r.time)meta.replaceChildren(norway?'Checked ':'Interval end ',el('time',r.time));
+   }
+   cards.append(card);
+  }
+  cards.append(plantLink());updatePlantLinks();
+  source.textContent=norway?'Statnett · Measurement interval unknown. Production includes reported fuels only.':summary.source;
+ }
+ renderGuide(key);
+}
 function roomOperational(key,d,summary){
  renderHeadline(key,summary,d);const reservoirHost=$('roomReservoirZones');reservoirHost.replaceChildren();
  const mix=$('roomOperationalMix'),trend=$('roomOperationalTrend');mix.replaceChildren();trend.replaceChildren();
@@ -267,13 +364,55 @@ function renderDriverCoverage(scope,market){
  const cards=[['Electricity prices',current.length+' / '+zoneCount+' zones',zoneCount?(regional?'European sample · ':'')+'current delivery intervals; currencies separate':'No validated market series','market'],['Weather',weather.length?weather.length+' forecast points':'Unavailable',weather.length?(regional?'Nordic sample · ':'')+'temperature, wind and precipitation indicators':'No validated local forecast points','weather'],['Exchange',!roomFlow?(roomFlowFailed?'Unavailable':'Not loaded'):flows.length+' directions',!roomFlow?'Open exchange for source coverage':(regional?'European sample · ':'')+'reported and retained directions, not a net total','exchange']];
  for(const [label,value,note,target] of cards){const b=el('button');b.type='button';b.className='room-driver-link';b.append(el('small',label),el('strong',value),el('span',note));b.addEventListener('click',()=>showRoomPanel(target,true));list.append(b);}host.append(list,el('p','Source coverage, not a forecast of price or energy-system impact.'));
 }
+let showNextPrice=false;
 function renderPriceNow(scope,name,market){
- const host=$('roomPriceNow');if(!host)return;host.replaceChildren();const p=priceNow(scope,market,Date.now());host.hidden=!p;if(!p)return;
- const fmt=v=>v.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:3}),hhmm=t=>new Date(t).toISOString().slice(11,16);
- const head=el('div');head.className='price-now-head';head.append(el('h3',name+' · electricity price now'),el('span',hhmm(p.start)+'–'+hhmm(p.end)+' UTC · day-ahead · '+p.unit));host.append(head);
- if(p.rows.length===1){const big=el('p');big.className='price-now-single';big.append(el('strong',fmt(p.rows[0].value)),el('span',' '+p.unit+' · '+p.rows[0].zone));host.append(big);}
- else{const max=Math.max(...p.rows.map(r=>r.value),0),list=el('ol');list.className='price-now-bars';for(const [i,r] of p.rows.entries()){const li=el('li'),bar=el('i');bar.style.width=(max>0&&r.value>0?Math.max(3,r.value/max*100):0)+'%';li.append(el('b',r.zone),bar,el('span',fmt(r.value)));list.append(li);}host.append(list);}
- host.append(el('small','Day-ahead price for the current delivery interval by bidding zone, before grid fees and taxes. '+(p.sources.length?'Source: '+p.sources.join(', ')+'.':'')));
+ const host=$('roomPriceNow');
+ const focused=host.contains(document.activeElement)?document.activeElement.dataset.period:null;
+ const {current,next}=comparePeriods(scope,market,Date.now());
+ if(!next)showNextPrice=false;
+ const p=showNextPrice?next:current;
+ host.replaceChildren();host.hidden=!roomScopeZones(scope).length;
+ if(host.hidden)return;
+ const head=el('div');head.className='price-now-head';
+ const title=el('h3','Electricity prices');
+ const link=el('a','European zones ↗');link.href='#prices';
+ head.append(title);host.append(head);
+ if(!p){
+  head.append(link);
+  host.append(el('p','No comparable prices for the current interval in '+name+'.'));
+  return;
+ }
+ if(next){
+  const controls=el('div');controls.className='price-periods';
+  for(const [label,value] of [['Now',false],['Next interval',true]]){
+   const b=el('button',label);b.type='button';b.dataset.period=label;
+   b.setAttribute('aria-pressed',String(value===showNextPrice));
+   b.addEventListener('click',()=>{showNextPrice=value;renderPriceNow(scope,name,market);});
+   controls.append(b);
+  }
+  head.append(controls);
+ }
+ title.replaceChildren(link);link.textContent='Electricity prices ↗';
+ const fmt=v=>v.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:3});
+ const clock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'});
+ const date=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'});
+ const endDate=date.format(p.end)!==date.format(p.start)?date.format(p.end)+' ':'';
+ const time=el('p',date.format(p.start)+' · '+clock.format(p.start)+' – '+endDate+clock.format(p.end)+' · '+p.unit);
+ time.className='price-delivery';host.append(time);
+ const list=el('ol');list.className='price-now-bars';
+ const scale=priceScale(p.rows.map(r=>r.value));
+ for(const [i,r] of p.rows.entries()){
+  const item=el('li'),zone=el('b',r.zone);
+  const label=snap?.zones?.find(z=>z.zone===r.zone)?.label;
+  if(typeof label==='string')zone.append(el('em',label.split(' & ')[0]));
+  const track=el('div'),bar=el('i');track.className='price-track';
+  bar.style.width=scale[i].width+'%';bar.style.left=scale[i].left+'%';
+  if(r.value<0)bar.className='negative';
+  track.append(bar);
+  item.append(zone,track,el('span',fmt(r.value)));list.append(item);
+ }
+ host.append(list,el('small','Day-ahead · excludes grid fees and taxes. '+p.sources.join(', ')));
+ if(focused)host.querySelector('[data-period="'+focused+'"]')?.focus({preventScroll:true});
 }
 const gbColors={wind:'#4fb3ff',gas:'#f39c4a',nuclear:'#b48cff',biomass:'#8bc34a',hydro:'#26c6da',storage:'#5c7dd6',coal:'#8a8a8a',oil:'#a1887f',other:'#bdbdbd',imports:'#e0c14f'};
 let gbDocs={fuel:null,carbon:null,at:0,pending:null};
@@ -315,7 +454,7 @@ function renderGbSystem(scope){
 }
 function renderRoomExtras(){
  const scope=activeScope||'region:World',name=scopeChoices.find(x=>x.key===scope)?.name||'World',zones=roomScopeZones(scope);
- $('roomScopeLabel').textContent=name+' · '+(Object.hasOwn(opFiles,scope)?'published system readings':'source-scoped research');const market=scopedMarketSeries(scope,snap,snap?M.marketSeries(snap):[]);renderDriverCoverage(scope,market);renderPriceNow(scope,name,market);renderGbSystem(scope);
+ $('roomScopeLabel').textContent=name+' · '+(Object.hasOwn(opFiles,scope)?'published system readings':'source-scoped research');const market=scopedMarketSeries(scope,snap,snap?M.marketSeries(snap):[]);updateGuideReadings(scope,market);renderDriverCoverage(scope,market);renderPriceNow(scope,name,market);renderGbSystem(scope);
  if(roomPanel==='market'){
   const host=$('roomMarket');roomHeading(host,name+' · electricity markets',regionalSample(scope)?'Available European bidding-zone sample, not a world or regional average. Currencies are not compared.':'Day-ahead delivery intervals, not a national spot-price aggregate.');
   const available=market;
@@ -350,7 +489,7 @@ $('roomRotate').addEventListener('change',startRoomRotation);
 window.addEventListener('hashchange',()=>{if(document.body.dataset.workspace!=='overview'){$('roomRotate').checked=false;stopRoomRotation();}});
 window.addEventListener('energy:refresh-tick',()=>{if(!document.hidden&&document.body.dataset.workspace==='overview'&&roomPanel==='exchange')loadRoomFlow();});
 
-function renderScope(key){activeScope=key;window.NordlOverviewOperational=null;document.body.dataset.roomScope=key;renderHeadline(key,null,null);$('roomReservoirZones').replaceChildren();
+function renderScope(key){showNextPrice=false;activeScope=key;window.NordlOverviewOperational=null;document.body.dataset.roomScope=key;renderHeadline(key,null,null);$('roomReservoirZones').replaceChildren();
  const panel=$('globalOverviewStats').closest('.global-overview'),operational=$('overviewOperationalStats').closest('.overview-operational');const hasOperational=Object.hasOwn(opFiles,key);panel.classList.toggle('has-operational',hasOperational);if(hasOperational)panel.prepend(operational);else panel.insertBefore(operational,panel.querySelector('.global-overview-credit'));$('overviewOperationalTitle').textContent=hasOperational?(scopeChoices.find(x=>x.key===key)?.name||key)+' · reported system conditions':'Reported system conditions';$('overviewRefreshNow').hidden=!hasOperational;
  const token=++scopeToken,choice=scopeChoices.find(x=>x.key===key),name=choice?.name||'World',summary=worldRenewableSummary(scopeData,key),stats=$('globalOverviewStats'),status=$('globalOverviewStatus');
  const fmt=n=>n===null?'Unavailable':n.toLocaleString('en-GB',{maximumFractionDigits:2});
