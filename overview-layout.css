@@ -35,19 +35,66 @@ body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-meta{font
 body[data-workspace="overview"] #roomHeadlineCards .room-kpi-meta time{color:var(--ink);font-variant-numeric:tabular-nums}
 body[data-workspace="overview"] #roomHeadlineSource{font-size:12px;color:color-mix(in srgb,var(--ink) 66%,transparent);margin:6px 2px}
 
-/* Electricity price now: larger values, same content */
-body[data-workspace="overview"] #roomPriceNow .price-now-bars{gap:8px 14px}
-body[data-workspace="overview"] #roomPriceNow .price-now-bars{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
-body[data-workspace="overview"] #roomPriceNow .price-now-bars li{grid-template-columns:1fr;grid-template-areas:"z" "v" "b";gap:5px;font-size:13px}
-body[data-workspace="overview"] #roomPriceNow .price-now-bars b{font-size:14px;color:var(--ink)}
-body[data-workspace="overview"] #roomPriceNow .price-now-bars span{text-align:left;font-size:clamp(20px,1.5vw,28px);line-height:1;color:var(--ink)}
-
+/* Part 2C. Keep location, period and units beside each reading. */
+body[data-workspace="overview"] #roomHeadlineCards{grid-template-columns:repeat(4,minmax(0,1fr))}
+body[data-workspace="overview"] #roomHeadlineCards .room-kpi{display:grid;min-width:0;padding:14px;gap:7px}
+body[data-workspace="overview"] #roomHeadlineCards .room-kpi:only-child{grid-column:1/-1}
+body[data-workspace="overview"] #roomHeadlineCards:not(:has(:nth-child(4))){grid-template-columns:repeat(3,minmax(0,1fr))}
+body[data-workspace="overview"] #roomHeadlineCards [data-plant-coverage] strong{font:800 clamp(32px,2.7vw,52px)/1 Manrope,var(--sans);letter-spacing:-.025em}
+body[data-workspace="overview"] #roomHeadlineCards [data-plant-coverage]:not([data-count]) strong{font-size:18px}
+#roomHeadlineCards a,#roomPriceNow a,#roomGuide a{color:var(--ink);text-decoration:none}
+#roomHeadlineCards a small,#roomHeadlineCards small a,#roomPriceNow a,#roomGuide small{color:var(--accent)!important}
+#roomHeadlineCards a:hover,#roomGuide a:hover,#roomPriceNow a:hover{text-decoration:underline}
+#roomGuide[hidden]{display:none}
+body[data-workspace="overview"] #controlRoomSwitcher #roomGuide:not([hidden]){
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1;width:100%;gap:7px;margin-bottom:6px;
+}
+#roomGuide a{display:grid;align-content:start;gap:4px;padding:10px 12px;background:var(--panel-lit);border:1px solid var(--line);border-radius:8px}
+#roomGuide small,#roomGuide span{font:600 12px/1.35 Manrope,var(--sans)}
+#roomGuide span{color:var(--muted)}
+#roomGuide strong{font:800 clamp(16px,1.4vw,24px)/1.25 Manrope,var(--sans)}
+body[data-workspace="overview"] #roomPriceNow:not([hidden]){border-radius:10px;padding:12px 14px}
+#roomPriceNow .price-now-head{align-items:center}
+#roomPriceNow h3{font-size:16px}
+#roomPriceNow h3 a{font-size:inherit;font-weight:inherit}
+#roomPriceNow a{font-size:13px;font-weight:700;padding-block:8px;margin-left:auto}
+#roomPriceNow .price-delivery{margin:4px 0 8px;font-weight:600;font-size:13px;line-height:1.35}
+#roomPriceNow small{font-size:12px;line-height:1.4;display:block;margin-top:8px}
+.price-periods{display:flex;border-radius:7px;padding:2px;background:var(--panel);border:1px solid var(--line)}
+.price-periods button{background:none;color:var(--ink);cursor:pointer;border:none;padding:7px 11px;font:700 12px/1.4 Manrope,var(--sans);border-radius:5px}
+.price-periods button[aria-pressed=true]{background:var(--accent);color:var(--panel)}
+#roomPriceNow .price-now-bars li:first-child b::after{content:none}
+#roomPriceNow .price-now-bars b em{font-style:normal;font-weight:500;color:var(--muted);margin-left:6px}
+#roomPriceNow .price-track{grid-area:b;height:5px;background:var(--line);border-radius:4px;overflow:hidden}
+#roomPriceNow .price-now-bars .price-track i{position:relative;min-width:0;background:var(--accent)}
+#roomPriceNow .price-now-bars .price-track i.negative{background:var(--ink)}
+#roomPriceNow li:only-child .price-track{display:none}
+body[data-workspace="overview"] #roomPriceNow .price-now-bars{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+body[data-workspace="overview"] #roomPriceNow .price-now-bars li{grid-template-columns:1fr auto;grid-template-areas:"z v" "b b";gap:6px}
+body[data-workspace="overview"] #roomPriceNow .price-now-bars span{font-size:clamp(17px,1.35vw,26px)}
+@media(max-width:950px){
+ body[data-workspace="overview"] #roomHeadlineCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ body[data-workspace="overview"] #roomHeadlineCards .room-kpi,#roomGuide a{padding:10px;gap:4px}
+ body[data-workspace="overview"] #roomPriceNow .price-now-bars{grid-template-columns:1fr;gap:0}
+ body[data-workspace="overview"] #roomPriceNow .price-now-bars li{grid-template-columns:minmax(130px,auto) 1fr 64px;grid-template-areas:"z b v";align-items:center;gap:8px;min-height:31px}
+ body[data-workspace="overview"] #roomPriceNow .price-now-bars span{font-size:17px;text-align:right}
+}
 @media (max-width:520px){
-  body[data-workspace="overview"] #roomHeadlineCards{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  body[data-workspace="overview"] #roomHeadlineCards .room-kpi{padding:9px 8px;gap:5px;border-radius:9px}
-  body[data-workspace="overview"] #roomHeadlineCards .room-kpi small{font-size:11px}
-  body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-num{font-size:22px}
-  body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-unit{font-size:13px}
-  body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-meta{font-size:10px;overflow-wrap:anywhere}
-  body[data-workspace="overview"] #roomHeadlineSource{font-size:10px}
+ body[data-workspace="overview"] .en-tape strong{display:none}
+ body[data-workspace="overview"] .en-tape{padding:6px 12px;min-height:0}
+ body[data-workspace="overview"] #overview .overview-scope{width:100%}
+ body[data-workspace="overview"] #overview .overview-scope label{flex:1 1 100px;min-width:0;font-size:0;gap:0}
+ body[data-workspace="overview"] #overview .overview-scope :is(select,button){min-height:38px;font-size:13px}
+ body[data-workspace="overview"] #roomHeadlineCards:not(:has(:nth-child(4))){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #roomHeadlineCards :nth-child(3):last-child{grid-column:1/-1}
+ body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-num,body[data-workspace="overview"] #roomHeadlineCards [data-plant-coverage] strong{font-size:26px}
+ body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-unit{font-size:15px}
+ body[data-workspace="overview"] #roomHeadlineCards .room-kpi small{font-size:12px}
+ body[data-workspace="overview"] #roomHeadlineCards .room-kpi .room-kpi-meta{font-size:11.5px}
+ body[data-workspace="overview"] #roomPriceNow:not([hidden]){padding:8px 10px}
+ #roomPriceNow .price-now-head{gap:0 6px;justify-content:space-between}
+ #roomPriceNow h3{font-size:14px}
+ #roomPriceNow a{font-size:12px;margin-left:0}
+ .price-periods button{padding:8px 6px}
+ body[data-workspace="overview"] #roomPriceNow .price-now-bars b{font-size:13px}
 }

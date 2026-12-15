@@ -1,5 +1,13 @@
 # Nordl Energy — current workplan and handoff
 
+## 15 December 2026 — Part 2C · Energy overview
+
+[PR #174](https://github.com/LordOftheIdiot5/energy/pull/174) continues the existing control room. Mobile and desktop share the geography selector, map and source panels. Norway shows consumption, the reported production subtotal, weekly reservoir fill and stored energy, and historical plant records. Day-ahead comparisons require the same zones and unit for both intervals. The World view identifies European prices and Norwegian reservoirs as regional samples.
+
+- Source boundaries remain unchanged. Statnett times are checks, NVE is weekly under NLOD, WRI 1.3.0 is the 2021 CC BY 4.0 archive and Ember is annual under CC BY 4.0. Existing Nordic prices remain reference display only. No new collection, schedule or redistribution.
+- [Release checks](https://github.com/LordOftheIdiot5/energy/pull/174/checks) include the offline suite, allowlisted build and Chromium visitor recovery. Dashboard tests cover signed prices, missing periods, country changes, navigation and phone, tablet and desktop layouts.
+- Production remains pending at commit time. Record the [Pages deployment](https://github.com/LordOftheIdiot5/energy/actions/workflows/pages.yml), live browser observations and any blockers against [#174](https://github.com/LordOftheIdiot5/energy/pull/174) after release. Next Energy priority is broader verified regional coverage without substituting market samples for country totals.
+
 ## Nordl master program — N01–N20
 The [canonical Nordl master plan](https://github.com/LordOftheIdiot5/stockwatch/blob/main/docs/NORDL-MASTER-PLAN.md) coordinates this specialist roadmap with the other platforms (initial review: [PR #228](https://github.com/LordOftheIdiot5/stockwatch/pull/228)). Read it at every handoff. Preserve all local priorities, numbering, source rights and release gates. Map work to master N IDs; report measured progress and blockers back to the master plan after verified release. N07 maps to energy change/pressure analysis and V90.7 forecast laboratory; N10 maps to asset ownership and V90.8; N14 requires historical forecast vintages and out-of-sample validation.
 
