@@ -29,3 +29,11 @@ assert.equal(comparePeriods('region:World',[a],t).current,null);
 assert.deepEqual(priceScale([-1,0,3]),[{left:0,width:25},{left:25,width:0},{left:25,width:75}]);
 assert.deepEqual(priceScale([0]),[{left:0,width:0}]);
 console.log('PASS public WRI archive, country coverage, delivery periods and signed price bars');
+
+// The prior interval must be adjacent, in the same units and for exactly the same zones.
+const prior = rows=>comparePeriods('country:NOR', rows, t+hour).previous;
+assert.equal(prior([a,b]).rows.find(r=>r.zone==='NO1').value,0);
+assert.equal(prior([series('NO1',[-5,1])]).rows[0].value,-5);
+assert.equal(prior([a,series('NO2',[1])]),null);
+assert.equal(prior([{...a,times:[t-hour,t+hour]}]),null);
+assert.equal(comparePeriods('country:NOR',[a],t).previous,null);

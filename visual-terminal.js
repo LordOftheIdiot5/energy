@@ -153,9 +153,11 @@ function plantCoverage(doc){
 function comparePeriods(key,market,now){
  const current=priceNow(key,market,now);
  const next=current&&priceNow(key,market,current.end);
- const sameCoverage=next&&current.end===next.start&&next.unit===current.unit&&
-  next.rows.length===current.rows.length&&next.rows.every(r=>current.rows.some(c=>c.zone===r.zone));
- return {current,next:sameCoverage?next:null};
+ const previous=current&&priceNow(key,market,current.start-1);
+ const matches=p=>p&&p.unit===current.unit&&p.end-p.start===current.end-current.start&&
+  p.rows.length===current.rows.length&&p.rows.every(r=>current.rows.some(c=>c.zone===r.zone));
+ return {current,next:matches(next)&&current.end===next.start?next:null,
+  previous:matches(previous)&&previous.end===current.start?previous:null};
 }
 function priceScale(values){
  const min=Math.min(0,...values),range=Math.max(0,...values)-min||1;
@@ -374,7 +376,7 @@ let showNextPrice=false;
 function renderPriceNow(scope,name,market){
  const host=$('roomPriceNow');
  const focused=host.contains(document.activeElement)?document.activeElement.dataset.period:null;
- const {current,next}=comparePeriods(scope,market,Date.now());
+ const {current,next,previous}=comparePeriods(scope,market,Date.now());
  if(!next)showNextPrice=false;
  const p=showNextPrice?next:current;
  host.replaceChildren();host.hidden=!roomScopeZones(scope).length;
@@ -415,9 +417,18 @@ function renderPriceNow(scope,name,market){
   bar.style.width=scale[i].width+'%';bar.style.left=scale[i].left+'%';
   if(r.value<0)bar.className='negative';
   track.append(bar);
-  item.append(zone,track,el('span',fmt(r.value)));list.append(item);
+  const reading=el('span',fmt(r.value));
+  const before=(showNextPrice?current:previous)?.rows.find(v=>v.zone===r.zone);
+  if(before){
+   const comparison=el('small','Prev '+fmt(before.value));
+   comparison.style.display='block';
+   reading.append(comparison);
+  }
+  item.append(zone,track,reading);list.append(item);
  }
- host.append(list,el('small','Day-ahead · excludes grid fees and taxes. '+p.sources.join(', ')));
+ const prior=showNextPrice?current:previous;
+ const note=prior?'Prev = '+date.format(prior.start)+' · '+clock.format(prior.start)+' – '+clock.format(prior.end)+'. ':'Previous interval unavailable. ';
+ host.append(list,el('small',note+'Day-ahead · excludes grid fees and taxes. '+p.sources.join(', ')));
  if(focused)(Array.from(head.querySelectorAll('button')).find(b=>b.dataset.period===focused)||link).focus({preventScroll:true});
 }
 const gbColors={wind:'#4fb3ff',gas:'#f39c4a',nuclear:'#b48cff',biomass:'#8bc34a',hydro:'#26c6da',storage:'#5c7dd6',coal:'#8a8a8a',oil:'#a1887f',other:'#bdbdbd',imports:'#e0c14f'};
