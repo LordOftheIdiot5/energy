@@ -3,27 +3,19 @@
  "provider": "NESO Carbon Intensity API",
  "sourceUrl": "https://carbonintensity.org.uk/",
  "apiUrls": [
-  "https://api.carbonintensity.org.uk/intensity/2026-12-16T18:00Z/pt24h",
-  "https://api.carbonintensity.org.uk/intensity/2026-12-16T18:00Z/fw48h"
+  "https://api.carbonintensity.org.uk/intensity/2026-12-16T18:30Z/pt24h",
+  "https://api.carbonintensity.org.uk/intensity/2026-12-16T18:30Z/fw48h"
  ],
  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
  "attribution": "Carbon Intensity API, National Energy System Operator (NESO), CC BY 4.0",
- "sourceSha256": "d2b36678c4cf5d62efad7d4efe7ac56f1291f6f9c35492d0f931cb568b145ed9",
- "collectedAt": "2026-12-16T18:19:53.126874+00:00",
- "currentPeriodUtc": "2026-12-16T18:00Z",
+ "sourceSha256": "3feb615ffe929600a83b380c99e73273a5b8fc29a7b1bbf6d3d1748f9af49275",
+ "collectedAt": "2026-12-16T18:49:40.011416+00:00",
+ "currentPeriodUtc": "2026-12-16T18:30Z",
  "latestSourceTime": "2026-12-18T17:00Z",
  "scope": "GB_national_carbon_intensity",
  "units": "gCO2/kWh",
  "note": "Half-hour national intensity. 'forecast' is NESO's forecast for the period; 'actual' is NESO's estimated outturn, null until published. Periods after the current one are forecasts only.",
  "rows": [
-  {
-   "fromUtc": "2026-12-15T17:30Z",
-   "toUtc": "2026-12-15T18:00Z",
-   "forecast": 141,
-   "actual": 143,
-   "index": "moderate",
-   "status": "past"
-  },
   {
    "fromUtc": "2026-12-15T18:00Z",
    "toUtc": "2026-12-15T18:30Z",
@@ -404,17 +396,17 @@
    "fromUtc": "2026-12-16T17:30Z",
    "toUtc": "2026-12-16T18:00Z",
    "forecast": 184,
-   "actual": 170,
-   "index": "high",
+   "actual": 169,
+   "index": "moderate",
    "status": "past"
   },
   {
    "fromUtc": "2026-12-16T18:00Z",
    "toUtc": "2026-12-16T18:30Z",
    "forecast": 184,
-   "actual": null,
-   "index": "high",
-   "status": "current"
+   "actual": 168,
+   "index": "moderate",
+   "status": "past"
   },
   {
    "fromUtc": "2026-12-16T18:30Z",
@@ -422,7 +414,7 @@
    "forecast": 185,
    "actual": null,
    "index": "high",
-   "status": "forecast"
+   "status": "current"
   },
   {
    "fromUtc": "2026-12-16T19:00Z",
