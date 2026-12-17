@@ -3,32 +3,24 @@
  "provider": "NESO Carbon Intensity API",
  "sourceUrl": "https://carbonintensity.org.uk/",
  "apiUrls": [
-  "https://api.carbonintensity.org.uk/intensity/2026-12-17T13:00Z/pt24h",
-  "https://api.carbonintensity.org.uk/intensity/2026-12-17T13:00Z/fw48h"
+  "https://api.carbonintensity.org.uk/intensity/2026-12-17T13:30Z/pt24h",
+  "https://api.carbonintensity.org.uk/intensity/2026-12-17T13:30Z/fw48h"
  ],
  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
  "attribution": "Carbon Intensity API, National Energy System Operator (NESO), CC BY 4.0",
- "sourceSha256": "021b05115acb0562e40732cc1fb00de586803d23375a4dc885201720de129ee6",
- "collectedAt": "2026-12-17T13:29:36.685782+00:00",
- "currentPeriodUtc": "2026-12-17T13:00Z",
- "latestSourceTime": "2026-12-19T12:30Z",
+ "sourceSha256": "f08896b0b064f725bd45b96271260481290f2624df5a06b70331f686bd4fd63d",
+ "collectedAt": "2026-12-17T13:49:02.067237+00:00",
+ "currentPeriodUtc": "2026-12-17T13:30Z",
+ "latestSourceTime": "2026-12-19T13:00Z",
  "scope": "GB_national_carbon_intensity",
  "units": "gCO2/kWh",
  "note": "Half-hour national intensity. 'forecast' is NESO's forecast for the period; 'actual' is NESO's estimated outturn, null until published. Periods after the current one are forecasts only.",
  "rows": [
   {
-   "fromUtc": "2026-12-16T12:30Z",
-   "toUtc": "2026-12-16T13:00Z",
-   "forecast": 154,
-   "actual": 156,
-   "index": "moderate",
-   "status": "past"
-  },
-  {
    "fromUtc": "2026-12-16T13:00Z",
    "toUtc": "2026-12-16T13:30Z",
    "forecast": 160,
-   "actual": 161,
+   "actual": 163,
    "index": "moderate",
    "status": "past"
   },
@@ -404,7 +396,7 @@
    "fromUtc": "2026-12-17T12:30Z",
    "toUtc": "2026-12-17T13:00Z",
    "forecast": 123,
-   "actual": 127,
+   "actual": 128,
    "index": "moderate",
    "status": "past"
   },
@@ -412,9 +404,9 @@
    "fromUtc": "2026-12-17T13:00Z",
    "toUtc": "2026-12-17T13:30Z",
    "forecast": 129,
-   "actual": null,
+   "actual": 131,
    "index": "moderate",
-   "status": "current"
+   "status": "past"
   },
   {
    "fromUtc": "2026-12-17T13:30Z",
@@ -422,7 +414,7 @@
    "forecast": 121,
    "actual": null,
    "index": "moderate",
-   "status": "forecast"
+   "status": "current"
   },
   {
    "fromUtc": "2026-12-17T14:00Z",
@@ -1172,6 +1164,14 @@
    "fromUtc": "2026-12-19T12:30Z",
    "toUtc": "2026-12-19T13:00Z",
    "forecast": 99,
+   "actual": null,
+   "index": "moderate",
+   "status": "forecast"
+  },
+  {
+   "fromUtc": "2026-12-19T13:00Z",
+   "toUtc": "2026-12-19T13:30Z",
+   "forecast": 102,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
