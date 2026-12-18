@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {validateBatch} from '../workers/nordl-market-data/intl-fuel-validation.mjs';
+const b={source_id:'EU-WOB',sha256:'a'.repeat(64),retrieved_at:'2026-12-18T00:00:00Z',stations:[],observations:[{region:'FR',fuel:'diesel',date:'2026-12-17',tax_basis:'inclusive',currency:'EUR',unit:'litre',price:1.5}]};
+test('valid benchmark',()=>assert.equal(validateBatch(b),b));
+test('invalid source',()=>assert.throws(()=>validateBatch({...b,source_id:'other'})));
+test('duplicate',()=>assert.throws(()=>validateBatch({...b,observations:[...b.observations,...b.observations]})));
+test('oversized',()=>assert.throws(()=>validateBatch({...b,observations:Array(101).fill(b.observations[0])})));
+test('invalid date',()=>assert.throws(()=>validateBatch({...b,observations:[{...b.observations[0],date:'2026-02-30'}]})));
+test('invalid price',()=>assert.throws(()=>validateBatch({...b,observations:[{...b.observations[0],price:-1}]})));
