@@ -1188,12 +1188,19 @@ async function publicData(request,env,url) {
   switch(url.pathname){
     case "/api/v1/fuel/stations": {
       const allowed="p.source_id='drivstoffpriser' AND p.enabled=1 AND p.retention_allowed=1 AND p.publication_allowed=1";
-      sql="SELECT s.station_id,s.name,s.brand,s.address,s.city,s.latitude,s.longitude,s.source_updated_at,s.retrieved_at,'ODbL-1.0' AS database_license FROM fuel_stations s JOIN market_sources p ON p.source_id=s.source_id WHERE "+allowed+" ORDER BY s.city,s.name LIMIT ? OFFSET ?";
+      sql="SELECT s.station_id,s.name,s.brand,s.address,s.city,s.latitude,s.longitude,s.source_updated_at,s.retrieved_at,'ODbL-1.0' AS database_license,'Drivstoffpriser contributors' AS attribution,'https://drivstoffpriser.github.io/Drivstoffpriser-App/data/' AS source_url,'https://opendatacommons.org/licenses/odbl/1-0/' AS license_url FROM fuel_stations s JOIN market_sources p ON p.source_id=s.source_id WHERE "+allowed+" ORDER BY s.city,s.name LIMIT ? OFFSET ?";
       args=[limit,offset];break;
+    }
+    case "/api/v1/fuel/history": {
+      const station=url.searchParams.get("station"),fuel=url.searchParams.get("fuel");
+      if(!station||station.length>200||!["petrol95","petrol98","diesel"].includes(fuel))return json({error:"Station and supported fuel required"},400);
+      const allowed="p.source_id='drivstoffpriser' AND p.enabled=1 AND p.retention_allowed=1 AND p.publication_allowed=1";
+      sql="SELECT h.station_id,h.fuel_type,h.price_nok_litre,h.reported_at,h.report_count,h.imported_at,h.source_sha256,'ODbL-1.0' AS database_license,'Drivstoffpriser contributors' AS attribution FROM fuel_station_price_history h JOIN fuel_station_prices v ON v.station_id=h.station_id AND v.fuel_type=h.fuel_type JOIN market_sources p ON p.source_id=h.source_id WHERE "+allowed+" AND h.station_id=? AND h.fuel_type=? ORDER BY h.reported_at DESC LIMIT ? OFFSET ?";
+      args=[station,fuel,limit,offset];break;
     }
     case "/api/v1/fuel/prices": {
       const allowed="p.source_id='drivstoffpriser' AND p.enabled=1 AND p.retention_allowed=1 AND p.publication_allowed=1";
-      sql="SELECT s.station_id,s.name,s.brand,s.city,s.latitude,s.longitude,v.fuel_type,v.price_nok_litre,v.reported_at,v.report_count,v.imported_at,'ODbL-1.0' AS database_license FROM fuel_station_prices v JOIN fuel_stations s ON s.station_id=v.station_id JOIN market_sources p ON p.source_id=v.source_id WHERE "+allowed+" ORDER BY v.reported_at DESC,s.city,s.name LIMIT ? OFFSET ?";
+      sql="SELECT s.station_id,s.name,s.brand,s.city,s.latitude,s.longitude,v.fuel_type,v.price_nok_litre,v.reported_at,v.report_count,v.imported_at,ROUND((julianday('now')-julianday(v.reported_at))*24,1) AS age_hours,CASE WHEN julianday('now')-julianday(v.reported_at)<=2 THEN 'recent' ELSE 'stale' END AS freshness,'ODbL-1.0' AS database_license,'Drivstoffpriser contributors' AS attribution,'https://drivstoffpriser.github.io/Drivstoffpriser-App/data/' AS source_url,'https://opendatacommons.org/licenses/odbl/1-0/' AS license_url FROM fuel_station_prices v JOIN fuel_stations s ON s.station_id=v.station_id JOIN market_sources p ON p.source_id=v.source_id WHERE "+allowed+" ORDER BY v.reported_at DESC,s.city,s.name LIMIT ? OFFSET ?";
       args=[limit,offset];break;
     }
     case "/api/v1/carbon/auctions":
@@ -1606,7 +1613,7 @@ export default {
         if(path==="/api/v1/history"){
           const q=url.searchParams.getAll("series");
           if(q.length!==1 || !ids.has(q[0]))return json({error:"Forbidden"},403);
-        }else if(path==="/api/v1/fuel/stations"||path==="/api/v1/fuel/prices"){\n          if(method!=="GET")return json({error:"Forbidden"},403);\n        }else if(path==="/api/v1/batch/latest"){
+        }else if(path==="/api/v1/fuel/stations"||path==="/api/v1/fuel/prices"||path==="/api/v1/fuel/history"){\n          if(method!=="GET")return json({error:"Forbidden"},403);\n        }else if(path==="/api/v1/batch/latest"){
           const q=url.searchParams.getAll("series");
           if(!q.length || q.some(x=>!ids.has(x)))return json({error:"Forbidden"},403);
         }else return json({error:"Forbidden"},403);
@@ -1837,7 +1844,7 @@ export default {
     }
 
     ctx.waitUntil(
-      collectAll(env,14,"scheduled").then(async result=>{ const time=new Date(controller.scheduledTime); if(time.getUTCHours()===17) return {market:result,gas:await collectRegionalGas(env,"scheduled"),station_fuel:await collectStationFuel(env,"scheduled")}; if(time.getUTCHours()===22){const etf=await collectFanMonth(env,time.getUTCFullYear(),time.getUTCMonth()+1,"scheduled"); const issuers=[];for(const ticker of ["KRBN","BDRY","TAN"]){try{issuers.push(await collectIssuerMarket(env,ticker,"scheduled"));}catch(e){issuers.push({ticker,status:"failed",error:errorText(e)});}} return {market:result,etf,issuers,station_fuel:await collectStationFuel(env,"scheduled")};} return result; })
+      collectAll(env,14,"scheduled").then(async result=>{ const time=new Date(controller.scheduledTime); if(time.getUTCHours()===17) return {market:result,gas:await collectRegionalGas(env,"scheduled"),station_fuel:await collectStationFuel(env,"scheduled").catch(e=>({status:"failed",error:errorText(e)}))}; if(time.getUTCHours()===22){const etf=await collectFanMonth(env,time.getUTCFullYear(),time.getUTCMonth()+1,"scheduled"); const issuers=[];for(const ticker of ["KRBN","BDRY","TAN"]){try{issuers.push(await collectIssuerMarket(env,ticker,"scheduled"));}catch(e){issuers.push({ticker,status:"failed",error:errorText(e)});}} return {market:result,etf,issuers,station_fuel:await collectStationFuel(env,"scheduled").catch(e=>({status:"failed",error:errorText(e)}))};} return result; })
         .then(result=>{
           console.log(
             JSON.stringify(result)
