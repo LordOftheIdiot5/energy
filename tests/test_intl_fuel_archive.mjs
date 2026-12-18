@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {verifyArchive} from '../workers/nordl-market-data/intl-fuel-ingest.mjs';
+const bytes=new TextEncoder().encode('archive fixture');
+const digest=createHash('sha256').update(bytes).digest('hex');
+const obj={size:bytes.length,customMetadata:{sha256:digest},arrayBuffer:async()=>bytes.buffer};
+test('actual archive digest accepted',async()=>assert.equal(await verifyArchive({get:async()=>obj},'key',digest),true));
+test('forged metadata rejected',async()=>assert.equal(await verifyArchive({get:async()=>({...obj,arrayBuffer:async()=>new Uint8Array(bytes.length).buffer})},'key',digest),false));
+test('missing archive rejected',async()=>assert.equal(await verifyArchive({get:async()=>null},'key',digest),false));
+test('oversized archive rejected before reading',async()=>assert.equal(await verifyArchive({get:async()=>({...obj,size:64*1024*1024+1,arrayBuffer:async()=>{throw Error('must not read')}})},'key',digest),false));
+test('truncated archive rejected',async()=>assert.equal(await verifyArchive({get:async()=>({...obj,size:bytes.length+1})},'key',digest),false));

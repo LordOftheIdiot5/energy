@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../workers/nordl-market-data/worker.js';
+const token='f'.repeat(40),admin='a'.repeat(40),read='r'.repeat(40);
+const env={FUEL_INGEST_TOKEN:token,ADMIN_TOKEN:admin,ENERGY_READ_TOKEN:read};
+const call=(path,t,method='POST',e=env)=>worker.fetch(new Request('https://example.test'+path,{method,headers:{Authorization:'Bearer '+t}}),e);
+test('dedicated route rejects admin and read credentials',async()=>{for(const t of [admin,read,'wrong'])assert.equal((await call('/import/fuel',t)).status,401)});
+test('dedicated route reaches ingestion storage guard',async()=>assert.equal((await call('/import/fuel',token)).status,503));
+test('dedicated route rejects GET',async()=>assert.equal((await call('/import/fuel',token,'GET')).status,405));
+test('fuel credential cannot access admin or reader routes',async()=>{for(const path of ['/health','/collect','/api/v1/fuel/prices'])assert.equal((await call(path,token,'GET')).status,401)});
+test('missing or shared fuel secret fails closed',async()=>{for(const e of [{...env,FUEL_INGEST_TOKEN:undefined},{...env,FUEL_INGEST_TOKEN:admin}])assert.equal((await call('/import/fuel',admin,'POST',e)).status,401)});
+test('public root remains available',async()=>assert.equal((await call('/','wrong','GET')).status,200));
