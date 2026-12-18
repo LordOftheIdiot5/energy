@@ -142,7 +142,15 @@ export function computeHistory(model, series, {asOf, frequency, from, to, overri
   const assumptions = assumptionsOf(model, overrides);
   const overridden = Object.keys(overrides).length > 0;
   const periods = [...aligned[0].keys()].filter(p => aligned.every(a => a.has(p)) && (!from || p >= from) && (!to || p <= to));
-  let base = null;
+  // Index models use a fixed base period from the registry, so the value does not depend on the query window;
+  // without one (or when it has no common observation) the first period in the window is the base.
+  const common = p => aligned.every(a => a.has(p));
+  const basePeriod = model.index ? (model.base_period && common(model.base_period) ? model.base_period : periods[0]) : undefined;
+  const valuesAt = p => Object.fromEntries(metas.map((m, k) => {
+    const a = aligned[k].get(p), fx = fxIdx >= 0 ? aligned[fxIdx].get(p).value : undefined;
+    return [m.key, m.key === 'fx' ? a.value : convert(a.value, m.meta.unit, m.unit, fx)];
+  }));
+  const base = basePeriod ? valuesAt(basePeriod) : null;
   const out = [];
   for (const p of periods) {
     const x = {}, inputs = [];
@@ -153,7 +161,6 @@ export function computeHistory(model, series, {asOf, frequency, from, to, overri
       inputs.push({key: m.key, benchmark: m.benchmark, series_id: m.meta.series_id, source: m.meta.source, licence: m.meta.licence,
         native_unit: m.meta.unit, unit: m.unit, value: round(x[m.key]), observations: a.n, first_observed: a.first, last_observed: a.last});
     }
-    if (model.index && !base) base = {...x};
     const value = fn(x, assumptions, base);
     if (!Number.isFinite(value)) continue;
     out.push({period: p, value: round(value), inputs,
@@ -164,7 +171,8 @@ export function computeHistory(model, series, {asOf, frequency, from, to, overri
     kind: overridden ? 'scenario' : model.kind,
     assumptions: model.assumptions.map(a => ({...a, value: assumptions[a.key], overridden: Object.hasOwn(overrides, a.key)})),
     coverage: out.length ? (model.status === 'partial' ? 'partial' : 'complete') : 'no_common_period',
-    base_period: model.index && out.length ? out[0].period : undefined,
+    base_period: model.index && out.length ? basePeriod : undefined,
+    base_values: model.index && out.length ? Object.fromEntries(Object.entries(base).map(([k, v]) => [k, round(v)])) : undefined,
     periods: out
   };
 }
@@ -187,7 +195,7 @@ export function sensitivity(model, result, pct = 0.1) {
   if (!fn || !last) return [];
   const x = Object.fromEntries(last.inputs.map(i => [i.key, i.value]));
   const a = Object.fromEntries(result.assumptions.map(r => [r.key, r.value]));
-  const baseVals = model.index ? Object.fromEntries(result.periods[0].inputs.map(i => [i.key, i.value])) : null;
+  const baseVals = model.index ? result.base_values : null;
   const v0 = fn(x, a, baseVals);
   const rows = [];
   for (const k of Object.keys(x)) {
@@ -221,7 +229,7 @@ export function explainChange(model, result, fromPeriod, toPeriod) {
   const A = result.periods.find(p => p.period === fromPeriod), B = result.periods.find(p => p.period === toPeriod);
   if (!fn || !A || !B) return null;
   const a = Object.fromEntries(result.assumptions.map(r => [r.key, r.value]));
-  const baseVals = model.index ? Object.fromEntries(result.periods[0].inputs.map(i => [i.key, i.value])) : null;
+  const baseVals = model.index ? result.base_values : null;
   const xa = Object.fromEntries(A.inputs.map(i => [i.key, i.value]));
   const xb = Object.fromEntries(B.inputs.map(i => [i.key, i.value]));
   const v0 = fn(xa, a, baseVals);

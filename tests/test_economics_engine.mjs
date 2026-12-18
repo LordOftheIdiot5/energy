@@ -137,3 +137,18 @@ test('reproducible: same inputs give an identical envelope', () => {
   assert.equal(JSON.stringify(computeHistory(m, series, opts)), JSON.stringify(computeHistory(m, series, opts)));
   close(latest(computeHistory(m, series, opts)).value, 1.6 * 100 + 0.8 * 120);
 });
+
+test('index with a fixed base period does not depend on the query window', () => {
+  const m = model('mining.metal_basket');
+  assert.equal(m.base_period, '2025-01');
+  const rows = (a, b, c) => [{period: '2025-01', value: a}, {period: '2026-10', value: b}, {period: '2026-11', value: c}];
+  const series = {...S('copper', rows(10000, 11000, 12000)), ...S('zinc', rows(3000, 3000, 3000)),
+    ...S('lead', rows(2000, 2000, 2000)), ...S('nickel', rows(16000, 16000, 16000))};
+  const all = computeHistory(m, series, {asOf: '2026-12-19'});
+  const late = computeHistory(m, series, {asOf: '2026-12-19', from: '2026-11'});
+  assert.equal(late.base_period, '2025-01');
+  assert.equal(latest(all).value, latest(late).value);
+  close(latest(late).value, 105);
+  assert.deepEqual(late.base_values, {copper: 10000, zinc: 3000, lead: 2000, nickel: 16000});
+  close(sensitivity(m, late).find(s => s.key === 'copper').delta, 0.25 * 100 * 1200 / 10000);
+});

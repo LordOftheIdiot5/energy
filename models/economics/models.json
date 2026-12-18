@@ -80,7 +80,7 @@
   {
    "id": "mining.metal_basket", "version": 1, "industry": "mining", "status": "ready",
    "label": "Base-metal price basket index",
-   "unit": "index", "kind": "estimated", "index": true,
+   "unit": "index", "kind": "estimated", "index": true, "base_period": "2025-01",
    "inputs": [
     {"key": "copper", "benchmark": "copper", "unit": "USD/t"},
     {"key": "zinc", "benchmark": "zinc", "unit": "USD/t"},
@@ -93,7 +93,7 @@
     {"key": "w_lead", "value": 0.25, "unit": "weight", "label": "illustrative default"},
     {"key": "w_nickel", "value": 0.25, "unit": "weight", "label": "illustrative default"}
    ],
-   "method": "100 x sum(weight x price / price in the base period); base = first period of the selected range.",
+   "method": "100 x sum(weight x price / price in the base period); base period January 2025 (100), fixed so the value does not depend on the selected range.",
    "limitations": ["Equal weights unless a company's disclosed metal mix is supplied.", "Price exposure only; grades, treatment charges, by-products and costs excluded."]
   },
   {

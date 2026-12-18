@@ -1,0 +1,33 @@
+{
+ "schema": "nordl.economics.companies.v1",
+ "generated": "2026-12-19",
+ "notice": "Industry exposure mapping by Nordl from public business descriptions. It links a company to the benchmark models of the industries it operates in. It carries no segment weights, volumes or company results; CE09 moves this mapping to Stockwatch's company-economic-segments file.",
+ "companies": [
+  {"id": "ref:XOSL:EQNR", "name": "Equinor", "country": "NO",
+   "exposures": [
+    {"model": "upstream.benchmark_revenue", "segment": "Oil and gas production"},
+    {"model": "refining.crack321", "segment": "Refining and marketing"},
+    {"model": "power.capture_price", "segment": "Renewables"}]},
+  {"id": "AKRBP.OL", "name": "Aker BP", "country": "NO",
+   "exposures": [{"model": "upstream.benchmark_revenue", "segment": "Oil and gas production"}]},
+  {"id": "ref:XOSL:VAR", "name": "Vår Energi", "country": "NO",
+   "exposures": [{"model": "upstream.benchmark_revenue", "segment": "Oil and gas production"}]},
+  {"id": "YAR.OL", "name": "Yara", "country": "NO",
+   "exposures": [{"model": "fertiliser.urea_gas", "segment": "Nitrogen fertiliser"}]},
+  {"id": "NHY.OL", "name": "Norsk Hydro", "country": "NO",
+   "exposures": [
+    {"model": "aluminium.power_contribution", "segment": "Primary aluminium"},
+    {"model": "power.capture_price", "segment": "Hydropower"}]},
+  {"id": "BOL.ST", "name": "Boliden", "country": "SE",
+   "exposures": [{"model": "mining.metal_basket", "segment": "Mining and smelting"}]},
+  {"id": "registry:XSTO:BBG000BGD8Q1", "name": "SSAB", "country": "SE",
+   "exposures": [{"model": "steel.input_cost", "segment": "Steelmaking"}]},
+  {"id": "registry:XOSL:BBG00K64JXC4", "name": "Elkem", "country": "NO",
+   "exposures": [],
+   "gaps": ["No silicon, ferrosilicon or silicones benchmark in the store yet."]},
+  {"id": "ref:XHEL:FORTUM", "name": "Fortum", "country": "FI",
+   "exposures": [{"model": "power.capture_price", "segment": "Power generation"}]},
+  {"id": "ORSTED.CO", "name": "Ørsted", "country": "DK",
+   "exposures": [{"model": "power.capture_price", "segment": "Offshore wind"}]}
+ ]
+}

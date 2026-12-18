@@ -39,6 +39,10 @@ def validate_intl_fuel(d):
     if d.get("schema")!="nordl.intl-fuel.v1" or not d.get("europe",{}).get("items"):raise ValueError("International fuel file shape")
     if "Weekly Oil Bulletin" not in d["europe"].get("source",""):raise ValueError("EU bulletin attribution missing")
     if d.get("france") and "prix-carburants" not in d["france"].get("source",""):raise ValueError("French feed attribution missing")
+def validate_economics(d):
+    # CE12: the export must pass the same checks the exporter applies (shape, wording, provenance, attribution).
+    from economics_export import validate
+    validate(d)
 def stage(root,out):
     root=root.resolve();out=out.resolve()
     if out==root or out.is_relative_to(root) or root.is_relative_to(out) or out.exists():raise ValueError("Use a new separate output directory")
@@ -48,6 +52,8 @@ def stage(root,out):
     out.mkdir(parents=True)
     for p in SITE:copy(root,out,p)
     for p in DATA:copy(root,out,"data/"+p)
+    if (root/"data/economics-v1.json").exists():  # optional until the first export; validated before it ships
+        validate_economics(load(root/"data/economics-v1.json"));copy(root,out,"data/economics-v1.json")
     for p in DOCS:copy(root,out,"docs/"+p)
     write_projection(root/"data",out/"data")
     geo=load(root/"data/weather-geography-v1.json")
