@@ -1,0 +1,19 @@
+name: P08 temporary API acceptance
+on:
+  push:
+    branches: [p08-energy-api-acceptance]
+    paths:
+      - '.github/workflows/p08-api-acceptance.yml'
+      - 'scripts/p08-live-scope-test.py'
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bounded API acceptance
+        env:
+          ENERGY_READ_TOKEN: ${{ secrets.ENERGY_READ_TOKEN }}
+        run: python3 scripts/p08-live-scope-test.py
