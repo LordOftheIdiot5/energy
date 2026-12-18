@@ -25,3 +25,30 @@ export async function ingest(request,env){
  await db.batch(stm);return reply(200,{accepted:b.observations.length,sha256:b.sha256});
  }catch{return reply(409,{error:'Ingestion failed'});}
 }
+
+// F09: the recurring collector stores each raw source file here first (same token), so no separate R2
+// credential is needed outside Cloudflare. Create-only; an existing key must already hold identical bytes.
+export const RAW_LIMIT=64*1024*1024;
+export async function archiveRaw(request,env){
+ const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+ if(!authorized(request,env))return reply(401,{error:'Unauthorized'});
+ if(request.method!=='POST')return reply(405,{error:'Method not allowed'});
+ if(!env.FUEL_ARCHIVE||!env.DB)return reply(503,{error:'Storage unavailable'});
+ const source=new URL(request.url).searchParams.get('source');
+ if(!['FR-GOV','EU-WOB'].includes(source))return reply(400,{error:'Unknown source'});
+ const declared=Number(request.headers.get('Content-Length'));
+ if(Number.isFinite(declared)&&declared>RAW_LIMIT)return reply(413,{error:'File too large'});
+ const chunks=[];let n=0;const reader=request.body?.getReader();if(!reader)return reply(400,{error:'Empty file'});
+ while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>RAW_LIMIT){await reader.cancel();return reply(413,{error:'File too large'});}chunks.push(value);}
+ if(n<1)return reply(400,{error:'Empty file'});
+ const bytes=new Uint8Array(n);let i=0;for(const c of chunks){bytes.set(c,i);i+=c.length;}
+ try{
+  const p=await env.DB.prepare('SELECT collection_allowed,retention_allowed FROM intl_fuel_sources WHERE source_id=?').bind(source).first();
+  if(p?.collection_allowed!==1||p?.retention_allowed!==1)return reply(403,{error:'Source disabled'});
+  const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  const key='energy/fuel/'+source+'/'+sha256;
+  const put=await env.FUEL_ARCHIVE.put(key,bytes,{onlyIf:new Headers({'If-None-Match':'*'}),customMetadata:{sha256,source},httpMetadata:{contentType:'application/octet-stream'}});
+  if(!await verifyArchive(env.FUEL_ARCHIVE,key,sha256))return reply(409,{error:'Archive readback failed'});
+  return reply(200,{key,sha256,bytes:n,status:put===null?'already_present':'created'});
+ }catch{return reply(409,{error:'Archive failed'});}
+}

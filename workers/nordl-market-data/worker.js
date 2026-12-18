@@ -1,4 +1,4 @@
-import {ingest as ingestInternationalFuel} from './intl-fuel-ingest.mjs';
+import {ingest as ingestInternationalFuel,archiveRaw as archiveInternationalFuel} from './intl-fuel-ingest.mjs';
 const VERSION = "3.1.0";
 const PAGE_SIZE = 10;
 const MAX_SERIES = 80;
@@ -1607,6 +1607,7 @@ export default {
     const path=url.pathname;
     const method=request.method;
     if(path==="/import/fuel") return ingestInternationalFuel(request,env);
+    if(path==="/import/fuel/archive") return archiveInternationalFuel(request,env);
     if(path.startsWith("/api/v1/")) {
       const auth=request.headers.get("Authorization");
       const admin=Boolean(env.ADMIN_TOKEN && auth==="Bearer "+env.ADMIN_TOKEN);

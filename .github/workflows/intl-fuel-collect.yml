@@ -1,0 +1,61 @@
+name: International fuel collection
+# F09: France (government station snapshot) daily, EU Weekly Oil Bulletin weekly. Downloads with the tested
+# offline parsers, stores each raw file through the Market Data Worker (/import/fuel/archive, create-only R2)
+# and posts 100-row batches to /import/fuel. Rows are INSERT OR IGNORE, so reruns are safe.
+# Started on time by the Nordl scheduler (nordl.dev ops/scheduler/jobs.json); GitHub's own cron is the backup.
+on:
+  schedule:
+    - cron: '20 5 * * *'
+    - cron: '20 9 * * 2'
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Source to collect
+        type: choice
+        options: [FR-GOV, EU-WOB]
+        default: FR-GOV
+      since:
+        description: EU-WOB only, earliest week to send (YYYY-MM-DD); default 8 weeks back
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: intl-fuel-collect
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5
+      - name: Collect, archive and import
+        env:
+          FUEL_INGEST_TOKEN: ${{ secrets.FUEL_INGEST_TOKEN }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          INPUT_SOURCE: ${{ inputs.source }}
+          INPUT_SINCE: ${{ inputs.since }}
+        run: |
+          set -euo pipefail
+          source="${INPUT_SOURCE:-}"
+          if [ -z "$source" ]; then
+            # GitHub cron passes its line; the Nordl scheduler dispatches without inputs, so fall back to the clock.
+            if [ "$EVENT_SCHEDULE" = '20 9 * * 2' ] || { [ -z "$EVENT_SCHEDULE" ] && [ "$(date -u +%u)" = 2 ] && [ "$(date -u +%H)" -ge 9 ] && [ "$(date -u +%H)" -le 10 ]; }; then
+              source=EU-WOB
+            else
+              source=FR-GOV
+            fi
+          fi
+          echo "source=$source"
+          args=("$source" --fetch "$RUNNER_TEMP/fuel")
+          if [ "$source" = EU-WOB ]; then
+            since="${INPUT_SINCE:-$(date -u -d '56 days ago' +%F)}"
+            [[ "$since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+            args+=(--since "$since")
+          fi
+          python -u scripts/intl_fuel_upload.py "${args[@]}"
