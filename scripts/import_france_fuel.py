@@ -2,7 +2,6 @@
 import argparse
 import json
 import os
-import tempfile
 from pathlib import Path
 from datetime import datetime
 from france_fuel import normalize
@@ -19,15 +18,12 @@ def main():
     if a.output.exists():
         p.error("Output already exists; refusing overwrite")
     result=normalize(a.archive.read_bytes(),price_scale=a.price_scale,retrieved_at=datetime.fromisoformat(a.retrieved_at))
-    with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=a.output.parent,delete=False) as f:
-        tmp=Path(f.name)
-        try:
-            json.dump(result,f,ensure_ascii=False,allow_nan=False)
-            f.flush()
-            os.fsync(f.fileno())
-            os.link(tmp,a.output)
-        finally:
-            tmp.unlink(missing_ok=True)
+    # Exclusive creation prevents overwrite on Windows and Linux.
+    payload=json.dumps(result,ensure_ascii=False,allow_nan=False)
+    with a.output.open('x',encoding='utf-8') as f:
+        f.write(payload)
+        f.flush()
+        os.fsync(f.fileno())
     print(json.dumps({"stations":len(result["stations"]),"observations":len(result["observations"]),"sha256":result["source_sha256"]}))
 
 if __name__=="__main__":
