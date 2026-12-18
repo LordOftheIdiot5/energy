@@ -522,7 +522,10 @@ const fuelCostAssumptions = new Map();
 function renderPump(d) {
   const f = d.fuel || {};
   const fuels = f.fuels || [];
-  const observed = fuels.filter(x => Number.isFinite(x.observedNok));
+  const observed = ["petrol","diesel"].map(key=>{
+    const row=f.observedRetail?.[key];
+    return row?{key,observedNok:row.value,observedMonth:row.month,history:row.history}:fuels.find(x=>x.key===key);
+  }).filter(x=>x&&Number.isFinite(x.observedNok));
   const observedCards = observed.map(x => `
     <article class="pump-observed-card">
       <div class="pump-observed-label">${esc(x.key === "petrol" ? "Petrol 95" : "Diesel")}</div>
@@ -530,10 +533,11 @@ function renderPump(d) {
       <div class="pump-observed-meta">SSB national retail average · ${esc(monthLabel(x.observedMonth))}</div>
       <div class="pump-observed-note">Observed monthly average, including taxes and fees. Not a live price at an individual station.</div>
     </article>`).join("");
+  const historyCards=observed.filter(x=>x.history?.length).map(x=>`<details class="company-method"><summary>${esc(x.key==="petrol"?"Petrol 95":"Diesel")} · observed monthly history</summary><table><thead><tr><th>Month</th><th>NOK/l</th></tr></thead><tbody>${x.history.map(r=>`<tr><td>${esc(monthLabel(r.month))}</td><td>${r.value.toFixed(2)}</td></tr>`).join("")}</tbody></table></details>`).join("");
   const stationNotice = `<p class="pump-source-status"><strong>Station-level prices are not yet connected.</strong> Official SSB retail averages, when available, are national monthly observations, not current forecourt quotes. We are keeping them separate from the international benchmark model.</p>`;
   if (!fuels.length) {
     $("pumpRows").innerHTML = d.publication
-      ? stationNotice + `<p class="v901-reference">No current benchmark model is available. Official observed retail averages: <a href="https://www.ssb.no/en/statbank/table/09654">Statistics Norway, table 09654</a>.</p>`
+      ? `<div class="pump-observed-grid">${observedCards}</div>` + historyCards + stationNotice + `<p class="v901-reference">No current benchmark model is available. Official observed retail averages: <a href="https://www.ssb.no/en/statbank/table/09654">Statistics Norway, table 09654</a>.</p>`
       : "";
     return;
   }
@@ -574,7 +578,7 @@ function renderPump(d) {
   }).join("");
   $("pumpRows").innerHTML = (observedCards
     ? `<div class="pump-observed-grid">${observedCards}</div>`
-    : "") + stationNotice + `<h3 class="pump-model-heading">International benchmark cost model</h3>` +
+    : "") + historyCards + stationNotice + `<h3 class="pump-model-heading">International benchmark cost model</h3>` +
     modelCards + `<p class="sub tight pump-note">${esc(f.note || "")}</p>`;
   $("pumpRows").querySelectorAll(".pump").forEach((card,i)=>{
     const inputs=[...card.querySelectorAll("[data-fuel-cost]")],out=card.querySelector("[data-fuel-cost-result]");
