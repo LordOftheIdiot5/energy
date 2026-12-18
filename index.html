@@ -141,7 +141,7 @@
 <script src="nordl-charts.js?v=905a" defer></script><script src="research-tools.js?v=905a" defer></script><script src="chart-lab.js?v=905b" defer></script><script src="ssb-energy.js?v=906" defer></script><script src="energinet-energy.js?v=906b" defer></script>
 <script src="hydro-intelligence.js?v=9011" defer></script>
 <script src="shared-energy.js?v=9011" defer></script>
-<script src="infrastructure.js?v=906f3g" defer></script><script src="geography.js?v=9023" defer></script><script src="asset-research.js?v=9011" defer></script><script src="market-reference.js?v=9012" defer></script><script src="energy-data-access.js?v=906b" defer></script><script src="nordic-observations.js?v=906b" defer></script>
+<script src="infrastructure.js?v=906f3g" defer></script><script src="geography.js?v=9023" defer></script><script src="asset-research.js?v=9011" defer></script><script src="market-reference.js?v=9012" defer></script><script src="company-economics.js?v=1" defer></script><script src="energy-data-access.js?v=906b" defer></script><script src="nordic-observations.js?v=906b" defer></script>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -579,30 +579,13 @@ function renderPump(d) {
 function renderMarket(d) {
   const m = d.market || {};
   if (d.publication && !m.margins?.length) {
-    $("margins").innerHTML = '<div class="company-model"><h3>Physical margin scenarios</h3><p class="sub">Enter dated benchmark inputs from a source you are authorised to use. Calculations run locally in this page; they are scenarios, not company earnings or forecasts.</p><form id="companyScenarioForm"><div class="company-input-grid"><label>Aluminium benchmark (USD/tonne)<input id="ceAluminium" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>Power (EUR/MWh)<input id="cePower" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>EUR/USD rate<input id="ceEurUsd" type="number" min="0" step="any" placeholder="Enter rate"></label><label>TTF gas (EUR/MWh thermal)<input id="ceTtf" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>CCGT efficiency (%)<input id="ceEfficiency" type="number" min="30" max="75" step="any" value="55"></label><label>Carbon (EUR/tonne CO₂)<input id="ceCarbon" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>Brent crude (USD/barrel)<input id="ceCrude" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>Gasoline (USD/gallon)<input id="ceGasoline" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>Heating oil (USD/gallon)<input id="ceHeating" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>Input source / provider<input id="ceSource" type="text" maxlength="160" placeholder="Provider and instrument"></label><label>Observation date<input id="ceDate" type="date"></label></div><div class="company-form-actions"><button type="submit">Calculate margins</button><button type="reset" class="secondary">Clear assumptions</button><span id="ceStatus" role="status">No scenario calculated.</span></div></form><div id="companyScenarioResults" aria-live="polite"></div><p class="sub">Models: aluminium less 14 MWh/tonne electricity; clean gas spark spread including carbon at 0.37 tCO₂/MWh thermal; 3:2:1 refining crack proxy. Excludes contracts, freight, quality, operating costs, hedges and plant-specific efficiency.</p></div>';
-    $("cohorts").innerHTML = '<div class="group-title">Company exposure map · business-model classification, not share performance</div><div class="cohorts"><div class="cohort"><div class="co-head"><span class="co-name">Energy producers</span></div><div class="co-why">Potentially benefit from higher realised commodity prices, subject to production mix, hedging, taxes and costs.</div><ul><li>Equinor</li><li>Aker BP</li><li>Vår Energi</li><li>Fortum</li><li>Ørsted</li></ul></div><div class="cohort"><div class="co-head"><span class="co-name">Power-intensive industry</span></div><div class="co-why">Exposed to electricity and feedstock input costs; contract coverage can dominate spot sensitivity.</div><ul><li>Norsk Hydro</li><li>Yara</li><li>Boliden</li><li>SSAB</li><li>Elkem</li></ul></div><div class="cohort"><div class="co-head"><span class="co-name">Grid and electrification suppliers</span></div><div class="co-why">Demand is driven by investment cycles, grid capex, order books and execution—not simply spot power prices.</div><ul><li>Nexans</li><li>Prysmian</li><li>Siemens Energy</li><li>ABB</li><li>Schneider Electric</li></ul></div></div>';
-    $("correlations").innerHTML = '<p class="v901-reference">Historical company-share correlations are withheld until dated, rights-cleared price histories are available. The exposure map above is a business-model classification, not a measured return relationship.</p>';
-    const form=$("companyScenarioForm"),out=$("companyScenarioResults"),status=$("ceStatus");
-    const num=id=>{const v=$(id).value.trim();return v===""?null:Number(v);};
-    const fmt=(v,unit)=>Number(v).toLocaleString("en-GB",{maximumFractionDigits:2})+" "+unit;
-    const calculate=()=>{
-      const src=$("ceSource").value.trim(),day=$("ceDate").value;
-      const a=num("ceAluminium"),p=num("cePower"),fx=num("ceEurUsd"),gas=num("ceTtf"),eff=num("ceEfficiency"),co2=num("ceCarbon"),crude=num("ceCrude"),petrol=num("ceGasoline"),heat=num("ceHeating");
-      const cards=[];
-      if(a!==null&&p!==null&&fx!==null)cards.push(["Aluminium smelter contribution",a-p*fx*14,"USD/tonne","Aluminium benchmark less 14 MWh/tonne of power."]);
-      if(p!==null&&gas!==null&&eff!==null&&eff>=30&&eff<=75&&co2!==null)cards.push(["Clean gas spark spread",p-gas/(eff/100)-co2*.37/(eff/100),"EUR/MWh electric","Power less gas fuel and carbon at the stated efficiency."]);
-      if(crude!==null&&petrol!==null&&heat!==null)cards.push(["3:2:1 refining crack proxy",(2*petrol*42+heat*42)/3-crude,"USD/barrel","Two gasoline barrels plus one distillate barrel, less crude."]);
-      if(!cards.length){out.replaceChildren();status.textContent="Enter a complete set of inputs for at least one model.";return;}
-      if(!src||!day){out.replaceChildren();status.textContent="Add the input source and observation date before calculating.";return;}
-      out.innerHTML=cards.map(c=>'<article class="spread"><div class="sp-name">'+c[0]+'</div><div class="sp-val '+(c[1]>=0?'ok':'bad')+'">'+fmt(c[1],c[2])+'</div><p class="sub">'+c[3]+'</p><small>'+src+' · '+day+' · user-supplied scenario inputs</small></article>').join("");
-      status.textContent=cards.length+" scenario(s) calculated locally; not saved or transmitted.";
-    };
-    form.addEventListener("submit",e=>{e.preventDefault();calculate();});
-    form.addEventListener("input",()=>{out.replaceChildren();status.textContent="Inputs changed; recalculate to refresh results.";});
-    form.addEventListener("reset",()=>{out.replaceChildren();status.textContent="Assumptions cleared.";});
+    $("margins").innerHTML = '<div id="companyEconomicsWorkspace"></div>';
+    $("cohorts").innerHTML = '<div class="group-title">Company exposure map · business-model classification, not share performance</div><div class="cohorts"><div class="cohort"><div class="co-head"><span class="co-name">Energy producers</span></div><div class="co-why">Potentially benefit from higher realised commodity prices, subject to production mix, hedging, taxes and costs.</div><ul><li>Equinor</li><li>Aker BP</li><li>Vår Energi</li></ul></div><div class="cohort"><div class="co-head"><span class="co-name">Power-intensive industry</span></div><div class="co-why">Exposed to electricity and feedstock input costs; contract coverage can dominate spot sensitivity.</div><ul><li>Norsk Hydro</li><li>Yara</li><li>Boliden</li><li>SSAB</li><li>Elkem</li></ul></div><div class="cohort"><div class="co-head"><span class="co-name">Power generation & renewables</span></div><div class="co-why">Exposed to capture prices, fuel inputs, carbon costs and generation profile.</div><ul><li>Fortum</li><li>Ørsted</li></ul></div></div>';
+    $("correlations").innerHTML = '<p class="v901-reference">Historical company-share correlations are withheld until dated, rights-cleared price histories are available. Physical margin scenarios are not measured equity-return relationships.</p>';
+    if (window.NordlCompanyEconomics) window.NordlCompanyEconomics.render(d);
+    else $("margins").textContent = "Guided economics workspace unavailable. Refresh the page to retry.";
     return;
   }
-
   $("margins").innerHTML = (m.margins || []).map(x => `
     <div class="spread">
       <div class="sp-head">
