@@ -105,7 +105,17 @@ def project_fuel(f):
                 return {}
         elif r.get("ssbComparisonModelledNokPerLitre") is not None or r.get("ssbComparisonResidualNokPerLitre") is not None:
             return {}
-        rows.append({k:r.get(k) for k in fields_ok if k in r})
+        row={k:r.get(k) for k in fields_ok if k in r}
+        estimate=r.get("retailEstimateNokPerLitre")
+        months=r.get("retailCalibrationMonths")
+        through=r.get("retailCalibrationThrough")
+        if type(estimate) in (int,float) and math.isfinite(estimate) and estimate>0 and type(months) is int and 4<=months<=120 and isinstance(through,str):
+            try:
+                cutoff=date.fromisoformat(through.replace("M","-")+"-01")
+                if cutoff<date.fromisoformat(r["reportedPeriod"]):
+                    row.update(retailEstimateNokPerLitre=estimate,retailCalibrationMonths=months,retailCalibrationThrough=through)
+            except ValueError:pass
+        rows.append(row)
     if {r["key"] for r in rows}!=expected:return {}
     return {"schema_version":1,"generatedFor":f.get("generatedFor"),"provider":f["provider"],
       "taxSchedule":f.get("taxSchedule"),"vatPct":25,"attribution":f.get("attribution"),"ssbLicense":"CC BY 4.0","sources":approved,"note":f.get("note"),"fuels":rows}
