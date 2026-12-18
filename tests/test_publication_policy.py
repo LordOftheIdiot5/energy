@@ -14,7 +14,8 @@ class PublicationPolicy(unittest.TestCase):
     def test_fuel_projection_is_allowlisted_and_source_attributed(self):
         from fuel_economics import calculate_fuel
         days=["2026-12-15","2026-12-16","2026-12-17"]
-        eia={"FUEL-GASOLINE":[{"date":d,"value":2.5+i*.01} for i,d in enumerate(days)],
+        eia={"OIL-BRENT":[{"date":d,"value":80+i*.1} for i,d in enumerate(days)],
+             "FUEL-GASOLINE":[{"date":d,"value":2.5+i*.01} for i,d in enumerate(days)],
              "FUEL-HEATING-OIL":[{"date":d,"value":2.8+i*.01} for i,d in enumerate(days)]}
         fx=[{"date":d,"value":10+i*.01} for i,d in enumerate(days)]
         ssb={"petrol":{"value":25.67,"month":"2026M10"},"diesel":{"value":27.26,"month":"2026M10"}}
@@ -25,6 +26,10 @@ class PublicationPolicy(unittest.TestCase):
         self.assertEqual(approved["fuels"][0]["ssbComparisonStatus"],"insufficient_matched_market_days")
         self.assertIsNone(approved["fuels"][0]["gapNok"])
         self.assertEqual(approved["ssbLicense"],"CC BY 4.0")
+        self.assertEqual(approved["fuel"]["marketInputs"]["brentUsdBarrel"]["unit"],"USD/barrel")
+        self.assertEqual(approved["fuel"]["marketInputs"]["brentUsdBarrel"]["date"],days[-1])
+        bad_inputs={**fuel,"marketInputs":{**fuel["marketInputs"],"brentUsdBarrel":{**fuel["marketInputs"]["brentUsdBarrel"],"sourceUrl":"https://example.com"}}}
+        self.assertEqual(project_fuel(bad_inputs),{})
         self.assertEqual(project_fuel({**fuel,"sources":{**fuel["sources"],"eia":"https://example.com"}}),{})
         self.assertEqual(project_fuel({**fuel,"provider":"unapproved"}),{})
         bad_rows=[{**row,"ssbComparisonMatchedDays":9} if row["key"]=="petrol" else row for row in fuel["fuels"]]
