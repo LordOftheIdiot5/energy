@@ -91,12 +91,21 @@
 
   <section class="panel" id="pump">
     <h2>What is in a litre</h2>
-    <p class="sub"><span class="hint" tabindex="0" data-tip="There is no free feed for Norwegian pump prices - drivstoffappen is a website, not an API. So the refined product and the exchange rate are live, duty is a stated rate, and VAT is a multiplier. If the total is out against the forecourt sign, the difference is retail margin.">Modelled, not observed</span>
+    <p class="sub"><span class="hint" tabindex="0" data-tip="There is no free feed for Norwegian pump prices - drivstoffappen is a website, not an API. So the refined product and the exchange rate are live, duty is a stated rate, and VAT is a multiplier. The difference from retail includes operating costs, margins and benchmark differences; it is not measured station profit.">Modelled, not observed</span>
        &mdash; and the point is the split, not the total. Tax is fixed between
        budgets, so everything that moves is the product or the krone. SSB's
        observed national average sits underneath each, so the model can be
        checked rather than believed.</p>
     <div id="pumpRows"></div>
+    <details class="company-method" id="internationalFuelPilot">
+      <summary>International fuel prices - integration preview</summary>
+      <p class="sub">European national retail benchmarks and French reporting-station prices will be shown separately. No international observations are published by this pilot.</p>
+      <table><thead><tr><th>Dataset</th><th>Coverage</th><th>Status</th></tr></thead><tbody>
+      <tr><td>European Commission Weekly Oil Bulletin</td><td>National prices, including and excluding taxes</td><td>Awaiting source clearance and integration</td></tr>
+      <tr><td>French government fuel reports</td><td>Individual reporting stations</td><td>Awaiting source clearance and integration</td></tr>
+      </tbody></table>
+      <p class="sub">Station samples are not national averages. No synthetic prices are displayed.</p>
+    </details>
   </section>
 
   <section class="panel" id="market">
