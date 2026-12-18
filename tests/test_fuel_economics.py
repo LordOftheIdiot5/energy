@@ -69,8 +69,6 @@ class FuelTests(unittest.TestCase):
    "OIL-BRENT":[{"date":d,"value":83.33+i} for i,d in enumerate(days)],
    "FUEL-GASOLINE":[{"date":d,"value":2.12+i*.01} for i,d in enumerate(days)],
    "FUEL-HEATING-OIL":[{"date":d,"value":3.051+i*.01} for i,d in enumerate(days)],
-   "FUEL-GASOLINE":[{"date":d,"value":2.12+i*.01} for i,d in enumerate(days)],
-   "FUEL-HEATING-OIL":[{"date":d,"value":3.051+i*.01} for i,d in enumerate(days)]
   }
   fx=[{"date":d,"value":10.0+i*.01} for i,d in enumerate(days)]
   out=calculate_fuel(eia,fx,{},days[-1])
