@@ -1,8 +1,12 @@
-const VERSION = "3.0.0";
+const VERSION = "3.1.0";
 const PAGE_SIZE = 10;
 const MAX_SERIES = 80;
 const MAX_DAYS = 366;
 const MAX_RETRIES = 2;
+const DRIVSTOFFPRISER_STATIONS_URL = "https://drivstoffpriser.github.io/Drivstoffpriser-App/data/stations.json";
+const DRIVSTOFFPRISER_PRICES_URL = "https://drivstoffpriser.github.io/Drivstoffpriser-App/data/prices.json";
+const DRIVSTOFFPRISER_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+const DRIVSTOFFPRISER_LICENSE = "ODbL-1.0";
 
 const EIA_URLS = {
   "OIL-BRENT":
@@ -556,6 +560,100 @@ const ADAPTERS={
 };
 
 // ==================================================
+// NORWEGIAN COMMUNITY STATION FUEL PRICES
+// Drivstoffpriser public export; ODbL 1.0 share-alike.
+// Export timestamps are not price timestamps. Stale price
+// observations are excluded from the current-price table.
+// ==================================================
+async function readBoundedJSON(url,maxBytes,fetcher=fetch) {
+  const response=await fetcher(url,{redirect:"error",signal:AbortSignal.timeout(20000),headers:{"User-Agent":"Nordl-Market-Data/3.1 (ODbL community fuel export)","Accept":"application/json"}});
+  if(!response.ok)throw Error("Drivstoffpriser HTTP "+response.status);
+  const reader=response.body.getReader(),chunks=[];let size=0;
+  try {while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes)throw Error("Drivstoffpriser response too large");chunks.push(value);}}
+  finally {await reader.cancel().catch(()=>{});}
+  const raw=new Uint8Array(size);let offset=0;for(const c of chunks){raw.set(c,offset);offset+=c.byteLength;}
+  const text=new TextDecoder("utf-8",{fatal:true}).decode(raw);
+  return {raw,data:JSON.parse(text)};
+}
+async function sha256Hex(bytes) {
+  const hash=await crypto.subtle.digest("SHA-256",bytes);
+  return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
+}
+function parseDrivstoffpriser(stationsExport,pricesExport,now=Date.now()) {
+  const stations=stationsExport?.stations,prices=pricesExport?.prices;
+  if(!Array.isArray(stations)||!Array.isArray(prices)||stations.length<100||stations.length>10000||prices.length>100000)throw Error("Unexpected Drivstoffpriser export shape");
+  const stationMap=new Map(),stationRows=[];
+  for(const s of stations){
+    if(!s||typeof s.id!=="string"||!s.id||s.id.length>200||typeof s.name!=="string"||!s.name.trim()||!Number.isFinite(s.latitude)||!Number.isFinite(s.longitude)||Math.abs(s.latitude)>90||Math.abs(s.longitude)>180)throw Error("Invalid station record");
+    if(stationMap.has(s.id))throw Error("Duplicate station id");
+    const row={station_id:s.id,name:s.name.trim().slice(0,200),brand:typeof s.brand==="string"?s.brand.slice(0,100):null,address:typeof s.address==="string"?s.address.slice(0,200):null,city:typeof s.city==="string"?s.city.slice(0,100):null,latitude:s.latitude,longitude:s.longitude};
+    stationMap.set(s.id,row);stationRows.push(row);
+  }
+  const accepted=[],stale=[],seen=new Set(),types=new Set(["petrol95","petrol98","diesel"]);
+  for(const p of prices){
+    if(!p||typeof p.stationId!=="string"||!stationMap.has(p.stationId)||!types.has(p.fuelType)||!Number.isFinite(p.price)||p.price<5||p.price>50||!Number.isSafeInteger(p.reportCount)||p.reportCount<1||typeof p.updatedAt!=="string")throw Error("Invalid price record");
+    const key=p.stationId+"|"+p.fuelType;if(seen.has(key))throw Error("Duplicate station fuel price");seen.add(key);
+    const time=Date.parse(p.updatedAt);if(!Number.isFinite(time)||time>now+5*60*1000)throw Error("Invalid or future price timestamp");
+    const row={station_id:p.stationId,fuel_type:p.fuelType,price_nok_litre:p.price,reported_at:new Date(time).toISOString(),report_count:p.reportCount};
+    if(now-time>DRIVSTOFFPRISER_MAX_AGE_MS)stale.push(row);else accepted.push(row);
+  }
+  if(!stationRows.length)throw Error("Empty station directory");
+  if(stationsExport.count!==stations.length||pricesExport.count!==prices.length)throw Error("Drivstoffpriser export count mismatch");
+  for(const [label,value] of [["station",stationsExport.exportedAt],["price",pricesExport.exportedAt]]){
+    const exportTime=Date.parse(value||"");
+    if(!Number.isFinite(exportTime)||exportTime>now+5*60*1000||now-exportTime>7*24*60*60*1000)throw Error("Stale or invalid "+label+" export timestamp");
+  }
+  return {stations:stationRows,prices:accepted,stale_prices:stale,stations_exported_at:stationsExport.exportedAt,prices_exported_at:pricesExport.exportedAt,station_count:stationRows.length,price_count:accepted.length,stale_price_count:stale.length,license:DRIVSTOFFPRISER_LICENSE};
+}
+async function collectDrivstoffpriser(fetcher=fetch,now=Date.now()) {
+  const [s,p]=await Promise.all([
+    readBoundedJSON(DRIVSTOFFPRISER_STATIONS_URL,5*1024*1024,fetcher),
+    readBoundedJSON(DRIVSTOFFPRISER_PRICES_URL,5*1024*1024,fetcher)
+  ]);
+  const parsed=parseDrivstoffpriser(s.data,p.data,now);
+  parsed.stations_sha256=await sha256Hex(s.raw);parsed.prices_sha256=await sha256Hex(p.raw);
+  parsed.source_url="https://drivstoffpriser.github.io/Drivstoffpriser-App/data/";
+  return parsed;
+}
+async function collectStationFuel(env,trigger="manual",fetcher=fetch) {
+  const db=database(env),source="drivstoffpriser";
+  if(!await sourceAllowed(db,source))return {source,status:"disabled"};
+  const owner=crypto.randomUUID(),now=Date.now();
+  const claim=await db.prepare("INSERT INTO market_collection_lock(source_id,owner,expires_ms) VALUES(?,?,?) ON CONFLICT(source_id) DO UPDATE SET owner=excluded.owner,expires_ms=excluded.expires_ms WHERE market_collection_lock.expires_ms<=?").bind(source,owner,now+900000,now).run();
+  if(claim.meta.changes!==1)return {source,status:"busy"};
+  const started=Date.now(),runId=crypto.randomUUID(),startedAt=nowISO();let result;
+  try {
+    if(!await sourceAllowed(db,source))return {source,status:"permission_revoked"};
+    result=await collectDrivstoffpriser(fetcher,now);
+    if(!await sourceAllowed(db,source))return {source,status:"permission_revoked"};
+    await db.prepare("INSERT INTO fuel_station_import_runs(run_id,source_id,started_at,status,stations_exported_at,prices_exported_at,stations_sha256,prices_sha256,station_count,price_count,stale_price_count,license) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(runId,source,startedAt,"running",result.stations_exported_at,result.prices_exported_at,result.stations_sha256,result.prices_sha256,result.station_count,result.price_count,result.stale_price_count,result.license).run();
+    let stationWritten=0,priceWritten=0;
+    for(let i=0;i<result.stations.length;i+=40){
+      if(!await sourceAllowed(db,source))throw Error("Source permission revoked during import");
+      const batch=await db.batch(result.stations.slice(i,i+40).map(s=>db.prepare("INSERT INTO fuel_stations(station_id,name,brand,address,city,latitude,longitude,source_id,source_updated_at,retrieved_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(station_id) DO UPDATE SET name=excluded.name,brand=excluded.brand,address=excluded.address,city=excluded.city,latitude=excluded.latitude,longitude=excluded.longitude,source_updated_at=excluded.source_updated_at,retrieved_at=excluded.retrieved_at").bind(s.station_id,s.name,s.brand,s.address,s.city,s.latitude,s.longitude,source,result.stations_exported_at,nowISO())));
+      stationWritten+=batch.reduce((n,r)=>n+(r.meta?.changes||0),0);
+    }
+    for(let i=0;i<result.prices.length;i+=40){
+      if(!await sourceAllowed(db,source))throw Error("Source permission revoked during import");
+      const batch=await db.batch(result.prices.slice(i,i+40).flatMap(p=>[
+        db.prepare("INSERT OR IGNORE INTO fuel_station_price_history(station_id,fuel_type,price_nok_litre,reported_at,report_count,source_id,source_sha256,imported_at) VALUES(?,?,?,?,?,?,?,?)").bind(p.station_id,p.fuel_type,p.price_nok_litre,p.reported_at,p.report_count,source,result.prices_sha256,nowISO()),
+        db.prepare("INSERT INTO fuel_station_prices(station_id,fuel_type,price_nok_litre,reported_at,report_count,source_id,source_sha256,imported_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(station_id,fuel_type) DO UPDATE SET price_nok_litre=excluded.price_nok_litre,reported_at=excluded.reported_at,report_count=excluded.report_count,source_sha256=excluded.source_sha256,imported_at=excluded.imported_at WHERE excluded.reported_at>fuel_station_prices.reported_at").bind(p.station_id,p.fuel_type,p.price_nok_litre,p.reported_at,p.report_count,source,result.prices_sha256,nowISO())
+      ]));
+      priceWritten+=batch.reduce((n,r)=>n+(r.meta?.changes||0),0);
+    }
+    const status=result.prices.length?"success":"stations_only_no_fresh_prices";
+    await db.batch([
+      db.prepare("UPDATE fuel_station_import_runs SET completed_at=?,status=?,stations_written=?,prices_written=?,error_message=? WHERE run_id=?").bind(nowISO(),status,stationWritten,priceWritten,result.prices.length?null:"No station price reports newer than the 48-hour freshness threshold; station directory refreshed.",runId),
+      db.prepare("INSERT INTO market_collection_runs(run_id,source_id,started_at,completed_at,status,rows_received,rows_written,error_message) VALUES(?,?,?,?,?,?,?,?)").bind(runId,source,startedAt,nowISO(),result.prices.length?"success":"partial",result.station_count+result.prices.length,stationWritten+priceWritten,result.prices.length?null:"Station directory refreshed; no current price observations.")
+    ]);
+    return {source,trigger,status,stations:result.station_count,prices_received:result.price_count,stale_prices:result.stale_price_count,stations_written:stationWritten,prices_written:priceWritten,station_exported_at:result.stations_exported_at,price_exported_at:result.prices_exported_at,license:result.license,duration_ms:Date.now()-started};
+  } catch(e) {
+    if(result?.stations_sha256)await db.prepare("UPDATE fuel_station_import_runs SET completed_at=?,status='failed',error_message=? WHERE run_id=?").bind(nowISO(),errorText(e),runId).run().catch(()=>{});
+    throw e;
+  } finally {await db.prepare("DELETE FROM market_collection_lock WHERE source_id=? AND owner=?").bind(source,owner).run();}
+}
+
+// ==================================================
 // DATABASE STORAGE
 // ==================================================
 
@@ -1091,6 +1189,23 @@ async function publicData(request,env,url) {
   if(!Number.isInteger(limit)||limit<1||limit>500||!Number.isInteger(offset)||offset<0||offset>100000) return json({error:"Invalid pagination"},400);
   let sql,args;
   switch(url.pathname){
+    case "/api/v1/fuel/stations": {
+      const allowed="p.source_id='drivstoffpriser' AND p.enabled=1 AND p.retention_allowed=1 AND p.publication_allowed=1";
+      sql="SELECT s.station_id,s.name,s.brand,s.address,s.city,s.latitude,s.longitude,s.source_updated_at,s.retrieved_at,'ODbL-1.0' AS database_license,'Drivstoffpriser contributors' AS attribution,'https://drivstoffpriser.github.io/Drivstoffpriser-App/data/' AS source_url,'https://opendatacommons.org/licenses/odbl/1-0/' AS license_url FROM fuel_stations s JOIN market_sources p ON p.source_id=s.source_id WHERE "+allowed+" ORDER BY s.city,s.name LIMIT ? OFFSET ?";
+      args=[limit,offset];break;
+    }
+    case "/api/v1/fuel/history": {
+      const station=url.searchParams.get("station"),fuel=url.searchParams.get("fuel");
+      if(!station||station.length>200||!["petrol95","petrol98","diesel"].includes(fuel))return json({error:"Station and supported fuel required"},400);
+      const allowed="p.source_id='drivstoffpriser' AND p.enabled=1 AND p.retention_allowed=1 AND p.publication_allowed=1";
+      sql="SELECT h.station_id,h.fuel_type,h.price_nok_litre,h.reported_at,h.report_count,h.imported_at,h.source_sha256,'community_reported' AS observation_type,'User-reported price; not a live station quote' AS price_note,'ODbL-1.0' AS database_license,'Drivstoffpriser contributors' AS attribution FROM fuel_station_price_history h JOIN fuel_station_prices v ON v.station_id=h.station_id AND v.fuel_type=h.fuel_type JOIN market_sources p ON p.source_id=h.source_id WHERE "+allowed+" AND h.station_id=? AND h.fuel_type=? ORDER BY h.reported_at DESC LIMIT ? OFFSET ?";
+      args=[station,fuel,limit,offset];break;
+    }
+    case "/api/v1/fuel/prices": {
+      const allowed="p.source_id='drivstoffpriser' AND p.enabled=1 AND p.retention_allowed=1 AND p.publication_allowed=1";
+      sql="SELECT s.station_id,s.name,s.brand,s.city,s.latitude,s.longitude,v.fuel_type,v.price_nok_litre,v.reported_at,v.report_count,v.imported_at,'community_reported' AS observation_type,'User-reported price; not a live station quote' AS price_note,ROUND((julianday('now')-julianday(v.reported_at))*24,1) AS age_hours,CASE WHEN julianday('now')-julianday(v.reported_at)<=2 THEN 'recent' ELSE 'stale' END AS freshness,'ODbL-1.0' AS database_license,'Drivstoffpriser contributors' AS attribution,'https://drivstoffpriser.github.io/Drivstoffpriser-App/data/' AS source_url,'https://opendatacommons.org/licenses/odbl/1-0/' AS license_url FROM fuel_station_prices v JOIN fuel_stations s ON s.station_id=v.station_id JOIN market_sources p ON p.source_id=v.source_id WHERE "+allowed+" ORDER BY v.reported_at DESC,s.city,s.name LIMIT ? OFFSET ?";
+      args=[limit,offset];break;
+    }
     case "/api/v1/carbon/auctions":
     case "/api/v1/carbon/revenue": {
       const gate=" EXISTS (SELECT 1 FROM market_sources p WHERE p.source_id='eex-carbon-review' AND p.enabled=1 AND p.retention_allowed=1 AND p.publication_allowed=1)";
@@ -1501,6 +1616,8 @@ export default {
         if(path==="/api/v1/history"){
           const q=url.searchParams.getAll("series");
           if(q.length!==1 || !ids.has(q[0]))return json({error:"Forbidden"},403);
+        }else if(path==="/api/v1/fuel/stations"||path==="/api/v1/fuel/prices"||path==="/api/v1/fuel/history"){
+          if(method!=="GET")return json({error:"Forbidden"},403);
         }else if(path==="/api/v1/batch/latest"){
           const q=url.searchParams.getAll("series");
           if(!q.length || q.some(x=>!ids.has(x)))return json({error:"Forbidden"},403);
@@ -1530,6 +1647,7 @@ export default {
 
     try {
       const db=database(env);
+      if(path==="/collect/station-fuel" && method==="POST") return json(await collectStationFuel(env,"manual"));
       if(path==="/collect/issuer-etf" && method==="POST") return json(await collectIssuerMarket(env,url.searchParams.get("ticker")));
       if(path==="/collect/fan" && method==="POST") return json(await collectFanMonth(env,Number(url.searchParams.get("year")),Number(url.searchParams.get("month"))));
       if(path==="/import/carbon" && method==="POST") return await importCarbonBatch(request,env);
@@ -1732,7 +1850,7 @@ export default {
     }
 
     ctx.waitUntil(
-      collectAll(env,14,"scheduled").then(async result=>{ const time=new Date(controller.scheduledTime); if(time.getUTCHours()===17) return {market:result,gas:await collectRegionalGas(env,"scheduled")}; if(time.getUTCHours()===22){const etf=await collectFanMonth(env,time.getUTCFullYear(),time.getUTCMonth()+1,"scheduled"); const issuers=[];for(const ticker of ["KRBN","BDRY","TAN"]){try{issuers.push(await collectIssuerMarket(env,ticker,"scheduled"));}catch(e){issuers.push({ticker,status:"failed",error:errorText(e)});}} return {market:result,etf,issuers};} return result; })
+      collectAll(env,14,"scheduled").then(async result=>{ const time=new Date(controller.scheduledTime); if(time.getUTCHours()===17) return {market:result,gas:await collectRegionalGas(env,"scheduled"),station_fuel:await collectStationFuel(env,"scheduled").catch(e=>({status:"failed",error:errorText(e)}))}; if(time.getUTCHours()===22){const etf=await collectFanMonth(env,time.getUTCFullYear(),time.getUTCMonth()+1,"scheduled"); const issuers=[];for(const ticker of ["KRBN","BDRY","TAN"]){try{issuers.push(await collectIssuerMarket(env,ticker,"scheduled"));}catch(e){issuers.push({ticker,status:"failed",error:errorText(e)});}} return {market:result,etf,issuers,station_fuel:await collectStationFuel(env,"scheduled").catch(e=>({status:"failed",error:errorText(e)}))};} return result; })
         .then(result=>{
           console.log(
             JSON.stringify(result)
