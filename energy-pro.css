@@ -145,3 +145,17 @@ body[data-theme=light] #atlasInfrastructureFocus{color:#126364}
 #companyScenarioResults .spread{min-width:0;border:1px solid var(--line);border-radius:9px;padding:13px}
 @media(max-width:800px){.company-input-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.company-input-grid{grid-template-columns:1fr}}
+
+
+/* P11: keep official national retail observations visually separate from benchmark-derived scenarios. */
+.pump-observed-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 16px}
+.pump-observed-card{min-width:0;padding:15px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:9px;background:var(--panel-lit)}
+.pump-observed-label{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.02em}
+.pump-observed-value{margin:6px 0;font:800 clamp(21px,2vw,28px)/1.2 Manrope,var(--sans);color:var(--ink)}
+.pump-observed-value small{font-size:12px;font-weight:600;color:var(--muted)}
+.pump-observed-meta{font-size:12px;color:var(--ink)}
+.pump-observed-note{margin-top:6px;font-size:11px;line-height:1.45;color:var(--muted)}
+.pump-source-status{margin:12px 0;padding:11px 13px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:12px;line-height:1.55;color:var(--muted)}
+.pump-source-status strong{color:var(--ink)}
+.pump-model-heading{margin:18px 0 8px;font-size:15px}
+@media(max-width:520px){.pump-observed-grid{grid-template-columns:1fr}}
