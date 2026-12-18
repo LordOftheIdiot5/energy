@@ -46,6 +46,23 @@ class FuelTests(unittest.TestCase):
   self.assertIsNone(d["fuels"][1]["gapNok"])
   self.assertEqual(d["fuels"][1]["status"],"modelled benchmark, not observed pump price")
 
+ def test_october_2026_real_observation_fixture(self):
+  days=["2026-10-12","2026-10-13","2026-10-14","2026-10-15","2026-10-16"]
+  petrol=[3.02,2.988,2.987,2.89,2.968]
+  diesel=[4.58,4.871,4.834,4.721,4.804]
+  fx=[9.5658,9.5357,9.4716,9.5039,9.441]
+  eia={"FUEL-GASOLINE":[{"date":d,"value":v} for d,v in zip(days,petrol)],
+       "FUEL-HEATING-OIL":[{"date":d,"value":v} for d,v in zip(days,diesel)]}
+  rates=[{"date":d,"value":v} for d,v in zip(days,fx)]
+  ssb={"petrol":{"value":25.67,"month":"2026M10"},
+       "diesel":{"value":27.26,"month":"2026M10"}}
+  out=calculate_fuel(eia,rates,ssb,"2026-12-18")
+  p,di=out["fuels"]
+  self.assertAlmostEqual(p["ssbComparisonModelledNokPerLitre"],18.7851,places=4)
+  self.assertAlmostEqual(di["ssbComparisonModelledNokPerLitre"],21.6559,places=4)
+  self.assertAlmostEqual(p["gapNok"],-6.8849,places=2)
+  self.assertAlmostEqual(di["gapNok"],-5.6041,places=2)
+
  def test_no_same_week_data_means_no_residual(self):
   dates=[date(2026,9,1)+timedelta(days=i) for i in range(20)]
   fx=[{"date":x.isoformat(),"value":10.0} for x in dates]
