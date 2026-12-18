@@ -94,5 +94,20 @@ class FuelTests(unittest.TestCase):
                      [{"date":"2026-12-02","value":10}])
   self.assertEqual(out["fuels"],[])
 
+ def test_retail_calibration_requires_four_prior_months(self):
+  start=date(2026,1,1)
+  days=[(start+timedelta(days=i)).isoformat() for i in range(181)]
+  prices=[{"date":d,"value":2.5} for d in days]
+  fx=[{"date":d,"value":10.0} for d in days]
+  history=[{"month":f"2026M{i:02}","value":20.0} for i in range(1,6)]
+  history.append({"month":"2026M07","value":999.0})
+  def run(h):
+   return calculate_fuel({"FUEL-GASOLINE":prices},fx,{"petrol":{"history":h}},days[-1])["fuels"][0]
+  self.assertIsNone(run(history[:3])["retailEstimateNokPerLitre"])
+  row=run(history)
+  self.assertEqual(row["retailCalibrationMonths"],5)
+  self.assertEqual(row["retailCalibrationThrough"],"2026M05")
+  self.assertEqual(row["retailEstimateNokPerLitre"],run(history[:5])["retailEstimateNokPerLitre"])
+
 if __name__=="__main__":
  unittest.main(verbosity=2)
