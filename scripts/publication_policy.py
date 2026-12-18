@@ -107,8 +107,27 @@ def project_fuel(f):
             return {}
         rows.append({k:r.get(k) for k in fields_ok if k in r})
     if {r["key"] for r in rows}!=expected:return {}
+    input_specs={
+      "brentUsdBarrel":("USD/barrel","U.S. EIA","https://www.eia.gov/dnav/pet/hist/RBRTED.htm"),
+      "gasolineUsdGallon":("USD/gallon","U.S. EIA","https://www.eia.gov/dnav/pet/hist/eer_epmru_pf4_y35ny_dpgD.htm"),
+      "heatingOilUsdGallon":("USD/gallon","U.S. EIA","https://www.eia.gov/dnav/pet/hist/EER_EPD2F_PF4_Y35NY_DPGd.htm"),
+      "henryHubUsdMmbtu":("USD/MMBtu","U.S. EIA","https://www.eia.gov/dnav/ng/hist/rngwhhdD.htm"),
+      "usdNok":("NOK per USD","Norges Bank","https://data.norges-bank.no/api/data/EXR/B.USD.NOK.SP")}
+    raw_inputs=f.get("marketInputs") or {}
+    if not isinstance(raw_inputs,dict) or set(raw_inputs)-set(input_specs):return {}
+    market_inputs={}
+    for key,row in raw_inputs.items():
+        if not isinstance(row,dict):return {}
+        unit,source,url=input_specs[key]
+        if row.get("unit")!=unit or row.get("source")!=source or row.get("sourceUrl")!=url:return {}
+        value=row.get("value");day=row.get("date")
+        if type(value) not in (int,float) or not math.isfinite(value) or value<=0:return {}
+        if not isinstance(day,str):return {}
+        try:date.fromisoformat(day)
+        except ValueError:return {}
+        market_inputs[key]={"value":value,"date":day,"unit":unit,"source":source,"sourceUrl":url}
     return {"schema_version":1,"generatedFor":f.get("generatedFor"),"provider":f["provider"],
-      "taxSchedule":f.get("taxSchedule"),"vatPct":25,"attribution":f.get("attribution"),"ssbLicense":"CC BY 4.0","sources":approved,"note":f.get("note"),"fuels":rows}
+      "taxSchedule":f.get("taxSchedule"),"vatPct":25,"attribution":f.get("attribution"),"ssbLicense":"CC BY 4.0","sources":approved,"note":f.get("note"),"fuels":rows,"marketInputs":market_inputs}
 
 def project_snapshot(d):
     prices=[]
