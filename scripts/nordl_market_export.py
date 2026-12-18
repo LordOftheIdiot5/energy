@@ -16,12 +16,13 @@ def client(token):
   if not isinstance(rows,list):raise ValueError("Invalid response")
   return rows
  return read
-def export(read):
- params=[("series",i) for i in IDS]
+def export(read,ids=None):
+ ids=IDS if ids is None else list(ids)
+ params=[("series",i) for i in ids]
  cat=read("/api/v1/batch/latest",params)
- if len(cat)!=8 or {r["series_id"] for r in cat}!=set(IDS):raise ValueError("Incomplete catalogue")
+ if len(cat)!=len(ids) or {r["series_id"] for r in cat}!=set(ids):raise ValueError("Incomplete catalogue")
  hist={}
- for i in IDS:
+ for i in ids:
   rows=[];seen=set();last=None
   for offset in range(0,10000,500):
    page=read("/api/v1/history",[("series",i),("limit",500),("offset",offset)])
