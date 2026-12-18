@@ -1,5 +1,9 @@
 # Nordl Energy — current workplan and handoff
 
+## 18 December 2026 - International fuel restricted ingestion checkpoint
+
+Local candidate only: archive SHA-256 content verification, isolated SQLite persistence/rollback, dedicated /import/fuel route and credential separation. 26 JavaScript test entries and 16 Python international fuel tests passed. Production D1 tables exist; France and EU bulletin permissions enabled; no observations yet. Existing R2 buckets verified, intended prefix empty; archive binding and dedicated secret absent. PR #182 worker checks passed, still open. Remote main 170dab35b6695b31213d9d6c36e177d2e9854ed7 requires reconciliation. Next: actual D1 runtime test, confirm archive namespace and deployment packaging, reconcile latest main, then restricted release. No production mutation or new resources in this checkpoint.
+
 ## 15 December 2026 — Part 2G · Electricity delivery comparisons
 
 Show the previous published delivery interval beside each current or next price. Require identical zones, units, duration and contiguous timestamps. Preserve signed and zero values. This uses the existing display-only day-ahead data and changes no sources, storage or schedules. Verify the offline dashboard test, allowlisted build and responsive dashboard before release. Production verification pending.
