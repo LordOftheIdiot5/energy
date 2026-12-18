@@ -40,12 +40,14 @@ function showResult(title,value,unit,parts,notice,meta){
 }
 function init(d){
  const host=$("companyEconomicsWorkspace");if(!host)return;
+ const powerRows=(d.europe||[]).filter(z=>z.marketType==="day_ahead"&&z.complete===true&&z.unit==="eurocent/kWh"&&window.NordlData?.comparable(z)&&Array.isArray(z.cents)&&z.cents.length&&z.cents.every(Number.isFinite)&&/^\d{4}-\d{2}-\d{2}$/.test(z.date||"")).map(z=>({zone:z.zone,date:z.date,value:10*z.cents.reduce((a,b)=>a+b,0)/z.cents.length,source:z.sourceUrl}));
  host.innerHTML=`<div class="company-model"><h3>Guided physical-margin workspace</h3>
  <p class="sub">Select an industry model. Nordl automatically loads dated, approved inputs where available. Missing benchmarks remain empty; calculations are local to this browser.</p>
  <div class="company-select-grid">
  <label>Company / exposure<select id="ceCompany"><option value="">General industry model</option><option>Norsk Hydro</option><option>Yara</option><option>Equinor</option><option>Aker BP</option><option>Vår Energi</option><option>Refining company</option></select></label>
  <label>Economic model<select id="ceModel"><option value="refining">Oil refining · 3:2:1</option><option value="upstream">Upstream oil sensitivity</option><option value="aluminium">Aluminium smelting</option><option value="power">Gas-fired power generation</option><option value="fertiliser">Fertiliser gas contribution</option></select></label>
  <label>Input mode<select id="ceScenario"><option value="latest">Latest common verified observations</option><option value="historical">Historical reconstruction</option><option value="custom">My own assumptions</option></select></label>
+ <label id="cePowerZoneWrap" hidden>Electricity market<select id="cePowerZone"><option value="">Choose market</option>${powerRows.map((z,i)=>`<option value="${i}">${esc(z.zone)} · ${esc(z.date)}</option>`).join("")}</select></label>
  <label id="ceDateWrap" hidden>Historical date<input id="ceDate" type="date"></label>
  </div>
  <div class="company-source-status" id="ceCoverage" role="status">Loading approved market observations…</div>
@@ -76,10 +78,11 @@ function init(d){
  function clearOutput(message){$("companyScenarioResults").replaceChildren();status.textContent=message;}
  function loadInputs(){
   modelFields(model.value);note();
+  $("cePowerZoneWrap").hidden=!["aluminium","power"].includes(model.value)||scenario.value==="custom";
   $("ceDateWrap").hidden=scenario.value!=="historical";
   if(scenario.value==="custom"){coverage.textContent="Custom mode: no market values are filled automatically. Enter source, observation date and assumptions.";clearOutput("Custom assumptions selected.");return;}
   const keys=MODELS[model.value].keys;
-  if(!keys.length){if(["aluminium","fertiliser"].includes(model.value)){const requested=scenario.value==="historical"?$("ceDate").value:"9999-12-31";const fx=reference?.eurUsd?.history?.filter(r=>r.date<=requested).at(-1);if(fx){setInput("ceEurUsd",fx.value);coverage.textContent="EUR/USD "+fx.value+" · ECB via Nordl · "+fx.date+". Enter remaining authorised inputs and their source/date.";clearOutput("Currency input loaded; remaining inputs required.");return;}}coverage.textContent="No approved automatic feed for all inputs in this model. Enter only dated values from sources you are authorised to use.";clearOutput("Some model inputs require your own dated source values.");return;}
+  if(!keys.length){let notes=[];if(["aluminium","power"].includes(model.value)){setInput("cePower","");const selected=$("cePowerZone").value;const row=selected===""?null:powerRows[Number(selected)];if(row&&(scenario.value==="latest"||row.date===$("ceDate").value)){setInput("cePower",row.value);notes.push("Power "+row.value.toFixed(2)+" EUR/MWh · "+row.zone+" · "+row.date+" · "+row.source);}}if(["aluminium","fertiliser"].includes(model.value)){const requested=scenario.value==="historical"?$("ceDate").value:"9999-12-31";const fx=reference?.eurUsd?.history?.filter(r=>r.date<=requested).at(-1);if(fx){setInput("ceEurUsd",fx.value);coverage.textContent=(notes.length?notes.join(" · ")+"; ":"")+"EUR/USD "+fx.value+" · ECB via Nordl · "+fx.date+". Enter remaining authorised inputs and their source/date.";clearOutput("Currency input loaded; remaining inputs required.");return;}}coverage.textContent=notes.length?notes.join(" · ")+". Enter remaining dated inputs.":"No approved automatic feed for all inputs in this model. Enter only dated values from sources you are authorised to use.";clearOutput("Some model inputs require your own dated source values.");return;}
   if(!reference){coverage.textContent="Approved EIA history is unavailable. You can still enter authorised custom inputs.";clearOutput("Market reference data unavailable.");return;}
   const dates=commonDates(keys);if(!dates.length){coverage.textContent="No common observation dates across the selected benchmarks.";clearOutput("No matched market observations.");return;}
   const requested=scenario.value==="historical"?$("ceDate").value:dates.at(-1);
@@ -127,6 +130,7 @@ function init(d){
  }
  company.addEventListener("change",()=>{const mapped=COMPANY_MODEL[company.value];if(mapped){model.value=mapped;setInput("ceSource","");setInput("ceObservedDate","");}loadInputs();});
  model.addEventListener("change",()=>{company.value="";setInput("ceSource","");setInput("ceObservedDate","");loadInputs();});scenario.addEventListener("change",loadInputs);$("ceDate").addEventListener("change",()=>{if(scenario.value==="historical")loadInputs();});
+ $("cePowerZone").addEventListener("change",loadInputs);
  $("ceLoad").addEventListener("click",loadInputs);$("ceCalculate").addEventListener("click",calculate);
  $("ceClear").addEventListener("click",()=>{for(const id of ["ceAluminium","cePower","ceEurUsd","ceTtf","ceCarbon","ceCrude","ceGasoline","ceHeating","ceProductionBpd","ceAmmonia","ceGasPerTonne"])setInput(id,"");setInput("ceSource","");setInput("ceObservedDate","");clearOutput("Custom assumptions cleared.");});
  host.querySelectorAll("input").forEach(input=>input.addEventListener("input",()=>{if(input.id!=="ceDate"){if(["ceCrude","ceGasoline","ceHeating","ceAluminium","cePower","ceEurUsd","ceTtf","ceCarbon","ceAmmonia"].includes(input.id)){scenario.value="custom";$("ceDateWrap").hidden=true;setInput("ceSource","");setInput("ceObservedDate","");coverage.textContent="Market input edited. Re-enter source and observation date for the custom scenario.";}clearOutput("Inputs changed. Recalculate to refresh the result.");}}));
