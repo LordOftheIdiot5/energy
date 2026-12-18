@@ -1,5 +1,9 @@
 # Nordl Energy — current workplan and handoff
 
+## 18 December 2026 - International fuel release candidate
+
+Offline fuel adapters, source permission checks, archive integrity verification, restricted ingestion, and cost scenario methodology. Local regression and isolated Worker runtime tests passed; production release and data availability are not yet verified. Existing public features and source rights gates remain unchanged.
+
 ## 15 December 2026 — Part 2G · Electricity delivery comparisons
 
 Show the previous published delivery interval beside each current or next price. Require identical zones, units, duration and contiguous timestamps. Preserve signed and zero values. This uses the existing display-only day-ahead data and changes no sources, storage or schedules. Verify the offline dashboard test, allowlisted build and responsive dashboard before release. Production verification pending.
