@@ -13,6 +13,8 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
+      - name: Linux archive preservation regression
+        run: python -m unittest discover -s tests -p test_publish_fetch_retry.py
       - name: Bounded API acceptance
         env:
           ENERGY_READ_TOKEN: ${{ secrets.ENERGY_READ_TOKEN }}
