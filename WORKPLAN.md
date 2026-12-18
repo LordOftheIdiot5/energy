@@ -2,7 +2,7 @@
 
 ## 18 December 2026 - International fuel restricted ingestion checkpoint
 
-Local candidate only: archive SHA-256 content verification, isolated SQLite persistence/rollback, dedicated /import/fuel route and credential separation. 26 JavaScript test entries and 16 Python international fuel tests passed. Production D1 tables exist; France and EU bulletin permissions enabled; no observations yet. Existing R2 buckets verified, intended prefix empty; archive binding and dedicated secret absent. PR #182 worker checks passed, still open. Remote main 170dab35b6695b31213d9d6c36e177d2e9854ed7 requires reconciliation. Next: actual D1 runtime test, confirm archive namespace and deployment packaging, reconcile latest main, then restricted release. No production mutation or new resources in this checkpoint.
+Local candidate only: archive SHA-256 content verification, isolated SQLite persistence/rollback, dedicated /import/fuel route and credential separation. 26 JavaScript test entries and 16 Python international fuel tests passed. Production D1 tables exist; France and EU bulletin permissions enabled; no observations yet. Existing R2 buckets verified, intended prefix empty; archive binding and dedicated secret absent. PR #182 worker checks passed, still open. Remote main 170dab35b6695b31213d9d6c36e177d2e9854ed7 merged locally at 61005d4 without conflicts. Isolated workerd/Miniflare 5.20261208.1 D1/R2 runtime integration passed, including replay, rollback and tamper rejection. Next: confirm archive namespace and deployment packaging, then restricted release. No production mutation or new resources in this checkpoint.
 
 ## 15 December 2026 — Part 2G · Electricity delivery comparisons
 
