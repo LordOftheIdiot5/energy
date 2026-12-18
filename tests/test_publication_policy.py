@@ -1,7 +1,7 @@
 import json,sys,tempfile,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from publication_policy import project_snapshot, project_economic, project_shared, write_projection
+from publication_policy import project_snapshot, project_economic, project_shared, write_projection, project_fuel
 DATA=Path(__file__).resolve().parents[1]/"data"
 class PublicationPolicy(unittest.TestCase):
     def test_snapshot(self):
@@ -9,6 +9,22 @@ class PublicationPolicy(unittest.TestCase):
         approved=project_snapshot(d)
         self.assertTrue(approved["europe"])
         for k in ("market","fuel","france","commodities","news"):self.assertFalse(approved[k],k)
+
+    def test_fuel_projection_is_allowlisted_and_source_attributed(self):
+        from fuel_economics import calculate_fuel
+        days=["2026-12-15","2026-12-16","2026-12-17"]
+        eia={"FUEL-GASOLINE":[{"date":d,"value":2.5+i*.01} for i,d in enumerate(days)],
+             "FUEL-HEATING-OIL":[{"date":d,"value":2.8+i*.01} for i,d in enumerate(days)]}
+        fx=[{"date":d,"value":10+i*.01} for i,d in enumerate(days)]
+        ssb={"petrol":{"value":25.67,"month":"2026M10"},"diesel":{"value":27.26,"month":"2026M10"}}
+        fuel=calculate_fuel(eia,fx,ssb,"2026-12-18")
+        approved=project_fuel(fuel)
+        self.assertEqual({x["key"] for x in approved["fuels"]},{"petrol","diesel"})
+        self.assertEqual(approved["fuels"][0]["observedNok"],25.67)
+        self.assertEqual(approved["ssbLicense"],"CC BY 4.0")
+        self.assertEqual(project_fuel({**fuel,"sources":{**fuel["sources"],"eia":"https://example.com"}}),{})
+        self.assertEqual(project_fuel({**fuel,"provider":"unapproved"}),{})
+
     def test_grid_statnett_known_fields_only(self):
         from publication_policy import project_grid
         g={"mix":{"hydro":31000,"wind":5200.4,"thermal":900,"nuclear":7000,"other":10,"consumption":43000,"secret":5},

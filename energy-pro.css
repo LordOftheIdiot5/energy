@@ -132,3 +132,16 @@ body[data-theme=light] #atlasInfrastructureFocus{color:#126364}
 #officialCommodityKpis .official-commodity-meta span{display:block}
 @media(max-width:1150px){#officialCommodityKpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#officialCommodityKpis{grid-template-columns:1fr}}
+
+.company-model{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--panel-lit)}
+.company-input-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.company-input-grid label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.company-input-grid input{width:100%;min-width:0;background:var(--en-side);border:1px solid var(--line);border-radius:7px;color:var(--ink);padding:9px;font:inherit}
+.company-form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+.company-form-actions button{background:var(--accent);color:#071a20;border:0;border-radius:7px;padding:10px 14px;font-weight:700;cursor:pointer}
+.company-form-actions button.secondary{background:var(--en-side);color:var(--ink);border:1px solid var(--line)}
+.company-form-actions span{font-size:12px;color:var(--muted)}
+#companyScenarioResults{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:12px}
+#companyScenarioResults .spread{min-width:0;border:1px solid var(--line);border-radius:9px;padding:13px}
+@media(max-width:800px){.company-input-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.company-input-grid{grid-template-columns:1fr}}
