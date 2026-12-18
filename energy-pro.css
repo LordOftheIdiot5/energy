@@ -123,3 +123,12 @@ body[data-theme=light] #atlasInfrastructureFocus{color:#126364}
 
 /* V90.6g4: compact water symbols at world scale; accessible hit area retained. */
 #atlasMap .atlas-gdw-marker.compact{width:var(--gdw-size,10px);min-width:0;height:var(--gdw-size,10px);padding:0;border-radius:50%;background:#67c9efaa;border:1px solid #164f77;box-shadow:none}#atlasMap .atlas-gdw-marker.compact:after{inset:-9px}#atlasMap .atlas-gdw-marker.compact:hover{outline:2px solid #d4f4ff}
+
+/* Official Nordl commodity cards: price, date and change have separate rows. */
+#officialCommodityKpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 18px}
+#officialCommodityKpis .official-commodity-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;padding:15px 16px}
+#officialCommodityKpis .official-commodity-price{display:block;font:800 clamp(17px,1.5vw,22px)/1.35 Manrope,var(--sans);color:var(--ink);overflow-wrap:anywhere}
+#officialCommodityKpis .official-commodity-meta{display:grid;gap:4px;color:var(--muted);font-size:12px;line-height:1.45}
+#officialCommodityKpis .official-commodity-meta span{display:block}
+@media(max-width:1150px){#officialCommodityKpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#officialCommodityKpis{grid-template-columns:1fr}}
