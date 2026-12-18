@@ -1613,7 +1613,9 @@ export default {
         if(path==="/api/v1/history"){
           const q=url.searchParams.getAll("series");
           if(q.length!==1 || !ids.has(q[0]))return json({error:"Forbidden"},403);
-        }else if(path==="/api/v1/fuel/stations"||path==="/api/v1/fuel/prices"||path==="/api/v1/fuel/history"){\n          if(method!=="GET")return json({error:"Forbidden"},403);\n        }else if(path==="/api/v1/batch/latest"){
+        }else if(path==="/api/v1/fuel/stations"||path==="/api/v1/fuel/prices"||path==="/api/v1/fuel/history"){
+          if(method!=="GET")return json({error:"Forbidden"},403);
+        }else if(path==="/api/v1/batch/latest"){
           const q=url.searchParams.getAll("series");
           if(!q.length || q.some(x=>!ids.has(x)))return json({error:"Forbidden"},403);
         }else return json({error:"Forbidden"},403);
