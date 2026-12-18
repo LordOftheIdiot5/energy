@@ -539,7 +539,7 @@ function renderPump(d) {
     return `<div class="pump">
       <div class="pump-head">
         <span class="pump-name">${esc(x.label)}</span>
-        <span class="pump-tax">${x.taxShare}% of it is tax</span>
+        <span class="pump-tax">modelled benchmark · ${x.taxShare}% tax</span>
         <span class="pump-total">${x.modelledTotal.toFixed(2)}<u>NOK/l</u></span>
       </div>
       <div class="stack">${segs}</div>
@@ -549,11 +549,12 @@ function renderPump(d) {
         <b class="${x.currencyMove >= 0 ? "bad" : "ok"}">${x.currencyMove >= 0 ? "+" : ""}${x.currencyMove.toFixed(2)}</b> from the krone
       </div>
       ${x.observedNok == null ? "" : `<div class="pump-obs">
-        <span class="hint" tabindex="0" data-tip="SSB table 09654, the official national average, monthly and about six weeks behind. It cannot tell you today's price, but it can tell you whether the model above has drifted - which is the only way to know the model is worth anything.">Observed</span>
+        <span class="hint" tabindex="0" data-tip="SSB table 09654 reports a national average retail price from a representative station sample collected during the week containing the 15th. It includes taxes and fees; it is not a live station quote.">SSB observed retail average</span>
         <b>${x.observedNok.toFixed(2)}</b> NOK/l
-        <span class="dim">national average, ${esc(monthLabel(x.observedMonth))}</span>
-        <span class="pump-gap ${Math.abs(x.gapNok) <= 0.5 ? "ok" : "dim"}">model is
-          ${x.gapNok >= 0 ? "+" : ""}${x.gapNok.toFixed(2)} against it</span>
+        <span class="dim">national sample, ${esc(monthLabel(x.observedMonth))}</span>
+        ${x.ssbComparisonModelledNokPerLitre == null ? `<span class="pump-gap dim">No same-week benchmark comparison: ${esc(x.ssbComparisonStatus || "insufficient data")}</span>` : `<span class="dim">Matched-week EIA proxy: ${x.ssbComparisonModelledNokPerLitre.toFixed(2)} NOK/l · ${esc(x.ssbComparisonWeekStart)} to ${esc(x.ssbComparisonWeekEnd)} (${x.ssbComparisonMatchedDays} matched days)</span>
+        <span class="pump-gap dim">Benchmark-to-retail residual: ${x.gapNok >= 0 ? "+" : ""}${x.gapNok.toFixed(2)} NOK/l</span>
+        <small>Not a measured distributor margin; includes product-grade, geography and market-structure differences.</small>`}
       </div>`}
     </div>`;
   }).join("") + `<p class="sub tight pump-note">${esc(f.note || "")}</p>`;
