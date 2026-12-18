@@ -5,6 +5,7 @@ on:
       - 'workers/nordl-market-data/**'
       - 'tests/test_ssb_worker_adapter.mjs'
       - 'tests/test_drivstoffpriser_worker.mjs'
+      - 'tests/test_drivstoffpriser_schema.py'
       - '.github/workflows/worker-ssb.yml'
   push:
     branches: [main, p10-ssb-fuel-market-worker, p12-drivstoffpriser-cloudflare-ingestion]
@@ -12,6 +13,7 @@ on:
       - 'workers/nordl-market-data/**'
       - 'tests/test_ssb_worker_adapter.mjs'
       - 'tests/test_drivstoffpriser_worker.mjs'
+      - 'tests/test_drivstoffpriser_schema.py'
       - '.github/workflows/worker-ssb.yml'
 permissions:
   contents: read
