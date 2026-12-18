@@ -3,32 +3,24 @@
  "provider": "NESO Carbon Intensity API",
  "sourceUrl": "https://carbonintensity.org.uk/",
  "apiUrls": [
-  "https://api.carbonintensity.org.uk/intensity/2026-12-18T14:00Z/pt24h",
-  "https://api.carbonintensity.org.uk/intensity/2026-12-18T14:00Z/fw48h"
+  "https://api.carbonintensity.org.uk/intensity/2026-12-18T14:30Z/pt24h",
+  "https://api.carbonintensity.org.uk/intensity/2026-12-18T14:30Z/fw48h"
  ],
  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
  "attribution": "Carbon Intensity API, National Energy System Operator (NESO), CC BY 4.0",
- "sourceSha256": "92c837c1ecb2c5df8ecdcc7ef956c86f9d3ae96168efd338b3e0412935224981",
- "collectedAt": "2026-12-18T14:20:35.542678+00:00",
- "currentPeriodUtc": "2026-12-18T14:00Z",
+ "sourceSha256": "5f1c6a67730ec08d23e8d0ab99cc80789a7c332ab8382c603c9f14c978919392",
+ "collectedAt": "2026-12-18T14:49:23.347230+00:00",
+ "currentPeriodUtc": "2026-12-18T14:30Z",
  "latestSourceTime": "2026-12-19T17:30Z",
  "scope": "GB_national_carbon_intensity",
  "units": "gCO2/kWh",
  "note": "Half-hour national intensity. 'forecast' is NESO's forecast for the period; 'actual' is NESO's estimated outturn, null until published. Periods after the current one are forecasts only.",
  "rows": [
   {
-   "fromUtc": "2026-12-17T13:30Z",
-   "toUtc": "2026-12-17T14:00Z",
-   "forecast": 125,
-   "actual": 133,
-   "index": "moderate",
-   "status": "past"
-  },
-  {
    "fromUtc": "2026-12-17T14:00Z",
    "toUtc": "2026-12-17T14:30Z",
    "forecast": 125,
-   "actual": 133,
+   "actual": 132,
    "index": "moderate",
    "status": "past"
   },
@@ -412,9 +404,9 @@
    "fromUtc": "2026-12-18T14:00Z",
    "toUtc": "2026-12-18T14:30Z",
    "forecast": 96,
-   "actual": null,
+   "actual": 115,
    "index": "moderate",
-   "status": "current"
+   "status": "past"
   },
   {
    "fromUtc": "2026-12-18T14:30Z",
@@ -422,7 +414,7 @@
    "forecast": 96,
    "actual": null,
    "index": "moderate",
-   "status": "forecast"
+   "status": "current"
   },
   {
    "fromUtc": "2026-12-18T15:00Z",
