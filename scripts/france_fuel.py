@@ -32,9 +32,9 @@ def normalize(blob, *, price_scale, retrieved_at):
         if not sid.isdigit() or sid in seen:
             raise ValueError("Invalid station identity")
         seen.add(sid)
-        lat=float(s.attrib["latitude"])/100000
-        lon=float(s.attrib["longitude"])/100000
-        if not (-90<=lat<=90 and -180<=lon<=180):
+        lat=float(s.get("latitude"))/100000 if s.get("latitude") else None
+        lon=float(s.get("longitude"))/100000 if s.get("longitude") else None
+        if (lat is not None and not -90<=lat<=90) or (lon is not None and not -180<=lon<=180):
             raise ValueError("Invalid coordinates")
         key="FR:"+sid
         stations.append(dict(station_id=key,country="FR",latitude=lat,longitude=lon,address=s.findtext("adresse"),city=s.findtext("ville"),postal_code=s.get("cp")))
