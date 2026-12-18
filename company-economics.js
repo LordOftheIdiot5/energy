@@ -126,7 +126,7 @@ function init(d){
  $("ceClear").addEventListener("click",()=>{for(const id of ["ceAluminium","cePower","ceEurUsd","ceTtf","ceCarbon","ceCrude","ceGasoline","ceHeating","ceProductionBpd","ceAmmonia","ceGasPerTonne"])setInput(id,"");setInput("ceSource","");setInput("ceObservedDate","");clearOutput("Custom assumptions cleared.");});
  host.querySelectorAll("input").forEach(input=>input.addEventListener("input",()=>{if(input.id!=="ceDate")clearOutput("Inputs changed. Recalculate to refresh the result.");}));
  modelFields(model.value);note();
- if(!referencePromise)referencePromise=fetch("data/economic-reference-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Reference data unavailable");return r.json();}).then(data=>{reference=data;loadInputs();}).catch(()=>{reference=null;loadInputs();});
+ if(!referencePromise)referencePromise=fetch("data/economic-reference-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Reference data unavailable");return r.json();}).then(data=>{reference=data;loadInputs();}).catch(()=>{reference=null;loadInputs();});else if(reference)loadInputs();
 }
 window.NordlCompanyEconomics={render:init};
 })();
