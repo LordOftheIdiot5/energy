@@ -37,6 +37,8 @@ assert.throws(()=>parse(stationsExport,{...pricesExport,prices:[{...pricesExport
 assert.throws(()=>parse(stationsExport,{...pricesExport,prices:[{...pricesExport.prices[0],price:55}]},now),/Invalid price record/);
 assert.throws(()=>parse(stationsExport,{...pricesExport,prices:[{...pricesExport.prices[0],updatedAt:"2026-12-18T12:10:00Z"}]},now),/future price timestamp/);
 assert.throws(()=>parse({...stationsExport,exportedAt:"2026-12-01T00:00:00Z"},pricesExport,now),/Stale or invalid station export timestamp/);
+assert.throws(()=>parse(stationsExport,{...pricesExport,exportedAt:"2026-12-01T00:00:00Z"},now),/Stale or invalid price export timestamp/);
+assert.throws(()=>parse({...stationsExport,count:99},pricesExport,now),/export count mismatch/);
 
 const sql = await readFile(new URL("../workers/nordl-market-data/register-drivstoffpriser.sql", import.meta.url),"utf8");
 for(const required of ["fuel_stations","fuel_station_prices","fuel_station_price_history","ODbL-1.0-share-alike","publication_allowed=1"])assert.ok(sql.includes(required),required);
