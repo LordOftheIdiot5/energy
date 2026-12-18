@@ -123,6 +123,7 @@ def _project_fuel_model(f):
 def project_fuel(f):
     model=_project_fuel_model(f)
     observed={}
+    if not isinstance(f,dict) or f.get("observedRetailSource")!="SSB table 09654 via Nordl Market Data":return model
     for kind in ("petrol","diesel"):
         item=((f or {}).get("observedRetail") or {}).get(kind,{}) if isinstance(f,dict) else {}
         if not isinstance(item,dict):continue
@@ -141,7 +142,9 @@ def project_fuel(f):
         if clean:
             rows=[{"month":m,"value":clean[m]} for m in sorted(clean)]
             observed[kind]={**rows[-1],"history":rows}
-    if observed:model["observedRetail"]=observed
+    if observed:
+        model["observedRetail"]=observed
+        model["observedRetailSource"]="SSB table 09654 via Nordl Market Data"
     return model
 
 def project_snapshot(d):

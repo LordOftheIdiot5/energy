@@ -20,6 +20,11 @@ def refresh(directory,get_json,previous_fuel=None):
         for series,kind in (("SSB-FUEL-PETROL95","petrol"),("SSB-FUEL-DIESEL","diesel")):
             history=[{"month":r["observation_date"][:7].replace("-","M"),"value":r["value"]} for r in reversed(retail["history"][series]) if r["value"]>0]
             if history:
+                old=observed.get(kind,{})
+                merged={r["month"]:r for r in old.get("history",[]) if isinstance(r,dict)}
+                if old.get("month") and old.get("value") is not None:merged[old["month"]]={"month":old["month"],"value":old["value"]}
+                merged.update({r["month"]:r for r in history})
+                history=[merged[m] for m in sorted(merged)][-120:]
                 observed[kind]={**history[-1],"history":history}
     except Exception as exc:
         print("SSB fuel comparison unavailable:",type(exc).__name__,"; retaining last-good SSB anchors")
@@ -46,6 +51,7 @@ def refresh(directory,get_json,previous_fuel=None):
         print('Benchmark refresh unavailable:',type(exc).__name__,'; retaining last-good model')
         fuel=dict(previous_fuel or {})
     fuel['observedRetail']=observed
+    if observed:fuel['observedRetailSource']='SSB table 09654 via Nordl Market Data'
     return {'fuel':fuel}
 def archive_weather(directory,payload):
     p=Path(directory)/"weather-vintages-v1.json"

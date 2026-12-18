@@ -32,7 +32,11 @@ function showResult(title,value,unit,parts,notice,meta){
  for(const [label,amount,u] of parts){const row=document.createElement("span");const a=document.createElement("i");a.textContent=label;const b=document.createElement("b");b.textContent=fmt(amount,u);row.append(a,b);detail.append(row);}
  const p=document.createElement("p");p.className="sub";p.textContent=notice;
  const small=document.createElement("small");small.textContent=meta;
- article.append(h,v,detail,p,small);out.append(article);
+ article.append(h,v,detail,p,small);
+ const sensitivity=document.createElement("p");sensitivity.className="sub";
+ const changes=parts.filter(([label,amount,u])=>u===unit||u===unit.replace(" electric","")).map(([label,amount])=>label+" +10%: "+fmt(amount*.1,unit)+" change");
+ if(changes.length){sensitivity.textContent="Component sensitivity (other inputs fixed): "+changes.join(" · ");article.append(sensitivity);}
+ out.append(article);
 }
 function init(d){
  const host=$("companyEconomicsWorkspace");if(!host)return;
@@ -96,7 +100,7 @@ function init(d){
   const modelKey=model.value,src=$("ceSource").value.trim(),day=$("ceObservedDate").value;
   const n=id=>{const v=$(id).value.trim();return v===""?null:Number(v);};
   const need=(ids)=>ids.every(id=>n(id)!==null&&Number.isFinite(n(id))&&(id==="cePower"||n(id)>=0));
-  if(!src||!day){clearOutput("Add source attribution and an observation date before calculating.");return;}
+  if(!src||!day||day>new Date().toISOString().slice(0,10)){clearOutput("Add source attribution and an observation date before calculating.");return;}
   const meta=src+" · "+day+" · browser-local scenario";
   if(modelKey==="refining"){
    if(!need(["ceCrude","ceGasoline","ceHeating"])){clearOutput("Load all three dated EIA inputs or enter a complete custom set.");return;}
@@ -120,8 +124,8 @@ function init(d){
    showResult("Ammonia less natural-gas feedstock proxy",value,"USD/tonne",[["Ammonia benchmark",n("ceAmmonia"),"USD/tonne"],["Gas feedstock",-gas,"USD/tonne"]],MODELS.fertiliser.note,meta);
   }else{clearOutput("Choose a specific physical model before calculating.");}
  }
- company.addEventListener("change",()=>{const mapped=COMPANY_MODEL[company.value];if(mapped)model.value=mapped;loadInputs();});
- model.addEventListener("change",loadInputs);scenario.addEventListener("change",loadInputs);$("ceDate").addEventListener("change",()=>{if(scenario.value==="historical")loadInputs();});
+ company.addEventListener("change",()=>{const mapped=COMPANY_MODEL[company.value];if(mapped){model.value=mapped;setInput("ceSource","");setInput("ceObservedDate","");}loadInputs();});
+ model.addEventListener("change",()=>{company.value="";setInput("ceSource","");setInput("ceObservedDate","");loadInputs();});scenario.addEventListener("change",loadInputs);$("ceDate").addEventListener("change",()=>{if(scenario.value==="historical")loadInputs();});
  $("ceLoad").addEventListener("click",loadInputs);$("ceCalculate").addEventListener("click",calculate);
  $("ceClear").addEventListener("click",()=>{for(const id of ["ceAluminium","cePower","ceEurUsd","ceTtf","ceCarbon","ceCrude","ceGasoline","ceHeating","ceProductionBpd","ceAmmonia","ceGasPerTonne"])setInput(id,"");setInput("ceSource","");setInput("ceObservedDate","");clearOutput("Custom assumptions cleared.");});
  host.querySelectorAll("input").forEach(input=>input.addEventListener("input",()=>{if(input.id!=="ceDate"){if(["ceCrude","ceGasoline","ceHeating","ceAluminium","cePower","ceEurUsd","ceTtf","ceCarbon","ceAmmonia"].includes(input.id)){scenario.value="custom";setInput("ceSource","");setInput("ceObservedDate","");coverage.textContent="Market input edited. Re-enter source and observation date for the custom scenario.";}clearOutput("Inputs changed. Recalculate to refresh the result.");}}));
