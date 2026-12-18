@@ -6,21 +6,25 @@ from hydro_extended import write_json
 URL="https://stocks.nordl.dev/data/economic-feeds.json"
 KEYS={"eia:RBRTE","eia:RWTC"}
 def refresh(directory,get_json):
+    import os,tempfile
+    from nordl_market_export import export,client
+    from nordl_eia_reference import build
+    from nordl_eia_policy import project
     p=Path(directory)/"economic-reference-v1.json"
-    d=get_json(URL,timeout=40)
-    stamp=datetime.fromisoformat(d["generated"].replace("Z","+00:00"))
+    token=os.environ.get("ENERGY_READ_TOKEN")
+    if not token:raise ValueError("Missing Energy read credential; last-good retained")
+    candidate=project(build(export(client(token)),date.today()))
     if p.exists():
-        prior=datetime.fromisoformat(json.loads(p.read_text(encoding="utf-8"))["generated"].replace("Z","+00:00"))
-        if prior>=stamp: return
-    series=[r for r in d["series"] if r.get("key") in KEYS]
-    if {r["key"] for r in series}!=KEYS or len(series)!=2: raise ValueError("Missing series")
-    for r in series:
-        if not r.get("license") or not str(r.get("sourceUrl","")).startswith("https://") or not math.isfinite(r["value"]): raise ValueError("Invalid provenance or value")
-        for x in r["history"]:
-            date.fromisoformat(x["date"])
-            if not math.isfinite(x["value"]): raise ValueError("Invalid observation")
-    from publication_policy import project_economic
-    write_json(p,project_economic({"generated":d["generated"],"series":series}))
+        old=json.loads(p.read_text(encoding="utf-8"))
+        new={r["key"]:r for r in candidate["series"]}
+        for r in old["series"]:
+            if r["key"] not in new:raise ValueError("Missing retained series")
+            if not {x["date"] for x in r["history"]}<={x["date"] for x in new[r["key"]]["history"]}:raise ValueError("Historical coverage loss")
+    with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=p.parent,delete=False) as f:
+        tmp=Path(f.name)
+        json.dump(candidate,f,allow_nan=False,separators=(",",":"))
+    try:os.replace(tmp,p)
+    finally:tmp.unlink(missing_ok=True)
 def archive_weather(directory,payload):
     p=Path(directory)/"weather-vintages-v1.json"
     old=json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"schema_version":1,"source":"MET Norway; retrieved point forecasts, not original issue-time archive","rows":[]}

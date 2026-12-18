@@ -68,7 +68,7 @@ class PublicationPolicy(unittest.TestCase):
         self.assertTrue({"DK1","DK2","NO2","SE4","DE-LU"}<=OPEN_ZONES)
     def test_economic(self):
         d=json.loads((DATA/"economic-reference-v1.json").read_text())
-        self.assertEqual({r["key"] for r in project_economic(d)["series"]},{"eia:RBRTE","eia:RWTC"})
+        self.assertEqual({r["key"] for r in project_economic(d)["series"]},{"eia:RBRTE","eia:RWTC","eia:RNGWHHD","eia:HEATING-OIL","eia:GASOLINE"})
         with self.assertRaises(ValueError):project_economic({**d,"series":[]})
     def test_projection_no_source_mutation(self):
         with tempfile.TemporaryDirectory() as tmp:
