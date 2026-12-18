@@ -35,6 +35,17 @@ def _series(rows):
   out[d.isoformat()]=float(v)
  return out
 
+def _latest_market_input(rows,unit,source,source_url,as_of=None):
+ if not rows:
+  return None
+ values=_series(rows)
+ if not values:
+  return None
+ latest=max(values)
+ if as_of and latest>str(as_of):
+  raise ValueError("Future market input")
+ return {"value":values[latest],"date":latest,"unit":unit,"source":source,"sourceUrl":source_url}
+
 def _nearest_at_or_before(values,day):
  eligible=[d for d in values if d<=day]
  return max(eligible) if eligible else None
@@ -138,6 +149,18 @@ def calculate_fuel(eia_history,fx_history,ssb=None,as_of=None):
    "observedNok":observed.get("value"),"observedMonth":observed.get("month"),
    "gapNok":round(residual,2) if residual is not None else None
   })
+ market_inputs={}
+ market_specs=[
+  ("brentUsdBarrel","OIL-BRENT","USD/barrel","U.S. EIA","https://www.eia.gov/dnav/pet/hist/RBRTED.htm"),
+  ("gasolineUsdGallon","FUEL-GASOLINE","USD/gallon","U.S. EIA","https://www.eia.gov/dnav/pet/hist/eer_epmru_pf4_y35ny_dpgD.htm"),
+  ("heatingOilUsdGallon","FUEL-HEATING-OIL","USD/gallon","U.S. EIA","https://www.eia.gov/dnav/pet/hist/EER_EPD2F_PF4_Y35NY_DPGd.htm"),
+  ("henryHubUsdMmbtu","GAS-HENRY-HUB","USD/MMBtu","U.S. EIA","https://www.eia.gov/dnav/ng/hist/rngwhhdD.htm"),
+ ]
+ for name,key,unit,source,url in market_specs:
+  item=_latest_market_input(eia_history.get(key,[]),unit,source,url,as_of)
+  if item:market_inputs[name]=item
+ fx_item=_latest_market_input(fx_history,"NOK/USD","Norges Bank","https://data.norges-bank.no/api/data/EXR/B.USD.NOK.SP",as_of)
+ if fx_item:market_inputs["usdNok"]=fx_item
  return {
   "schema_version":1,"generatedFor":str(as_of or date.today()),
   "provider":"Nordl calculation; EIA + Norges Bank + SSB",
@@ -152,5 +175,5 @@ def calculate_fuel(eia_history,fx_history,ssb=None,as_of=None):
    "tax":"https://www.skatteetaten.no/en/rates/mineral-product-tax/"
   },
   "note":"Latest value is an international refined-product benchmark converted at Norges Bank's daily middle rate with statutory duties and VAT; it is not a Norwegian pump quote. SSB comparison uses only matching market observations from the week containing the 15th. The residual also contains product-grade, geography and market-structure differences; it is not a measured distributor margin.",
-  "fuels":result
+  "fuels":result,"marketInputs":market_inputs
  }
