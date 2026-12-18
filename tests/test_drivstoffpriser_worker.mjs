@@ -7,7 +7,7 @@ const start = worker.indexOf("function parseDrivstoffpriser(");
 const end = worker.indexOf("\nasync function collectDrivstoffpriser", start);
 assert.ok(start >= 0 && end > start, "Drivstoffpriser parser must exist");
 const parserSource = worker.slice(start, end);
-const context = { DRIVSTOFFPRISER_MAX_AGE_MS: 48 * 60 * 60 * 1000 };
+const context = { DRIVSTOFFPRISER_MAX_AGE_MS: 48 * 60 * 60 * 1000, DRIVSTOFFPRISER_LICENSE: "ODbL-1.0" };
 const parse = vm.runInNewContext(parserSource + "\nparseDrivstoffpriser", context);
 
 const now = Date.parse("2026-12-18T12:00:00Z");
