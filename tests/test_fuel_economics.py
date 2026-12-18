@@ -63,6 +63,24 @@ class FuelTests(unittest.TestCase):
   self.assertAlmostEqual(p["gapNok"],-6.8849,places=2)
   self.assertAlmostEqual(di["gapNok"],-5.6041,places=2)
 
+ def test_latest_eia_market_inputs_are_dated_and_typed(self):
+  days=["2026-12-15","2026-12-16"]
+  eia={
+   "OIL-BRENT":[{"date":d,"value":83.33+i} for i,d in enumerate(days)],
+   "FUEL-GASOLINE":[{"date":d,"value":2.12+i*.01} for i,d in enumerate(days)],
+   "FUEL-HEATING-OIL":[{"date":d,"value":3.051+i*.01} for i,d in enumerate(days)],
+   "FUEL-GASOLINE":[{"date":d,"value":2.12+i*.01} for i,d in enumerate(days)],
+   "FUEL-HEATING-OIL":[{"date":d,"value":3.051+i*.01} for i,d in enumerate(days)]
+  }
+  fx=[{"date":d,"value":10.0+i*.01} for i,d in enumerate(days)]
+  out=calculate_fuel(eia,fx,{},days[-1])
+  mi=out["marketInputs"]
+  self.assertEqual(mi["brentUsdBarrel"]["value"],84.33)
+  self.assertEqual(mi["brentUsdBarrel"]["date"],"2026-12-16")
+  self.assertEqual(mi["brentUsdBarrel"]["unit"],"USD/barrel")
+  self.assertEqual(mi["gasolineUsdGallon"]["source"],"U.S. EIA")
+  self.assertEqual(mi["heatingOilUsdGallon"]["sourceUrl"],"https://www.eia.gov/dnav/pet/hist/EER_EPD2F_PF4_Y35NY_DPGd.htm")
+
  def test_no_same_week_data_means_no_residual(self):
   dates=[date(2026,9,1)+timedelta(days=i) for i in range(20)]
   fx=[{"date":x.isoformat(),"value":10.0} for x in dates]
