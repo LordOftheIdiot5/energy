@@ -598,8 +598,11 @@ function parseDrivstoffpriser(stationsExport,pricesExport,now=Date.now()) {
     if(now-time>DRIVSTOFFPRISER_MAX_AGE_MS)stale.push(row);else accepted.push(row);
   }
   if(!stationRows.length)throw Error("Empty station directory");
-  const exportTime=Date.parse(stationsExport.exportedAt||pricesExport.exportedAt||"");
-  if(!Number.isFinite(exportTime)||exportTime>now+5*60*1000||now-exportTime>7*24*60*60*1000)throw Error("Stale or invalid station export timestamp");
+  if(stationsExport.count!==stations.length||pricesExport.count!==prices.length)throw Error("Drivstoffpriser export count mismatch");
+  for(const [label,value] of [["station",stationsExport.exportedAt],["price",pricesExport.exportedAt]]){
+    const exportTime=Date.parse(value||"");
+    if(!Number.isFinite(exportTime)||exportTime>now+5*60*1000||now-exportTime>7*24*60*60*1000)throw Error("Stale or invalid "+label+" export timestamp");
+  }
   return {stations:stationRows,prices:accepted,stale_prices:stale,stations_exported_at:stationsExport.exportedAt,prices_exported_at:pricesExport.exportedAt,station_count:stationRows.length,price_count:accepted.length,stale_price_count:stale.length,license:DRIVSTOFFPRISER_LICENSE};
 }
 async function collectDrivstoffpriser(fetcher=fetch,now=Date.now()) {
