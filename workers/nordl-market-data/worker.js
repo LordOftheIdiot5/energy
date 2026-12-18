@@ -536,7 +536,7 @@ async function collectSSB(series,from,to=isoDate(new Date())) {
     throw Error("Unexpected SSB fuel dimensions or cell count");
   const rows=[];
   for(let j=0;j<periods.length;j++){
-    const m=/^(\\d{4})M(0[1-9]|1[0-2])$/.exec(periods[j]);
+    const m=/^(\d{4})M(0[1-9]|1[0-2])$/.exec(periods[j]);
     if(!m) throw Error("Invalid SSB monthly period");
     const value=data.value[productPosition*periods.length+j];
     if(value===null||value===undefined) continue;
