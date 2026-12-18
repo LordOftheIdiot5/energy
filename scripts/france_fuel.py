@@ -8,8 +8,8 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 SOURCE = "https://www.prix-carburants.gouv.fr/rubrique/opendata/"
-FUELS = {"1":"diesel","2":"petrol95","3":"lpg","4":"e10","5":"e85","6":"petrol98"}
-NAMES = {"1":"Gazole","2":"SP95","3":"GPLc","4":"E10","5":"E85","6":"SP98"}
+FUELS = {"1":"diesel","2":"petrol95","3":"e85","4":"lpg","5":"e10","6":"petrol98"}
+NAMES = {"1":"Gazole","2":"SP95","3":"E85","4":"GPLc","5":"E10","6":"SP98"}
 
 def normalize(blob, *, price_scale, retrieved_at):
     if price_scale not in (1,1000):
