@@ -518,6 +518,7 @@ function monthLabel(key) {
 }
 
 /* ------------------------------------------------------ what is in a litre */
+const fuelCostAssumptions = new Map();
 function renderPump(d) {
   const f = d.fuel || {};
   const fuels = f.fuels || [];
@@ -585,7 +586,11 @@ function renderPump(d) {
       const total=(base+x.roadTax+x.co2Tax+values.reduce((a,b)=>a+b,0))*1.25;
       out.textContent=Number.isFinite(total)?"Estimated cost under your assumptions: "+total.toFixed(2)+" NOK/l including VAT. Not a verified profit-free price.":"Benchmark unavailable.";
     };
-    inputs.forEach(e=>e.addEventListener("input",calc));
+    const saved=fuelCostAssumptions.get(x.key);
+    if(saved){inputs.forEach((e,j)=>e.value=saved.values[j]??"");card.querySelector("details").open=saved.open;calc();}
+    const save=()=>fuelCostAssumptions.set(x.key,{values:inputs.map(e=>e.value),open:card.querySelector("details").open});
+    inputs.forEach(e=>e.addEventListener("input",()=>{save();calc();}));
+    card.querySelector("details").addEventListener("toggle",save);
   });
 }
 
