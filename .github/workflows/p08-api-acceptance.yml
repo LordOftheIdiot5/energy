@@ -10,9 +10,18 @@ permissions:
 jobs:
   acceptance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install existing test dependency
+        run: python -m pip install openpyxl==3.1.5
+      - name: Full offline repository regression
+        run: python -m unittest discover -s tests -v
+      - name: Public artifact validation
+        run: python scripts/build_public_site.py --check-only
       - name: Linux archive preservation regression
         run: python -m unittest discover -s tests -p test_publish_fetch_retry.py
       - name: Bounded API acceptance
