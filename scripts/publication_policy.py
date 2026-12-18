@@ -62,7 +62,7 @@ def project_grid(g):
     if g.get("stale") is True:out["stale"]=True
     return out
 
-def project_fuel(f):
+def _project_fuel_model(f):
     """Allow only the transparent EIA × Norges Bank model and SSB anchor."""
     if not isinstance(f,dict) or f.get("provider")!="Nordl calculation; EIA + Norges Bank + SSB":
         return {}
@@ -119,6 +119,30 @@ def project_fuel(f):
     if {r["key"] for r in rows}!=expected:return {}
     return {"schema_version":1,"generatedFor":f.get("generatedFor"),"provider":f["provider"],
       "taxSchedule":f.get("taxSchedule"),"vatPct":25,"attribution":f.get("attribution"),"ssbLicense":"CC BY 4.0","sources":approved,"note":f.get("note"),"fuels":rows}
+
+def project_fuel(f):
+    model=_project_fuel_model(f)
+    observed={}
+    for kind in ("petrol","diesel"):
+        item=((f or {}).get("observedRetail") or {}).get(kind,{}) if isinstance(f,dict) else {}
+        if not isinstance(item,dict):continue
+        history=item.get("history") or [{"month":item.get("month"),"value":item.get("value")}]
+        if not isinstance(history,list) or len(history)>120:continue
+        clean={}
+        for row in history:
+            if not isinstance(row,dict):continue
+            month,value=row.get("month"),row.get("value")
+            try:
+                day=date.fromisoformat(month.replace("M","-")+"-01")
+                if month!=day.strftime("%YM%m") or day>date.today():continue
+            except (AttributeError,ValueError,TypeError):continue
+            if type(value) in (int,float) and math.isfinite(value) and 0<value<100:
+                clean[month]=value
+        if clean:
+            rows=[{"month":m,"value":clean[m]} for m in sorted(clean)]
+            observed[kind]={**rows[-1],"history":rows}
+    if observed:model["observedRetail"]=observed
+    return model
 
 def project_snapshot(d):
     prices=[]
