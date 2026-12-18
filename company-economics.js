@@ -79,7 +79,7 @@ function init(d){
   $("ceDateWrap").hidden=scenario.value!=="historical";
   if(scenario.value==="custom"){coverage.textContent="Custom mode: no market values are filled automatically. Enter source, observation date and assumptions.";clearOutput("Custom assumptions selected.");return;}
   const keys=MODELS[model.value].keys;
-  if(!keys.length){coverage.textContent="No approved automatic feed for all inputs in this model. Enter only dated values from sources you are authorised to use.";clearOutput("Some model inputs require your own dated source values.");return;}
+  if(!keys.length){if(["aluminium","fertiliser"].includes(model.value)){const requested=scenario.value==="historical"?$("ceDate").value:"9999-12-31";const fx=reference?.eurUsd?.history?.filter(r=>r.date<=requested).at(-1);if(fx){setInput("ceEurUsd",fx.value);coverage.textContent="EUR/USD "+fx.value+" · ECB via Nordl · "+fx.date+". Enter remaining authorised inputs and their source/date.";clearOutput("Currency input loaded; remaining inputs required.");return;}}coverage.textContent="No approved automatic feed for all inputs in this model. Enter only dated values from sources you are authorised to use.";clearOutput("Some model inputs require your own dated source values.");return;}
   if(!reference){coverage.textContent="Approved EIA history is unavailable. You can still enter authorised custom inputs.";clearOutput("Market reference data unavailable.");return;}
   const dates=commonDates(keys);if(!dates.length){coverage.textContent="No common observation dates across the selected benchmarks.";clearOutput("No matched market observations.");return;}
   const requested=scenario.value==="historical"?$("ceDate").value:dates.at(-1);

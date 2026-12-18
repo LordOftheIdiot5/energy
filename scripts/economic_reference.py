@@ -40,6 +40,12 @@ def refresh(directory,get_json,previous_fuel=None):
             for r in old["series"]:
                 if r["key"] not in new:raise ValueError("Missing retained series")
                 if not {x["date"] for x in r["history"]}<={x["date"] for x in new[r["key"]]["history"]}:raise ValueError("Historical coverage loss")
+        try:
+            fx_export=export(client(token),["FX-EUR-USD"])
+            candidate["eurUsd"]={"source":"ECB via Nordl Market Data","history":[{"date":r["observation_date"],"value":r["value"]} for r in reversed(fx_export["history"]["FX-EUR-USD"])]}
+        except Exception:
+            if p.exists() and old.get("eurUsd"):candidate["eurUsd"]=old["eurUsd"]
+        candidate=project(candidate)
         with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=p.parent,delete=False) as f:
             tmp=Path(f.name)
             json.dump(candidate,f,allow_nan=False,separators=(",",":"))

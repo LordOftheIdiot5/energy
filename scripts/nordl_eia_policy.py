@@ -26,4 +26,15 @@ def project(d):
    last=day;h.append({"date":day.isoformat(),"value":v})
   if not h or r["period"]!=h[-1]["date"] or r["value"]!=h[-1]["value"]:raise ValueError("Latest mismatch")
   out.append({**{k:r[k] for k in FIELDS},"history":h})
- return {"generated":d["generated"],"notice":"Official EIA spot observations; dated, not futures or live quotes.","series":out}
+ result={"generated":d["generated"],"notice":"Official EIA spot observations; dated, not futures or live quotes.","series":out}
+ fx=d.get("eurUsd")
+ if fx is not None:
+  if fx.get("source")!="ECB via Nordl Market Data":raise ValueError("FX provenance")
+  history=[];last=None
+  for x in fx["history"]:
+   day=datetime.date.fromisoformat(x["date"]);v=x["value"]
+   if day>today or (last is not None and day<=last) or type(v) not in (int,float) or not math.isfinite(v) or v<=0:raise ValueError("FX history")
+   history.append({"date":day.isoformat(),"value":v});last=day
+  if not history or len(history)>10000:raise ValueError("FX coverage")
+  result["eurUsd"]={"source":fx["source"],"history":history}
+ return result
