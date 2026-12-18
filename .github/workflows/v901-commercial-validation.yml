@@ -40,6 +40,7 @@ jobs:
       - name: Syntax and full offline tests
         run: |
           python -m compileall -q scripts tests
+          python -m pip install openpyxl==3.1.5
           python -m unittest discover -s tests -v
           for f in *.js; do node --check "$f"; done
           node tests/test_visual_terminal.cjs
