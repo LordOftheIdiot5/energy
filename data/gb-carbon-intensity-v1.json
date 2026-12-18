@@ -3,27 +3,19 @@
  "provider": "NESO Carbon Intensity API",
  "sourceUrl": "https://carbonintensity.org.uk/",
  "apiUrls": [
-  "https://api.carbonintensity.org.uk/intensity/2026-12-18T19:30Z/pt24h",
-  "https://api.carbonintensity.org.uk/intensity/2026-12-18T19:30Z/fw48h"
+  "https://api.carbonintensity.org.uk/intensity/2026-12-18T20:00Z/pt24h",
+  "https://api.carbonintensity.org.uk/intensity/2026-12-18T20:00Z/fw48h"
  ],
  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
  "attribution": "Carbon Intensity API, National Energy System Operator (NESO), CC BY 4.0",
- "sourceSha256": "fcf328a98b774b18682492a7ba9f046be890533aebe9e562f5f826211f5880e8",
- "collectedAt": "2026-12-18T19:49:49.257499+00:00",
- "currentPeriodUtc": "2026-12-18T19:30Z",
+ "sourceSha256": "a937c949ab943a3845fe263889b007b55390d72dc8de7960ef2c280a4e5a4a3f",
+ "collectedAt": "2026-12-18T20:19:57.824410+00:00",
+ "currentPeriodUtc": "2026-12-18T20:00Z",
  "latestSourceTime": "2026-12-19T17:30Z",
  "scope": "GB_national_carbon_intensity",
  "units": "gCO2/kWh",
  "note": "Half-hour national intensity. 'forecast' is NESO's forecast for the period; 'actual' is NESO's estimated outturn, null until published. Periods after the current one are forecasts only.",
  "rows": [
-  {
-   "fromUtc": "2026-12-17T19:00Z",
-   "toUtc": "2026-12-17T19:30Z",
-   "forecast": 107,
-   "actual": 128,
-   "index": "moderate",
-   "status": "past"
-  },
   {
    "fromUtc": "2026-12-17T19:30Z",
    "toUtc": "2026-12-17T20:00Z",
@@ -414,7 +406,7 @@
    "forecast": 113,
    "actual": null,
    "index": "moderate",
-   "status": "current"
+   "status": "past"
   },
   {
    "fromUtc": "2026-12-18T20:00Z",
@@ -422,7 +414,7 @@
    "forecast": 114,
    "actual": null,
    "index": "moderate",
-   "status": "forecast"
+   "status": "current"
   },
   {
    "fromUtc": "2026-12-18T20:30Z",
