@@ -203,3 +203,54 @@ body[data-theme=light] #atlasInfrastructureFocus{color:#126364}
 #intlFuel .if-fr-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 #intlFuel .if-source{margin-top:12px;font-size:11px;line-height:1.5;color:var(--muted)}
 @media (max-width:700px){#intlFuel .if-row{grid-template-columns:96px 1fr 78px;gap:6px}#intlFuel .if-fr-grid{grid-template-columns:1fr}}
+
+/* CE04-CE08 automatic economics overview (#economicsOverview). Single-series sparklines in the accent; labels carry meaning, never colour alone. */
+.ce-overview{margin:14px 0 22px}
+.ce-overview .ce-head h3{margin:0 0 4px}
+.ce-overview .ce-h{margin:22px 0 10px;font:700 15px var(--sans);color:var(--ink)}
+.ce-strip{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.ce-bench{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--panel-lit)}
+.ce-bench-label{font-size:12px;color:var(--muted)}
+.ce-bench-value{font:700 18px var(--sans);color:var(--ink);margin-top:2px}
+.ce-bench-value small,.ce-value small{font-weight:500;font-size:12px;color:var(--muted)}
+.ce-bench-meta,.ce-meta,.ce-muted,.ce-bench-src{font-size:12px;color:var(--muted)}
+.ce-bench-src{margin-top:4px}
+.ce-spark{display:block;width:100%;max-width:160px;height:32px;margin-top:6px;overflow:visible}
+.ce-spark polyline{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.ce-spark circle{fill:var(--accent)}
+.ce-spark .ce-zero{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
+.ce-models{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.ce-model,.ce-panel{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--panel-lit)}
+.ce-model header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:flex-start}
+.ce-model h4,.ce-panel h5{margin:0;font:700 14px var(--sans);color:var(--ink)}
+.ce-badges{display:flex;flex-wrap:wrap;gap:4px}
+.ce-badge,.ce-tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:11px;color:var(--muted);white-space:nowrap}
+.ce-badge.ce-warn{border-style:dashed;color:var(--ink)}
+.ce-value{font:700 24px var(--sans);color:var(--ink);margin-top:8px}
+.ce-explain{font-size:13px;color:var(--ink);margin:8px 0 0;line-height:1.45}
+.ce-how,.ce-blocked{margin-top:10px;font-size:13px;color:var(--muted)}
+.ce-how summary,.ce-blocked summary,.ce-advanced>summary{cursor:pointer;color:var(--ink);font-weight:600}
+.ce-blocked{margin-top:12px}
+.ce-list{margin:4px 0 8px;padding-left:18px}
+.ce-table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}
+.ce-table caption{text-align:left;color:var(--muted);padding-bottom:4px}
+.ce-table th,.ce-table td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top;color:var(--ink);font-weight:400}
+.ce-table thead th{color:var(--muted);font-weight:600}
+.ce-series{word-break:break-all;color:var(--muted)}
+.ce-companies th[scope=row]{font-weight:700;white-space:nowrap}
+.ce-ex{display:grid;grid-template-columns:minmax(120px,1fr) minmax(140px,1.4fr) minmax(120px,1fr);gap:8px;padding:2px 0}
+.ce-open,.ce-sw{display:inline-block;margin:2px 6px 2px 0;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--ink);font:600 12px var(--sans);cursor:pointer;text-decoration:none;white-space:nowrap}
+.ce-open[aria-pressed="true"]{border-color:var(--accent);background:var(--panel)}
+.ce-open:focus-visible,.ce-sw:focus-visible,.ce-how summary:focus-visible,.ce-advanced>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ce-company{margin-top:14px;display:grid;gap:10px}
+.ce-company h4{margin:4px 0 0}
+.ce-chart{min-height:220px;margin:8px 0}
+.ce-sens{max-width:420px}
+.ce-changes{margin:0;padding-left:0;list-style:none;display:grid;gap:6px;font-size:13px;color:var(--ink)}
+.ce-changes li{display:flex;gap:8px;line-height:1.45}
+.ce-changes a{color:var(--ink);font-weight:600}
+.ce-dir{color:var(--muted);flex:0 0 auto}
+.ce-attr{margin-top:16px;font-size:11px;color:var(--muted)}
+.ce-advanced{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.ce-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:640px){.ce-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.ce-bench-value{font-size:16px}.ce-ex{grid-template-columns:1fr}.ce-companies thead{display:none}.ce-companies tr{display:block;border-bottom:1px solid var(--line);padding:6px 0}.ce-companies th,.ce-companies td{display:block;border:0;padding:2px 0}}
