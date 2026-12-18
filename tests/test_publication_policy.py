@@ -22,9 +22,13 @@ class PublicationPolicy(unittest.TestCase):
         approved=project_fuel(fuel)
         self.assertEqual({x["key"] for x in approved["fuels"]},{"petrol","diesel"})
         self.assertEqual(approved["fuels"][0]["observedNok"],25.67)
+        self.assertEqual(approved["fuels"][0]["ssbComparisonStatus"],"insufficient_matched_market_days")
+        self.assertIsNone(approved["fuels"][0]["gapNok"])
         self.assertEqual(approved["ssbLicense"],"CC BY 4.0")
         self.assertEqual(project_fuel({**fuel,"sources":{**fuel["sources"],"eia":"https://example.com"}}),{})
         self.assertEqual(project_fuel({**fuel,"provider":"unapproved"}),{})
+        bad_rows=[{**row,"ssbComparisonMatchedDays":9} if row["key"]=="petrol" else row for row in fuel["fuels"]]
+        self.assertEqual(project_fuel({**fuel,"fuels":bad_rows}),{})
 
     def test_grid_statnett_known_fields_only(self):
         from publication_policy import project_grid

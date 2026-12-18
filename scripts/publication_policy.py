@@ -79,7 +79,7 @@ def project_fuel(f):
               "diesel":"https://www.eia.gov/dnav/pet/hist/EER_EPD2F_PF4_Y35NY_DPGd.htm"}
     fields_ok=("key","label","benchmark","sourceUrl","sourceLicense","reportedPeriod","usdPerGallon","usdNok","productNokPerLitre",
       "roadDutyNokPerLitre","co2DutyNokPerLitre","vatNokPerLitre","modelledTotalNokPerLitre",
-      "taxSharePct","productMove90d","currencyMove90d","ssbObservedNokPerLitre","ssbMonth",
+      "taxSharePct","productMove90d","currencyMove90d","ssbObservedNokPerLitre","ssbMonth","ssbComparisonWeekStart","ssbComparisonWeekEnd","ssbComparisonMatchedDays","ssbComparisonModelledNokPerLitre","ssbComparisonResidualNokPerLitre","ssbComparisonStatus",
       "gapVsSsbNokPerLitre","status","productNok","roadTax","co2Tax","vat","modelledTotal",
       "taxShare","productMove","currencyMove","observedNok","observedMonth","gapNok")
     for r in f["fuels"]:
@@ -90,6 +90,21 @@ def project_fuel(f):
             return {}
         for k in ("usdPerGallon","usdNok","productNokPerLitre","roadDutyNokPerLitre","co2DutyNokPerLitre","vatNokPerLitre","modelledTotalNokPerLitre","taxSharePct"):
             if type(r.get(k)) not in (int,float) or not math.isfinite(r[k]):return {}
+        if r.get("ssbComparisonStatus") not in ("matched_week_proxy","insufficient_matched_market_days","no_verified_tax_schedule","invalid_ssb_month","ssb_not_available"):
+            return {}
+        matched=r.get("ssbComparisonMatchedDays")
+        if type(matched) is not int or not 0<=matched<=7:return {}
+        for k in ("ssbComparisonWeekStart","ssbComparisonWeekEnd"):
+            if r.get(k) is not None:
+                try:date.fromisoformat(r[k])
+                except (TypeError,ValueError):return {}
+        for k in ("ssbComparisonModelledNokPerLitre","ssbComparisonResidualNokPerLitre","gapVsSsbNokPerLitre"):
+            if r.get(k) is not None and (type(r[k]) not in (int,float) or not math.isfinite(r[k])):return {}
+        if r["ssbComparisonStatus"]=="matched_week_proxy":
+            if matched<3 or not r.get("ssbComparisonWeekStart") or not r.get("ssbComparisonWeekEnd") or r.get("ssbComparisonModelledNokPerLitre") is None or r.get("ssbComparisonResidualNokPerLitre") is None:
+                return {}
+        elif r.get("ssbComparisonModelledNokPerLitre") is not None or r.get("ssbComparisonResidualNokPerLitre") is not None:
+            return {}
         rows.append({k:r.get(k) for k in fields_ok if k in r})
     if {r["key"] for r in rows}!=expected:return {}
     return {"schema_version":1,"generatedFor":f.get("generatedFor"),"provider":f["provider"],
