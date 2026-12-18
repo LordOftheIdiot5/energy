@@ -1,0 +1,134 @@
+{
+ "schema": "nordl.economics.models.v1",
+ "generated": "2026-12-19",
+ "notice": "Physical benchmark economics. Results are contribution spreads or input-cost indices built from public benchmarks. They are not profit, EBITDA, realised prices, company results or forecasts.",
+ "models": [
+  {
+   "id": "refining.crack321", "version": 1, "industry": "refining", "status": "ready",
+   "label": "Refining 3:2:1 crack spread",
+   "unit": "USD/bbl", "kind": "observed",
+   "inputs": [
+    {"key": "crude", "benchmark": "brent", "unit": "USD/bbl"},
+    {"key": "gasoline", "benchmark": "gasoline", "unit": "USD/bbl"},
+    {"key": "distillate", "benchmark": "heating_oil", "unit": "USD/bbl"}
+   ],
+   "assumptions": [],
+   "method": "(2 x gasoline + 1 x distillate - 3 x crude) / 3, per barrel of crude.",
+   "limitations": ["Benchmark proxy: excludes refinery yield, energy use, freight, crude quality differentials and operating costs.", "US Gulf Coast gasoline and New York Harbor heating oil against Brent; European refinery product prices are not in the catalogue."]
+  },
+  {
+   "id": "upstream.benchmark_revenue", "version": 1, "industry": "oil_gas", "status": "ready",
+   "label": "Upstream benchmark revenue per barrel of oil equivalent",
+   "unit": "USD/boe", "kind": "estimated",
+   "inputs": [
+    {"key": "oil", "benchmark": "wb_brent", "unit": "USD/bbl"},
+    {"key": "gas", "benchmark": "gas_eu", "unit": "USD/MMBtu"}
+   ],
+   "assumptions": [
+    {"key": "gas_share", "value": 0.5, "unit": "fraction", "label": "illustrative default", "note": "Share of output that is gas; replace with a company's disclosed mix."},
+    {"key": "mmbtu_per_boe", "value": 5.8, "unit": "MMBtu/boe", "label": "conversion constant", "note": "Common oil-equivalent convention."}
+   ],
+   "method": "(1 - gas_share) x oil + gas_share x gas x mmbtu_per_boe.",
+   "limitations": ["Benchmark-linked gross value per boe, not realised price, revenue or cash flow.", "Ignores hedging, contract lags, quality and location differentials, taxes and costs."]
+  },
+  {
+   "id": "fertiliser.urea_gas", "version": 1, "industry": "fertiliser", "status": "ready",
+   "label": "Urea less gas feedstock",
+   "unit": "USD/t", "kind": "estimated",
+   "inputs": [
+    {"key": "urea", "benchmark": "urea", "unit": "USD/t"},
+    {"key": "gas", "benchmark": "gas_eu", "unit": "USD/MMBtu"}
+   ],
+   "assumptions": [
+    {"key": "gas_per_t", "value": 22, "unit": "MMBtu/t", "label": "industry reference (approximate)", "note": "Gas feedstock and fuel per tonne of urea for a gas-based ammonia-urea plant; plant-specific values differ."}
+   ],
+   "method": "urea - gas_per_t x gas.",
+   "limitations": ["Gas-only contribution proxy: excludes other energy, conversion costs, logistics, carbon costs and contracts.", "Ammonia benchmark is not available from a cleared source; urea is used instead."]
+  },
+  {
+   "id": "aluminium.power_contribution", "version": 1, "industry": "aluminium", "status": "partial",
+   "label": "Aluminium less smelter electricity",
+   "unit": "USD/t", "kind": "estimated",
+   "inputs": [
+    {"key": "aluminium", "benchmark": "aluminium", "unit": "USD/t"},
+    {"key": "power", "benchmark": "ind_power_no", "unit": "EUR/MWh"},
+    {"key": "fx", "ratio": ["eur_nok", "usd_nok"], "unit": "USD/EUR", "note": "EUR/USD cross rate from Norges Bank EUR/NOK and USD/NOK (longer history than the ECB series in the store)"}
+   ],
+   "assumptions": [
+    {"key": "mwh_per_t", "value": 14.5, "unit": "MWh/t", "label": "industry reference (approximate)", "note": "Electricity per tonne of primary aluminium for a modern smelter."}
+   ],
+   "method": "aluminium - mwh_per_t x power x fx.",
+   "missing": ["alumina", "carbon anodes", "EUA carbon"],
+   "limitations": ["Power-only contribution: alumina, anodes, labour and carbon are excluded because no cleared benchmark exists.", "Eurostat half-yearly industrial tariffs, not a smelter's contract price."]
+  },
+  {
+   "id": "steel.input_cost", "version": 1, "industry": "steel", "status": "partial",
+   "label": "Blast-furnace steel raw-material cost index",
+   "unit": "USD/t", "kind": "estimated",
+   "inputs": [
+    {"key": "iron_ore", "benchmark": "iron_ore", "unit": "USD/dmt"},
+    {"key": "coal", "benchmark": "coal_aus", "unit": "USD/t"}
+   ],
+   "assumptions": [
+    {"key": "ore_per_t", "value": 1.6, "unit": "t/t", "label": "industry reference (approximate)"},
+    {"key": "coal_per_t", "value": 0.8, "unit": "t/t", "label": "industry reference (approximate)", "note": "Thermal coal is a proxy: no cleared coking-coal benchmark."}
+   ],
+   "method": "ore_per_t x iron_ore + coal_per_t x coal (cost, not a margin).",
+   "missing": ["steel (HRC) price", "coking coal", "scrap"],
+   "limitations": ["Input-cost index only: no steel price is available, so no margin is calculated.", "Thermal coal stands in for coking coal."]
+  },
+  {
+   "id": "mining.metal_basket", "version": 1, "industry": "mining", "status": "ready",
+   "label": "Base-metal price basket index",
+   "unit": "index", "kind": "estimated", "index": true,
+   "inputs": [
+    {"key": "copper", "benchmark": "copper", "unit": "USD/t"},
+    {"key": "zinc", "benchmark": "zinc", "unit": "USD/t"},
+    {"key": "lead", "benchmark": "lead", "unit": "USD/t"},
+    {"key": "nickel", "benchmark": "nickel", "unit": "USD/t"}
+   ],
+   "assumptions": [
+    {"key": "w_copper", "value": 0.25, "unit": "weight", "label": "illustrative default"},
+    {"key": "w_zinc", "value": 0.25, "unit": "weight", "label": "illustrative default"},
+    {"key": "w_lead", "value": 0.25, "unit": "weight", "label": "illustrative default"},
+    {"key": "w_nickel", "value": 0.25, "unit": "weight", "label": "illustrative default"}
+   ],
+   "method": "100 x sum(weight x price / price in the base period); base = first period of the selected range.",
+   "limitations": ["Equal weights unless a company's disclosed metal mix is supplied.", "Price exposure only; grades, treatment charges, by-products and costs excluded."]
+  },
+  {
+   "id": "datacentre.power_cost", "version": 1, "industry": "data_centres", "status": "ready",
+   "label": "Data-centre electricity cost per MWh of IT load",
+   "unit": "EUR/MWh", "kind": "estimated",
+   "inputs": [
+    {"key": "power", "benchmark": "ind_power_no", "unit": "EUR/MWh"}
+   ],
+   "assumptions": [
+    {"key": "pue", "value": 1.3, "unit": "ratio", "label": "industry reference (approximate)", "note": "Power usage effectiveness."}
+   ],
+   "method": "power x pue.",
+   "limitations": ["Eurostat half-yearly industrial tariff for the largest consumption band, excluding VAT; actual contracts differ."]
+  },
+  {
+   "id": "power.capture_price", "version": 1, "industry": "power_generation", "status": "blocked",
+   "label": "Generation capture price", "unit": "EUR/MWh", "kind": "observed", "inputs": [], "assumptions": [],
+   "missing": ["day-ahead price history in the Market Data Engine (collected on the Energy site; binding planned in CE2)"],
+   "limitations": []
+  },
+  {
+   "id": "power.clean_spark", "version": 1, "industry": "power_generation", "status": "blocked",
+   "label": "Clean spark spread", "unit": "EUR/MWh", "kind": "observed", "inputs": [], "assumptions": [],
+   "missing": ["EUA carbon price (EEX review)", "daily TTF (EEX review)", "day-ahead binding"], "limitations": []
+  },
+  {
+   "id": "shipping.tc_bunker", "version": 1, "industry": "shipping", "status": "blocked",
+   "label": "Shipping earnings less bunker", "unit": "USD/day", "kind": "observed", "inputs": [], "assumptions": [],
+   "missing": ["freight index", "bunker fuel"], "limitations": []
+  },
+  {
+   "id": "airlines.jet_fuel", "version": 1, "industry": "airlines", "status": "blocked",
+   "label": "Jet fuel cost", "unit": "USD/bbl", "kind": "observed", "inputs": [], "assumptions": [],
+   "missing": ["jet fuel spot (EIA series, CE11)"], "limitations": []
+  }
+ ]
+}
