@@ -568,6 +568,7 @@ function renderPump(d) {
         <span class="pump-gap dim">Observed retail minus matched-week benchmark: ${(-x.gapNok).toFixed(2)} NOK/l</span>
         <small>Not measured station profit. Includes operating costs, commercial margins and benchmark differences.</small>
       </div>`}
+      ${Number.isFinite(x.retailEstimateNokPerLitre)?`<div class="pump-obs"><strong>Estimated retail price: ${x.retailEstimateNokPerLitre.toFixed(2)} NOK/l</strong><small>Benchmark date ${esc(x.reportedPeriod)} · calibrated using ${esc(x.retailCalibrationMonths)} historical SSB months through ${esc(x.retailCalibrationThrough)}. Experimental estimate, not an observed station price or profit-free cost.</small></div>`:`<p class="sub">Calibrated retail estimate unavailable: sufficient matched historical data required.</p>`}
       <details class="company-method"><summary>Estimate cost price without additional profit</summary><p class="sub">Enter your own operating-cost assumptions in NOK/l before VAT. No verified default costs are available. The refined product benchmark may already include upstream profit.</p><div class="company-input-grid">${["Transport and storage","Blending adjustment","Station operations","Other supply-chain costs"].map(label=>`<label>${label}<input type="number" min="0" step="0.01" data-fuel-cost placeholder="Enter assumption"></label>`).join("")}</div><p data-fuel-cost-result aria-live="polite">Enter all four assumptions to calculate.</p></details>
     </div>`;
   }).join("");
