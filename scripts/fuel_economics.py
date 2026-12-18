@@ -43,7 +43,7 @@ def _ssb_sample_week(month):
  """SSB fuel prices are sampled in the calendar week containing the 15th."""
  if not isinstance(month,str):
   return None
- m=re.fullmatch(r"(\\d{4})M(0[1-9]|1[0-2])",month)
+ m=re.fullmatch(r"(\d{4})M(0[1-9]|1[0-2])",month)
  if not m:
   return None
  anchor=date(int(m.group(1)),int(m.group(2)),15)
