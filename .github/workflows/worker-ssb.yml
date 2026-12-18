@@ -32,3 +32,5 @@ jobs:
         run: node --check --input-type=module < workers/nordl-market-data/worker.js
       - name: Test SSB adapter with deterministic JSON-stat2 fixture
         run: node tests/test_ssb_worker_adapter.mjs
+      - name: Live SSB table 09654 acceptance
+        run: python -c "import sys; sys.path.insert(0, 'scripts'); from ssb_fuel import collect; d=collect(); assert set(d['byFuel']) == {'petrol','diesel'}; assert all(d['byFuel'][k]['value'] > 0 for k in ('petrol','diesel')); print('PASS live SSB', {k: (v['month'], v['value']) for k,v in d['byFuel'].items()})"
