@@ -6,10 +6,11 @@ on:
       - 'tests/test_ssb_worker_adapter.mjs'\n      - 'tests/test_drivstoffpriser_worker.mjs'
       - '.github/workflows/worker-ssb.yml'
   push:
-    branches: [main, p10-ssb-fuel-market-worker]
+    branches: [main, p10-ssb-fuel-market-worker, p12-drivstoffpriser-cloudflare-ingestion]
     paths:
       - 'workers/nordl-market-data/**'
       - 'tests/test_ssb_worker_adapter.mjs'
+      - 'tests/test_drivstoffpriser_worker.mjs'
       - '.github/workflows/worker-ssb.yml'
 permissions:
   contents: read
@@ -32,3 +33,5 @@ jobs:
         run: node --check --input-type=module < workers/nordl-market-data/worker.js
       - name: Test SSB adapter with deterministic JSON-stat2 fixture
         run: node tests/test_ssb_worker_adapter.mjs
+      - name: Test ODbL Norwegian station-price adapter and freshness gate
+        run: node tests/test_drivstoffpriser_worker.mjs
