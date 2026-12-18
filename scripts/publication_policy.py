@@ -62,7 +62,7 @@ def project_grid(g):
     if g.get("stale") is True:out["stale"]=True
     return out
 
-def project_fuel(f):
+def _project_fuel_model(f):
     """Allow only the transparent EIA × Norges Bank model and SSB anchor."""
     if not isinstance(f,dict) or f.get("provider")!="Nordl calculation; EIA + Norges Bank + SSB":
         return {}
@@ -105,10 +105,49 @@ def project_fuel(f):
                 return {}
         elif r.get("ssbComparisonModelledNokPerLitre") is not None or r.get("ssbComparisonResidualNokPerLitre") is not None:
             return {}
-        rows.append({k:r.get(k) for k in fields_ok if k in r})
+        row={k:r.get(k) for k in fields_ok if k in r}
+        estimate=r.get("retailEstimateNokPerLitre")
+        months=r.get("retailCalibrationMonths")
+        through=r.get("retailCalibrationThrough")
+        if type(estimate) in (int,float) and math.isfinite(estimate) and estimate>0 and type(months) is int and 4<=months<=120 and isinstance(through,str):
+            try:
+                cutoff=date.fromisoformat(through.replace("M","-")+"-01")
+                if cutoff<date.fromisoformat(r["reportedPeriod"]):
+                    row.update(retailEstimateNokPerLitre=estimate,retailCalibrationMonths=months,retailCalibrationThrough=through)
+            except ValueError:pass
+        rows.append(row)
     if {r["key"] for r in rows}!=expected:return {}
     return {"schema_version":1,"generatedFor":f.get("generatedFor"),"provider":f["provider"],
       "taxSchedule":f.get("taxSchedule"),"vatPct":25,"attribution":f.get("attribution"),"ssbLicense":"CC BY 4.0","sources":approved,"note":f.get("note"),"fuels":rows}
+
+def project_fuel(f):
+    model=_project_fuel_model(f)
+    observed={}
+    if not isinstance(f,dict) or f.get("observedRetailSource")!="SSB table 09654 via Nordl Market Data":return model
+    retail=f.get("observedRetail")
+    if not isinstance(retail,dict):return model
+    for kind in ("petrol","diesel"):
+        item=retail.get(kind,{})
+        if not isinstance(item,dict):continue
+        history=item.get("history") or [{"month":item.get("month"),"value":item.get("value")}]
+        if not isinstance(history,list) or len(history)>120:continue
+        clean={}
+        for row in history:
+            if not isinstance(row,dict):continue
+            month,value=row.get("month"),row.get("value")
+            try:
+                day=date.fromisoformat(month.replace("M","-")+"-01")
+                if month!=day.strftime("%YM%m") or day>date.today():continue
+            except (AttributeError,ValueError,TypeError):continue
+            if type(value) in (int,float) and math.isfinite(value) and 0<value<100:
+                clean[month]=value
+        if clean:
+            rows=[{"month":m,"value":clean[m]} for m in sorted(clean)]
+            observed[kind]={**rows[-1],"history":rows}
+    if observed:
+        model["observedRetail"]=observed
+        model["observedRetailSource"]="SSB table 09654 via Nordl Market Data"
+    return model
 
 def project_snapshot(d):
     prices=[]

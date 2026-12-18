@@ -2,6 +2,7 @@
 from __future__ import annotations
 from datetime import date, timedelta
 import math
+from statistics import median
 import re
 
 GALLONS_PER_LITRE=3.785411784
@@ -112,6 +113,13 @@ def calculate_fuel(eia_history,fx_history,ssb=None,as_of=None):
   observed=(ssb or {}).get(kind,{})
   comparison=_ssb_week_comparison(kind,prices,fx,observed)
   residual=comparison["residualNokPerLitre"]
+  anchors={}
+  for anchor in observed.get('history',[]):
+   week=_ssb_sample_week(anchor.get('month'))
+   if not week or week[1]>=latest or not _finite(anchor.get('value')) or anchor['value']<=0:continue
+   match=_ssb_week_comparison(kind,prices,fx,anchor)
+   if match['status']=='matched_week_proxy':anchors[anchor['month']]=-match['residualNokPerLitre']
+  calibration=median(anchors.values()) if len(anchors)>=4 else None
   result.append({
    "key":kind,"label":label,"benchmark":benchmark,"sourceUrl":source_url,
    "sourceLicense":"U.S. EIA; attribution required","reportedPeriod":latest,
@@ -130,6 +138,9 @@ def calculate_fuel(eia_history,fx_history,ssb=None,as_of=None):
    "ssbComparisonResidualNokPerLitre":residual,
    "ssbComparisonStatus":comparison["status"],
    "gapVsSsbNokPerLitre":residual,
+   "retailEstimateNokPerLitre":round(total+calibration,4) if calibration is not None and total+calibration>0 else None,
+   "retailCalibrationMonths":len(anchors),
+   "retailCalibrationThrough":max(anchors) if anchors else None,
    "status":"modelled benchmark, not observed pump price",
    "productNok":round(product,2),"roadTax":road,"co2Tax":co2,"vat":round(vat,2),
    "modelledTotal":round(total,2),"taxShare":round((road+co2+vat)/total*100,1),

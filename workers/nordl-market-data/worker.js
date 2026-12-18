@@ -1496,7 +1496,7 @@ export default {
       const energy=Boolean(env.ENERGY_READ_TOKEN && env.ENERGY_READ_TOKEN!==env.ADMIN_TOKEN && auth==="Bearer "+env.ENERGY_READ_TOKEN);
       if(!admin && !energy)return json({error:"Unauthorized"},401);
       if(!admin){
-        const ids=new Set(["OIL-BRENT","OIL-WTI","GAS-HENRY-HUB","FUEL-HEATING-OIL","FUEL-GASOLINE","FX-USD-NOK","FX-EUR-NOK","FX-EUR-GBP","SSB-FUEL-PETROL95","SSB-FUEL-DIESEL"]);
+        const ids=new Set(["OIL-BRENT","OIL-WTI","GAS-HENRY-HUB","FUEL-HEATING-OIL","FUEL-GASOLINE","FX-USD-NOK","FX-EUR-NOK","FX-EUR-GBP","FX-EUR-USD","SSB-FUEL-PETROL95","SSB-FUEL-DIESEL"]);
         if(method!=="GET")return json({error:"Forbidden"},403);
         if(path==="/api/v1/history"){
           const q=url.searchParams.getAll("series");

@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="terminal.css?v=36"/><link rel="stylesheet" href="geography.css?v=36"/>
 <meta name="theme-color" content="#080e18"/><link rel="canonical" href="https://energy.nordl.dev/"/><meta property="og:title" content="Nordl Energy — European energy intelligence"/><meta property="og:description" content="Electricity, hydro storage, weather and source-linked energy infrastructure research."/>
 <link rel="stylesheet" href="visual-terminal.css?v=g07a"/>
-<link rel="stylesheet" href="energy-pro.css?v=906g4water3"/>
+<link rel="stylesheet" href="energy-pro.css?v=906g4water4"/>
 <link rel="stylesheet" href="/brand/nordl-foundation-v1.css?v=1"/>
 <link rel="stylesheet" href="overview-layout.css?v=2c1"/>
 </head>
@@ -141,7 +141,7 @@
 <script src="nordl-charts.js?v=905a" defer></script><script src="research-tools.js?v=905a" defer></script><script src="chart-lab.js?v=905b" defer></script><script src="ssb-energy.js?v=906" defer></script><script src="energinet-energy.js?v=906b" defer></script>
 <script src="hydro-intelligence.js?v=9011" defer></script>
 <script src="shared-energy.js?v=9011" defer></script>
-<script src="infrastructure.js?v=906f3g" defer></script><script src="geography.js?v=9023" defer></script><script src="asset-research.js?v=9011" defer></script><script src="market-reference.js?v=9012" defer></script><script src="energy-data-access.js?v=906b" defer></script><script src="nordic-observations.js?v=906b" defer></script>
+<script src="infrastructure.js?v=906f3g" defer></script><script src="geography.js?v=9023" defer></script><script src="asset-research.js?v=9011" defer></script><script src="market-reference.js?v=9012" defer></script><script src="company-economics.js?v=1"></script><script src="energy-data-access.js?v=906b" defer></script><script src="nordic-observations.js?v=906b" defer></script>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -518,17 +518,47 @@ function monthLabel(key) {
 }
 
 /* ------------------------------------------------------ what is in a litre */
+const fuelCostAssumptions = new Map();
 function renderPump(d) {
   const f = d.fuel || {};
   const fuels = f.fuels || [];
-  if (!fuels.length) { $("pumpRows").innerHTML = d.publication ? `<p class="v901-reference"><strong>Pump prices are not collected yet.</strong> This model needs rights-cleared refined-product prices, which are not in the published snapshot, so no figures are shown in their place. Observed national averages: <a href="https://www.ssb.no/en/energi-og-industri/olje-og-gass/statistikk/sal-av-petroleumsprodukt">Statistics Norway, sales of petroleum products</a>.</p>` : ""; return; }
+  const observed = ["petrol","diesel"].map(key=>{
+    const row=f.observedRetail?.[key];
+    return row?{key,observedNok:row.value,observedMonth:row.month,history:row.history}:fuels.find(x=>x.key===key);
+  }).filter(x=>x&&Number.isFinite(x.observedNok));
+  const observedCards = observed.map(x => `
+    <article class="pump-observed-card">
+      <div class="pump-observed-label">${esc(x.key === "petrol" ? "Petrol 95" : "Diesel")}</div>
+      <div class="pump-observed-value">${x.observedNok.toFixed(2)} <small>NOK/litre</small></div>
+      <div class="pump-observed-meta">SSB national retail average · ${esc(monthLabel(x.observedMonth))}</div>
+      <div class="pump-observed-note">Observed monthly average, including taxes and fees. Not a live price at an individual station.</div>
+    </article>`).join("");
+  function retailChart(rows){
+    if(!rows||rows.length<2)return "";
+    const values=rows.map(r=>r.value),lo=Math.min(...values),hi=Math.max(...values),pad=Math.max((hi-lo)*.1,.5),min=lo-pad,max=hi+pad;
+    const monthIndex=m=>Number(m.slice(0,4))*12+Number(m.slice(5));
+    const start=monthIndex(rows[0].month),end=monthIndex(rows.at(-1).month);
+    const px=r=>50+(monthIndex(r.month)-start)/Math.max(1,end-start)*510;
+    const py=r=>145-(r.value-min)/(max-min)*120;
+    const dots=rows.map(r=>'<circle cx="'+px(r).toFixed(2)+'" cy="'+py(r).toFixed(2)+'" r="3" fill="currentColor"><title>'+esc(monthLabel(r.month))+' · '+r.value.toFixed(2)+' NOK/l</title></circle>').join("");
+    const lines=rows.slice(1).map((r,i)=>monthIndex(r.month)-monthIndex(rows[i].month)===1?'<line x1="'+px(rows[i])+'" y1="'+py(rows[i])+'" x2="'+px(r)+'" y2="'+py(r)+'" stroke="currentColor" stroke-width="2"/>':"").join("");
+    return '<svg viewBox="0 0 580 180" width="100%" role="img" aria-label="Observed monthly retail prices, NOK per litre"><text x="4" y="28" fill="currentColor" font-size="11">'+max.toFixed(1)+'</text><text x="4" y="148" fill="currentColor" font-size="11">'+min.toFixed(1)+'</text><path d="M50 25V145H560" fill="none" stroke="currentColor" opacity=".3"/>'+lines+dots+'<text x="50" y="168" fill="currentColor" font-size="11">'+esc(monthLabel(rows[0].month))+'</text><text x="560" y="168" text-anchor="end" fill="currentColor" font-size="11">'+esc(monthLabel(rows.at(-1).month))+'</text></svg>';
+  }
+  const historyCards=observed.filter(x=>x.history?.length).map(x=>`<details class="company-method"><summary>${esc(x.key==="petrol"?"Petrol 95":"Diesel")} · observed monthly history</summary>${retailChart(x.history)}<table><thead><tr><th>Month</th><th>NOK/l</th></tr></thead><tbody>${x.history.map(r=>`<tr><td>${esc(monthLabel(r.month))}</td><td>${r.value.toFixed(2)}</td></tr>`).join("")}</tbody></table></details>`).join("");
+  const stationNotice = `<p class="pump-source-status"><strong>Station-level prices are not yet connected.</strong> Official SSB retail averages, when available, are national monthly observations, not current forecourt quotes. We are keeping them separate from the international benchmark model.</p>`;
+  if (!fuels.length) {
+    $("pumpRows").innerHTML = d.publication
+      ? `<div class="pump-observed-grid">${observedCards}</div>` + historyCards + stationNotice + `<p class="v901-reference">No current benchmark model is available. Official observed retail averages: <a href="https://www.ssb.no/en/statbank/table/09654">Statistics Norway, table 09654</a>.</p>`
+      : "";
+    return;
+  }
   const PARTS = [
     ["productNok", "Product", "#58b9ff"],
     ["roadTax", "Road duty", "#f09243"],
     ["co2Tax", "CO₂ duty", "#ef5a6a"],
     ["vat", "VAT", "#b48cff"],
   ];
-  $("pumpRows").innerHTML = fuels.map(x => {
+  const modelCards = fuels.map(x => {
     const total = x.modelledTotal || 1;
     const segs = PARTS.map(([k, label, col]) =>
       `<span class="seg" style="width:${(x[k] / total) * 100}%;background:${col}"
@@ -548,46 +578,50 @@ function renderPump(d) {
         <b class="${x.productMove >= 0 ? "bad" : "ok"}">${x.productMove >= 0 ? "+" : ""}${x.productMove.toFixed(2)}</b> from the product,
         <b class="${x.currencyMove >= 0 ? "bad" : "ok"}">${x.currencyMove >= 0 ? "+" : ""}${x.currencyMove.toFixed(2)}</b> from the krone
       </div>
-      ${x.observedNok == null ? "" : `<div class="pump-obs">
-        <span class="hint" tabindex="0" data-tip="SSB table 09654 reports a national average retail price from a representative station sample collected during the week containing the 15th. It includes taxes and fees; it is not a live station quote.">SSB observed retail average</span>
-        <b>${x.observedNok.toFixed(2)}</b> NOK/l
-        <span class="dim">national sample, ${esc(monthLabel(x.observedMonth))}</span>
-        ${x.ssbComparisonModelledNokPerLitre == null ? `<span class="pump-gap dim">No same-week benchmark comparison: ${esc(x.ssbComparisonStatus || "insufficient data")}</span>` : `<span class="dim">Matched-week EIA proxy: ${x.ssbComparisonModelledNokPerLitre.toFixed(2)} NOK/l · ${esc(x.ssbComparisonWeekStart)} to ${esc(x.ssbComparisonWeekEnd)} (${x.ssbComparisonMatchedDays} matched days)</span>
-        <span class="pump-gap dim">Benchmark-to-retail residual: ${x.gapNok >= 0 ? "+" : ""}${x.gapNok.toFixed(2)} NOK/l</span>
-        <small>Not a measured distributor margin; includes product-grade, geography and market-structure differences.</small>`}
+      ${x.ssbComparisonModelledNokPerLitre == null ? `<div class="pump-gap dim">No same-week benchmark comparison: ${esc(x.ssbComparisonStatus || "insufficient data")}</div>` : `<div class="pump-obs">
+        <span class="dim">Matched-week EIA proxy: ${x.ssbComparisonModelledNokPerLitre.toFixed(2)} NOK/l · ${esc(x.ssbComparisonWeekStart)} to ${esc(x.ssbComparisonWeekEnd)} (${x.ssbComparisonMatchedDays} matched days)</span>
+        <span class="pump-gap dim">Observed retail minus matched-week benchmark: ${(-x.gapNok).toFixed(2)} NOK/l</span>
+        <small>Not measured station profit. Includes operating costs, commercial margins and benchmark differences.</small>
       </div>`}
+      ${Number.isFinite(x.retailEstimateNokPerLitre)?`<div class="pump-obs"><strong>Estimated retail price: ${x.retailEstimateNokPerLitre.toFixed(2)} NOK/l</strong><small>Benchmark date ${esc(x.reportedPeriod)} · calibrated using ${esc(x.retailCalibrationMonths)} historical SSB months through ${esc(x.retailCalibrationThrough)}. Experimental estimate, not an observed station price or profit-free cost.</small></div>`:`<p class="sub">Calibrated retail estimate unavailable: sufficient matched historical data required.</p>`}
+      <details class="company-method"><summary>Estimate cost price without additional profit</summary><p class="sub">Enter your own operating-cost assumptions in NOK/l before VAT. No verified default costs are available. The refined product benchmark may already include upstream profit.</p><div class="company-input-grid">${["Transport and storage","Blending adjustment","Station operations","Other supply-chain costs"].map(label=>`<label>${label}<input type="number" min="0" step="0.01" data-fuel-cost placeholder="Enter assumption"></label>`).join("")}</div><p data-fuel-cost-result aria-live="polite">Enter all four assumptions to calculate.</p></details>
     </div>`;
-  }).join("") + `<p class="sub tight pump-note">${esc(f.note || "")}</p>`;
+  }).join("");
+  $("pumpRows").innerHTML = (observedCards
+    ? `<div class="pump-observed-grid">${observedCards}</div>`
+    : "") + historyCards + stationNotice + `<h3 class="pump-model-heading">International benchmark cost model</h3>` +
+    modelCards + `<p class="sub tight pump-note">${esc(f.note || "")}</p>`;
+  $("pumpRows").querySelectorAll(".pump").forEach((card,i)=>{
+    const inputs=[...card.querySelectorAll("[data-fuel-cost]")],out=card.querySelector("[data-fuel-cost-result]");
+    if(!out)return;
+    const x=fuels[i];
+    const calc=()=>{
+      const values=inputs.map(e=>e.value.trim()===""?NaN:Number(e.value));
+      if(values.some(v=>!Number.isFinite(v)||v<0)){out.textContent="Enter all four non-negative cost assumptions.";return;}
+      const base=x.productNokPerLitre??x.productNok;
+      const total=(base+x.roadTax+x.co2Tax+values.reduce((a,b)=>a+b,0))*1.25;
+      out.textContent=Number.isFinite(total)?"Estimated cost under your assumptions: "+total.toFixed(2)+" NOK/l including VAT. Not a verified profit-free price.":"Benchmark unavailable.";
+    };
+    const saved=fuelCostAssumptions.get(x.key);
+    if(saved){inputs.forEach((e,j)=>e.value=saved.values[j]??"");card.querySelector("details").open=saved.open;calc();}
+    const save=()=>fuelCostAssumptions.set(x.key,{values:inputs.map(e=>e.value),open:card.querySelector("details").open});
+    inputs.forEach(e=>e.addEventListener("input",()=>{save();calc();}));
+    card.querySelector("details").addEventListener("toggle",save);
+  });
 }
 
 /* ------------------------------------------------- margins & equities */
 function renderMarket(d) {
   const m = d.market || {};
   if (d.publication && !m.margins?.length) {
-    $("margins").innerHTML = '<div class="company-model"><h3>Physical margin scenarios</h3><p class="sub">Enter dated benchmark inputs from a source you are authorised to use. Calculations run locally in this page; they are scenarios, not company earnings or forecasts.</p><form id="companyScenarioForm"><div class="company-input-grid"><label>Aluminium benchmark (USD/tonne)<input id="ceAluminium" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>Power (EUR/MWh)<input id="cePower" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>EUR/USD rate<input id="ceEurUsd" type="number" min="0" step="any" placeholder="Enter rate"></label><label>TTF gas (EUR/MWh thermal)<input id="ceTtf" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>CCGT efficiency (%)<input id="ceEfficiency" type="number" min="30" max="75" step="any" value="55"></label><label>Carbon (EUR/tonne CO₂)<input id="ceCarbon" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>Brent crude (USD/barrel)<input id="ceCrude" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>Gasoline (USD/gallon)<input id="ceGasoline" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>Heating oil (USD/gallon)<input id="ceHeating" type="number" min="0" step="any" placeholder="Enter benchmark"></label><label>Input source / provider<input id="ceSource" type="text" maxlength="160" placeholder="Provider and instrument"></label><label>Observation date<input id="ceDate" type="date"></label></div><div class="company-form-actions"><button type="submit">Calculate margins</button><button type="reset" class="secondary">Clear assumptions</button><span id="ceStatus" role="status">No scenario calculated.</span></div></form><div id="companyScenarioResults" aria-live="polite"></div><p class="sub">Models: aluminium less 14 MWh/tonne electricity; clean gas spark spread including carbon at 0.37 tCO₂/MWh thermal; 3:2:1 refining crack proxy. Excludes contracts, freight, quality, operating costs, hedges and plant-specific efficiency.</p></div>';
-    $("cohorts").innerHTML = '<div class="group-title">Company exposure map · business-model classification, not share performance</div><div class="cohorts"><div class="cohort"><div class="co-head"><span class="co-name">Energy producers</span></div><div class="co-why">Potentially benefit from higher realised commodity prices, subject to production mix, hedging, taxes and costs.</div><ul><li>Equinor</li><li>Aker BP</li><li>Vår Energi</li><li>Fortum</li><li>Ørsted</li></ul></div><div class="cohort"><div class="co-head"><span class="co-name">Power-intensive industry</span></div><div class="co-why">Exposed to electricity and feedstock input costs; contract coverage can dominate spot sensitivity.</div><ul><li>Norsk Hydro</li><li>Yara</li><li>Boliden</li><li>SSAB</li><li>Elkem</li></ul></div><div class="cohort"><div class="co-head"><span class="co-name">Grid and electrification suppliers</span></div><div class="co-why">Demand is driven by investment cycles, grid capex, order books and execution—not simply spot power prices.</div><ul><li>Nexans</li><li>Prysmian</li><li>Siemens Energy</li><li>ABB</li><li>Schneider Electric</li></ul></div></div>';
-    $("correlations").innerHTML = '<p class="v901-reference">Historical company-share correlations are withheld until dated, rights-cleared price histories are available. The exposure map above is a business-model classification, not a measured return relationship.</p>';
-    const form=$("companyScenarioForm"),out=$("companyScenarioResults"),status=$("ceStatus");
-    const num=id=>{const v=$(id).value.trim();return v===""?null:Number(v);};
-    const fmt=(v,unit)=>Number(v).toLocaleString("en-GB",{maximumFractionDigits:2})+" "+unit;
-    const calculate=()=>{
-      const src=$("ceSource").value.trim(),day=$("ceDate").value;
-      const a=num("ceAluminium"),p=num("cePower"),fx=num("ceEurUsd"),gas=num("ceTtf"),eff=num("ceEfficiency"),co2=num("ceCarbon"),crude=num("ceCrude"),petrol=num("ceGasoline"),heat=num("ceHeating");
-      const cards=[];
-      if(a!==null&&p!==null&&fx!==null)cards.push(["Aluminium smelter contribution",a-p*fx*14,"USD/tonne","Aluminium benchmark less 14 MWh/tonne of power."]);
-      if(p!==null&&gas!==null&&eff!==null&&eff>=30&&eff<=75&&co2!==null)cards.push(["Clean gas spark spread",p-gas/(eff/100)-co2*.37/(eff/100),"EUR/MWh electric","Power less gas fuel and carbon at the stated efficiency."]);
-      if(crude!==null&&petrol!==null&&heat!==null)cards.push(["3:2:1 refining crack proxy",(2*petrol*42+heat*42)/3-crude,"USD/barrel","Two gasoline barrels plus one distillate barrel, less crude."]);
-      if(!cards.length){out.replaceChildren();status.textContent="Enter a complete set of inputs for at least one model.";return;}
-      if(!src||!day){out.replaceChildren();status.textContent="Add the input source and observation date before calculating.";return;}
-      out.innerHTML=cards.map(c=>'<article class="spread"><div class="sp-name">'+c[0]+'</div><div class="sp-val '+(c[1]>=0?'ok':'bad')+'">'+fmt(c[1],c[2])+'</div><p class="sub">'+c[3]+'</p><small>'+src+' · '+day+' · user-supplied scenario inputs</small></article>').join("");
-      status.textContent=cards.length+" scenario(s) calculated locally; not saved or transmitted.";
-    };
-    form.addEventListener("submit",e=>{e.preventDefault();calculate();});
-    form.addEventListener("input",()=>{out.replaceChildren();status.textContent="Inputs changed; recalculate to refresh results.";});
-    form.addEventListener("reset",()=>{out.replaceChildren();status.textContent="Assumptions cleared.";});
+    if ($("companyEconomicsWorkspace")) return; // Preserve browser-local scenario inputs across five-minute snapshot refreshes.
+    $("margins").innerHTML = '<div id="companyEconomicsWorkspace"></div>';
+    $("cohorts").innerHTML = '<div class="group-title">Company exposure map · business-model classification, not share performance</div><div class="cohorts"><div class="cohort"><div class="co-head"><span class="co-name">Energy producers</span></div><div class="co-why">Potentially benefit from higher realised commodity prices, subject to production mix, hedging, taxes and costs.</div><ul><li>Equinor</li><li>Aker BP</li><li>Vår Energi</li></ul></div><div class="cohort"><div class="co-head"><span class="co-name">Power-intensive industry</span></div><div class="co-why">Exposed to electricity and feedstock input costs; contract coverage can dominate spot sensitivity.</div><ul><li>Norsk Hydro</li><li>Yara</li><li>Boliden</li><li>SSAB</li><li>Elkem</li></ul></div><div class="cohort"><div class="co-head"><span class="co-name">Power generation & renewables</span></div><div class="co-why">Exposed to capture prices, fuel inputs, carbon costs and generation profile.</div><ul><li>Fortum</li><li>Ørsted</li></ul></div></div>';
+    $("correlations").innerHTML = '<p class="v901-reference">Historical company-share correlations are withheld until dated, rights-cleared price histories are available. Physical margin scenarios are not measured equity-return relationships.</p>';
+    if (window.NordlCompanyEconomics) window.NordlCompanyEconomics.render(d);
+    else $("margins").textContent = "Guided economics workspace unavailable. Refresh the page to retry.";
     return;
   }
-
   $("margins").innerHTML = (m.margins || []).map(x => `
     <div class="spread">
       <div class="sp-head">
