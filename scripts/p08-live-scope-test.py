@@ -1,5 +1,5 @@
 import os,json,urllib.request,urllib.error
-BASE="https://nordl-market-data.gauchovidar.workers.dev"
+BASE="https://market-api.nordl.dev"
 IDS=["OIL-BRENT","OIL-WTI","GAS-HENRY-HUB","FUEL-HEATING-OIL","FUEL-GASOLINE","FX-USD-NOK","FX-EUR-NOK","FX-EUR-GBP"]
 class NoRedirect(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs): return None
