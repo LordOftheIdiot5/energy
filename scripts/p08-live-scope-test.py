@@ -8,7 +8,7 @@ def main():
  if not token: raise SystemExit("Missing service credential")
  opener=urllib.request.build_opener(NoRedirect())
  def check(path,status,method="GET",auth=True):
-  req=urllib.request.Request(BASE+path,method=method,headers={"Authorization":"Bearer "+token} if auth else {})
+  req=urllib.request.Request(BASE+path,method=method,headers={"User-Agent":"Nordl-Energy-API/1.0","Accept":"application/json",**({"Authorization":"Bearer "+token} if auth else {})})
   try:
    with opener.open(req,timeout=15) as r: actual=r.status; body=r.read(1048577)
   except urllib.error.HTTPError as e:
