@@ -529,7 +529,7 @@ function renderPump(d) {
       <div class="pump-observed-meta">SSB national retail average · ${esc(monthLabel(x.observedMonth))}</div>
       <div class="pump-observed-note">Observed monthly average, including taxes and fees. Not a live price at an individual station.</div>
     </article>`).join("");
-  const stationNotice = `<p class="pump-source-status"><strong>Station-level prices are not yet connected.</strong> These official SSB values are national monthly averages, not current forecourt quotes. We are keeping them separate from the international benchmark model.</p>`;
+  const stationNotice = `<p class="pump-source-status"><strong>Station-level prices are not yet connected.</strong> Official SSB retail averages, when available, are national monthly observations, not current forecourt quotes. We are keeping them separate from the international benchmark model.</p>`;
   if (!fuels.length) {
     $("pumpRows").innerHTML = d.publication
       ? stationNotice + `<p class="v901-reference">No current benchmark model is available. Official observed retail averages: <a href="https://www.ssb.no/en/statbank/table/09654">Statistics Norway, table 09654</a>.</p>`
@@ -564,15 +564,29 @@ function renderPump(d) {
       </div>
       ${x.ssbComparisonModelledNokPerLitre == null ? `<div class="pump-gap dim">No same-week benchmark comparison: ${esc(x.ssbComparisonStatus || "insufficient data")}</div>` : `<div class="pump-obs">
         <span class="dim">Matched-week EIA proxy: ${x.ssbComparisonModelledNokPerLitre.toFixed(2)} NOK/l · ${esc(x.ssbComparisonWeekStart)} to ${esc(x.ssbComparisonWeekEnd)} (${x.ssbComparisonMatchedDays} matched days)</span>
-        <span class="pump-gap dim">Benchmark-to-retail residual: ${x.gapNok >= 0 ? "+" : ""}${x.gapNok.toFixed(2)} NOK/l</span>
-        <small>Not a measured distributor margin; includes product-grade, geography and market-structure differences.</small>
+        <span class="pump-gap dim">Observed retail minus matched-week benchmark: ${(-x.gapNok).toFixed(2)} NOK/l</span>
+        <small>Not measured station profit. Includes operating costs, commercial margins and benchmark differences.</small>
       </div>`}
+      <details class="company-method"><summary>Estimate cost price without additional profit</summary><p class="sub">Enter your own operating-cost assumptions in NOK/l before VAT. No verified default costs are available. The refined product benchmark may already include upstream profit.</p><div class="company-input-grid">${["Transport and storage","Blending adjustment","Station operations","Other supply-chain costs"].map(label=>`<label>${label}<input type="number" min="0" step="0.01" data-fuel-cost placeholder="Enter assumption"></label>`).join("")}</div><p data-fuel-cost-result aria-live="polite">Enter all four assumptions to calculate.</p></details>
     </div>`;
   }).join("");
   $("pumpRows").innerHTML = (observedCards
     ? `<div class="pump-observed-grid">${observedCards}</div>`
     : "") + stationNotice + `<h3 class="pump-model-heading">International benchmark cost model</h3>` +
     modelCards + `<p class="sub tight pump-note">${esc(f.note || "")}</p>`;
+  $("pumpRows").querySelectorAll(".pump").forEach((card,i)=>{
+    const inputs=[...card.querySelectorAll("[data-fuel-cost]")],out=card.querySelector("[data-fuel-cost-result]");
+    if(!out)return;
+    const x=fuels[i];
+    const calc=()=>{
+      const values=inputs.map(e=>e.value.trim()===""?NaN:Number(e.value));
+      if(values.some(v=>!Number.isFinite(v)||v<0)){out.textContent="Enter all four non-negative cost assumptions.";return;}
+      const base=x.productNokPerLitre??x.productNok;
+      const total=(base+x.roadTax+x.co2Tax+values.reduce((a,b)=>a+b,0))*1.25;
+      out.textContent=Number.isFinite(total)?"Estimated cost under your assumptions: "+total.toFixed(2)+" NOK/l including VAT. Not a verified profit-free price.":"Benchmark unavailable.";
+    };
+    inputs.forEach(e=>e.addEventListener("input",calc));
+  });
 }
 
 /* ------------------------------------------------- margins & equities */
