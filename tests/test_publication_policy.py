@@ -30,6 +30,14 @@ class PublicationPolicy(unittest.TestCase):
         bad_rows=[{**row,"ssbComparisonMatchedDays":9} if row["key"]=="petrol" else row for row in fuel["fuels"]]
         self.assertEqual(project_fuel({**fuel,"fuels":bad_rows}),{})
 
+    def test_independent_retail_projection(self):
+        raw={"observedRetailSource":"SSB table 09654 via Nordl Market Data","observedRetail":{"petrol":{"history":[{"month":"2026M09","value":19.42},{"month":"2026M10","value":25.67},{"month":"2099M01","value":30},{"month":"2026M11","value":float("nan")}]}}}
+        out=project_fuel(raw)
+        self.assertEqual(out["observedRetail"]["petrol"]["value"],25.67)
+        self.assertEqual(len(out["observedRetail"]["petrol"]["history"]),2)
+        self.assertNotIn("fuels",out)
+        self.assertEqual(project_fuel(out),out)
+        self.assertEqual(project_fuel({**raw,"observedRetailSource":"unknown"}),{})
     def test_grid_statnett_known_fields_only(self):
         from publication_policy import project_grid
         g={"mix":{"hydro":31000,"wind":5200.4,"thermal":900,"nuclear":7000,"other":10,"consumption":43000,"secret":5},

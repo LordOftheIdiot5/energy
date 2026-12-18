@@ -124,8 +124,10 @@ def project_fuel(f):
     model=_project_fuel_model(f)
     observed={}
     if not isinstance(f,dict) or f.get("observedRetailSource")!="SSB table 09654 via Nordl Market Data":return model
+    retail=f.get("observedRetail")
+    if not isinstance(retail,dict):return model
     for kind in ("petrol","diesel"):
-        item=((f or {}).get("observedRetail") or {}).get(kind,{}) if isinstance(f,dict) else {}
+        item=retail.get(kind,{})
         if not isinstance(item,dict):continue
         history=item.get("history") or [{"month":item.get("month"),"value":item.get("value")}]
         if not isinstance(history,list) or len(history)>120:continue

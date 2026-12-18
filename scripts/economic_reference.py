@@ -42,7 +42,9 @@ def refresh(directory,get_json,previous_fuel=None):
                 if not {x["date"] for x in r["history"]}<={x["date"] for x in new[r["key"]]["history"]}:raise ValueError("Historical coverage loss")
         try:
             fx_export=export(client(token),["FX-EUR-USD"])
-            candidate["eurUsd"]={"source":"ECB via Nordl Market Data","history":[{"date":r["observation_date"],"value":r["value"]} for r in reversed(fx_export["history"]["FX-EUR-USD"])]}
+            history={r["date"]:r for r in (old.get("eurUsd",{}).get("history",[]) if p.exists() else [])}
+            history.update({r["observation_date"]:{"date":r["observation_date"],"value":r["value"]} for r in fx_export["history"]["FX-EUR-USD"]})
+            candidate["eurUsd"]={"source":"ECB via Nordl Market Data","history":[history[k] for k in sorted(history)]}
         except Exception:
             if p.exists() and old.get("eurUsd"):candidate["eurUsd"]=old["eurUsd"]
         candidate=project(candidate)
