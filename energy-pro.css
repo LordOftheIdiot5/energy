@@ -159,3 +159,18 @@ body[data-theme=light] #atlasInfrastructureFocus{color:#126364}
 .pump-source-status strong{color:var(--ink)}
 .pump-model-heading{margin:18px 0 8px;font-size:15px}
 @media(max-width:520px){.pump-observed-grid{grid-template-columns:1fr}}
+
+.company-select-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.company-select-grid label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.company-select-grid select,.company-input-grid input{width:100%;min-width:0;background:var(--en-side);border:1px solid var(--line);border-radius:7px;color:var(--ink);padding:9px;font:inherit}
+.company-source-status{margin:10px 0 14px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--panel);font-size:12px;line-height:1.5;color:var(--muted)}
+.company-method{margin-top:14px;color:var(--muted);font-size:12px}
+.company-method summary{cursor:pointer;color:var(--ink);font-weight:700}
+.company-method div{padding:10px 0;line-height:1.55}
+.company-result .sp-parts{display:grid;gap:7px;margin-top:12px}
+.company-result .sp-parts span{display:flex;justify-content:space-between;gap:12px}
+.company-result .sp-parts i{font-style:normal;color:var(--muted)}
+.company-result small{display:block;margin-top:10px;color:var(--muted);overflow-wrap:anywhere}
+.company-input-grid label[hidden],.company-select-grid label[hidden]{display:none}
+@media(max-width:800px){.company-select-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.company-select-grid{grid-template-columns:1fr}}
