@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - 'workers/nordl-market-data/**'
-      - 'tests/test_ssb_worker_adapter.mjs'
+      - 'tests/test_ssb_worker_adapter.mjs'\n      - 'tests/test_drivstoffpriser_worker.mjs'
       - '.github/workflows/worker-ssb.yml'
   push:
     branches: [main, p10-ssb-fuel-market-worker]
