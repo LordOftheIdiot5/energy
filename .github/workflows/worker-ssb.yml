@@ -1,0 +1,34 @@
+name: Market Data Worker SSB checks
+on:
+  pull_request:
+    paths:
+      - 'workers/nordl-market-data/**'
+      - 'tests/test_ssb_worker_adapter.mjs'
+      - '.github/workflows/worker-ssb.yml'
+  push:
+    branches: [main, p10-ssb-fuel-market-worker]
+    paths:
+      - 'workers/nordl-market-data/**'
+      - 'tests/test_ssb_worker_adapter.mjs'
+      - '.github/workflows/worker-ssb.yml'
+permissions:
+  contents: read
+jobs:
+  worker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install existing Energy test dependency
+        run: python -m pip install openpyxl==3.1.5
+      - name: Full Energy regression suite
+        run: python -m unittest discover -s tests -v
+      - name: Check Worker module syntax
+        run: node --check --input-type=module < workers/nordl-market-data/worker.js
+      - name: Test SSB adapter with deterministic JSON-stat2 fixture
+        run: node tests/test_ssb_worker_adapter.mjs
