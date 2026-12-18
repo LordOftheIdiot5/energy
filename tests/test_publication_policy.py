@@ -26,7 +26,7 @@ class PublicationPolicy(unittest.TestCase):
         self.assertEqual(approved["fuels"][0]["ssbComparisonStatus"],"insufficient_matched_market_days")
         self.assertIsNone(approved["fuels"][0]["gapNok"])
         self.assertEqual(approved["ssbLicense"],"CC BY 4.0")
-        self.assertEqual(approved["fuel"]["marketInputs"]["brentUsdBarrel"]["unit"],"USD/barrel")
+        self.assertEqual(approved["marketInputs"]["brentUsdBarrel"]["unit"],"USD/barrel")
         self.assertEqual(approved["fuel"]["marketInputs"]["brentUsdBarrel"]["date"],days[-1])
         bad_inputs={**fuel,"marketInputs":{**fuel["marketInputs"],"brentUsdBarrel":{**fuel["marketInputs"]["brentUsdBarrel"],"sourceUrl":"https://example.com"}}}
         self.assertEqual(project_fuel(bad_inputs),{})
