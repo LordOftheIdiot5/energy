@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-18T08:53:57.801Z",
+  "generated": "2026-12-18T09:05:51.940Z",
   "zones": [
     {
       "zone": "NO1",
@@ -4606,7 +4606,30 @@
         "ssbComparisonResidualNokPerLitre": -5.6041,
         "ssbComparisonStatus": "matched_week_proxy"
       }
-    ]
+    ],
+    "marketInputs": {
+      "brentUsdBarrel": {
+        "value": 83.33,
+        "date": "2026-12-15",
+        "unit": "USD/barrel",
+        "source": "U.S. EIA",
+        "sourceUrl": "https://www.eia.gov/dnav/pet/hist/RBRTED.htm"
+      },
+      "gasolineUsdGallon": {
+        "value": 2.12,
+        "date": "2026-12-15",
+        "unit": "USD/gallon",
+        "source": "U.S. EIA",
+        "sourceUrl": "https://www.eia.gov/dnav/pet/hist/eer_epmru_pf4_y35ny_dpgD.htm"
+      },
+      "heatingOilUsdGallon": {
+        "value": 3.051,
+        "date": "2026-12-15",
+        "unit": "USD/gallon",
+        "source": "U.S. EIA",
+        "sourceUrl": "https://www.eia.gov/dnav/pet/hist/EER_EPD2F_PF4_Y35NY_DPGd.htm"
+      }
+    }
   },
   "france": {},
   "commodities": [],
