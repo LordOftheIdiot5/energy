@@ -8,7 +8,8 @@ class PublicationPolicy(unittest.TestCase):
         d=json.loads((DATA/"energy.json").read_text())
         approved=project_snapshot(d)
         self.assertTrue(approved["europe"])
-        for k in ("market","fuel","france","commodities","news"):self.assertFalse(approved[k],k)
+        for k in ("market","france","commodities","news"):self.assertFalse(approved[k],k)
+        self.assertEqual({row["key"] for row in approved["fuel"]["fuels"]},{"petrol","diesel"})
 
     def test_fuel_projection_is_allowlisted_and_source_attributed(self):
         from fuel_economics import calculate_fuel
