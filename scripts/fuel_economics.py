@@ -159,7 +159,7 @@ def calculate_fuel(eia_history,fx_history,ssb=None,as_of=None):
  for name,key,unit,source,url in market_specs:
   item=_latest_market_input(eia_history.get(key,[]),unit,source,url,as_of)
   if item:market_inputs[name]=item
- fx_item=_latest_market_input(fx_history,"NOK/USD","Norges Bank","https://data.norges-bank.no/api/data/EXR/B.USD.NOK.SP",as_of)
+ fx_item=_latest_market_input(fx_history,"NOK per USD","Norges Bank","https://data.norges-bank.no/api/data/EXR/B.USD.NOK.SP",as_of)
  if fx_item:market_inputs["usdNok"]=fx_item
  return {
   "schema_version":1,"generatedFor":str(as_of or date.today()),
