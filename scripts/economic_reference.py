@@ -13,21 +13,8 @@ def refresh(directory,get_json,previous_fuel=None):
     p=Path(directory)/"economic-reference-v1.json"
     token=os.environ.get("ENERGY_READ_TOKEN")
     if not token:raise ValueError("Missing Energy read credential; last-good retained")
-    d=export(client(token))
-    candidate=project(build(d,date.today()))
-    if p.exists():
-        old=json.loads(p.read_text(encoding="utf-8"))
-        new={r["key"]:r for r in candidate["series"]}
-        for r in old["series"]:
-            if r["key"] not in new:raise ValueError("Missing retained series")
-            if not {x["date"] for x in r["history"]}<={x["date"] for x in new[r["key"]]["history"]}:raise ValueError("Historical coverage loss")
-    with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=p.parent,delete=False) as f:
-        tmp=Path(f.name)
-        json.dump(candidate,f,allow_nan=False,separators=(",",":"))
-    try:os.replace(tmp,p)
-    finally:tmp.unlink(missing_ok=True)
     from fuel_economics import calculate_fuel
-    observed={}
+    observed=dict((previous_fuel or {}).get('observedRetail',{}))
     try:
         retail=export(client(token),["SSB-FUEL-PETROL95","SSB-FUEL-DIESEL"])
         for series,kind in (("SSB-FUEL-PETROL95","petrol"),("SSB-FUEL-DIESEL","diesel")):
@@ -38,10 +25,28 @@ def refresh(directory,get_json,previous_fuel=None):
         print("SSB fuel comparison unavailable:",type(exc).__name__,"; retaining last-good SSB anchors")
         for row in (previous_fuel or {}).get("fuels",[]):
             if row.get("key") in ("petrol","diesel") and row.get("observedNok") is not None and row.get("observedMonth"):
-                observed[row["key"]]={"value":row["observedNok"],"month":row["observedMonth"]}
-    fx=d["history"].get("FX-USD-NOK",[])
-    fuel=calculate_fuel(d["history"],fx,observed)
-    return {"fuel":fuel}
+                observed.setdefault(row["key"],{"value":row["observedNok"],"month":row["observedMonth"]})
+    try:
+        d=export(client(token))
+        candidate=project(build(d,date.today()))
+        if p.exists():
+            old=json.loads(p.read_text(encoding="utf-8"))
+            new={r["key"]:r for r in candidate["series"]}
+            for r in old["series"]:
+                if r["key"] not in new:raise ValueError("Missing retained series")
+                if not {x["date"] for x in r["history"]}<={x["date"] for x in new[r["key"]]["history"]}:raise ValueError("Historical coverage loss")
+        with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=p.parent,delete=False) as f:
+            tmp=Path(f.name)
+            json.dump(candidate,f,allow_nan=False,separators=(",",":"))
+        try:os.replace(tmp,p)
+        finally:tmp.unlink(missing_ok=True)
+        fx=d['history'].get('FX-USD-NOK',[])
+        fuel=calculate_fuel(d['history'],fx,observed)
+    except Exception as exc:
+        print('Benchmark refresh unavailable:',type(exc).__name__,'; retaining last-good model')
+        fuel=dict(previous_fuel or {})
+    fuel['observedRetail']=observed
+    return {'fuel':fuel}
 def archive_weather(directory,payload):
     p=Path(directory)/"weather-vintages-v1.json"
     old=json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"schema_version":1,"source":"MET Norway; retrieved point forecasts, not original issue-time archive","rows":[]}
