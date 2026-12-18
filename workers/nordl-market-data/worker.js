@@ -1,6 +1,8 @@
 import {ingest as ingestInternationalFuel,archiveRaw as archiveInternationalFuel} from './intl-fuel-ingest.mjs';
 import {ROUTES as INTL_FUEL_ROUTES,readInternational} from './intl-fuel-read.mjs';
 import {ECONOMICS_STATISTICAL_SERIES,ECONOMICS_MARKET_SERIES} from './economics-series.mjs';
+import {STATISTICAL_PERMITTED} from './statistical-permitted.mjs';
+import {ROUTES as ECONOMICS_ROUTES,readEconomics} from './economics.mjs';
 const VERSION = "3.1.0";
 const PAGE_SIZE = 10;
 const MAX_SERIES = 80;
@@ -1242,7 +1244,7 @@ async function publicData(request,env,url) {
     case "/api/v1/statistical/catalogue":
     case "/api/v1/statistical/history": {
       // Explicit dataset allowlist; commodity-specific rights require separate review.
-      const permitted="d.enabled=1 AND p.enabled=1 AND p.retention_allowed=1 AND p.publication_allowed=1 AND (p.source_id='eurostat' OR (p.source_id='eia-uranium' AND d.dataset_id IN ('EIA-URANIUM-PRICES','EIA-URANIUM-PURCHASES')) OR (p.source_id='usgs' AND d.dataset_id='USGS-MCS-2026') OR (p.source_id='world-bank' AND d.dataset_id='WB-MONTHLY' AND EXISTS (SELECT 1 FROM commodity_series_permissions c WHERE c.dataset_id=d.dataset_id AND s.series_id=d.dataset_id||'|'||c.series_key AND c.unit=s.unit AND c.series_name=s.name AND c.retention_allowed=1 AND c.publication_allowed=1)))";
+      const permitted=STATISTICAL_PERMITTED;
       const base=" FROM statistical_series s JOIN market_datasets d ON d.dataset_id=s.dataset_id JOIN market_sources p ON p.source_id=d.source_id ";
       if(url.pathname==="/api/v1/statistical/coverage"){sql="SELECT s.dataset_id,p.source_id,COUNT(*) AS registered_series,SUM(CASE WHEN EXISTS (SELECT 1 FROM statistical_observations o WHERE o.series_id=s.series_id) THEN 1 ELSE 0 END) AS series_with_data"+base+" WHERE "+permitted+" GROUP BY s.dataset_id,p.source_id ORDER BY s.dataset_id LIMIT ? OFFSET ?";args=[limit,offset];} else if(url.pathname==="/api/v1/statistical/batch/latest"||url.pathname==="/api/v1/statistical/freshness"){
  const batch=url.pathname.endsWith("/batch/latest"),ids=url.searchParams.getAll("series");
@@ -1628,6 +1630,8 @@ export default {
         }else if(path==="/api/v1/statistical/batch/latest"){
           const q=url.searchParams.getAll("series");
           if(!q.length||q.some(x=>!ECONOMICS_STATISTICAL_SERIES.has(x)))return json({error:"Forbidden"},403);
+        }else if(ECONOMICS_ROUTES.has(path)){
+          // CE12: read-only economics results; inputs pass the same publication gates
         }else if(INTL_FUEL_ROUTES.has(path)){
           // read-only international fuel tables; publication gate checked in the module
         }else if(path==="/api/v1/fuel/stations"||path==="/api/v1/fuel/prices"||path==="/api/v1/fuel/history"){
@@ -1636,6 +1640,10 @@ export default {
           const q=url.searchParams.getAll("series");
           if(!q.length || q.some(x=>!ids.has(x)))return json({error:"Forbidden"},403);
         }else return json({error:"Forbidden"},403);
+      }
+      if(ECONOMICS_ROUTES.has(path)){
+        if(method!=="GET")return json({error:"Method not allowed"},405);
+        try { return await readEconomics(url,{prepare:q=>database(env).prepare(q)}); } catch(e) { return json({error:e.status?e.message:"Data unavailable"},e.status||503); }
       }
       if(INTL_FUEL_ROUTES.has(path)){
         if(method!=="GET")return json({error:"Method not allowed"},405);

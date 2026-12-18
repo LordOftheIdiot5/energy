@@ -49,4 +49,4 @@ jobs:
       - name: Test restricted international fuel ingestion
         run: node --experimental-sqlite --experimental-default-type=module --test tests/test_intl_fuel*.mjs
       - name: Test industrial economics engine, registry and read-token allowlist (CE01-CE03)
-        run: node --test tests/test_economics_engine.mjs tests/test_economics_series.mjs
+        run: node --experimental-sqlite --test tests/test_economics_engine.mjs tests/test_economics_series.mjs tests/test_economics_api.mjs
