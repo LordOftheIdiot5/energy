@@ -296,7 +296,7 @@ function dashboardLink(href,label,value,note){
 }
 function updateGuideReadings(key,market){
  const guide=$('roomGuide');
- if(guide.hidden||!regionalSample(key)||!guide.children.length)return;
+ if(!guide||guide.hidden||!regionalSample(key)||!guide.children.length)return;
  const prices=guide.querySelector('[href="#prices"]'),hydro=guide.querySelector('[href="#hydro"]');
  const count=currentMarketReadings(market,Date.now()).length;
  prices.querySelector('strong').textContent=count?count+' zones':'European zones';

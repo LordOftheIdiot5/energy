@@ -79,6 +79,9 @@ def project_snapshot(d):
         "gasStorage":{"source":"GIE AGSI","countries":[fields(r,GAS_FIELDS) for r in gas.get("countries",[])] if gas.get("source")=="GIE AGSI" else [],"status":gas.get("status","unavailable") if gas.get("source")=="GIE AGSI" else "unavailable"},
         "publication":{"policy":"v90.1_open_projection","sources":{"reservoirs":"NVE / NLOD","weather":"MET Norway / CC BY 4.0","gasStorage":"GIE AGSI / attribution required","grid":"Statnett driftsdata / open operational data","nordicPrices":"Provider-authorized public reference display; upstream commercial dataset rights pending"},"unavailable":{"marketIndex":"https://bmrs.elexon.co.uk/","market":"https://finance.yahoo.com/","commodities":"https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm"}}}
 def project_economic(d):
+    if {r.get('key') for r in d.get('series',[])} != EIA_KEYS:
+        from nordl_eia_policy import project
+        return project(d)
     rows=[]
     for r in d.get("series",[]):
         if r.get("key") in EIA_KEYS and r.get("provider")=="eia" and approved_url(r.get("sourceUrl"),"www.eia.gov") and "U.S. Energy Information Administration" in r.get("license",""):
