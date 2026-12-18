@@ -521,14 +521,28 @@ function monthLabel(key) {
 function renderPump(d) {
   const f = d.fuel || {};
   const fuels = f.fuels || [];
-  if (!fuels.length) { $("pumpRows").innerHTML = d.publication ? `<p class="v901-reference"><strong>Pump prices are not collected yet.</strong> This model needs rights-cleared refined-product prices, which are not in the published snapshot, so no figures are shown in their place. Observed national averages: <a href="https://www.ssb.no/en/energi-og-industri/olje-og-gass/statistikk/sal-av-petroleumsprodukt">Statistics Norway, sales of petroleum products</a>.</p>` : ""; return; }
+  const observed = fuels.filter(x => Number.isFinite(x.observedNok));
+  const observedCards = observed.map(x => `
+    <article class="pump-observed-card">
+      <div class="pump-observed-label">${esc(x.key === "petrol" ? "Petrol 95" : "Diesel")}</div>
+      <div class="pump-observed-value">${x.observedNok.toFixed(2)} <small>NOK/litre</small></div>
+      <div class="pump-observed-meta">SSB national retail average · ${esc(monthLabel(x.observedMonth))}</div>
+      <div class="pump-observed-note">Observed monthly average, including taxes and fees. Not a live price at an individual station.</div>
+    </article>`).join("");
+  const stationNotice = `<p class="pump-source-status"><strong>Station-level prices are not yet connected.</strong> These official SSB values are national monthly averages, not current forecourt quotes. We are keeping them separate from the international benchmark model.</p>`;
+  if (!fuels.length) {
+    $("pumpRows").innerHTML = d.publication
+      ? stationNotice + `<p class="v901-reference">No current benchmark model is available. Official observed retail averages: <a href="https://www.ssb.no/en/statbank/table/09654">Statistics Norway, table 09654</a>.</p>`
+      : "";
+    return;
+  }
   const PARTS = [
     ["productNok", "Product", "#58b9ff"],
     ["roadTax", "Road duty", "#f09243"],
     ["co2Tax", "CO₂ duty", "#ef5a6a"],
     ["vat", "VAT", "#b48cff"],
   ];
-  $("pumpRows").innerHTML = fuels.map(x => {
+  const modelCards = fuels.map(x => {
     const total = x.modelledTotal || 1;
     const segs = PARTS.map(([k, label, col]) =>
       `<span class="seg" style="width:${(x[k] / total) * 100}%;background:${col}"
@@ -548,16 +562,17 @@ function renderPump(d) {
         <b class="${x.productMove >= 0 ? "bad" : "ok"}">${x.productMove >= 0 ? "+" : ""}${x.productMove.toFixed(2)}</b> from the product,
         <b class="${x.currencyMove >= 0 ? "bad" : "ok"}">${x.currencyMove >= 0 ? "+" : ""}${x.currencyMove.toFixed(2)}</b> from the krone
       </div>
-      ${x.observedNok == null ? "" : `<div class="pump-obs">
-        <span class="hint" tabindex="0" data-tip="SSB table 09654 reports a national average retail price from a representative station sample collected during the week containing the 15th. It includes taxes and fees; it is not a live station quote.">SSB observed retail average</span>
-        <b>${x.observedNok.toFixed(2)}</b> NOK/l
-        <span class="dim">national sample, ${esc(monthLabel(x.observedMonth))}</span>
-        ${x.ssbComparisonModelledNokPerLitre == null ? `<span class="pump-gap dim">No same-week benchmark comparison: ${esc(x.ssbComparisonStatus || "insufficient data")}</span>` : `<span class="dim">Matched-week EIA proxy: ${x.ssbComparisonModelledNokPerLitre.toFixed(2)} NOK/l · ${esc(x.ssbComparisonWeekStart)} to ${esc(x.ssbComparisonWeekEnd)} (${x.ssbComparisonMatchedDays} matched days)</span>
+      ${x.ssbComparisonModelledNokPerLitre == null ? `<div class="pump-gap dim">No same-week benchmark comparison: ${esc(x.ssbComparisonStatus || "insufficient data")}</div>` : `<div class="pump-obs">
+        <span class="dim">Matched-week EIA proxy: ${x.ssbComparisonModelledNokPerLitre.toFixed(2)} NOK/l · ${esc(x.ssbComparisonWeekStart)} to ${esc(x.ssbComparisonWeekEnd)} (${x.ssbComparisonMatchedDays} matched days)</span>
         <span class="pump-gap dim">Benchmark-to-retail residual: ${x.gapNok >= 0 ? "+" : ""}${x.gapNok.toFixed(2)} NOK/l</span>
-        <small>Not a measured distributor margin; includes product-grade, geography and market-structure differences.</small>`}
+        <small>Not a measured distributor margin; includes product-grade, geography and market-structure differences.</small>
       </div>`}
     </div>`;
-  }).join("") + `<p class="sub tight pump-note">${esc(f.note || "")}</p>`;
+  }).join("");
+  $("pumpRows").innerHTML = (observedCards
+    ? `<div class="pump-observed-grid">${observedCards}</div>`
+    : "") + stationNotice + `<h3 class="pump-model-heading">International benchmark cost model</h3>` +
+    modelCards + `<p class="sub tight pump-note">${esc(f.note || "")}</p>`;
 }
 
 /* ------------------------------------------------- margins & equities */
