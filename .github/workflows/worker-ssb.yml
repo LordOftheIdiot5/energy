@@ -4,6 +4,9 @@ on:
     paths:
       - 'workers/nordl-market-data/**'
       - 'tests/test_intl_fuel*.mjs'
+      - 'tests/test_economics*.mjs'
+      - 'economics-engine.mjs'
+      - 'models/economics/**'
       - 'tests/test_ssb_worker_adapter.mjs'
       - 'tests/test_drivstoffpriser_worker.mjs'
       - 'tests/test_drivstoffpriser_schema.py'
@@ -13,6 +16,9 @@ on:
     paths:
       - 'workers/nordl-market-data/**'
       - 'tests/test_intl_fuel*.mjs'
+      - 'tests/test_economics*.mjs'
+      - 'economics-engine.mjs'
+      - 'models/economics/**'
       - 'tests/test_ssb_worker_adapter.mjs'
       - 'tests/test_drivstoffpriser_worker.mjs'
       - 'tests/test_drivstoffpriser_schema.py'
@@ -42,3 +48,5 @@ jobs:
         run: node tests/test_drivstoffpriser_worker.mjs
       - name: Test restricted international fuel ingestion
         run: node --experimental-sqlite --experimental-default-type=module --test tests/test_intl_fuel*.mjs
+      - name: Test industrial economics engine, registry and read-token allowlist (CE01-CE03)
+        run: node --test tests/test_economics_engine.mjs tests/test_economics_series.mjs

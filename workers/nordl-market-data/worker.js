@@ -1,5 +1,6 @@
 import {ingest as ingestInternationalFuel,archiveRaw as archiveInternationalFuel} from './intl-fuel-ingest.mjs';
 import {ROUTES as INTL_FUEL_ROUTES,readInternational} from './intl-fuel-read.mjs';
+import {ECONOMICS_STATISTICAL_SERIES,ECONOMICS_MARKET_SERIES} from './economics-series.mjs';
 const VERSION = "3.1.0";
 const PAGE_SIZE = 10;
 const MAX_SERIES = 80;
@@ -1615,11 +1616,18 @@ export default {
       const energy=Boolean(env.ENERGY_READ_TOKEN && env.ENERGY_READ_TOKEN!==env.ADMIN_TOKEN && auth==="Bearer "+env.ENERGY_READ_TOKEN);
       if(!admin && !energy)return json({error:"Unauthorized"},401);
       if(!admin){
-        const ids=new Set(["OIL-BRENT","OIL-WTI","GAS-HENRY-HUB","FUEL-HEATING-OIL","FUEL-GASOLINE","FX-USD-NOK","FX-EUR-NOK","FX-EUR-GBP","FX-EUR-USD","SSB-FUEL-PETROL95","SSB-FUEL-DIESEL"]);
+        const ids=new Set(["OIL-BRENT","OIL-WTI","GAS-HENRY-HUB","FUEL-HEATING-OIL","FUEL-GASOLINE","FX-USD-NOK","FX-EUR-NOK","FX-EUR-GBP","FX-EUR-USD","SSB-FUEL-PETROL95","SSB-FUEL-DIESEL",...ECONOMICS_MARKET_SERIES]);
         if(method!=="GET")return json({error:"Forbidden"},403);
         if(path==="/api/v1/history"){
           const q=url.searchParams.getAll("series");
           if(q.length!==1 || !ids.has(q[0]))return json({error:"Forbidden"},403);
+        }else if(path==="/api/v1/statistical/history"){
+          // CE01: only the statistical series the economics models use
+          const q=url.searchParams.getAll("series");
+          if(q.length!==1||!ECONOMICS_STATISTICAL_SERIES.has(q[0]))return json({error:"Forbidden"},403);
+        }else if(path==="/api/v1/statistical/batch/latest"){
+          const q=url.searchParams.getAll("series");
+          if(!q.length||q.some(x=>!ECONOMICS_STATISTICAL_SERIES.has(x)))return json({error:"Forbidden"},403);
         }else if(INTL_FUEL_ROUTES.has(path)){
           // read-only international fuel tables; publication gate checked in the module
         }else if(path==="/api/v1/fuel/stations"||path==="/api/v1/fuel/prices"||path==="/api/v1/fuel/history"){
