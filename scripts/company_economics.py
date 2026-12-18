@@ -5,7 +5,7 @@ def _valid(x):
  return type(x) in (int,float) and math.isfinite(x)
 def _check(inputs,keys):
  for k in keys:
-  if not _valid(inputs.get(k)) or inputs[k]<=0:raise ValueError("Missing or invalid input: "+k)
+  if not _valid(inputs.get(k)) or (k!="powerEurMwh" and inputs[k]<=0):raise ValueError("Missing or invalid input: "+k)
  meta=inputs.get("provenance")
  if not isinstance(meta,dict) or not meta.get("provider") or not meta.get("observedAt") or not meta.get("license"):
   raise ValueError("Market input provenance required")
@@ -13,7 +13,7 @@ def _check(inputs,keys):
 def calculate(inputs):
  """Return only physically defined spreads; no company forecasts or share-price claims."""
  out=[];power=inputs.get("powerEurMwh")
- if power is not None and (not _valid(power) or power<0):raise ValueError("Invalid power price")
+ if power is not None and not _valid(power):raise ValueError("Invalid power price")
  if all(k in inputs for k in ("aluminiumUsdTonne","powerEurMwh","eurUsd")):
   meta=_check(inputs,("aluminiumUsdTonne","powerEurMwh","eurUsd"))
   elec=inputs["powerEurMwh"]*inputs["eurUsd"]*14.0
@@ -25,8 +25,8 @@ def calculate(inputs):
   fuel=inputs["ttfEurMwh"]/eff
   carbon=inputs.get("carbonEurTonne",0)
   if not _valid(carbon) or carbon<0:raise ValueError("Invalid carbon price")
-  carbon_cost=carbon*0.37/eff
-  out.append({"key":"gas-spark-spread","name":"Gas CCGT clean spark spread","value":round(inputs["powerEurMwh"]-fuel-carbon_cost,2),"unit":"EUR/MWh electric","parts":[{"label":"Power","value":inputs["powerEurMwh"],"unit":"EUR/MWh"},{"label":"Gas fuel at stated efficiency","value":-round(fuel,2),"unit":"EUR/MWh"},{"label":"Carbon at 0.37 t/MWh thermal","value":-round(carbon_cost,2),"unit":"EUR/MWh"}],"assumption":f"CCGT efficiency {eff:.0%}; excludes start costs, balancing, transport and hedging.","provenance":inputs["provenance"]})
+  carbon_cost=carbon*0.202/eff
+  out.append({"key":"gas-spark-spread","name":"Gas CCGT clean spark spread","value":round(inputs["powerEurMwh"]-fuel-carbon_cost,2),"unit":"EUR/MWh electric","parts":[{"label":"Power","value":inputs["powerEurMwh"],"unit":"EUR/MWh"},{"label":"Gas fuel at stated efficiency","value":-round(fuel,2),"unit":"EUR/MWh"},{"label":"Carbon at 0.202 t/MWh thermal (illustrative LHV)","value":-round(carbon_cost,2),"unit":"EUR/MWh"}],"assumption":f"CCGT efficiency {eff:.0%}; excludes start costs, balancing, transport and hedging.","provenance":inputs["provenance"]})
  if all(k in inputs for k in ("crudeUsdBarrel","gasolineUsdGallon","heatingOilUsdGallon")):
   _check(inputs,("crudeUsdBarrel","gasolineUsdGallon","heatingOilUsdGallon"))
   petrol=inputs["gasolineUsdGallon"]*42;distillate=inputs["heatingOilUsdGallon"]*42
