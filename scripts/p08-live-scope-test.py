@@ -11,7 +11,12 @@ def main():
   req=urllib.request.Request(BASE+path,method=method,headers={"Authorization":"Bearer "+token} if auth else {})
   try:
    with opener.open(req,timeout=15) as r: actual=r.status; body=r.read(1048577)
-  except urllib.error.HTTPError as e: actual=e.code;body=b""
+  except urllib.error.HTTPError as e:
+   actual=e.code;body=b""
+   print("Diagnostic:", actual, "content-type", e.headers.get("Content-Type"), "cf-ray", e.headers.get("CF-Ray"), "server", e.headers.get("Server"))
+   raw=e.read(4096)
+   try: print("Worker error:", json.loads(raw).get("error", "unknown"))
+   except (ValueError,AttributeError): print("Non-JSON rejection; challenge marker:", b"challenge" in raw.lower(), "error 1010:", b"1010" in raw)
   if actual!=status: raise RuntimeError(f"Unexpected status {actual}, expected {status}: {path}")
   print(f"PASS {method} {path}: {actual}")
   return json.loads(body) if actual==200 else None
