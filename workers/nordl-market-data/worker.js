@@ -1644,7 +1644,8 @@ export default {
 
     try {
       const db=database(env);
-      if(path==="/collect/station-fuel" && method==="POST") return json(await collectStationFuel(env,"manual"));\n      if(path==="/collect/issuer-etf" && method==="POST") return json(await collectIssuerMarket(env,url.searchParams.get("ticker")));
+      if(path==="/collect/station-fuel" && method==="POST") return json(await collectStationFuel(env,"manual"));
+      if(path==="/collect/issuer-etf" && method==="POST") return json(await collectIssuerMarket(env,url.searchParams.get("ticker")));
       if(path==="/collect/fan" && method==="POST") return json(await collectFanMonth(env,Number(url.searchParams.get("year")),Number(url.searchParams.get("month"))));
       if(path==="/import/carbon" && method==="POST") return await importCarbonBatch(request,env);
       if(path==="/collect/regional-gas" && method==="POST") return json(await collectRegionalGas(env));
