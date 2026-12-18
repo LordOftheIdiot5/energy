@@ -1,0 +1,35 @@
+name: P09 economic restoration acceptance
+on:
+  push:
+    branches: [p09-economic-restoration]
+    paths:
+      - '.github/workflows/p09-economic-restoration.yml'
+      - 'scripts/economic_reference.py'
+      - 'scripts/fetch.py'
+      - 'scripts/fuel_economics.py'
+      - 'scripts/ssb_fuel.py'
+      - 'scripts/company_economics.py'
+      - 'scripts/publication_policy.py'
+      - 'index.html'
+      - 'energy-pro.css'
+      - 'tests/test_fuel_economics.py'
+      - 'tests/test_ssb_fuel.py'
+      - 'tests/test_company_economics.py'
+      - 'tests/test_publication_policy.py'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install existing test dependency
+        run: python -m pip install openpyxl==3.1.5
+      - name: Full Energy regression suite
+        run: python -m unittest discover -s tests -v
+      - name: Public artifact validation
+        run: python scripts/build_public_site.py --check-only

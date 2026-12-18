@@ -61,6 +61,40 @@ def project_grid(g):
          "flows":flows,"source":"Statnett driftsdata","sourceUrl":"https://driftsdata.statnett.no/","checkedAt":g["checkedAt"]}
     if g.get("stale") is True:out["stale"]=True
     return out
+
+def project_fuel(f):
+    """Allow only the transparent EIA × Norges Bank model and SSB anchor."""
+    if not isinstance(f,dict) or f.get("provider")!="Nordl calculation; EIA + Norges Bank + SSB":
+        return {}
+    sources=f.get("sources") or {}
+    approved={
+      "eia":"https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm",
+      "fx":"https://data.norges-bank.no/api/data/EXR/B.USD.NOK.SP",
+      "ssb":"https://www.ssb.no/en/statbank/table/09654",
+      "tax":"https://www.skatteetaten.no/en/rates/mineral-product-tax/"}
+    if sources!=approved or f.get("vatPct")!=25 or len(f.get("fuels",[]))!=2:
+        return {}
+    expected={"petrol","diesel"};rows=[]
+    eia_urls={"petrol":"https://www.eia.gov/dnav/pet/hist/eer_epmru_pf4_y35ny_dpgD.htm",
+              "diesel":"https://www.eia.gov/dnav/pet/hist/EER_EPD2F_PF4_Y35NY_DPGd.htm"}
+    fields_ok=("key","label","benchmark","sourceUrl","sourceLicense","reportedPeriod","usdPerGallon","usdNok","productNokPerLitre",
+      "roadDutyNokPerLitre","co2DutyNokPerLitre","vatNokPerLitre","modelledTotalNokPerLitre",
+      "taxSharePct","productMove90d","currencyMove90d","ssbObservedNokPerLitre","ssbMonth",
+      "gapVsSsbNokPerLitre","status","productNok","roadTax","co2Tax","vat","modelledTotal",
+      "taxShare","productMove","currencyMove","observedNok","observedMonth","gapNok")
+    for r in f["fuels"]:
+        if r.get("key") not in expected or r.get("status")!="modelled benchmark, not observed pump price":
+            return {}
+        if r.get("sourceUrl")!=eia_urls[r["key"]] or r.get("sourceLicense")!="U.S. EIA; attribution required":return {}
+        if any(not isinstance(r.get(k),str) or not r[k] for k in ("label","benchmark","reportedPeriod")):
+            return {}
+        for k in ("usdPerGallon","usdNok","productNokPerLitre","roadDutyNokPerLitre","co2DutyNokPerLitre","vatNokPerLitre","modelledTotalNokPerLitre","taxSharePct"):
+            if type(r.get(k)) not in (int,float) or not math.isfinite(r[k]):return {}
+        rows.append({k:r.get(k) for k in fields_ok if k in r})
+    if {r["key"] for r in rows}!=expected:return {}
+    return {"schema_version":1,"generatedFor":f.get("generatedFor"),"provider":f["provider"],
+      "taxSchedule":f.get("taxSchedule"),"vatPct":25,"attribution":f.get("attribution"),"ssbLicense":"CC BY 4.0","sources":approved,"note":f.get("note"),"fuels":rows}
+
 def project_snapshot(d):
     prices=[]
     for r in d.get("europe",[]):
@@ -72,7 +106,7 @@ def project_snapshot(d):
     gas=d.get("gasStorage") or {}
     # Retain the supported renderer schema, not unapproved values or derivatives.
     return {"generated":d["generated"],"zones":reference_zones(d.get("zones",[])),"europe":prices,
-        "marketIndex":None,"market":{},"grid":project_grid(d.get("grid")),"fuel":{},"france":{},
+        "marketIndex":None,"market":{},"grid":project_grid(d.get("grid")),"fuel":project_fuel(d.get("fuel")),"france":{},
         "commodities":[],"news":[],
         "reservoirs":fields(d.get("reservoirs") or {},("year","week","zones","national","stale")),
         "weather":{z:fields(w,WEATHER_FIELDS) for z,w in d.get("weather",{}).items() if z in SHARED_ZONES and isinstance(w,dict) and w.get("sourceUpdatedAt")},

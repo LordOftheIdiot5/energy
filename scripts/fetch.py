@@ -947,9 +947,11 @@ def main() -> int:
 
     try:
         from economic_reference import refresh
-        refresh(OUT.parent,get_json)
+        restored=refresh(OUT.parent,get_json,previous.get('fuel'))
+        fuel=(restored or {}).get("fuel",fuel)
     except Exception as e:
-        print("  ! economic reference:",type(e).__name__)
+        print("  ! economic reference:",type(e).__name__,"; last-good fuel retained")
+        fuel=previous.get("fuel") or fuel
     from nordic_observations import refresh as refresh_observations
     refresh_observations(OUT.parent)
     try:
