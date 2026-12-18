@@ -79,7 +79,7 @@ def project_fuel(f):
               "diesel":"https://www.eia.gov/dnav/pet/hist/EER_EPD2F_PF4_Y35NY_DPGd.htm"}
     fields_ok=("key","label","benchmark","sourceUrl","sourceLicense","reportedPeriod","usdPerGallon","usdNok","productNokPerLitre",
       "roadDutyNokPerLitre","co2DutyNokPerLitre","vatNokPerLitre","modelledTotalNokPerLitre",
-      "taxSharePct","productMove90d","currencyMove90d","ssbObservedNokPerLitre","ssbMonth",
+      "taxSharePct","productMove90d","currencyMove90d","ssbObservedNokPerLitre","ssbMonth","ssbComparisonWeekStart","ssbComparisonWeekEnd","ssbComparisonMatchedDays","ssbComparisonModelledNokPerLitre","ssbComparisonResidualNokPerLitre","ssbComparisonStatus",
       "gapVsSsbNokPerLitre","status","productNok","roadTax","co2Tax","vat","modelledTotal",
       "taxShare","productMove","currencyMove","observedNok","observedMonth","gapNok")
     for r in f["fuels"]:
