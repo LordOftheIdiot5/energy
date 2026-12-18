@@ -952,6 +952,11 @@ def main() -> int:
     except Exception as e:
         print("  ! economic reference:",type(e).__name__,"; last-good fuel retained")
         fuel=previous.get("fuel") or fuel
+    try:
+        from intl_fuel_export import refresh as refresh_intl_fuel
+        refresh_intl_fuel(OUT.parent)
+    except Exception as e:
+        print('  ! international fuel:',type(e).__name__,'; last-good file retained')
     from nordic_observations import refresh as refresh_observations
     refresh_observations(OUT.parent)
     try:
