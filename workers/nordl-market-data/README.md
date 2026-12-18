@@ -19,6 +19,7 @@ Version 3.1.0 adds an optional adapter for the public Drivstoffpriser export:
 - User-reported petrol 95, petrol 98 and diesel prices from `prices.json`.
 - Source database licence: ODbL 1.0. Any redistributed or adapted database must retain attribution and comply with the ODbL share-alike requirements.
 - Each price retains its station ID, fuel type, report timestamp, report count and source snapshot hash.
+- API rows are explicitly labelled `community_reported`; they are not represented as official station quotes or a live station feed.
 - Only price reports no older than 48 hours enter the current-price table. Older reports are counted as stale and are never displayed as current prices.
 - Station metadata may be refreshed independently of price observations.
 - The worker never replaces a newer price with an older report and never deletes the last good price on source failure.
