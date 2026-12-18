@@ -6,12 +6,12 @@ let referencePromise=null;
 const MODELS={
  refining:{label:"Oil refining · 3:2:1 crack proxy",keys:["eia:RBRTE","eia:GASOLINE","eia:HEATING-OIL"],note:"Two gasoline barrels plus one distillate barrel, less one crude barrel. Benchmark proxy only; excludes refinery yield, energy, freight, quality differentials and operating costs."},
  upstream:{label:"Upstream oil · gross benchmark sensitivity",keys:["eia:RBRTE"],note:"Brent benchmark multiplied by user-entered daily production. This is gross benchmark-linked sales sensitivity, not realised revenue, cash flow or earnings."},
- aluminium:{label:"Aluminium smelting contribution",keys:[],note:"Aluminium benchmark less electricity at the user-entered MWh/tonne intensity. Requires authorised LME aluminium, power and EUR/USD inputs."},
+ aluminium:{label:"Aluminium smelting contribution",keys:[],note:"Aluminium benchmark less electricity at an illustrative fixed 14 MWh/tonne intensity. Requires authorised LME aluminium, power and EUR/USD inputs."},
  power:{label:"Clean gas spark spread",keys:[],note:"Power less gas fuel and carbon at the stated CCGT efficiency. Requires matched power, TTF gas and EUA carbon inputs."},
  fertiliser:{label:"Fertiliser · gas-only contribution proxy",keys:[],note:"Ammonia benchmark less natural-gas feedstock at the user-entered MWh/tonne coefficient. Excludes other feedstocks, conversion costs, contracts and plant-specific efficiency."},
  custom:{label:"Custom physical scenario",keys:[],note:"Choose the inputs and assumptions yourself. Only complete models with source and observation date are calculated."}
 };
-const COMPANY_MODEL={"Norsk Hydro":"aluminium","Yara":"fertiliser","Equinor":"upstream","Aker BP":"upstream","Vår Energi":"upstream","Fortum":"power","Ørsted":"power","Refining company":"refining"};
+const COMPANY_MODEL={"Norsk Hydro":"aluminium","Yara":"fertiliser","Equinor":"upstream","Aker BP":"upstream","Vår Energi":"upstream","Refining company":"refining"};
 function getSeries(key){return reference?.series?.find(x=>x.key===key);}
 function validRows(key){return (getSeries(key)?.history||[]).filter(x=>typeof x.date==="string"&&Number.isFinite(Date.parse(x.date))&&Number.isFinite(x.value)).sort((a,b)=>a.date.localeCompare(b.date));}
 function commonDates(keys){if(!keys.length)return [];const maps=keys.map(k=>new Set(validRows(k).map(x=>x.date)));return [...maps[0]].filter(d=>maps.every(m=>m.has(d))).sort();}
@@ -39,7 +39,7 @@ function init(d){
  host.innerHTML=`<div class="company-model"><h3>Guided physical-margin workspace</h3>
  <p class="sub">Select an industry model. Nordl automatically loads dated, approved inputs where available. Missing benchmarks remain empty; calculations are local to this browser.</p>
  <div class="company-select-grid">
- <label>Company / exposure<select id="ceCompany"><option value="">General industry model</option><option>Norsk Hydro</option><option>Yara</option><option>Equinor</option><option>Aker BP</option><option>Vår Energi</option><option>Fortum</option><option>Ørsted</option><option>Refining company</option></select></label>
+ <label>Company / exposure<select id="ceCompany"><option value="">General industry model</option><option>Norsk Hydro</option><option>Yara</option><option>Equinor</option><option>Aker BP</option><option>Vår Energi</option><option>Refining company</option></select></label>
  <label>Economic model<select id="ceModel"><option value="refining">Oil refining · 3:2:1</option><option value="upstream">Upstream oil sensitivity</option><option value="aluminium">Aluminium smelting</option><option value="power">Gas-fired power generation</option><option value="fertiliser">Fertiliser gas contribution</option><option value="custom">Custom scenario</option></select></label>
  <label>Input mode<select id="ceScenario"><option value="latest">Latest common verified observations</option><option value="historical">Historical reconstruction</option><option value="custom">My own assumptions</option></select></label>
  <label id="ceDateWrap" hidden>Historical date<input id="ceDate" type="date"></label>
@@ -47,7 +47,7 @@ function init(d){
  <div class="company-source-status" id="ceCoverage" role="status">Loading approved market observations…</div>
  <div class="company-input-grid">
  <label data-ce-field="ceAluminium" hidden>Aluminium benchmark (USD/tonne)<input id="ceAluminium" type="number" min="0" step="any" placeholder="Enter authorised benchmark"></label>
- <label data-ce-field="cePower" hidden>Power (EUR/MWh)<input id="cePower" type="number" min="0" step="any" placeholder="Enter dated benchmark"></label>
+ <label data-ce-field="cePower" hidden>Power (EUR/MWh)<input id="cePower" type="number" step="any" placeholder="Enter dated benchmark"></label>
  <label data-ce-field="ceEurUsd" hidden>EUR/USD rate<input id="ceEurUsd" type="number" min="0" step="any" placeholder="Enter dated rate"></label>
  <label data-ce-field="ceTtf" hidden>TTF gas (EUR/MWh thermal)<input id="ceTtf" type="number" min="0" step="any" placeholder="Enter dated benchmark"></label>
  <label data-ce-field="ceEfficiency" hidden>CCGT efficiency (%)<input id="ceEfficiency" type="number" min="30" max="75" step="any" value="55"></label>
@@ -88,14 +88,14 @@ function init(d){
   if(model.value==="upstream")setInput("ceCrude",map["eia:RBRTE"]);
   setInput("ceSource","U.S. EIA spot observations via Nordl Market Data");
   setInput("ceObservedDate",day);
-  if(scenario.value==="historical")setInput("ceDate",day);
+
   coverage.textContent=vals.length+" approved benchmark input(s) loaded · common observation date "+day+". These are spot observations, not futures or live trading quotes.";
   clearOutput("Inputs loaded. Review assumptions and calculate.");
  }
  function calculate(){
   const modelKey=model.value,src=$("ceSource").value.trim(),day=$("ceObservedDate").value;
   const n=id=>{const v=$(id).value.trim();return v===""?null:Number(v);};
-  const need=(ids)=>ids.every(id=>n(id)!==null&&Number.isFinite(n(id))&&n(id)>=0);
+  const need=(ids)=>ids.every(id=>n(id)!==null&&Number.isFinite(n(id))&&(id==="cePower"||n(id)>=0));
   if(!src||!day){clearOutput("Add source attribution and an observation date before calculating.");return;}
   const meta=src+" · "+day+" · browser-local scenario";
   if(modelKey==="refining"){
@@ -112,8 +112,8 @@ function init(d){
    showResult("Indicative aluminium smelter contribution",value,"USD/tonne",[["Aluminium benchmark",n("ceAluminium"),"USD/tonne"],["Electricity at 14 MWh/tonne",-cost,"USD/tonne"]],MODELS.aluminium.note,meta);
   }else if(modelKey==="power"){
    if(!need(["cePower","ceTtf","ceEfficiency","ceCarbon"])||n("ceEfficiency")<30||n("ceEfficiency")>75){clearOutput("Enter power, TTF gas, carbon and a CCGT efficiency between 30% and 75%.");return;}
-   const eff=n("ceEfficiency")/100,fuel=n("ceTtf")/eff,carbon=n("ceCarbon")*.37/eff,value=n("cePower")-fuel-carbon;
-   showResult("Clean gas spark spread",value,"EUR/MWh electric",[["Power",n("cePower"),"EUR/MWh"],["Gas fuel",-fuel,"EUR/MWh"],["Carbon",-carbon,"EUR/MWh"]],MODELS.power.note+" Carbon factor: 0.37 tCO₂/MWh thermal.",meta);
+   const eff=n("ceEfficiency")/100,fuel=n("ceTtf")/eff,carbon=n("ceCarbon")*.202/eff,value=n("cePower")-fuel-carbon;
+   showResult("Clean gas spark spread",value,"EUR/MWh electric",[["Power",n("cePower"),"EUR/MWh"],["Gas fuel",-fuel,"EUR/MWh"],["Carbon",-carbon,"EUR/MWh"]],MODELS.power.note+" Carbon factor: 0.202 tCO₂/MWh thermal (illustrative natural gas LHV).",meta);
   }else if(modelKey==="fertiliser"){
    if(!need(["ceAmmonia","ceTtf","ceGasPerTonne","ceEurUsd"])){clearOutput("Enter ammonia price, gas price, gas input coefficient and EUR/USD.");return;}
    const gas=n("ceTtf")*n("ceGasPerTonne")*n("ceEurUsd"),value=n("ceAmmonia")-gas;
@@ -124,7 +124,7 @@ function init(d){
  model.addEventListener("change",loadInputs);scenario.addEventListener("change",loadInputs);$("ceDate").addEventListener("change",()=>{if(scenario.value==="historical")loadInputs();});
  $("ceLoad").addEventListener("click",loadInputs);$("ceCalculate").addEventListener("click",calculate);
  $("ceClear").addEventListener("click",()=>{for(const id of ["ceAluminium","cePower","ceEurUsd","ceTtf","ceCarbon","ceCrude","ceGasoline","ceHeating","ceProductionBpd","ceAmmonia","ceGasPerTonne"])setInput(id,"");setInput("ceSource","");setInput("ceObservedDate","");clearOutput("Custom assumptions cleared.");});
- host.querySelectorAll("input").forEach(input=>input.addEventListener("input",()=>{if(input.id!=="ceDate")clearOutput("Inputs changed. Recalculate to refresh the result.");}));
+ host.querySelectorAll("input").forEach(input=>input.addEventListener("input",()=>{if(input.id!=="ceDate"){if(["ceCrude","ceGasoline","ceHeating","ceAluminium","cePower","ceEurUsd","ceTtf","ceCarbon","ceAmmonia"].includes(input.id)){scenario.value="custom";setInput("ceSource","");setInput("ceObservedDate","");coverage.textContent="Market input edited. Re-enter source and observation date for the custom scenario.";}clearOutput("Inputs changed. Recalculate to refresh the result.");}}));
  modelFields(model.value);note();
  if(!referencePromise)referencePromise=fetch("data/economic-reference-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Reference data unavailable");return r.json();}).then(data=>{reference=data;loadInputs();}).catch(()=>{reference=null;loadInputs();});else if(reference)loadInputs();
 }
