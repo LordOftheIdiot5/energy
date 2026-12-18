@@ -174,8 +174,15 @@
       const b = e.target.closest('.ce-open');
       if (b) companyPanel(b.dataset.company);
     });
+    // Deep link from Stockwatch: ?economics_company=<directory id>#market opens that company's panel.
+    const linked = new URLSearchParams(location.search).get('economics_company') || '';
     const first = Object.keys(data.companies || {})[0];
-    if (first) companyPanel(company || first);
+    if (linked && data.companies?.[linked]) {
+      companyPanel(linked);
+      // The page scrolls to #market itself once loaded; scroll to the panel after that.
+      const go = () => setTimeout(() => document.getElementById('ceCompanyPanel')?.scrollIntoView({block: 'start'}), 400);
+      if (document.readyState === 'complete') go(); else addEventListener('load', go, {once: true});
+    } else if (first) companyPanel(company || first);
   }
 
   fetch('data/economics-v1.json', {cache: 'no-cache'})
