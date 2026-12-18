@@ -1,4 +1,5 @@
 import {ingest as ingestInternationalFuel,archiveRaw as archiveInternationalFuel} from './intl-fuel-ingest.mjs';
+import {ROUTES as INTL_FUEL_ROUTES,readInternational} from './intl-fuel-read.mjs';
 const VERSION = "3.1.0";
 const PAGE_SIZE = 10;
 const MAX_SERIES = 80;
@@ -1619,12 +1620,18 @@ export default {
         if(path==="/api/v1/history"){
           const q=url.searchParams.getAll("series");
           if(q.length!==1 || !ids.has(q[0]))return json({error:"Forbidden"},403);
+        }else if(INTL_FUEL_ROUTES.has(path)){
+          // read-only international fuel tables; publication gate checked in the module
         }else if(path==="/api/v1/fuel/stations"||path==="/api/v1/fuel/prices"||path==="/api/v1/fuel/history"){
           if(method!=="GET")return json({error:"Forbidden"},403);
         }else if(path==="/api/v1/batch/latest"){
           const q=url.searchParams.getAll("series");
           if(!q.length || q.some(x=>!ids.has(x)))return json({error:"Forbidden"},403);
         }else return json({error:"Forbidden"},403);
+      }
+      if(INTL_FUEL_ROUTES.has(path)){
+        if(method!=="GET")return json({error:"Method not allowed"},405);
+        try { return await readInternational(url,database(env)); } catch(e) { return json({error:"Data unavailable"},503); }
       }
       try { return await publicData(request,env,url); } catch(e) { return json({error:"Data unavailable"},503); }
     }
