@@ -22,6 +22,14 @@ class FuelTests(unittest.TestCase):
   rows=[{"date":"2026-12-01","value":2},{"date":"2026-12-01","value":3}]
   with self.assertRaises(ValueError):calculate_fuel({"FUEL-GASOLINE":rows},[{"date":"2026-12-01","value":10}])
   with self.assertRaises(ValueError):calculate_fuel({"FUEL-GASOLINE":[{"date":"2026-12-01","value":float("nan")}]},[{"date":"2026-12-01","value":10}])
+
+ def test_market_api_observation_date_schema(self):
+  d=calculate_fuel({"FUEL-GASOLINE":[{"observation_date":"2026-12-17","value":2.5}],
+                    "FUEL-HEATING-OIL":[{"observation_date":"2026-12-17","value":2.8}]},
+                   [{"observation_date":"2026-12-17","value":10.0}])
+  self.assertEqual(len(d["fuels"]),2)
+  self.assertEqual(d["fuels"][0]["reportedPeriod"],"2026-12-17")
+
  def test_no_mixing_dates_without_fx(self):
   out=calculate_fuel({"FUEL-GASOLINE":[{"date":"2026-12-01","value":2}]},[{"date":"2026-12-02","value":10}])
   self.assertEqual(out["fuels"],[])

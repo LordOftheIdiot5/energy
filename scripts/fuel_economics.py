@@ -22,7 +22,9 @@ def tax_rates(kind,day):
 def _series(rows):
  out={}
  for r in rows:
-  d=date.fromisoformat(r["date"])
+  day=r.get("date",r.get("observation_date"))
+  if not isinstance(day,str):raise ValueError("Missing observation date")
+  d=date.fromisoformat(day)
   v=r["value"]
   if not _finite(v) or v<=0:raise ValueError("Invalid market observation")
   if d.isoformat() in out:raise ValueError("Duplicate market date")
