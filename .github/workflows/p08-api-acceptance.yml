@@ -10,10 +10,10 @@ permissions:
 jobs:
   acceptance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
       - name: Bounded API acceptance
         env:
           ENERGY_READ_TOKEN: ${{ secrets.ENERGY_READ_TOKEN }}
-        run: python3 scripts/p08-live-scope-test.py
+        run: python3 scripts/p08-full-history-test.py
