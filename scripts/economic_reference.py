@@ -27,10 +27,13 @@ def refresh(directory,get_json,previous_fuel=None):
     try:os.replace(tmp,p)
     finally:tmp.unlink(missing_ok=True)
     from fuel_economics import calculate_fuel
-    from ssb_fuel import collect as collect_ssb_fuel
     observed={}
     try:
-        observed=collect_ssb_fuel().get("byFuel",{})
+        retail=export(client(token),["SSB-FUEL-PETROL95","SSB-FUEL-DIESEL"])
+        for series,kind in (("SSB-FUEL-PETROL95","petrol"),("SSB-FUEL-DIESEL","diesel")):
+            history=[{"month":r["observation_date"][:7].replace("-","M"),"value":r["value"]} for r in reversed(retail["history"][series]) if r["value"]>0]
+            if history:
+                observed[kind]={**history[-1],"history":history}
     except Exception as exc:
         print("SSB fuel comparison unavailable:",type(exc).__name__,"; retaining last-good SSB anchors")
         for row in (previous_fuel or {}).get("fuels",[]):
