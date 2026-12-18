@@ -8,7 +8,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const PERIOD_RE = new RegExp('[0-9]{4}-(?:[0-9]{2}-[0-9]{2}|S[12]|[0-9]{2})(?![0-9])', 'g');
-  const STOCKWATCH = 'https://stocks.nordl.dev/company.html?ticker=';
+  const STOCKWATCH = 'https://stocks.nordl.dev/company-preview.html?id=';
   let data = null, company = null;
 
   function period(p) {
