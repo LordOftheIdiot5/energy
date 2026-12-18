@@ -6,7 +6,7 @@ on:
       - 'tests/test_ssb_worker_adapter.mjs'
       - '.github/workflows/worker-ssb.yml'
   push:
-    branches: [main]
+    branches: [main, p10-ssb-fuel-market-worker]
     paths:
       - 'workers/nordl-market-data/**'
       - 'tests/test_ssb_worker_adapter.mjs'
