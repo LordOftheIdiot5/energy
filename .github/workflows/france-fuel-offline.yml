@@ -1,0 +1,17 @@
+name: French fuel offline validation
+on:
+  push:
+    branches: [f06-france-fuel-offline-adapter]
+    paths:
+      - 'scripts/france_fuel.py'
+      - 'tests/test_france_fuel.py'
+      - '.github/workflows/france-fuel-offline.yml'
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run offline fixture tests
+        run: python3 -m unittest discover -s tests -p test_france_fuel.py -v
