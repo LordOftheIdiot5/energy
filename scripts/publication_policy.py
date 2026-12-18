@@ -110,9 +110,7 @@ def project_fuel(f):
     input_specs={
       "brentUsdBarrel":("USD/barrel","U.S. EIA","https://www.eia.gov/dnav/pet/hist/RBRTED.htm"),
       "gasolineUsdGallon":("USD/gallon","U.S. EIA","https://www.eia.gov/dnav/pet/hist/eer_epmru_pf4_y35ny_dpgD.htm"),
-      "heatingOilUsdGallon":("USD/gallon","U.S. EIA","https://www.eia.gov/dnav/pet/hist/EER_EPD2F_PF4_Y35NY_DPGd.htm"),
-      "henryHubUsdMmbtu":("USD/MMBtu","U.S. EIA","https://www.eia.gov/dnav/ng/hist/rngwhhdD.htm"),
-      "usdNok":("NOK per USD","Norges Bank","https://data.norges-bank.no/api/data/EXR/B.USD.NOK.SP")}
+      "heatingOilUsdGallon":("USD/gallon","U.S. EIA","https://www.eia.gov/dnav/pet/hist/EER_EPD2F_PF4_Y35NY_DPGd.htm")}
     raw_inputs=f.get("marketInputs") or {}
     if not isinstance(raw_inputs,dict) or set(raw_inputs)-set(input_specs):return {}
     market_inputs={}
