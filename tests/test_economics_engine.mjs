@@ -120,6 +120,18 @@ test('index model uses the first period as base; explanation is reproducible', (
   assert.doesNotMatch(e1.text, /profit|EBITDA|forecast/i);
 });
 
+test('airline jet fuel cost converts USD/gal to USD/bbl and keeps its EIA provenance', () => {
+  const r = computeHistory(model('airlines.jet_fuel'), S('jet_fuel', [
+    {date: '2026-12-12', value: 2.0}, {date: '2026-12-15', value: 2.25}
+  ]), {computedAt: '2026-12-19T00:00:00Z'});
+  close(latest(r).value, 94.5);
+  assert.equal(r.periods.length, 2);
+  assert.equal(r.kind, 'observed');
+  const j = latest(r).inputs[0];
+  assert.deepEqual([j.native_unit, j.unit, j.series_id, j.source], ['USD/gal', 'USD/bbl', 'FUEL-JET-USGC', 'EIA']);
+  assert.equal(computeHistory(model('airlines.jet_fuel'), {}).coverage, 'missing_inputs');
+});
+
 test('missing benchmark and blocked models do not fabricate values', () => {
   const r = computeHistory(model('refining.crack321'), S('brent', [{date: '2026-12-15', value: 80}]));
   assert.equal(r.coverage, 'missing_inputs');

@@ -126,9 +126,11 @@
    "missing": ["freight index", "bunker fuel"], "limitations": []
   },
   {
-   "id": "airlines.jet_fuel", "version": 1, "industry": "airlines", "status": "blocked",
-   "label": "Jet fuel cost", "unit": "USD/bbl", "kind": "observed", "inputs": [], "assumptions": [],
-   "missing": ["jet fuel spot (EIA series, CE11)"], "limitations": []
+   "id": "airlines.jet_fuel", "version": 1, "industry": "airlines", "status": "ready",
+   "label": "Jet fuel cost", "unit": "USD/bbl", "kind": "observed",
+   "inputs": [{"key": "jet", "benchmark": "jet_fuel", "unit": "USD/bbl"}], "assumptions": [],
+   "method": "US Gulf Coast kerosene-type jet fuel spot, converted from USD per gallon at 42 gallons per barrel.",
+   "limitations": ["Spot benchmark only: excludes into-plane fees, airport and regional differentials, taxes and airline hedging.", "US Gulf Coast price; no European jet fuel price is in the catalogue."]
   }
  ]
 }
