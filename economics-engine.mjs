@@ -101,6 +101,7 @@ const FORMULAS = {
   'aluminium.power_contribution': (x, a) => x.aluminium - a.mwh_per_t * x.power * x.fx,
   'steel.input_cost': (x, a) => a.ore_per_t * x.iron_ore + a.coal_per_t * x.coal,
   'datacentre.power_cost': (x, a) => x.power * a.pue,
+  'airlines.jet_fuel': (x) => x.jet,
   'mining.metal_basket': (x, a, base) => 100 * ['copper', 'zinc', 'lead', 'nickel'].reduce((s, k) => s + a['w_' + k] * x[k] / base[k], 0)
 };
 

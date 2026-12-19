@@ -40,4 +40,4 @@ export const ECONOMICS_STATISTICAL_SERIES = new Set([
  "nrg_pc_205|currency=EUR|freq=S|geo=PL|nrg_cons=MWH_GE150000|siec=E7000|tax=X_VAT|unit=KWH",
  "nrg_pc_205|currency=EUR|freq=S|geo=SE|nrg_cons=MWH_GE150000|siec=E7000|tax=X_VAT|unit=KWH"
 ]);
-export const ECONOMICS_MARKET_SERIES = new Set(["FUEL-GASOLINE", "FUEL-HEATING-OIL", "FX-EUR-NOK", "FX-EUR-USD", "FX-USD-NOK", "GAS-HENRY-HUB", "OIL-BRENT", "OIL-WTI"]);
+export const ECONOMICS_MARKET_SERIES = new Set(["FUEL-GASOLINE", "FUEL-HEATING-OIL", "FUEL-JET-USGC", "FX-EUR-NOK", "FX-EUR-USD", "FX-USD-NOK", "GAS-HENRY-HUB", "OIL-BRENT", "OIL-WTI"]);

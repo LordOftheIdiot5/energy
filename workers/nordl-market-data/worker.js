@@ -23,7 +23,9 @@ const EIA_URLS = {
   "FUEL-HEATING-OIL":
     "https://www.eia.gov/dnav/pet/hist/EER_EPD2F_PF4_Y35NY_DPGd.htm",
   "FUEL-GASOLINE":
-    "https://www.eia.gov/dnav/pet/hist/eer_epmru_pf4_y35ny_dpgD.htm"
+    "https://www.eia.gov/dnav/pet/hist/eer_epmru_pf4_y35ny_dpgD.htm",
+  "FUEL-JET-USGC":
+    "https://www.eia.gov/dnav/pet/hist/EER_EPJK_PF4_RGC_DPGd.htm"
 };
 
 const MONTHS = {
