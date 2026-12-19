@@ -104,6 +104,7 @@ const FORMULAS = {
   'steel.input_cost': (x, a) => a.ore_per_t * x.iron_ore + a.coal_per_t * x.coal,
   'datacentre.power_cost': (x, a) => x.power * a.pue,
   'power.spark_spread': (x, a) => x.power - x.gas / a.efficiency,
+  'power.clean_spark': (x, a) => x.power - x.gas / a.efficiency - x.carbon * a.emission_factor / a.efficiency,
   'airlines.jet_fuel': (x) => x.jet,
   'power.capture_price': (x) => x.wind,
   'silicon.metal_power': (x, a) => x.silicon - a.mwh_per_t * x.power * x.fx,

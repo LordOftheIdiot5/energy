@@ -74,7 +74,8 @@ test('overview computes from gated store rows with provenance', async () => {
   const steel = body.models.find(m => m.model_id === 'steel.input_cost');
   assert.equal(steel.coverage, 'missing_inputs');
   assert.equal(steel.latest, null);
-  assert.equal(body.models.find(m => m.model_id === 'power.clean_spark').coverage, 'blocked');
+  assert.equal(body.models.find(m => m.model_id === 'shipping.tc_bunker').coverage, 'blocked');
+  assert.equal(body.models.find(m => m.model_id === 'power.clean_spark').coverage, 'missing_inputs');
   assert.equal(body.companies.length, 10);
   assert.ok(body.benchmarks.find(b => b.id === 'urea').spark.length === 2);
   assert.doesNotMatch(JSON.stringify(body.models.map(m => m.label)), /profit|EBITDA|forecast/i);

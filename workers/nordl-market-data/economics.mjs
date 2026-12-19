@@ -30,7 +30,7 @@ function body(data, status = 200, cache = true) {
 // ---------------------------------------------------------------- data
 export async function loadSeries(db, ids, since) {
   const metas = [...new Set(ids)].map(id => BY_ID.get(id)).filter(Boolean);
-  const stat = metas.filter(b => b.api === 'statistical'), mkt = metas.filter(b => b.api === 'market');
+  const stat = metas.filter(b => b.api === 'statistical'), mkt = metas.filter(b => b.api === 'market'), carb = metas.filter(b => b.api === 'carbon');
   const rows = [];
   if (stat.length) {
     const sql = 'SELECT o.series_id,o.period,o.value,o.retrieved_at FROM statistical_series s JOIN market_datasets d ON d.dataset_id=s.dataset_id ' +
@@ -43,6 +43,13 @@ export async function loadSeries(db, ids, since) {
       'JOIN market_sources p ON p.source_id=s.source_id WHERE s.enabled=1 AND p.enabled=1 AND p.retention_allowed=1 AND p.publication_allowed=1 ' +
       'AND o.series_id IN (' + mkt.map(() => '?').join(',') + ') AND o.observation_date>=? ORDER BY o.series_id,o.observation_date LIMIT ?';
     rows.push(...(await db.prepare(sql).bind(...mkt.map(b => b.series_id), since.slice(0, 4) + '-01-01', ROW_CAP).all()).results);
+  }
+  // CE20: EEX primary-auction clearing prices, approved rows only (carbon_reviewed_auction), behind the source's gates.
+  for (const b of carb) {
+    const sql = "SELECT a.auction_date AS date,a.price AS value,a.retrieved_at FROM carbon_reviewed_auction a JOIN market_sources p ON p.source_id='eex-carbon-review' " +
+      "WHERE p.enabled=1 AND p.retention_allowed=1 AND p.publication_allowed=1 AND a.contract=? AND a.status='successful' AND a.price IS NOT NULL " +
+      'AND a.auction_date>=? ORDER BY a.auction_date LIMIT ?';
+    rows.push(...(await db.prepare(sql).bind(b.contract, since.slice(0, 4) + '-01-01', ROW_CAP).all()).results.map(r => ({...r, series_id: b.series_id})));
   }
   const out = {};
   for (const b of metas) out[b.id] = {meta: b, rows: []};
