@@ -12,7 +12,7 @@ function setup({allowed = 1} = {}) {
   sql.exec(readFileSync(new URL('./fixtures/market-run-tables.sql', import.meta.url), 'utf8'));
   sql.prepare("INSERT INTO market_sources (source_id,name,collection_allowed,retention_allowed,publication_allowed,enabled) VALUES ('energinet','Energinet',?,1,1,1)").run(allowed);
   const ms = sql.prepare("INSERT INTO market_series (series_id,source_id,name,category,unit,frequency,observation_type,enabled) VALUES (?,'energinet',?,'x','x','daily','x',1)");
-  for (const id of ['POWER-DA-DK1', 'POWER-DA-DK2']) ms.run(id, id);
+  for (const id of ['POWER-DA-DK1', 'POWER-DA-DK2', 'POWER-CAPTURE-WIND-DK1', 'POWER-CAPTURE-WIND-DK2', 'POWER-CAPTURE-SOLAR-DK1', 'POWER-CAPTURE-SOLAR-DK2']) ms.run(id, id);
   const stmt = (q, args = []) => ({
     bind: (...a) => stmt(q, a),
     first: async () => sql.prepare(q).get(...args) ?? null,
@@ -57,6 +57,28 @@ test('wrong area, missing area or missing dataset fails that series only', async
     assert.match(JSON.stringify(out.results[1]), msg);
   }
   assert.equal(sql.prepare("SELECT count(*) n FROM market_observations WHERE series_id='POWER-DA-DK2'").get().n, 0);
+});
+
+test('capture series share the area datasets carried by the price series in one push', async () => {
+  const {sql, env} = setup();
+  const g = d => Array.from({length: 24}, (_, i) => {
+    const t = d + 'T' + String(i).padStart(2, '0') + ':00:00';
+    return {HourUTC: t, HourDK: t, PriceArea: 'DK1', OffshoreWindGe100MW_MWh: i < 12 ? 10 : 0, SolarPowerGe40kW_MWh: i === 23 ? 4 : 0};
+  });
+  const days = ['2025-03-27', '2025-03-28'];
+  const out = await (await post(env, {from: days[0], to: days[1], series: {
+    'POWER-DA-DK1': {Elspotprices: spot('DK1', days, i => i), ProductionConsumptionSettlement: {records: days.flatMap(g)}},
+    'POWER-CAPTURE-WIND-DK1': {}, 'POWER-CAPTURE-SOLAR-DK1': {}}})).json();
+  assert.deepEqual(out.results.map(x => x.status), ['success', 'success', 'success']);
+  const by = id => stored(sql).filter(x => x.series_id === id).map(x => x.value);
+  assert.deepEqual(by('POWER-DA-DK1'), [11.5, 11.5]);
+  assert.deepEqual(by('POWER-CAPTURE-WIND-DK1'), [5.5, 5.5]);
+  assert.deepEqual(by('POWER-CAPTURE-SOLAR-DK1'), [23, 23]);
+  // A capture series cannot borrow another area's datasets.
+  const other = await (await post(env, {from: days[0], to: days[1], series: {
+    'POWER-DA-DK1': {Elspotprices: spot('DK1', days, 1), ProductionConsumptionSettlement: {records: days.flatMap(g)}}, 'POWER-CAPTURE-WIND-DK2': {}}})).json();
+  assert.deepEqual(other.results.map(x => x.status), ['success', 'failed']);
+  assert.match(JSON.stringify(other.results[1]), /not in Energinet push/);
 });
 
 test('auth, range and series checks; disabled source stores nothing', async () => {

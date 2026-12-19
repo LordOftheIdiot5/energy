@@ -9,6 +9,10 @@ test('windows match the adapter: hourly before the switch, 15-minute after, one 
   assert.deepEqual(requests('2025-09-20', '2025-10-05').map(r => [r[0], r[2], r[3]]),
     [['Elspotprices', '2025-09-19', '2025-10-02'], ['DayAheadPrices', '2025-09-30', '2025-10-07']]);
   assert.match(requests('2024-01-01', '2024-01-02')[0][1], /^HourUTC,HourDK,PriceArea,SpotPriceEUR$/);
+  // CE19: settled production rides along once per area, over the same window.
+  const g = requests('2025-12-01', '2025-12-14', true);
+  assert.deepEqual(g.map(r => [r[0], r[2], r[3]]), [['ProductionConsumptionSettlement', '2025-11-30', '2025-12-16'], ['DayAheadPrices', '2025-11-30', '2025-12-16']]);
+  assert.match(g[0][1], /^HourUTC,HourDK,PriceArea,OffshoreWind/);
 });
 
 test('fetch filters by area, retries 429, fails on other errors', async () => {

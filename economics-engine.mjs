@@ -105,6 +105,7 @@ const FORMULAS = {
   'datacentre.power_cost': (x, a) => x.power * a.pue,
   'power.spark_spread': (x, a) => x.power - x.gas / a.efficiency,
   'airlines.jet_fuel': (x) => x.jet,
+  'power.capture_price': (x) => x.wind,
   'silicon.metal_power': (x, a) => x.silicon - a.mwh_per_t * x.power * x.fx,
   'silicon.ferrosilicon_power': (x, a) => a.si_share * x.fesi - a.mwh_per_t * x.power * x.fx,
   'aluminium.smelter_contribution': (x, a) => x.aluminium - a.alumina_per_t * x.alumina - a.mwh_per_t * x.power * x.fx,

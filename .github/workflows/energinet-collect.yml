@@ -1,9 +1,10 @@
-name: Energinet day-ahead collection
+name: Energinet day-ahead and capture-price collection
 # CE18: Energinet answers HTTP 429 to Cloudflare's shared egress, so the Market Data Worker cannot fetch it
 # itself. This job reads the Energi Data Service (Elspotprices hourly before 2025-10-01, DayAheadPrices
 # 15-minute after; CC BY 4.0) for DK1 and DK2 and posts the raw records to the Worker's /import/energinet,
 # which computes the daily means with the same checks and stores them in D1.
-# Default window: the last 14 days. Re-running is safe (rows upsert by date).
+# CE19: it also sends settled hourly wind and solar production, which the Worker uses for the DK1/DK2
+# capture-price series. Default window: the last 21 days (settlement runs about 10 days behind). Re-running is safe (rows upsert by date).
 # Started on time by the Nordl scheduler (nordl.dev ops/scheduler/jobs.json); GitHub's own cron is the backup.
 on:
   schedule:
@@ -12,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       from:
-        description: Backfill start (YYYY-MM-DD); default 14 days back
+        description: Backfill start (YYYY-MM-DD); default 21 days back
         required: false
       to:
         description: Backfill end (YYYY-MM-DD); default today
