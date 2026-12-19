@@ -132,6 +132,23 @@ test('airline jet fuel cost converts USD/gal to USD/bbl and keeps its EIA proven
   assert.equal(computeHistory(model('airlines.jet_fuel'), {}).coverage, 'missing_inputs');
 });
 
+test('signed power prices keep negative days; spark spread before carbon by hand', () => {
+  assert.equal(meta('power_dk1').signed, true);
+  const r = computeHistory(model('power.spark_spread'), {
+    ...S('power_dk1', [{date: '2026-05-04', value: 60}, {date: '2026-05-05', value: -20}, {date: '2026-05-06', value: 80}]),
+    ...S('gas_eu', [{period: '2026-05', value: 10}]),
+    ...S('eur_nok', [{date: '2026-05-04', value: 11.5}]),
+    ...S('usd_nok', [{date: '2026-05-04', value: 10.0}])
+  }, {computedAt: '2026-12-19T00:00:00Z'});
+  // power mean (60 - 20 + 80) / 3 = 40; gas 10 USD/MMBtu x 3.412142 / 1.15 = 29.6708 EUR/MWh_th; / 0.5 = 59.3416
+  close(latest(r).value, 40 - 10 * MMBTU_PER_MWH / 1.15 / 0.5, 1e-6);
+  assert.equal(r.frequency, 'month');
+  // an unsigned benchmark still drops non-positive values
+  const crack = computeHistory(model('refining.crack321'), {
+    ...S('brent', [{date: '2026-12-15', value: -1}]), ...S('gasoline', [{date: '2026-12-15', value: 2}]), ...S('heating_oil', [{date: '2026-12-15', value: 2}])});
+  assert.equal(crack.periods.length, 0);
+});
+
 test('USGS cents per pound convert to USD per tonne; annual silicon model by hand', () => {
   close(convert(100, 'USc/lb', 'USD/t'), 2204.62262);
   const r = computeHistory(model('silicon.metal_power'), {

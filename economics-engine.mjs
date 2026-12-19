@@ -76,12 +76,12 @@ export function convert(value, from, to, fx) {
 
 // ---------------------------------------------------------------- alignment
 // rows: [{period|date, value}] in the benchmark's native frequency. Returns Map period -> {value, n, first, last}.
-export function aggregate(rows, frequency, asOf, {knownAt = false} = {}) {
+export function aggregate(rows, frequency, asOf, {knownAt = false, signed = false} = {}) {
   const out = new Map();
   for (const r of rows) {
     const key = r.period ?? r.date;
     const v = r.value;
-    if (typeof key !== 'string' || typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue;
+    if (typeof key !== 'string' || typeof v !== 'number' || !Number.isFinite(v) || (!signed && v <= 0)) continue;  // only signed benchmarks (power prices) may be <= 0
     if (asOf && periodEnd(key) > asOf && frequencyOfKey(key) !== 'day') continue;  // coarse period not yet complete at asOf
     if (asOf && frequencyOfKey(key) === 'day' && key > asOf) continue;
     if (knownAt && asOf && typeof r.retrieved_at === 'string' && r.retrieved_at.slice(0, 10) > asOf) continue;  // published later
@@ -103,6 +103,7 @@ const FORMULAS = {
   'aluminium.power_contribution': (x, a) => x.aluminium - a.mwh_per_t * x.power * x.fx,
   'steel.input_cost': (x, a) => a.ore_per_t * x.iron_ore + a.coal_per_t * x.coal,
   'datacentre.power_cost': (x, a) => x.power * a.pue,
+  'power.spark_spread': (x, a) => x.power - x.gas / a.efficiency,
   'airlines.jet_fuel': (x) => x.jet,
   'silicon.metal_power': (x, a) => x.silicon - a.mwh_per_t * x.power * x.fx,
   'silicon.ferrosilicon_power': (x, a) => a.si_share * x.fesi - a.mwh_per_t * x.power * x.fx,
@@ -144,7 +145,7 @@ export function computeHistory(model, series, {asOf, frequency, from, to, overri
   if (absent.length) return {...envelopeBase, coverage: 'missing_inputs', missing_inputs: absent, periods: []};
   const freq = frequency || coarsest(metas.map(m => m.meta.frequency));
   if (metas.some(m => RANK[m.meta.frequency] > RANK[freq])) throw Error('frequency finer than an input');
-  const aligned = metas.map(m => aggregate(m.rows, freq, asOf, {knownAt}));
+  const aligned = metas.map(m => aggregate(m.rows, freq, asOf, {knownAt, signed: m.meta.signed === true}));
   const fxIdx = metas.findIndex(m => m.key === 'fx');
   const assumptions = assumptionsOf(model, overrides);
   const overridden = Object.keys(overrides).length > 0;

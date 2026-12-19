@@ -408,6 +408,61 @@ async function collectECB(series,from,to=isoDate(new Date())) {
 }
 
 // ==================================================
+// ENERGINET DAY-AHEAD PRICES (Energi Data Service, CC BY 4.0)
+// Daily mean of every reported price in the Danish delivery day.
+// Hourly Elspotprices until the 15-minute switch, DayAheadPrices after.
+// Incomplete days are skipped, never filled. Negative means are kept.
+// ==================================================
+const ENERGINET_SWITCH="2025-10-01";
+const ENERGINET_SERIES={"POWER-DA-DK1":"DK1","POWER-DA-DK2":"DK2"};
+
+function energinetDailyMeans(records,timeKey,priceKey,perDay) {
+  const days=new Map();
+  for(const r of records) {
+    const t=r[timeKey], v=r[priceKey];
+    if(typeof t!=="string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t)) throw Error("Invalid Energinet time");
+    if(v===null || v===undefined) continue;
+    if(typeof v!=="number" || !Number.isFinite(v)) throw Error("Invalid Energinet price");
+    const d=t.slice(0,10), a=days.get(d)||{sum:0,n:0,seen:new Set()};
+    if(a.seen.has(t)) throw Error("Duplicate Energinet interval");
+    a.seen.add(t); a.sum+=v; a.n++; days.set(d,a);
+  }
+  const rows=[];
+  for(const [date,a] of days) {
+    // DST days have 23 or 25 hours; anything outside that range is a gap.
+    if(a.n<perDay*23/24 || a.n>perDay*25/24) continue;
+    rows.push({date,value:Math.round(a.sum/a.n*1e4)/1e4});
+  }
+  return rows;
+}
+
+async function collectEnerginet(series,from,to=isoDate(new Date())) {
+  const area=ENERGINET_SERIES[series.series_id];
+  if(!area) throw Error("Invalid Energinet series");
+  const filter=encodeURIComponent(JSON.stringify({PriceArea:[area]}));
+  const shift=(d,n)=>isoDate(new Date(Date.parse(d)+n*86400000));
+  // One extra day each side: the API's day boundary need not be the Danish delivery day; normalizeRows trims to [from,to].
+  const read=async(dataset,columns,start,end)=>{
+    const url="https://api.energidataservice.dk/dataset/"+dataset+"?start="+shift(start,-1)+"&end="+shift(end,2)+
+      "&filter="+filter+"&columns="+columns+"&limit=0";
+    const body=JSON.parse(await getText(url));
+    if(!Array.isArray(body.records)) throw Error("Invalid Energinet response");
+    if(body.records.some(r=>r.PriceArea!==undefined && r.PriceArea!==area)) throw Error("Price area mismatch");
+    return body.records;
+  };
+  const rows=[];
+  if(from<ENERGINET_SWITCH) {
+    const end=to<ENERGINET_SWITCH?to:"2025-09-30";
+    rows.push(...energinetDailyMeans(await read("Elspotprices","HourDK,PriceArea,SpotPriceEUR",from,end),"HourDK","SpotPriceEUR",24));
+  }
+  if(to>=ENERGINET_SWITCH) {
+    const start=from>ENERGINET_SWITCH?from:ENERGINET_SWITCH;
+    rows.push(...energinetDailyMeans(await read("DayAheadPrices","TimeDK,PriceArea,DayAheadPriceEUR",start,to),"TimeDK","DayAheadPriceEUR",96));
+  }
+  return normalizeRows(rows,from,false,to);
+}
+
+// ==================================================
 // EIA ENERGY PRICES
 // ==================================================
 
@@ -563,7 +618,8 @@ const ADAPTERS={
   "norges-bank":collectNB,
   "ecb":collectECB,
   "eia":collectEIA,
-  "ssb":collectSSB
+  "ssb":collectSSB,
+  "energinet":collectEnerginet
 };
 
 // ==================================================
