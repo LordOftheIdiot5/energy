@@ -12,6 +12,7 @@ export const ENGINE_VERSION = '1.0.0';
 const RANK = {day: 0, month: 1, half: 2, year: 3};
 export const MMBTU_PER_MWH = 3.412142;
 const GAL_PER_BBL = 42;
+const LB_PER_T = 2204.62262;  // avoirdupois pounds per metric tonne
 
 // ---------------------------------------------------------------- periods
 export function periodOf(key, frequency) {
@@ -59,11 +60,12 @@ export function convert(value, from, to, fx) {
   let v = value;
   if (fu !== tu) {
     const per = {
-      'gal>bbl': GAL_PER_BBL, 'kWh>MWh': 1000, 'MMBtu>MWh': MMBTU_PER_MWH, 'GJ>MWh': 3.6, 'MWh>MMBtu': 1 / MMBTU_PER_MWH
+      'gal>bbl': GAL_PER_BBL, 'lb>t': LB_PER_T, 'kWh>MWh': 1000, 'MMBtu>MWh': MMBTU_PER_MWH, 'GJ>MWh': 3.6, 'MWh>MMBtu': 1 / MMBTU_PER_MWH
     }[fu + '>' + tu];
     if (per == null) throw Error('no unit conversion ' + from + ' -> ' + to);
     v *= per;
   }
+  if (fc === 'USc' && tc === 'USD') return v / 100;  // US cents to dollars, no FX
   if (fc !== tc) {
     if (!Number.isFinite(fx) || fx <= 0) throw Error('FX required for ' + from + ' -> ' + to);
     if (fc === 'EUR' && tc === 'USD') v *= fx; else if (fc === 'USD' && tc === 'EUR') v /= fx;
@@ -102,6 +104,10 @@ const FORMULAS = {
   'steel.input_cost': (x, a) => a.ore_per_t * x.iron_ore + a.coal_per_t * x.coal,
   'datacentre.power_cost': (x, a) => x.power * a.pue,
   'airlines.jet_fuel': (x) => x.jet,
+  'silicon.metal_power': (x, a) => x.silicon - a.mwh_per_t * x.power * x.fx,
+  'silicon.ferrosilicon_power': (x, a) => a.si_share * x.fesi - a.mwh_per_t * x.power * x.fx,
+  'aluminium.smelter_contribution': (x, a) => x.aluminium - a.alumina_per_t * x.alumina - a.mwh_per_t * x.power * x.fx,
+  'steel.eaf_input_cost': (x, a) => a.scrap_per_t * x.scrap + a.mwh_per_t * x.power * x.fx,
   'mining.metal_basket': (x, a, base) => 100 * ['copper', 'zinc', 'lead', 'nickel'].reduce((s, k) => s + a['w_' + k] * x[k] / base[k], 0)
 };
 
