@@ -405,16 +405,18 @@ async function collectECB(series,from,to=isoDate(new Date())) {
 const ENERGINET_SWITCH="2025-10-01";
 const ENERGINET_SERIES={"POWER-DA-DK1":"DK1","POWER-DA-DK2":"DK2"};
 
-function energinetDailyMeans(records,timeKey,priceKey,perDay) {
+// Group by the Danish delivery date (timeKey); an interval is identified by its UTC time (idKey), because the
+// Danish clock repeats an hour when summer time ends.
+function energinetDailyMeans(records,timeKey,priceKey,perDay,idKey=timeKey) {
   const days=new Map();
   for(const r of records) {
-    const t=r[timeKey], v=r[priceKey];
-    if(typeof t!=="string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t)) throw Error("Invalid Energinet time");
+    const t=r[timeKey], v=r[priceKey], id=r[idKey];
+    if([t,id].some(x=>typeof x!=="string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(x))) throw Error("Invalid Energinet time");
     if(v===null || v===undefined) continue;
     if(typeof v!=="number" || !Number.isFinite(v)) throw Error("Invalid Energinet price");
     const d=t.slice(0,10), a=days.get(d)||{sum:0,n:0,seen:new Set()};
-    if(a.seen.has(t)) throw Error("Duplicate Energinet interval");
-    a.seen.add(t); a.sum+=v; a.n++; days.set(d,a);
+    if(a.seen.has(id)) throw Error("Duplicate Energinet interval");
+    a.seen.add(id); a.sum+=v; a.n++; days.set(d,a);
   }
   const rows=[];
   for(const [date,a] of days) {
@@ -442,11 +444,11 @@ async function collectEnerginet(series,from,to=isoDate(new Date())) {
   const rows=[];
   if(from<ENERGINET_SWITCH) {
     const end=to<ENERGINET_SWITCH?to:"2025-09-30";
-    rows.push(...energinetDailyMeans(await read("Elspotprices","HourDK,PriceArea,SpotPriceEUR",from,end),"HourDK","SpotPriceEUR",24));
+    rows.push(...energinetDailyMeans(await read("Elspotprices","HourUTC,HourDK,PriceArea,SpotPriceEUR",from,end),"HourDK","SpotPriceEUR",24,"HourUTC"));
   }
   if(to>=ENERGINET_SWITCH) {
     const start=from>ENERGINET_SWITCH?from:ENERGINET_SWITCH;
-    rows.push(...energinetDailyMeans(await read("DayAheadPrices","TimeDK,PriceArea,DayAheadPriceEUR",start,to),"TimeDK","DayAheadPriceEUR",96));
+    rows.push(...energinetDailyMeans(await read("DayAheadPrices","TimeUTC,TimeDK,PriceArea,DayAheadPriceEUR",start,to),"TimeDK","DayAheadPriceEUR",96,"TimeUTC"));
   }
   return normalizeRows(rows,from,false,to);
 }
