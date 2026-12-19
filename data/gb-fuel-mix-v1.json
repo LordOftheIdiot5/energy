@@ -6,39 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "6aaa5fbddce6b8844eb8dd82fb864a3f046cef2e9f7788f4cf07cbe7691e4f9f",
- "collectedAt": "2026-12-19T20:50:55.360749+00:00",
- "latestSourceTime": "2026-12-19T20:00:00Z",
+ "sourceSha256": "a0a4b739cd3bf1229f01901e9664f979b9485430f01b8aa311ffdf09bad71f62",
+ "collectedAt": "2026-12-19T21:21:35.823054+00:00",
+ "latestSourceTime": "2026-12-19T20:30:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
  "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero).",
  "rows": [
-  {
-   "startUtc": "2026-12-18T21:00:00Z",
-   "settlementPeriod": 43,
-   "fuels": {
-    "BIOMASS": 1645,
-    "CCGT": 2841,
-    "COAL": 0,
-    "INTELEC": 798,
-    "INTEW": 0,
-    "INTFR": 1198,
-    "INTIFA2": 836,
-    "INTIRL": 0,
-    "INTNED": 946,
-    "INTNEM": 976,
-    "INTNSL": 540,
-    "INTVKL": 1398,
-    "NPSHYD": 743,
-    "NUCLEAR": 4063,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 679,
-    "PS": 30,
-    "WIND": 15584
-   }
-  },
   {
    "startUtc": "2026-12-18T21:30:00Z",
    "settlementPeriod": 44,
@@ -1058,6 +1033,31 @@
     "OIL": 0,
     "OTHER": 757,
     "WIND": 4559
+   }
+  },
+  {
+   "startUtc": "2026-12-19T20:30:00Z",
+   "settlementPeriod": 42,
+   "fuels": {
+    "BIOMASS": 3081,
+    "CCGT": 11892,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTEW": 42,
+    "INTFR": 1500,
+    "INTGRNL": 200,
+    "INTIFA2": 992,
+    "INTIRL": 150,
+    "INTNED": 1058,
+    "INTNEM": 998,
+    "INTNSL": 1098,
+    "INTVKL": 1428,
+    "NPSHYD": 940,
+    "NUCLEAR": 4065,
+    "OCGT": 6,
+    "OIL": 0,
+    "OTHER": 667,
+    "WIND": 4136
    }
   }
  ]
