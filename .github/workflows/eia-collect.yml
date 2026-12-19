@@ -1,0 +1,47 @@
+name: EIA price collection
+# CE16: the eia.gov edge refuses Cloudflare egress (HTTP 403 since 2026-12-18), so the Market Data Worker can no
+# longer fetch EIA itself. This job reads the EIA Open Data API v2 (public domain) and posts the responses to
+# the Worker's /import/eia, which applies the same series, unit and range checks and stores them in D1.
+# Default window: the last 14 days (as the Worker's own cron). Re-running is safe (rows upsert by date).
+# Started on time by the Nordl scheduler (nordl.dev ops/scheduler/jobs.json); GitHub's own cron is the backup.
+on:
+  schedule:
+    - cron: '5 17 * * *'
+    - cron: '5 22 * * *'
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Backfill start (YYYY-MM-DD); default 14 days back
+        required: false
+      to:
+        description: Backfill end (YYYY-MM-DD); default today
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: eia-collect
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch EIA and push to the Worker
+        env:
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+          EIA_INGEST_TOKEN: ${{ secrets.EIA_INGEST_TOKEN }}
+          INPUT_FROM: ${{ inputs.from }}
+          INPUT_TO: ${{ inputs.to }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_FROM:-}" ]; then
+            node scripts/eia_push.mjs "$INPUT_FROM" "${INPUT_TO:-$(date -u +%F)}"
+          else
+            node scripts/eia_push.mjs
+          fi
