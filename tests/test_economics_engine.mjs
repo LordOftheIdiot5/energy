@@ -149,6 +149,22 @@ test('signed power prices keep negative days; spark spread before carbon by hand
   assert.equal(crack.periods.length, 0);
 });
 
+test('clean spark spread: carbon cost per MWh of power from the auction price, by hand', () => {
+  assert.equal(meta('eua_auction').api, 'carbon');
+  const r = computeHistory(model('power.clean_spark'), {
+    ...S('power_dk1', [{date: '2026-05-04', value: 60}, {date: '2026-05-05', value: 20}]),
+    ...S('gas_eu', [{period: '2026-05', value: 10}]),
+    ...S('eur_nok', [{date: '2026-05-04', value: 11.5}]),
+    ...S('usd_nok', [{date: '2026-05-04', value: 10.0}]),
+    ...S('eua_auction', [{date: '2026-05-04', value: 70}, {date: '2026-05-06', value: 80}])
+  }, {computedAt: '2026-12-19T00:00:00Z'});
+  // power 40; gas 10 x 3.412142 / 1.15 / 0.5; carbon mean 75 EUR/t x 0.202 t/MWh_th / 0.5 = 30.3 EUR/MWh_e
+  close(latest(r).value, 40 - 10 * MMBTU_PER_MWH / 1.15 / 0.5 - 75 * 0.202 / 0.5, 1e-6);
+  assert.equal(r.frequency, 'month');
+  assert.equal(r.coverage, 'complete');
+  assert.equal(computeHistory(model('power.clean_spark'), {...S('power_dk1', [{date: '2026-05-04', value: 60}])}).coverage, 'missing_inputs');
+});
+
 test('USGS cents per pound convert to USD per tonne; annual silicon model by hand', () => {
   close(convert(100, 'USc/lb', 'USD/t'), 2204.62262);
   const r = computeHistory(model('silicon.metal_power'), {
@@ -168,7 +184,7 @@ test('missing benchmark and blocked models do not fabricate values', () => {
   assert.equal(r.coverage, 'missing_inputs');
   assert.deepEqual(r.missing_inputs, ['gasoline', 'heating_oil']);
   assert.equal(r.periods.length, 0);
-  const b = computeHistory(model('power.clean_spark'), {});
+  const b = computeHistory(model('shipping.tc_bunker'), {});
   assert.equal(b.coverage, 'blocked');
   assert.ok(b.missing.length);
 });

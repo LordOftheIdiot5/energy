@@ -1475,7 +1475,22 @@ async function verifyCarbonBatch(raw,expected,kind){
  }
  return rows;
 }
-async function importCarbonBatch(request,env){
+// CE20: GitHub pushes EEX primary-auction rows in the same signed batch format, with the ingest token (never the
+// admin token). Rows that pass this strict check are approved automatically (owner decision, 19 Dec 2026); every
+// other row is stored but waits for manual approval, as on the admin route.
+export function carbonAutoApprovable(r,today=isoDate(new Date())){
+ return r.contract==="T3PA"&&r.status==="successful"&&validDate(r.date)&&r.date<=today&&
+  typeof r.auction==="string"&&/^Auction\b/.test(r.auction)&&r.id===r.date+"|"+r.contract+"|"+r.auction&&
+  /^[a-f0-9]{64}$/.test(r.sha256||"")&&Number.isFinite(r.price)&&r.price>=1&&r.price<=1000&&
+  Number.isSafeInteger(r.volume)&&r.volume>0;
+}
+async function pushCarbonBatch(request,env){
+ if(!env.EIA_INGEST_TOKEN||env.EIA_INGEST_TOKEN===env.ADMIN_TOKEN||request.headers.get("Authorization")!=="Bearer "+env.EIA_INGEST_TOKEN)return json({error:"Unauthorized"},401);
+ if(request.method!=="POST")return json({error:"Method not allowed"},405);
+ if(request.headers.get("X-Batch-Kind")!=="auctions")return json({error:"Only auction batches are pushed"},400);
+ return importCarbonBatch(request,env,true);
+}
+async function importCarbonBatch(request,env,autoApprove=false){
  const db=database(env);
  if(!await sourceAllowed(db,"eex-carbon-review"))return json({error:"Source disabled"},403);
  const kind=request.headers.get("X-Batch-Kind"), hash=request.headers.get("X-Batch-SHA256");
@@ -1488,10 +1503,14 @@ async function importCarbonBatch(request,env){
  if(receipt)return receipt.kind===kind&&receipt.record_count===rows.length?json({status:"already_imported",count:rows.length}):json({error:"Receipt mismatch"},409);
  if(!await sourceAllowed(db,"eex-carbon-review"))return json({error:"Source disabled"},403);
  const now=nowISO();
- const statements=rows.map(r=>kind==="auctions"?db.prepare("INSERT INTO carbon_auction_revision VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(r.id,r.sha256,r.date,r.auction,r.contract,r.time_raw,r.status,r.price,r.volume,r.revenue,r.bids,r.cover_ratio,r.source,r.row,now):db.prepare("INSERT INTO carbon_allocation_revision VALUES(?,?,?,?,?)").bind(r.auction_id,r.workbook_sha256,r.allocation_code,r.revenue_eur,r.method));
+ // A pushed workbook revision may already be stored from an overlapping window: keep the first copy.
+ const insert=autoApprove?"INSERT OR IGNORE INTO":"INSERT INTO";
+ const statements=rows.map(r=>kind==="auctions"?db.prepare(insert+" carbon_auction_revision VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(r.id,r.sha256,r.date,r.auction,r.contract,r.time_raw,r.status,r.price,r.volume,r.revenue,r.bids,r.cover_ratio,r.source,r.row,now):db.prepare("INSERT INTO carbon_allocation_revision VALUES(?,?,?,?,?)").bind(r.auction_id,r.workbook_sha256,r.allocation_code,r.revenue_eur,r.method));
+ const approved=autoApprove?rows.filter(r=>carbonAutoApprovable(r)):[];
+ for(const r of approved)statements.push(db.prepare("INSERT INTO carbon_approved_revision(auction_id,workbook_sha256,reviewed_at) VALUES(?,?,?) ON CONFLICT(auction_id) DO UPDATE SET workbook_sha256=excluded.workbook_sha256,reviewed_at=excluded.reviewed_at").bind(r.id,r.sha256,now));
  statements.push(db.prepare("INSERT INTO carbon_import_receipt VALUES(?,?,?,?)").bind(hash,kind,rows.length,now));
  await db.batch(statements);
- return json({status:"imported",count:rows.length});
+ return json(autoApprove?{status:"imported",count:rows.length,approved:approved.length}:{status:"imported",count:rows.length});
 }
 function parseFan(html,year,month){
  if(typeof html!=="string"||html.length>1048576)throw Error("HTML size");
@@ -1708,6 +1727,7 @@ export default {
     if(path==="/import/fuel") return ingestInternationalFuel(request,env);
     if(path==="/import/eia") return ingestPushed(request,env,"eia");
     if(path==="/import/energinet") return ingestPushed(request,env,"energinet");
+    if(path==="/import/carbon/push") return pushCarbonBatch(request,env);
     if(path==="/import/fuel/archive") return archiveInternationalFuel(request,env);
     if(path.startsWith("/api/v1/")) {
       const auth=request.headers.get("Authorization");
