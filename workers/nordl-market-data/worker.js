@@ -404,6 +404,16 @@ async function collectECB(series,from,to=isoDate(new Date())) {
 // ==================================================
 export const ENERGINET_SWITCH="2025-10-01";
 export const ENERGINET_SERIES={"POWER-DA-DK1":"DK1","POWER-DA-DK2":"DK2"};
+// CE19: generation-weighted ("capture") day-ahead prices from settled hourly production (ProductionConsumptionSettlement).
+// Self-consumed solar is left out: it is never sold at the day-ahead price.
+export const ENERGINET_CAPTURE_SERIES={"POWER-CAPTURE-WIND-DK1":["DK1","wind"],"POWER-CAPTURE-WIND-DK2":["DK2","wind"],
+  "POWER-CAPTURE-SOLAR-DK1":["DK1","solar"],"POWER-CAPTURE-SOLAR-DK2":["DK2","solar"]};
+export const ENERGINET_GENERATION_DATASET="ProductionConsumptionSettlement";
+export const ENERGINET_GENERATION={
+  wind:["OffshoreWindLt100MW_MWh","OffshoreWindGe100MW_MWh","OnshoreWindLt50kW_MWh","OnshoreWindGe50kW_MWh"],
+  solar:["SolarPowerLt10kW_MWh","SolarPowerGe10Lt40kW_MWh","SolarPowerGe40kW_MWh"]
+};
+export const ENERGINET_GENERATION_COLUMNS="HourUTC,HourDK,PriceArea,"+[...ENERGINET_GENERATION.wind,...ENERGINET_GENERATION.solar].join(",");
 
 // Group by the Danish delivery date (timeKey); an interval is identified by its UTC time (idKey), because the
 // Danish clock repeats an hour when summer time ends.
@@ -427,8 +437,59 @@ function energinetDailyMeans(records,timeKey,priceKey,perDay,idKey=timeKey) {
   return rows;
 }
 
+// Hourly prices keyed by UTC hour ("YYYY-MM-DDTHH"). 15-minute prices are averaged over complete hours only.
+function energinetHourlyPrices(records,utcKey,priceKey,perHour) {
+  const hours=new Map();
+  for(const r of records) {
+    const id=r[utcKey], v=r[priceKey];
+    if(typeof id!=="string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(id)) throw Error("Invalid Energinet time");
+    if(v===null || v===undefined) continue;
+    if(typeof v!=="number" || !Number.isFinite(v)) throw Error("Invalid Energinet price");
+    const h=id.slice(0,13), a=hours.get(h)||{sum:0,seen:new Set()};
+    if(a.seen.has(id)) throw Error("Duplicate Energinet interval");
+    a.seen.add(id); a.sum+=v; hours.set(h,a);
+  }
+  const out=new Map();
+  for(const [h,a] of hours) if(a.seen.size===perHour) out.set(h,a.sum/perHour);
+  return out;
+}
+
+// Hours in a Danish delivery day: 23 on the last Sunday of March, 25 on the last Sunday of October (EU summer time).
+function dkDayHours(date) {
+  const d=new Date(date+"T00:00:00Z"), m=d.getUTCMonth();
+  const lastSunday=d.getUTCDay()===0 && d.getUTCDate()+7>new Date(Date.UTC(d.getUTCFullYear(),m+1,0)).getUTCDate();
+  return lastSunday && m===2 ? 23 : lastSunday && m===9 ? 25 : 24;
+}
+
+// Generation-weighted day-ahead price per Danish delivery day: sum(price x MWh) / sum(MWh).
+// A day counts only when every one of its hours (23, 24 or 25) has a price and a settled volume, and the volume is
+// positive. Days with a gap or a negative settled volume are skipped, never filled.
+function energinetCaptureDaily(records,prices,columns) {
+  const days=new Map();
+  for(const r of records) {
+    const t=r.HourDK, id=r.HourUTC;
+    if([t,id].some(x=>typeof x!=="string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(x))) throw Error("Invalid Energinet time");
+    const vals=columns.map(c=>r[c]).filter(v=>v!==null && v!==undefined);
+    if(vals.some(v=>typeof v!=="number" || !Number.isFinite(v))) throw Error("Invalid Energinet volume");
+    const d=t.slice(0,10), h=id.slice(0,13), a=days.get(d)||{pq:0,q:0,seen:new Set(),gap:false};
+    if(a.seen.has(h)) throw Error("Duplicate Energinet interval");
+    a.seen.add(h);
+    const p=prices.get(h);
+    if(!vals.length || p===undefined || vals.some(v=>v<0)) a.gap=true;
+    else { const q=vals.reduce((x,v)=>x+v,0); a.pq+=p*q; a.q+=q; }
+    days.set(d,a);
+  }
+  const rows=[];
+  for(const [date,a] of days) {
+    if(a.gap || a.seen.size!==dkDayHours(date) || !(a.q>0)) continue;
+    rows.push({date,value:Math.round(a.pq/a.q*1e4)/1e4});
+  }
+  return rows;
+}
+
 async function collectEnerginet(series,from,to=isoDate(new Date()),env={}) {
-  const area=ENERGINET_SERIES[series.series_id];
+  const capture=ENERGINET_CAPTURE_SERIES[series.series_id];
+  const area=capture?capture[0]:ENERGINET_SERIES[series.series_id];
   if(!area) throw Error("Invalid Energinet series");
   const filter=encodeURIComponent(JSON.stringify({PriceArea:[area]}));
   const shift=(d,n)=>isoDate(new Date(Date.parse(d)+n*86400000));
@@ -437,13 +498,29 @@ async function collectEnerginet(series,from,to=isoDate(new Date()),env={}) {
     const url="https://api.energidataservice.dk/dataset/"+dataset+"?start="+shift(start,-1)+"&end="+shift(end,2)+
       "&filter="+filter+"&columns="+columns+"&limit=0";
     const pushed=env.ENERGINET_PUSHED;
-    const body=pushed ? pushed[series.series_id]?.[dataset] : JSON.parse(await getText(url));
+    // A push carries each dataset once per area: series of the same area share it.
+    const sameArea=Object.entries({...ENERGINET_SERIES,...Object.fromEntries(Object.entries(ENERGINET_CAPTURE_SERIES).map(([k,v])=>[k,v[0]]))})
+      .filter(([,a])=>a===area).map(([k])=>k);
+    const body=pushed ? (pushed[series.series_id]?.[dataset] ?? sameArea.map(k=>pushed[k]?.[dataset]).find(Boolean)) : JSON.parse(await getText(url));
     if(pushed && !body) throw Error("Dataset not in Energinet push: "+dataset);
     if(!Array.isArray(body.records)) throw Error("Invalid Energinet response");
     // Pushed records must name their area; the API may omit it when filtered.
     if(body.records.some(r=>pushed ? r.PriceArea!==area : r.PriceArea!==undefined && r.PriceArea!==area)) throw Error("Price area mismatch");
     return body.records;
   };
+  if(capture) {
+    const prices=new Map();
+    if(from<ENERGINET_SWITCH) {
+      const end=to<ENERGINET_SWITCH?to:"2025-09-30";
+      for(const [h,v] of energinetHourlyPrices(await read("Elspotprices","HourUTC,HourDK,PriceArea,SpotPriceEUR",from,end),"HourUTC","SpotPriceEUR",1)) prices.set(h,v);
+    }
+    if(to>=ENERGINET_SWITCH) {
+      const start=from>ENERGINET_SWITCH?from:ENERGINET_SWITCH;
+      for(const [h,v] of energinetHourlyPrices(await read("DayAheadPrices","TimeUTC,TimeDK,PriceArea,DayAheadPriceEUR",start,to),"TimeUTC","DayAheadPriceEUR",4)) prices.set(h,v);
+    }
+    const gen=await read(ENERGINET_GENERATION_DATASET,ENERGINET_GENERATION_COLUMNS,from,to);
+    return normalizeRows(energinetCaptureDaily(gen,prices,ENERGINET_GENERATION[capture[1]]),from,false,to);
+  }
   const rows=[];
   if(from<ENERGINET_SWITCH) {
     const end=to<ENERGINET_SWITCH?to:"2025-09-30";
@@ -502,7 +579,7 @@ async function collectEIA(series,from,to=isoDate(new Date()),env={}) {
 // so source permission, enabled series, identity, unit/area, range and storage checks are unchanged.
 const PUSH_SOURCES={
   eia:{ids:()=>EIA_SERIES,envKey:"EIA_PUSHED",maxBytes:4_000_000},
-  energinet:{ids:()=>ENERGINET_SERIES,envKey:"ENERGINET_PUSHED",maxBytes:12_000_000}
+  energinet:{ids:()=>({...ENERGINET_SERIES,...ENERGINET_CAPTURE_SERIES}),envKey:"ENERGINET_PUSHED",maxBytes:12_000_000}
 };
 async function ingestPushed(request,env,source) {
   const cfg=PUSH_SOURCES[source];

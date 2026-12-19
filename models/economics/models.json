@@ -109,12 +109,7 @@
    "method": "power x pue.",
    "limitations": ["Eurostat half-yearly industrial tariff for the largest consumption band, excluding VAT; actual contracts differ."]
   },
-  {
-   "id": "power.capture_price", "version": 1, "industry": "power_generation", "status": "blocked",
-   "label": "Generation capture price", "unit": "EUR/MWh", "kind": "observed", "inputs": [], "assumptions": [],
-   "missing": ["hourly wind and solar generation weights (day-ahead prices are now in the store)"],
-   "limitations": []
-  },
+  {"id": "power.capture_price", "version": 2, "industry": "power_generation", "status": "ready", "label": "Wind capture price, DK1", "unit": "EUR/MWh", "kind": "observed", "inputs": [{"key": "wind", "benchmark": "wind_capture_dk1", "unit": "EUR/MWh"}], "assumptions": [], "method": "Day-ahead price weighted by settled hourly wind production (offshore and onshore) in DK1: sum(price x MWh) / sum(MWh) per Danish delivery day; 15-minute prices are averaged to the hour. Months are the mean of complete days.", "missing": [], "limitations": ["Settled production runs about 10 days behind, so the latest value lags the day-ahead price.", "Day-ahead only: no intraday, balancing, subsidy or hedge revenue, so this is not a producer's realised price.", "Monthly values are the mean of daily capture prices, not re-weighted by each day's output.", "DK2 and solar capture prices are published as benchmarks; the model shows DK1 wind."]},
   {
    "id": "power.clean_spark", "version": 1, "industry": "power_generation", "status": "blocked",
    "label": "Clean spark spread", "unit": "EUR/MWh", "kind": "observed", "inputs": [], "assumptions": [],
