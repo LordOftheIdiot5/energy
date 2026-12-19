@@ -6,39 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "a0a4b739cd3bf1229f01901e9664f979b9485430f01b8aa311ffdf09bad71f62",
- "collectedAt": "2026-12-19T21:21:35.823054+00:00",
- "latestSourceTime": "2026-12-19T20:30:00Z",
+ "sourceSha256": "899e4e916c768796e55a1247b742f6b6dba3468eef54753bc65a416c233812a4",
+ "collectedAt": "2026-12-19T21:45:36.241387+00:00",
+ "latestSourceTime": "2026-12-19T21:00:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
  "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero).",
  "rows": [
-  {
-   "startUtc": "2026-12-18T21:30:00Z",
-   "settlementPeriod": 44,
-   "fuels": {
-    "BIOMASS": 1262,
-    "CCGT": 2297,
-    "COAL": 0,
-    "INTELEC": 776,
-    "INTEW": 0,
-    "INTFR": 1192,
-    "INTIFA2": 822,
-    "INTIRL": 0,
-    "INTNED": 944,
-    "INTNEM": 974,
-    "INTNSL": 458,
-    "INTVKL": 1384,
-    "NPSHYD": 599,
-    "NUCLEAR": 4060,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 256,
-    "PS": 6,
-    "WIND": 16058
-   }
-  },
   {
    "startUtc": "2026-12-18T22:00:00Z",
    "settlementPeriod": 45,
@@ -1058,6 +1033,32 @@
     "OIL": 0,
     "OTHER": 667,
     "WIND": 4136
+   }
+  },
+  {
+   "startUtc": "2026-12-19T21:00:00Z",
+   "settlementPeriod": 43,
+   "fuels": {
+    "BIOMASS": 3075,
+    "CCGT": 11419,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTEW": 52,
+    "INTFR": 1502,
+    "INTGRNL": 200,
+    "INTIFA2": 992,
+    "INTIRL": 150,
+    "INTNED": 1060,
+    "INTNEM": 998,
+    "INTNSL": 1098,
+    "INTVKL": 1428,
+    "NPSHYD": 776,
+    "NUCLEAR": 4060,
+    "OCGT": 5,
+    "OIL": 0,
+    "OTHER": 677,
+    "PS": 24,
+    "WIND": 4076
    }
   }
  ]
