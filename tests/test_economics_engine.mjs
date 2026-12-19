@@ -149,6 +149,20 @@ test('signed power prices keep negative days; spark spread before carbon by hand
   assert.equal(crack.periods.length, 0);
 });
 
+test('USGS cents per pound convert to USD per tonne; annual silicon model by hand', () => {
+  close(convert(100, 'USc/lb', 'USD/t'), 2204.62262);
+  const r = computeHistory(model('silicon.metal_power'), {
+    ...S('silicon_metal', [{period: '2024', value: 150}]),
+    ...S('ind_power_no', [{period: '2024-S1', value: 0.06}, {period: '2024-S2', value: 0.08}]),
+    ...S('eur_nok', [{date: '2024-06-03', value: 11.5}]),
+    ...S('usd_nok', [{date: '2024-06-03', value: 10.0}])
+  }, {computedAt: '2026-12-19T00:00:00Z'});
+  // 1.5 USD/lb x 2204.62262 = 3306.93; power mean 70 EUR/MWh x 12 x 1.15 = 966
+  close(latest(r).value, 3306.93393 - 966, 1e-3);
+  assert.equal(r.frequency, 'year');
+  assert.equal(latest(r).period, '2024');
+});
+
 test('missing benchmark and blocked models do not fabricate values', () => {
   const r = computeHistory(model('refining.crack321'), S('brent', [{date: '2026-12-15', value: 80}]));
   assert.equal(r.coverage, 'missing_inputs');

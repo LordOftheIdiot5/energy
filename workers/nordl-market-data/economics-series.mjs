@@ -1,6 +1,10 @@
 // Generated from models/economics/benchmarks.json (CE01). The Energy read token may read exactly these
 // statistical series (history and batch/latest); tests/test_economics_series.mjs keeps the two in sync.
 export const ECONOMICS_STATISTICAL_SERIES = new Set([
+ "USGS-MCS-2026|BAUXITE%20AND%20ALUMINA|Salient%20Statistics%E2%80%94United%20States|Alumina|United%20States|Price|Price%2C%20average%20unit%20value%20of%20imports%2C%20f.a.s.%2C%20dollars%20per%20metric%20ton|dollars%20per%20metric%20ton",
+ "USGS-MCS-2026|IRON%20AND%20STEEL%20SCRAP|Salient%20Statistics%E2%80%94United%20States|Iron%20And%20Steel%20Scrap|United%20States|Price|Price%2C%20average%2C%20delivered%2C%20No.%201%20heavy%20melting%20composite%20price%2C%20dollars%20per%20metric%20ton|dollars%20per%20metric%20ton",
+ "USGS-MCS-2026|SILICON|Salient%20Statistics%E2%80%94United%20States|Silicon|United%20States|Price|Price%2C%20average%2C%20cents%20per%20pound%20of%20silicon%3A%20Ferrosilicon%2C%2075%25%20silicon|cents%20per%20pound",
+ "USGS-MCS-2026|SILICON|Salient%20Statistics%E2%80%94United%20States|Silicon|United%20States|Price|Price%2C%20average%2C%20cents%20per%20pound%20of%20silicon%3A%20Silicon%20metal|cents%20per%20pound",
  "WB-MONTHLY|price|aluminum",
  "WB-MONTHLY|price|coal, australian",
  "WB-MONTHLY|price|coal, south african",
