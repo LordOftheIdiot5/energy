@@ -112,13 +112,13 @@
   {
    "id": "power.capture_price", "version": 1, "industry": "power_generation", "status": "blocked",
    "label": "Generation capture price", "unit": "EUR/MWh", "kind": "observed", "inputs": [], "assumptions": [],
-   "missing": ["day-ahead price history in the Market Data Engine (collected on the Energy site; binding planned in CE2)"],
+   "missing": ["hourly wind and solar generation weights (day-ahead prices are now in the store)"],
    "limitations": []
   },
   {
    "id": "power.clean_spark", "version": 1, "industry": "power_generation", "status": "blocked",
    "label": "Clean spark spread", "unit": "EUR/MWh", "kind": "observed", "inputs": [], "assumptions": [],
-   "missing": ["EUA carbon price (EEX review)", "daily TTF (EEX review)", "day-ahead binding"], "limitations": []
+   "missing": ["EUA carbon price (no cleared source; see the spark spread before carbon)"], "limitations": []
   },
   {
    "id": "shipping.tc_bunker", "version": 1, "industry": "shipping", "status": "blocked",
@@ -131,6 +131,7 @@
    "inputs": [{"key": "jet", "benchmark": "jet_fuel", "unit": "USD/bbl"}], "assumptions": [],
    "method": "US Gulf Coast kerosene-type jet fuel spot, converted from USD per gallon at 42 gallons per barrel.",
    "limitations": ["Spot benchmark only: excludes into-plane fees, airport and regional differentials, taxes and airline hedging.", "US Gulf Coast price; no European jet fuel price is in the catalogue."]
-  }
+  },
+  {"id": "power.spark_spread", "version": 1, "industry": "power_generation", "status": "partial", "label": "Spark spread before carbon, DK1", "unit": "EUR/MWh", "kind": "estimated", "inputs": [{"key": "power", "benchmark": "power_dk1", "unit": "EUR/MWh"}, {"key": "gas", "benchmark": "gas_eu", "unit": "EUR/MWh"}, {"key": "fx", "ratio": ["eur_nok", "usd_nok"], "unit": "USD/EUR", "note": "EUR/USD cross rate from Norges Bank EUR/NOK and USD/NOK"}], "assumptions": [{"key": "efficiency", "value": 0.5, "unit": "MWh_e/MWh_th", "label": "industry reference (approximate)", "note": "Electrical efficiency of a combined-cycle gas turbine; older plants are lower."}], "method": "power - gas / efficiency, by month; gas converted from USD/MMBtu to EUR/MWh thermal.", "missing": ["EUA carbon"], "limitations": ["Before carbon: no EUA price from a cleared source, so this is not a clean spark spread.", "Monthly World Bank European gas (TTF-based), not a daily hub price.", "DK1 day-ahead monthly mean of daily means (baseload), not a plant's dispatch-weighted price."]}
  ]
 }

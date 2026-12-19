@@ -8,6 +8,7 @@ on:
       - 'economics-engine.mjs'
       - 'models/economics/**'
       - 'tests/test_ssb_worker_adapter.mjs'
+      - 'tests/test_energinet_worker_adapter.mjs'
       - 'tests/test_drivstoffpriser_worker.mjs'
       - 'tests/test_drivstoffpriser_schema.py'
       - '.github/workflows/worker-ssb.yml'
@@ -20,6 +21,7 @@ on:
       - 'economics-engine.mjs'
       - 'models/economics/**'
       - 'tests/test_ssb_worker_adapter.mjs'
+      - 'tests/test_energinet_worker_adapter.mjs'
       - 'tests/test_drivstoffpriser_worker.mjs'
       - 'tests/test_drivstoffpriser_schema.py'
       - '.github/workflows/worker-ssb.yml'
@@ -44,6 +46,8 @@ jobs:
         run: node --check --input-type=module < workers/nordl-market-data/worker.js
       - name: Test SSB adapter with deterministic JSON-stat2 fixture
         run: node tests/test_ssb_worker_adapter.mjs
+      - name: Energinet day-ahead adapter
+        run: node tests/test_energinet_worker_adapter.mjs
       - name: Test ODbL Norwegian station-price adapter and freshness gate
         run: node tests/test_drivstoffpriser_worker.mjs
       - name: Test restricted international fuel ingestion
