@@ -6,40 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "a1bd1bec4c034a0cf0d62500a5b623ca652a2e11a4c4e3e8d8b4d3698da60316",
- "collectedAt": "2026-12-19T19:20:28.776363+00:00",
- "latestSourceTime": "2026-12-19T18:30:00Z",
+ "sourceSha256": "b7bd33360f464734293e5b73c856142acda56eb2dd1e1cbed6f888f8c13f796b",
+ "collectedAt": "2026-12-19T19:50:51.662306+00:00",
+ "latestSourceTime": "2026-12-19T19:00:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
  "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero).",
  "rows": [
-  {
-   "startUtc": "2026-12-18T19:30:00Z",
-   "settlementPeriod": 40,
-   "fuels": {
-    "BIOMASS": 3120,
-    "CCGT": 5193,
-    "COAL": 0,
-    "INTELEC": 746,
-    "INTEW": 0,
-    "INTFR": 1074,
-    "INTGRNL": 70,
-    "INTIFA2": 720,
-    "INTIRL": 42,
-    "INTNED": 876,
-    "INTNEM": 968,
-    "INTNSL": 980,
-    "INTVKL": 1426,
-    "NPSHYD": 873,
-    "NUCLEAR": 4060,
-    "OCGT": 6,
-    "OIL": 0,
-    "OTHER": 967,
-    "PS": 52,
-    "WIND": 14538
-   }
-  },
   {
    "startUtc": "2026-12-18T20:00:00Z",
    "settlementPeriod": 41,
@@ -1054,6 +1028,31 @@
     "OTHER": 1443,
     "PS": 1190,
     "WIND": 5352
+   }
+  },
+  {
+   "startUtc": "2026-12-19T19:00:00Z",
+   "settlementPeriod": 39,
+   "fuels": {
+    "BIOMASS": 3060,
+    "CCGT": 13660,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTEW": 40,
+    "INTFR": 1500,
+    "INTIFA2": 992,
+    "INTIRL": 52,
+    "INTNED": 1058,
+    "INTNEM": 998,
+    "INTNSL": 1098,
+    "INTVKL": 1428,
+    "NPSHYD": 1099,
+    "NUCLEAR": 4061,
+    "OCGT": 5,
+    "OIL": 0,
+    "OTHER": 1035,
+    "PS": 1160,
+    "WIND": 5311
    }
   }
  ]
