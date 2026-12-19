@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="terminal.css?v=36"/><link rel="stylesheet" href="geography.css?v=36"/>
 <meta name="theme-color" content="#080e18"/><link rel="canonical" href="https://energy.nordl.dev/"/><meta property="og:title" content="Nordl Energy — European energy intelligence"/><meta property="og:description" content="Electricity, hydro storage, weather and source-linked energy infrastructure research."/>
 <link rel="stylesheet" href="visual-terminal.css?v=g07a"/>
-<link rel="stylesheet" href="energy-pro.css?v=906g4water4"/>
+<link rel="stylesheet" href="energy-pro.css?v=906g4ce04"/>
 <link rel="stylesheet" href="/brand/nordl-foundation-v1.css?v=1"/>
 <link rel="stylesheet" href="overview-layout.css?v=2c1"/>
 </head>
@@ -114,9 +114,14 @@
     <p class="sub"><span class="hint" tabindex="0" data-tip="A margin is arithmetic, not a fitted relationship. Smelting aluminium takes about 14 MWh a tonne, so a smelter's economics ARE the metal price minus fourteen times the power price. It cannot be a coincidence, because it is the cost structure.">Margins first</span>,
        because they are arithmetic rather than association. Correlations below
        are the check on them, never the argument.</p>
-    <div id="margins"></div>
-    <div id="cohorts"></div>
-    <div id="correlations"></div>
+    <div id="economicsOverview" class="ce-overview" aria-live="polite"></div>
+    <details class="ce-advanced" id="advancedScenario">
+      <summary>Advanced Scenario Analysis</summary>
+      <p class="sub">The calculator is pre-filled with the latest published benchmark inputs. Change any value to test a scenario; results stay in your browser and are labelled as scenarios.</p>
+      <div id="margins"></div>
+      <div id="cohorts"></div>
+      <div id="correlations"></div>
+    </details>
   </section>
 
   <section class="panel" id="news">
@@ -151,7 +156,7 @@
 <script src="nordl-charts.js?v=905a" defer></script><script src="research-tools.js?v=905a" defer></script><script src="chart-lab.js?v=905b" defer></script><script src="ssb-energy.js?v=906" defer></script><script src="energinet-energy.js?v=906b" defer></script>
 <script src="hydro-intelligence.js?v=9011" defer></script>
 <script src="shared-energy.js?v=9011" defer></script>
-<script src="infrastructure.js?v=906f3g" defer></script><script src="geography.js?v=9023" defer></script><script src="asset-research.js?v=9011" defer></script><script src="market-reference.js?v=9012" defer></script><script src="company-economics.js?v=1"></script><script src="energy-data-access.js?v=906b" defer></script><script src="nordic-observations.js?v=906b" defer></script>
+<script src="infrastructure.js?v=906f3g" defer></script><script src="geography.js?v=9023" defer></script><script src="asset-research.js?v=9011" defer></script><script src="market-reference.js?v=9012" defer></script><script src="company-economics.js?v=1"></script><script src="economics-overview.js?v=1" defer></script><script src="energy-data-access.js?v=906b" defer></script><script src="nordic-observations.js?v=906b" defer></script>
 
 <script>
 const $ = id => document.getElementById(id);
