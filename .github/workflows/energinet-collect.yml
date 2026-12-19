@@ -1,0 +1,47 @@
+name: Energinet day-ahead collection
+# CE18: Energinet answers HTTP 429 to Cloudflare's shared egress, so the Market Data Worker cannot fetch it
+# itself. This job reads the Energi Data Service (Elspotprices hourly before 2025-10-01, DayAheadPrices
+# 15-minute after; CC BY 4.0) for DK1 and DK2 and posts the raw records to the Worker's /import/energinet,
+# which computes the daily means with the same checks and stores them in D1.
+# Default window: the last 14 days. Re-running is safe (rows upsert by date).
+# Started on time by the Nordl scheduler (nordl.dev ops/scheduler/jobs.json); GitHub's own cron is the backup.
+on:
+  schedule:
+    - cron: '10 17 * * *'
+    - cron: '10 22 * * *'
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Backfill start (YYYY-MM-DD); default 14 days back
+        required: false
+      to:
+        description: Backfill end (YYYY-MM-DD); default today
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: energinet-collect
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch Energinet and push to the Worker
+        env:
+          EIA_INGEST_TOKEN: ${{ secrets.EIA_INGEST_TOKEN }}
+          INPUT_FROM: ${{ inputs.from }}
+          INPUT_TO: ${{ inputs.to }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_FROM:-}" ]; then
+            node scripts/energinet_push.mjs "$INPUT_FROM" "${INPUT_TO:-$(date -u +%F)}"
+          else
+            node scripts/energinet_push.mjs
+          fi

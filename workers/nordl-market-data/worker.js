@@ -402,8 +402,8 @@ async function collectECB(series,from,to=isoDate(new Date())) {
 // Hourly Elspotprices until the 15-minute switch, DayAheadPrices after.
 // Incomplete days are skipped, never filled. Negative means are kept.
 // ==================================================
-const ENERGINET_SWITCH="2025-10-01";
-const ENERGINET_SERIES={"POWER-DA-DK1":"DK1","POWER-DA-DK2":"DK2"};
+export const ENERGINET_SWITCH="2025-10-01";
+export const ENERGINET_SERIES={"POWER-DA-DK1":"DK1","POWER-DA-DK2":"DK2"};
 
 // Group by the Danish delivery date (timeKey); an interval is identified by its UTC time (idKey), because the
 // Danish clock repeats an hour when summer time ends.
@@ -427,7 +427,7 @@ function energinetDailyMeans(records,timeKey,priceKey,perDay,idKey=timeKey) {
   return rows;
 }
 
-async function collectEnerginet(series,from,to=isoDate(new Date())) {
+async function collectEnerginet(series,from,to=isoDate(new Date()),env={}) {
   const area=ENERGINET_SERIES[series.series_id];
   if(!area) throw Error("Invalid Energinet series");
   const filter=encodeURIComponent(JSON.stringify({PriceArea:[area]}));
@@ -436,9 +436,12 @@ async function collectEnerginet(series,from,to=isoDate(new Date())) {
   const read=async(dataset,columns,start,end)=>{
     const url="https://api.energidataservice.dk/dataset/"+dataset+"?start="+shift(start,-1)+"&end="+shift(end,2)+
       "&filter="+filter+"&columns="+columns+"&limit=0";
-    const body=JSON.parse(await getText(url));
+    const pushed=env.ENERGINET_PUSHED;
+    const body=pushed ? pushed[series.series_id]?.[dataset] : JSON.parse(await getText(url));
+    if(pushed && !body) throw Error("Dataset not in Energinet push: "+dataset);
     if(!Array.isArray(body.records)) throw Error("Invalid Energinet response");
-    if(body.records.some(r=>r.PriceArea!==undefined && r.PriceArea!==area)) throw Error("Price area mismatch");
+    // Pushed records must name their area; the API may omit it when filtered.
+    if(body.records.some(r=>pushed ? r.PriceArea!==area : r.PriceArea!==undefined && r.PriceArea!==area)) throw Error("Price area mismatch");
     return body.records;
   };
   const rows=[];
@@ -493,25 +496,31 @@ async function collectEIA(series,from,to=isoDate(new Date()),env={}) {
   return normalizeRows(eiaApiRows(body,spec),from,true,to);
 }
 
-// POST /import/eia  (Bearer EIA_INGEST_TOKEN). Body: {"from","to","series":{SERIES_ID: <EIA API v2 response>}}.
-// The rows go through the same identity, unit, range and storage path as a direct collection.
-const EIA_PUSH_MAX_BYTES=4_000_000;
-async function ingestEIA(request,env) {
+// Pushed collections (GitHub reads providers whose edge refuses Cloudflare egress, then posts here):
+// POST /import/eia, /import/energinet  (Bearer EIA_INGEST_TOKEN, never the admin token).
+// Body: {"from","to","series":{SERIES_ID: <provider response(s)>}}. The data goes through collectSource,
+// so source permission, enabled series, identity, unit/area, range and storage checks are unchanged.
+const PUSH_SOURCES={
+  eia:{ids:()=>EIA_SERIES,envKey:"EIA_PUSHED",maxBytes:4_000_000},
+  energinet:{ids:()=>ENERGINET_SERIES,envKey:"ENERGINET_PUSHED",maxBytes:12_000_000}
+};
+async function ingestPushed(request,env,source) {
+  const cfg=PUSH_SOURCES[source];
   if(!env.EIA_INGEST_TOKEN || env.EIA_INGEST_TOKEN===env.ADMIN_TOKEN || request.headers.get("Authorization")!=="Bearer "+env.EIA_INGEST_TOKEN) return json({error:"Unauthorized"},401);
   if(request.method!=="POST") return json({error:"Method not allowed"},405);
   const text=await request.text();
-  if(text.length>EIA_PUSH_MAX_BYTES) return json({error:"Payload too large"},413);
+  if(text.length>cfg.maxBytes) return json({error:"Payload too large"},413);
   let body;
   try { body=JSON.parse(text); } catch { return json({error:"Invalid JSON"},400); }
   const {from,to,series}=body||{};
   if(!validDate(from) || !validDate(to) || from>to || to>isoDate(new Date()) || (Date.parse(to)-Date.parse(from))/86400000>366) return json({error:"Invalid range"},400);
   if(!series || typeof series!=="object" || Array.isArray(series)) return json({error:"Invalid series"},400);
   const ids=Object.keys(series);
-  if(!ids.length || ids.some(id=>!Object.hasOwn(EIA_SERIES,id))) return json({error:"Unknown EIA series"},400);
-  const pushedEnv={...env,EIA_PUSHED:series};
+  if(!ids.length || ids.some(id=>!Object.hasOwn(cfg.ids(),id))) return json({error:"Unknown series"},400);
+  const pushedEnv={...env,[cfg.envKey]:series};
   const results=[];
-  for(const id of ids) results.push(await collectSource(pushedEnv,"eia",30,0,"push",false,id,{from,to}));
-  return json({version:VERSION,source:"eia",from,to,results});
+  for(const id of ids) results.push(await collectSource(pushedEnv,source,30,0,"push",false,id,{from,to}));
+  return json({version:VERSION,source,from,to,results});
 }
 
 
@@ -1023,8 +1032,8 @@ async function collectAll(
   const results=[];
 
   for(const source of Object.keys(ADAPTERS)) {
-    // EIA arrives by push from GitHub (/import/eia); its edge refuses Cloudflare egress.
-    if(source==="eia") continue;
+    // EIA and Energinet arrive by push from GitHub (/import/...); they refuse Cloudflare egress.
+    if(Object.hasOwn(PUSH_SOURCES,source)) continue;
     try {
       results.push(
         await collectSource(
@@ -1620,7 +1629,8 @@ export default {
     const path=url.pathname;
     const method=request.method;
     if(path==="/import/fuel") return ingestInternationalFuel(request,env);
-    if(path==="/import/eia") return ingestEIA(request,env);
+    if(path==="/import/eia") return ingestPushed(request,env,"eia");
+    if(path==="/import/energinet") return ingestPushed(request,env,"energinet");
     if(path==="/import/fuel/archive") return archiveInternationalFuel(request,env);
     if(path.startsWith("/api/v1/")) {
       const auth=request.headers.get("Authorization");

@@ -8,7 +8,7 @@ const source = await readFile(new URL("../workers/nordl-market-data/worker.js", 
 const start = source.indexOf("// ENERGINET DAY-AHEAD PRICES");
 const end = source.indexOf("// ==================================================\n// EIA ENERGY PRICES", start);
 assert.ok(start >= 0 && end > start, "Energinet adapter must exist in the Worker source");
-const adapterSource = source.slice(start, end);
+const adapterSource = source.slice(start, end).replaceAll("export const ", "const ");
 
 const isoDate = d => d.toISOString().slice(0, 10);
 function context(responses, calls) {
