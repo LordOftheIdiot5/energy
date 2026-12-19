@@ -10,6 +10,9 @@ on:
       - 'tests/test_ssb_worker_adapter.mjs'
       - 'tests/test_energinet_worker_adapter.mjs'
       - 'tests/test_eia_api_worker_adapter.mjs'
+      - 'tests/test_eia_push_route.mjs'
+      - 'tests/test_eia_push_script.mjs'
+      - 'scripts/eia_push.mjs'
       - 'tests/test_drivstoffpriser_worker.mjs'
       - 'tests/test_drivstoffpriser_schema.py'
       - '.github/workflows/worker-ssb.yml'
@@ -24,6 +27,9 @@ on:
       - 'tests/test_ssb_worker_adapter.mjs'
       - 'tests/test_energinet_worker_adapter.mjs'
       - 'tests/test_eia_api_worker_adapter.mjs'
+      - 'tests/test_eia_push_route.mjs'
+      - 'tests/test_eia_push_script.mjs'
+      - 'scripts/eia_push.mjs'
       - 'tests/test_drivstoffpriser_worker.mjs'
       - 'tests/test_drivstoffpriser_schema.py'
       - '.github/workflows/worker-ssb.yml'
@@ -52,6 +58,8 @@ jobs:
         run: node tests/test_energinet_worker_adapter.mjs
       - name: EIA API adapter
         run: node tests/test_eia_api_worker_adapter.mjs
+      - name: EIA push route and script
+        run: node --experimental-sqlite --test tests/test_eia_push_route.mjs tests/test_eia_push_script.mjs
       - name: Test ODbL Norwegian station-price adapter and freshness gate
         run: node tests/test_drivstoffpriser_worker.mjs
       - name: Test restricted international fuel ingestion

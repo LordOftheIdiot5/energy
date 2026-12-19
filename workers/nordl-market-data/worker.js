@@ -14,7 +14,7 @@ const DRIVSTOFFPRISER_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 const DRIVSTOFFPRISER_LICENSE = "ODbL-1.0";
 
 // EIA Open Data API v2 (public domain). The eia.gov web pages refuse automated clients since 2026-12-18.
-const EIA_SERIES = {
+export const EIA_SERIES = {
   "OIL-BRENT":["petroleum/pri/spt","RBRTE","$/BBL"],
   "OIL-WTI":["petroleum/pri/spt","RWTC","$/BBL"],
   "GAS-HENRY-HUB":["natural-gas/pri/fut","RNGWHHD","$/MMBTU"],
@@ -473,6 +473,11 @@ export function eiaApiRows(body,spec) {
 async function collectEIA(series,from,to=isoDate(new Date()),env={}) {
   const spec=EIA_SERIES[series.series_id];
   if(!spec) throw Error("Unknown EIA series");
+  if(env.EIA_PUSHED) {
+    const pushed=env.EIA_PUSHED[series.series_id];
+    if(!pushed) throw Error("Series not in EIA push");
+    return normalizeRows(eiaApiRows(pushed,spec),from,true,to);
+  }
   if(!env.EIA_API_KEY) throw Error("EIA_API_KEY not configured");
   const q=new URLSearchParams([["api_key",env.EIA_API_KEY],["frequency","daily"],["data[0]","value"],
     ["facets[series][]",spec[1]],["start",from],["end",to],["sort[0][column]","period"],["sort[0][direction]","asc"],["length","5000"]]);
@@ -484,6 +489,27 @@ async function collectEIA(series,from,to=isoDate(new Date()),env={}) {
     throw Error(String(e?.message||e).split(env.EIA_API_KEY).join("[key]"));
   }
   return normalizeRows(eiaApiRows(body,spec),from,true,to);
+}
+
+// POST /import/eia  (Bearer EIA_INGEST_TOKEN). Body: {"from","to","series":{SERIES_ID: <EIA API v2 response>}}.
+// The rows go through the same identity, unit, range and storage path as a direct collection.
+const EIA_PUSH_MAX_BYTES=4_000_000;
+async function ingestEIA(request,env) {
+  if(!env.EIA_INGEST_TOKEN || env.EIA_INGEST_TOKEN===env.ADMIN_TOKEN || request.headers.get("Authorization")!=="Bearer "+env.EIA_INGEST_TOKEN) return json({error:"Unauthorized"},401);
+  if(request.method!=="POST") return json({error:"Method not allowed"},405);
+  const text=await request.text();
+  if(text.length>EIA_PUSH_MAX_BYTES) return json({error:"Payload too large"},413);
+  let body;
+  try { body=JSON.parse(text); } catch { return json({error:"Invalid JSON"},400); }
+  const {from,to,series}=body||{};
+  if(!validDate(from) || !validDate(to) || from>to || to>isoDate(new Date()) || (Date.parse(to)-Date.parse(from))/86400000>366) return json({error:"Invalid range"},400);
+  if(!series || typeof series!=="object" || Array.isArray(series)) return json({error:"Invalid series"},400);
+  const ids=Object.keys(series);
+  if(!ids.length || ids.some(id=>!Object.hasOwn(EIA_SERIES,id))) return json({error:"Unknown EIA series"},400);
+  const pushedEnv={...env,EIA_PUSHED:series};
+  const results=[];
+  for(const id of ids) results.push(await collectSource(pushedEnv,"eia",30,0,"push",false,id,{from,to}));
+  return json({version:VERSION,source:"eia",from,to,results});
 }
 
 
@@ -995,6 +1021,8 @@ async function collectAll(
   const results=[];
 
   for(const source of Object.keys(ADAPTERS)) {
+    // EIA arrives by push from GitHub (/import/eia); its edge refuses Cloudflare egress.
+    if(source==="eia") continue;
     try {
       results.push(
         await collectSource(
@@ -1590,6 +1618,7 @@ export default {
     const path=url.pathname;
     const method=request.method;
     if(path==="/import/fuel") return ingestInternationalFuel(request,env);
+    if(path==="/import/eia") return ingestEIA(request,env);
     if(path==="/import/fuel/archive") return archiveInternationalFuel(request,env);
     if(path.startsWith("/api/v1/")) {
       const auth=request.headers.get("Authorization");
