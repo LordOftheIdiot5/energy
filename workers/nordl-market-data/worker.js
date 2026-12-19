@@ -13,25 +13,14 @@ const DRIVSTOFFPRISER_PRICES_URL = "https://drivstoffpriser.github.io/Drivstoffp
 const DRIVSTOFFPRISER_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 const DRIVSTOFFPRISER_LICENSE = "ODbL-1.0";
 
-const EIA_URLS = {
-  "OIL-BRENT":
-    "https://www.eia.gov/dnav/pet/hist/RBRTED.htm",
-  "OIL-WTI":
-    "https://www.eia.gov/dnav/pet/hist/RWTCd.htm",
-  "GAS-HENRY-HUB":
-    "https://www.eia.gov/dnav/ng/hist/rngwhhdD.htm",
-  "FUEL-HEATING-OIL":
-    "https://www.eia.gov/dnav/pet/hist/EER_EPD2F_PF4_Y35NY_DPGd.htm",
-  "FUEL-GASOLINE":
-    "https://www.eia.gov/dnav/pet/hist/eer_epmru_pf4_y35ny_dpgD.htm",
-  "FUEL-JET-USGC":
-    "https://www.eia.gov/dnav/pet/hist/EER_EPJK_PF4_RGC_DPGd.htm"
-};
-
-const MONTHS = {
-  Jan:0, Feb:1, Mar:2, Apr:3,
-  May:4, Jun:5, Jul:6, Aug:7,
-  Sep:8, Oct:9, Nov:10, Dec:11
+// EIA Open Data API v2 (public domain). The eia.gov web pages refuse automated clients since 2026-12-18.
+const EIA_SERIES = {
+  "OIL-BRENT":["petroleum/pri/spt","RBRTE","$/BBL"],
+  "OIL-WTI":["petroleum/pri/spt","RWTC","$/BBL"],
+  "GAS-HENRY-HUB":["natural-gas/pri/fut","RNGWHHD","$/MMBTU"],
+  "FUEL-HEATING-OIL":["petroleum/pri/spt","EER_EPD2F_PF4_Y35NY_DPG","$/GAL"],
+  "FUEL-GASOLINE":["petroleum/pri/spt","EER_EPMRU_PF4_Y35NY_DPG","$/GAL"],
+  "FUEL-JET-USGC":["petroleum/pri/spt","EER_EPJK_PF4_RGC_DPG","$/GAL"]
 };
 
 function json(data,status=200) {
@@ -466,103 +455,35 @@ async function collectEnerginet(series,from,to=isoDate(new Date())) {
 // EIA ENERGY PRICES
 // ==================================================
 
-function cleanHTML(s) {
-  return s
-    .replace(/<[^>]*>/g,"")
-    .replace(/&nbsp;|&#160;/gi," ")
-    .replace(/&ndash;|&#8211;/gi,"-")
-    .replace(/&amp;/gi,"&")
-    .replace(/([A-Za-z]{3})-\s+(\d)/g,"$1-$2")
-    .replace(/\s+/g," ")
-    .trim();
+export function eiaApiRows(body,spec) {
+  const data=body?.response?.data;
+  if(!Array.isArray(data)) throw Error("Invalid EIA API response");
+  const rows=[];
+  for(const r of data) {
+    if(r.series!==spec[1]) throw Error("EIA series identity mismatch");
+    if(r.units!==spec[2]) throw Error("EIA unit mismatch");
+    if(r.value===null || r.value==="" || r.value===undefined) continue;
+    const value=Number(r.value);
+    if(!Number.isFinite(value)) throw Error("Invalid EIA value");
+    rows.push({date:r.period,value});
+  }
+  return rows;
 }
 
-async function collectEIA(series,from,to=isoDate(new Date())) {
-  const url=EIA_URLS[series.series_id];
-
-  if(!url) {
-    throw Error("Unknown EIA series");
+async function collectEIA(series,from,to=isoDate(new Date()),env={}) {
+  const spec=EIA_SERIES[series.series_id];
+  if(!spec) throw Error("Unknown EIA series");
+  if(!env.EIA_API_KEY) throw Error("EIA_API_KEY not configured");
+  const q=new URLSearchParams([["api_key",env.EIA_API_KEY],["frequency","daily"],["data[0]","value"],
+    ["facets[series][]",spec[1]],["start",from],["end",to],["sort[0][column]","period"],["sort[0][direction]","asc"],["length","5000"]]);
+  let body;
+  try {
+    body=JSON.parse(await getText("https://api.eia.gov/v2/"+spec[0]+"/data/?"+q));
+  } catch(e) {
+    // Never surface the request URL (it carries the key).
+    throw Error(String(e?.message||e).split(env.EIA_API_KEY).join("[key]"));
   }
-
-  const html=await getText(url);
-  const rows=[];
-
-  const tableRows=
-    html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)
-    || [];
-
-  for(const tr of tableRows) {
-    const cells=[
-      ...tr.matchAll(
-        /<td\b[^>]*>([\s\S]*?)<\/td>/gi
-      )
-    ].map(m=>cleanHTML(m[1]));
-
-    const i=cells.findIndex(
-      c=>/^\d{4}\s+[A-Z][a-z]{2}-\d{1,2}\s+to\s+[A-Z][a-z]{2}-\d{1,2}$/
-        .test(c)
-    );
-
-    if(i<0) continue;
-
-    const m=cells[i].match(
-      /^(\d{4})\s+([A-Z][a-z]{2})-(\d{1,2})\s+to\s+([A-Z][a-z]{2})-(\d{1,2})$/
-    );
-
-    if(!m || MONTHS[m[2]]===undefined) {
-      continue;
-    }
-
-    const first=new Date(
-      Date.UTC(
-        Number(m[1]),
-        MONTHS[m[2]],
-        Number(m[3])
-      )
-    );
-
-    if(
-      first.getUTCMonth()!==MONTHS[m[2]] ||
-      first.getUTCDate()!==Number(m[3]) ||
-      first.getUTCDay()!==1
-    ) {
-      continue;
-    }
-
-    const last=new Date(first);
-
-    last.setUTCDate(
-      last.getUTCDate()+4
-    );
-
-    if(
-      last.getUTCMonth()!==MONTHS[m[4]] ||
-      last.getUTCDate()!==Number(m[5])
-    ) {
-      continue;
-    }
-
-    const values=cells.slice(i+1,i+6);
-
-    if(values.length!==5) continue;
-
-    for(let j=0;j<5;j++) {
-      const n=numberValue(values[j]);
-
-      if(n===null) continue;
-
-      const d=new Date(first);
-
-      d.setUTCDate(d.getUTCDate()+j);
-
-      rows.push({
-        date:isoDate(d),
-        value:n
-      });
-    }
-  }
-
-  return normalizeRows(rows,from,false,to);
+  return normalizeRows(eiaApiRows(body,spec),from,true,to);
 }
 
 
@@ -967,7 +888,7 @@ async function collectSource(
       group.map(async s=>{
         try {
           const rows=await ADAPTERS[source](
-            s,from,to
+            s,from,to,env
           );
 
           return await storeRows(
