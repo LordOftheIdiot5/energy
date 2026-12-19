@@ -103,7 +103,9 @@ test('company panel carries sensitivity, break-even and the segment', async () =
   assert.equal(p.break_even.value, 220);
   assert.equal(p.sensitivity.find(s => s.key === 'urea').delta, 40);
   const elkem = await call(setup(), 'company?id=' + encodeURIComponent('registry:XOSL:BBG00K64JXC4') + '&' + AS_OF);
-  assert.deepEqual(elkem.body.panels, []);
+  // CE13: Elkem maps to the two USGS silicon models; without USGS rows in the fixture they report missing inputs, never a value.
+  assert.deepEqual(elkem.body.panels.map(p => p.model_id), ['silicon.metal_power', 'silicon.ferrosilicon_power']);
+  assert.ok(elkem.body.panels.every(p => p.coverage === 'missing_inputs'));
   assert.ok(elkem.body.company.gaps.length);
 });
 

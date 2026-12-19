@@ -17,14 +17,19 @@
   {"id": "NHY.OL", "name": "Norsk Hydro", "country": "NO",
    "exposures": [
     {"model": "aluminium.power_contribution", "segment": "Primary aluminium"},
+    {"model": "aluminium.smelter_contribution", "segment": "Primary aluminium (annual, with alumina)"},
     {"model": "power.capture_price", "segment": "Hydropower"}]},
   {"id": "BOL.ST", "name": "Boliden", "country": "SE",
    "exposures": [{"model": "mining.metal_basket", "segment": "Mining and smelting"}]},
   {"id": "registry:XSTO:BBG000BGD8Q1", "name": "SSAB", "country": "SE",
-   "exposures": [{"model": "steel.input_cost", "segment": "Steelmaking"}]},
+   "exposures": [
+    {"model": "steel.input_cost", "segment": "Blast-furnace steelmaking"},
+    {"model": "steel.eaf_input_cost", "segment": "Electric-arc steelmaking"}]},
   {"id": "registry:XOSL:BBG00K64JXC4", "name": "Elkem", "country": "NO",
-   "exposures": [],
-   "gaps": ["No silicon, ferrosilicon or silicones benchmark in the store yet."]},
+   "exposures": [
+    {"model": "silicon.metal_power", "segment": "Silicon metal"},
+    {"model": "silicon.ferrosilicon_power", "segment": "Ferrosilicon"}],
+   "gaps": ["No silicones (chemicals) benchmark; silicon prices are annual US import prices."]},
   {"id": "ref:XHEL:FORTUM", "name": "Fortum", "country": "FI",
    "exposures": [{"model": "power.capture_price", "segment": "Power generation"}]},
   {"id": "ORSTED.CO", "name": "Ørsted", "country": "DK",
