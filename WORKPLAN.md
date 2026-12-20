@@ -1,5 +1,11 @@
 # Nordl Energy — current workplan and handoff
 
+## 21 December 2026 - Oil page: chokepoints and bypass routes (candidate)
+
+Adds IMF PortWatch (free, no key) to `scripts/oil_flow.py`: daily tanker transits and tanker capacity for 10 chokepoints (Hormuz, Bab el-Mandeb, Suez, Cape of Good Hope, Malacca, Bosporus, Oresund, Gibraltar, Panama, Taiwan) and daily tanker calls and estimated tanker exports for 9 terminals (5 inside the Gulf; Yanbu, Fujairah and Jask as Hormuz bypass outlets; Sidi Kerir for SUMED), last 400 days. The oil page section replaces the placeholder: 7-day averages against the same week a year earlier, a 7-day chart per chokepoint, a monthly Hormuz-versus-bypass table and a 30-day terminal table. AIS-based estimates are labelled as such; ships with transponders off are not counted. Since energy#200 went live, aisstream.io has announced it is closing (no new keys), so PortWatch replaces it.
+
+- Tests: `tests/test_oil_flow.py` (13). Headless WebKit at 1440 and 390 px with real data: no page errors or overflow. Production pending until merge and the next collector run.
+
 ## 20 December 2026 - Oil flow and reserves (candidate)
 
 New page `oil.html` (sidebar: Oil flow & reserves). Country crude production, refinery intake, imports, exports, crude and product stocks, product demand and refinery output from the JODI Oil World Database (monthly, about 80 reporting countries, free with attribution), plus US weekly SPR, commercial stocks, refinery utilisation and crude trade from the EIA Open Data API v2 (public domain, existing `EIA_API_KEY`). Collector `scripts/oil_flow.py`, workflow `oil-flow-collect.yml` (Thursdays 07:20 UTC, commits only on change, then redeploys Pages). Missing and confidential values stay null; JODI quality codes are shown; days of cover is a labelled Nordl calculation from same-month stocks and demand; reports more than six months older than the newest month are left out of rankings.
