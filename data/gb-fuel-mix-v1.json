@@ -6,37 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "9f51549953886f9c11f127acbb4d6ffadf6cc83535c37c46ab7243e77ffc85ef",
- "collectedAt": "2026-12-19T23:50:10.595886+00:00",
- "latestSourceTime": "2026-12-19T23:00:00Z",
+ "sourceSha256": "432979bf8aceb7ba0cc6e3fe49857301ce686ff96a732218c559f9a6080a01c4",
+ "collectedAt": "2026-12-20T00:19:43.872472+00:00",
+ "latestSourceTime": "2026-12-19T23:30:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
  "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero).",
  "rows": [
-  {
-   "startUtc": "2026-12-19T00:00:00Z",
-   "settlementPeriod": 1,
-   "fuels": {
-    "BIOMASS": 848,
-    "CCGT": 1987,
-    "COAL": 0,
-    "INTELEC": 990,
-    "INTEW": 0,
-    "INTFR": 1478,
-    "INTIFA2": 990,
-    "INTIRL": 0,
-    "INTNED": 540,
-    "INTNEM": 708,
-    "INTVKL": 856,
-    "NPSHYD": 468,
-    "NUCLEAR": 4060,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 167,
-    "WIND": 17892
-   }
-  },
   {
    "startUtc": "2026-12-19T00:30:00Z",
    "settlementPeriod": 2,
@@ -1070,6 +1047,32 @@
     "OIL": 0,
     "OTHER": 347,
     "WIND": 3767
+   }
+  },
+  {
+   "startUtc": "2026-12-19T23:30:00Z",
+   "settlementPeriod": 48,
+   "fuels": {
+    "BIOMASS": 3061,
+    "CCGT": 7401,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTEW": 50,
+    "INTFR": 1502,
+    "INTGRNL": 250,
+    "INTIFA2": 992,
+    "INTIRL": 250,
+    "INTNED": 1040,
+    "INTNEM": 998,
+    "INTNSL": 1098,
+    "INTVKL": 1428,
+    "NPSHYD": 829,
+    "NUCLEAR": 4060,
+    "OCGT": 5,
+    "OIL": 0,
+    "OTHER": 293,
+    "PS": 140,
+    "WIND": 3668
    }
   }
  ]
