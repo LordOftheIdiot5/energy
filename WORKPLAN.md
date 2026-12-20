@@ -1,5 +1,13 @@
 # Nordl Energy — current workplan and handoff
 
+## 20 December 2026 - Oil flow and reserves (candidate)
+
+New page `oil.html` (sidebar: Oil flow & reserves). Country crude production, refinery intake, imports, exports, crude and product stocks, product demand and refinery output from the JODI Oil World Database (monthly, about 80 reporting countries, free with attribution), plus US weekly SPR, commercial stocks, refinery utilisation and crude trade from the EIA Open Data API v2 (public domain, existing `EIA_API_KEY`). Collector `scripts/oil_flow.py`, workflow `oil-flow-collect.yml` (Thursdays 07:20 UTC, commits only on change, then redeploys Pages). Missing and confidential values stay null; JODI quality codes are shown; days of cover is a labelled Nordl calculation from same-month stocks and demand; reports more than six months older than the newest month are left out of rankings.
+
+- Tests: `tests/test_oil_flow.py` (11). Headless WebKit check at 1440 and 390 px with real JODI data: no page errors, no horizontal overflow. The US weekly block is empty until the first scheduled run with the key.
+- Production pending: merge, first collector run, Pages deploy and live check not yet done. Scheduler entry in nordl.dev `ops/scheduler/jobs.json` still to add.
+- Next: tanker transits through Hormuz, Bab el-Mandeb, Suez, Malacca, the Bosphorus and the Danish straits from public AIS (needs a free aisstream.io key from the owner), and departures from Yanbu and Fujairah for the Hormuz pipeline bypass.
+
 ## 18 December 2026 - International fuel release candidate
 
 Offline fuel adapters, source permission checks, archive integrity verification, restricted ingestion, and cost scenario methodology. Local regression and isolated Worker runtime tests passed; production release and data availability are not yet verified. Existing public features and source rights gates remain unchanged.
