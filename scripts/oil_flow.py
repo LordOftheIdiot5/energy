@@ -238,6 +238,90 @@ def collect_eia(key, fetch=http_get, now=None):
     }
 
 
+PORTWATCH = "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services"
+PORTWATCH_PAGE = "https://portwatch.imf.org/"
+DAYS_KEPT = 400
+# PortWatch chokepoint names, in display order
+CHOKEPOINTS = ["Strait of Hormuz", "Bab el-Mandeb Strait", "Suez Canal", "Cape of Good Hope", "Malacca Strait",
+               "Bosporus Strait", "Oresund Strait", "Gibraltar Strait", "Panama Canal", "Taiwan Strait"]
+# PortWatch port id -> (group, short note). Ids checked against the Daily_Ports_Data layer on 2026-12-21.
+PORTS = {
+    "port1091": ("Inside the Gulf", "Saudi Arabia's main Gulf crude terminal"),
+    "port526": ("Inside the Gulf", "Saudi Gulf crude terminal"),
+    "port743": ("Inside the Gulf", "Kuwait's main crude terminal"),
+    "port2479": ("Inside the Gulf", "Iraq's southern crude terminal"),
+    "port2164": ("Inside the Gulf", "Iran's main crude terminal"),
+    "port570": ("Bypass outlet", "Red Sea end of Saudi Arabia's East-West pipeline"),
+    "port362": ("Bypass outlet", "Gulf of Oman end of the UAE's Habshan-Fujairah pipeline"),
+    "port2486": ("Bypass outlet", "Iran's Gulf of Oman terminal"),
+    "port2129": ("Red Sea to Mediterranean", "Mediterranean end of Egypt's SUMED pipeline"),
+}
+
+
+def arcgis_url(layer, where, fields, offset=0, count=1000):
+    q = [("where", where), ("outFields", ",".join(fields)), ("orderByFields", "date"),
+         ("resultOffset", str(offset)), ("resultRecordCount", str(count)), ("f", "json")]
+    return f"{PORTWATCH}/{layer}/FeatureServer/0/query?{urllib.parse.urlencode(q)}"
+
+
+def arcgis_rows(layer, where, fields, fetch):
+    rows, offset = [], 0
+    while True:
+        payload = json.loads(fetch(arcgis_url(layer, where, fields, offset)).decode("utf-8"))
+        if "error" in payload or not isinstance(payload.get("features"), list):
+            raise SourceError(f"PortWatch {layer}: bad response")
+        rows += [f.get("attributes") or {} for f in payload["features"]]
+        if not payload.get("exceededTransferLimit") or not payload["features"]:
+            return rows
+        offset += len(payload["features"])
+        if offset > 20000:
+            raise SourceError(f"PortWatch {layer}: too many rows")
+
+
+def count(v):
+    return v if isinstance(v, int) and v >= 0 else (int(v) if isinstance(v, float) and math.isfinite(v) and v >= 0 else None)
+
+
+def collect_portwatch(fetch=http_get, now=None):
+    now = now or datetime.now(timezone.utc)
+    since = (now.date().fromordinal(now.date().toordinal() - DAYS_KEPT)).isoformat()
+    names = ",".join("'" + n.replace("'", "''") + "'" for n in CHOKEPOINTS)
+    rows = arcgis_rows("Daily_Chokepoints_Data", f"portname IN ({names}) AND date >= DATE '{since}'",
+                       ["date", "portname", "n_tanker", "capacity_tanker", "n_total"], fetch)
+    chokepoints = {n: [] for n in CHOKEPOINTS}
+    for r in rows:
+        name, day = r.get("portname"), str(r.get("date") or "")[:10]
+        if name in chokepoints and len(day) == 10:
+            chokepoints[name].append([day, count(r.get("n_tanker")), count(r.get("capacity_tanker")), count(r.get("n_total"))])
+    ids = ",".join(f"'{p}'" for p in PORTS)
+    rows = arcgis_rows("Daily_Ports_Data", f"portid IN ({ids}) AND date >= DATE '{since}'",
+                       ["date", "portid", "portname", "country", "portcalls_tanker", "export_tanker"], fetch)
+    ports = {}
+    for r in rows:
+        pid, day = r.get("portid"), str(r.get("date") or "")[:10]
+        if pid not in PORTS or len(day) != 10:
+            continue
+        group, note = PORTS[pid]
+        p = ports.setdefault(pid, {"name": r.get("portname"), "country": r.get("country"), "group": group, "note": note, "days": []})
+        p["days"].append([day, count(r.get("portcalls_tanker")), count(r.get("export_tanker"))])
+    for block in list(chokepoints.values()) + [p["days"] for p in ports.values()]:
+        block.sort(key=lambda x: x[0])
+    chokepoints = [{"name": n, "days": d} for n, d in chokepoints.items() if d]
+    if not chokepoints:
+        raise SourceError("PortWatch: no chokepoint rows")
+    latest = max(c["days"][-1][0] for c in chokepoints)
+    return {
+        "source": "IMF PortWatch",
+        "sourceUrl": PORTWATCH_PAGE,
+        "attribution": "Source: IMF PortWatch (portwatch.imf.org), estimates from AIS ship positions, adapted by Nordl",
+        "latest": latest,
+        "chokepoint_fields": ["date", "tanker transits", "tanker capacity (deadweight tonnes)", "all transits"],
+        "port_fields": ["date", "tanker port calls", "estimated tanker exports (metric tonnes)"],
+        "chokepoints": chokepoints,
+        "ports": [dict(p, id=k) for k, p in ports.items()],
+    }
+
+
 def merge_previous(new, previous, key):
     """Keep earlier good series when a run fails for one of them."""
     if not previous:
@@ -251,7 +335,7 @@ def merge_previous(new, previous, key):
     return new
 
 
-def document(jodi, us_weekly, now=None):
+def document(jodi, us_weekly, now=None, portwatch=None):
     now = now or datetime.now(timezone.utc)
     return {
         "schemaVersion": 1,
@@ -261,6 +345,7 @@ def document(jodi, us_weekly, now=None):
                   "calculation: crude plus product stocks divided by product demand in the same month.",
         "jodi": jodi,
         "us_weekly": us_weekly,
+        "portwatch": portwatch,
     }
 
 
@@ -277,6 +362,14 @@ def validate(doc):
                 assert m in METRIC_LABELS
                 for p, v, _q in pts:
                     assert v is None or (isinstance(v, (int, float)) and math.isfinite(v))
+    pw = doc.get("portwatch")
+    if pw is not None:
+        for c in pw["chokepoints"]:
+            assert c["name"] in CHOKEPOINTS
+            assert all(len(d) == 4 and len(d[0]) == 10 for d in c["days"])
+        for p in pw["ports"]:
+            assert p["id"] in PORTS
+            assert all(len(d) == 3 and len(d[0]) == 10 for d in p["days"])
     u = doc.get("us_weekly")
     if u is not None:
         for sid, block in u.get("series", {}).items():
@@ -313,12 +406,17 @@ def main(argv):
     else:
         us = (previous or {}).get("us_weekly")
         print("EIA_API_KEY not set; US weekly block kept from the previous file")
-    doc = validate(document(jodi, us))
+    try:
+        pw = collect_portwatch()
+    except SourceError as e:
+        print(f"PortWatch failed ({e}); keeping the previous block")
+        pw = (previous or {}).get("portwatch")
+    doc = validate(document(jodi, us, portwatch=pw))
     path.write_text(json.dumps(doc, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
     countries = len(jodi["countries"])
     weekly = len((us or {}).get("series", {}))
     errs = len((us or {}).get("errors", {}))
-    print(f"jodi countries={countries} months={jodi['months'][0]}..{jodi['months'][-1]} eia series={weekly} eia errors={errs}")
+    print(f"jodi countries={countries} months={jodi['months'][0]}..{jodi['months'][-1]} eia series={weekly} eia errors={errs} portwatch latest={(pw or {}).get('latest')}")
     return 0
 
 

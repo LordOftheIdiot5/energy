@@ -97,6 +97,38 @@ class EiaTests(unittest.TestCase):
         self.assertTrue(merged["series"]["WCSSTUS1"]["retained"])
 
 
+class PortWatchTests(unittest.TestCase):
+    def fetch(self, url):
+        import urllib.parse as up
+        q = dict(up.parse_qsl(up.urlsplit(url).query))
+        if "Daily_Chokepoints_Data" in url:
+            pages = {"0": ([{"date": "2026-12-12", "portname": "Strait of Hormuz", "n_tanker": 1, "capacity_tanker": 46684, "n_total": 2},
+                            {"date": "2026-12-11", "portname": "Strait of Hormuz", "n_tanker": None, "capacity_tanker": 0, "n_total": 1}], True),
+                     "2": ([{"date": "2026-12-12", "portname": "Suez Canal", "n_tanker": 11, "capacity_tanker": 566528, "n_total": 37},
+                            {"date": "2026-12-12", "portname": "Unknown Strait", "n_tanker": 3, "capacity_tanker": 1, "n_total": 3}], False)}
+            feats, more = pages[q["resultOffset"]]
+        else:
+            feats, more = [{"date": "2026-12-11", "portid": "port570", "portname": "Yanbu (King Fahd Port)", "country": "Saudi Arabia",
+                            "portcalls_tanker": 0, "export_tanker": 0},
+                           {"date": "2026-12-11", "portid": "port999", "portname": "Other", "country": "X", "portcalls_tanker": 4, "export_tanker": 9}], False
+        return json.dumps({"features": [{"attributes": a} for a in feats], "exceededTransferLimit": more}).encode()
+
+    def test_collect_pages_and_filters(self):
+        pw = of.collect_portwatch(fetch=self.fetch, now=NOW)
+        by = {c["name"]: c["days"] for c in pw["chokepoints"]}
+        self.assertEqual(by["Strait of Hormuz"], [["2026-12-11", None, 0, 1], ["2026-12-12", 1, 46684, 2]])
+        self.assertIn("Suez Canal", by)
+        self.assertNotIn("Unknown Strait", by)
+        self.assertEqual([p["id"] for p in pw["ports"]], ["port570"])
+        self.assertEqual(pw["ports"][0]["days"], [["2026-12-11", 0, 0]])  # true zero kept
+        self.assertEqual(pw["latest"], "2026-12-12")
+        of.validate(of.document(None, None, now=NOW, portwatch=pw))
+
+    def test_error_payload_raises(self):
+        with self.assertRaises(of.SourceError):
+            of.collect_portwatch(fetch=lambda url: b'{"error": {"code": 400}}', now=NOW)
+
+
 class StageTests(unittest.TestCase):
     def test_placeholder_when_missing(self):
         with tempfile.TemporaryDirectory() as d:
