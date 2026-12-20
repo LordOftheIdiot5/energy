@@ -1,0 +1,326 @@
+"""Oil flow and buffers: country crude, refinery and stock balances plus US weekly reserves.
+
+Two official, free sources:
+- JODI Oil World Database (monthly, ~118 countries). Crude production, refinery intake, imports,
+  exports and closing stocks; refined product output, demand and product stocks.
+  https://www.jodidata.org/oil/ - free to use with attribution.
+- EIA Open Data API v2, Weekly Petroleum Status Report (US): Strategic Petroleum Reserve, commercial
+  crude and product stocks, refinery runs and utilisation, crude imports and exports. Public domain.
+
+Missing values stay null, never zero. JODI's own quality code is kept on every reading. Days of cover is
+a Nordl calculation, shown only when stocks and demand come from the same month and country.
+"""
+import csv
+import io
+import json
+import math
+import os
+import sys
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+UA = "Nordl Energy (+https://energy.nordl.dev/)"
+JODI_BASE = "https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv"
+JODI_PAGE = "https://www.jodidata.org/oil/database/data-downloads.aspx"
+EIA_API = "https://api.eia.gov/v2"
+MONTHS_KEPT = 24
+WEEKS_KEPT = 104
+
+# (file, product, flow, unit) -> metric id
+JODI_METRICS = {
+    ("primary", "CRUDEOIL", "INDPROD", "KBD"): "crude_production_kbd",
+    ("primary", "CRUDEOIL", "REFINOBS", "KBD"): "refinery_intake_kbd",
+    ("primary", "CRUDEOIL", "TOTIMPSB", "KBD"): "crude_imports_kbd",
+    ("primary", "CRUDEOIL", "TOTEXPSB", "KBD"): "crude_exports_kbd",
+    ("primary", "CRUDEOIL", "CLOSTLV", "KBBL"): "crude_stocks_kbbl",
+    ("secondary", "TOTPRODS", "REFGROUT", "KBD"): "refinery_output_kbd",
+    ("secondary", "TOTPRODS", "TOTDEMO", "KBD"): "product_demand_kbd",
+    ("secondary", "TOTPRODS", "CLOSTLV", "KBBL"): "product_stocks_kbbl",
+}
+METRIC_LABELS = {
+    "crude_production_kbd": "Crude oil production (thousand barrels/day)",
+    "refinery_intake_kbd": "Crude oil refinery intake (thousand barrels/day)",
+    "crude_imports_kbd": "Crude oil imports (thousand barrels/day)",
+    "crude_exports_kbd": "Crude oil exports (thousand barrels/day)",
+    "crude_stocks_kbbl": "Crude oil closing stocks (thousand barrels)",
+    "refinery_output_kbd": "Refinery gross output, all products (thousand barrels/day)",
+    "product_demand_kbd": "Demand for oil products (thousand barrels/day)",
+    "product_stocks_kbbl": "Oil product closing stocks (thousand barrels)",
+}
+QUALITY = {"1": "comparable", "2": "use with caution", "3": "not assessed"}
+
+# EIA weekly series: id -> (API route, label, unit)
+EIA_SERIES = {
+    "WCSSTUS1": ("petroleum/stoc/wstk", "Strategic Petroleum Reserve crude stocks", "thousand barrels"),
+    "WCESTUS1": ("petroleum/stoc/wstk", "Commercial crude stocks (excluding SPR)", "thousand barrels"),
+    "WGTSTUS1": ("petroleum/stoc/wstk", "Total motor gasoline stocks", "thousand barrels"),
+    "WDISTUS1": ("petroleum/stoc/wstk", "Distillate fuel oil stocks", "thousand barrels"),
+    "WPULEUS3": ("petroleum/pnp/wiup", "Refinery utilisation (operable capacity)", "percent"),
+    "WCRRIUS2": ("petroleum/pnp/wiup", "Refiner net input of crude oil", "thousand barrels/day"),
+    "WCRIMUS2": ("petroleum/move/wkly", "Crude oil imports", "thousand barrels/day"),
+    "WCREXUS2": ("petroleum/move/wkly", "Crude oil exports", "thousand barrels/day"),
+}
+
+
+class SourceError(Exception):
+    pass
+
+
+def http_get(url, timeout=120):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read()
+    except Exception as e:  # never echo the URL: the EIA one carries the key
+        raise SourceError(f"{type(e).__name__}: {getattr(e, 'code', '')}".strip()) from None
+
+
+def jodi_urls(year, current_year):
+    out = []
+    for kind in ("primary", "secondary"):
+        name = f"{kind}year{year}.csv" if year == current_year else f"{year}.csv"
+        out.append((kind, f"{JODI_BASE}/{kind}/{name}"))
+    return out
+
+
+def number(raw):
+    """JODI value -> (value, flag). '-' = not available, 'x' = confidential."""
+    s = (raw or "").strip()
+    if s in ("", "-"):
+        return None, "missing"
+    if s.lower() == "x":
+        return None, "confidential"
+    try:
+        v = float(s)
+    except ValueError:
+        return None, "invalid"
+    if not math.isfinite(v):
+        return None, "invalid"
+    return v, None
+
+
+def parse_jodi(kind, text, store):
+    """store[(area, metric, period)] = {"v": value|None, "q": quality code, "f": flag}"""
+    reader = csv.DictReader(io.StringIO(text))
+    need = {"REF_AREA", "TIME_PERIOD", "ENERGY_PRODUCT", "FLOW_BREAKDOWN", "UNIT_MEASURE", "OBS_VALUE", "ASSESSMENT_CODE"}
+    if not reader.fieldnames or not need.issubset(reader.fieldnames):
+        raise SourceError(f"JODI {kind}: unexpected columns")
+    kept = 0
+    for row in reader:
+        metric = JODI_METRICS.get((kind, row["ENERGY_PRODUCT"], row["FLOW_BREAKDOWN"], row["UNIT_MEASURE"]))
+        if not metric:
+            continue
+        period = row["TIME_PERIOD"].strip()
+        area = row["REF_AREA"].strip().upper()
+        if len(period) != 7 or period[4] != "-" or not area:
+            continue
+        value, flag = number(row["OBS_VALUE"])
+        if value is not None and value < 0 and metric.endswith("_kbbl"):
+            value, flag = None, "invalid"
+        cell = {"v": round(value, 1) if value is not None else None, "q": row["ASSESSMENT_CODE"].strip() or None}
+        if flag:
+            cell["f"] = flag
+        store[(area, metric, period)] = cell
+        kept += 1
+    return kept
+
+
+def build_countries(store):
+    areas = sorted({a for a, _, _ in store})
+    periods = sorted({p for _, _, p in store})
+    keep = periods[-MONTHS_KEPT:]
+    countries = []
+    for area in areas:
+        series = {}
+        latest = {}
+        for metric in METRIC_LABELS:
+            cells = [(p, store.get((area, metric, p))) for p in keep]
+            values = [[p, c["v"], c.get("q")] for p, c in cells if c is not None]
+            if not any(v[1] is not None for v in values):
+                continue
+            series[metric] = values
+            last = next((v for v in reversed(values) if v[1] is not None), None)
+            if last:
+                latest[metric] = {"period": last[0], "value": last[1], "quality": last[2]}
+        if not latest:
+            continue
+        cover = days_of_cover(series)
+        countries.append({"area": area, "latest": latest, "series": series, "days_of_cover": cover})
+    return countries, keep
+
+
+def days_of_cover(series):
+    """(crude + product stocks) / product demand, same month only. Nordl calculation."""
+    crude = {p: v for p, v, _ in series.get("crude_stocks_kbbl", []) if v is not None}
+    prods = {p: v for p, v, _ in series.get("product_stocks_kbbl", []) if v is not None}
+    demand = {p: v for p, v, _ in series.get("product_demand_kbd", []) if v is not None and v > 0}
+    months = sorted(set(crude) & set(prods) & set(demand))
+    if not months:
+        return None
+    p = months[-1]
+    return {"period": p, "days": round((crude[p] + prods[p]) / demand[p], 1)}
+
+
+def collect_jodi(fetch=http_get, now=None):
+    now = now or datetime.now(timezone.utc)
+    store = {}
+    files = []
+    for year in (now.year - 1, now.year):
+        for kind, url in jodi_urls(year, now.year):
+            try:
+                text = fetch(url).decode("utf-8-sig")
+            except SourceError as e:
+                if year == now.year:  # early January: the new year's file may not exist yet
+                    files.append({"kind": kind, "year": year, "status": f"unavailable ({e})"})
+                    continue
+                raise
+            files.append({"kind": kind, "year": year, "status": "ok", "rows": parse_jodi(kind, text, store)})
+    if not store:
+        raise SourceError("JODI: no rows parsed")
+    countries, months = build_countries(store)
+    return {
+        "source": "JODI Oil World Database",
+        "sourceUrl": JODI_PAGE,
+        "attribution": "Source: JODI Oil World Database (jodidata.org), adapted by Nordl",
+        "quality_codes": QUALITY,
+        "metrics": METRIC_LABELS,
+        "months": months,
+        "files": files,
+        "countries": countries,
+    }
+
+
+def eia_url(route, series, key, start):
+    q = [("api_key", key), ("frequency", "weekly"), ("data[0]", "value"), ("facets[series][]", series),
+         ("start", start), ("sort[0][column]", "period"), ("sort[0][direction]", "desc"), ("length", str(WEEKS_KEPT))]
+    return f"{EIA_API}/{route}/data/?{urllib.parse.urlencode(q)}"
+
+
+def parse_eia(series, payload):
+    data = (payload.get("response") or {}).get("data")
+    if not isinstance(data, list):
+        raise SourceError(f"EIA {series}: no data list")
+    rows = {}
+    for d in data:
+        if d.get("series") not in (None, series):
+            continue
+        period = str(d.get("period") or "")
+        try:
+            value = float(d.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if len(period) == 10 and math.isfinite(value):
+            rows[period] = round(value, 2)
+    return [[p, rows[p]] for p in sorted(rows)][-WEEKS_KEPT:]
+
+
+def collect_eia(key, fetch=http_get, now=None):
+    now = now or datetime.now(timezone.utc)
+    start = f"{now.year - 3}-01-01"
+    out, errors = {}, {}
+    for sid, (route, label, unit) in EIA_SERIES.items():
+        try:
+            payload = json.loads(fetch(eia_url(route, sid, key, start)).decode("utf-8"))
+            points = parse_eia(sid, payload)
+            if not points:
+                raise SourceError("no points")
+            out[sid] = {"label": label, "unit": unit, "points": points}
+        except (SourceError, ValueError) as e:
+            errors[sid] = str(e)[:120]
+    return {
+        "source": "U.S. Energy Information Administration, Weekly Petroleum Status Report",
+        "sourceUrl": "https://www.eia.gov/petroleum/supply/weekly/",
+        "attribution": "Source: U.S. Energy Information Administration (public domain)",
+        "series": out,
+        "errors": errors,
+    }
+
+
+def merge_previous(new, previous, key):
+    """Keep earlier good series when a run fails for one of them."""
+    if not previous:
+        return new
+    old = previous.get(key) or {}
+    if key == "us_weekly":
+        for sid, block in (old.get("series") or {}).items():
+            if sid not in new["series"]:
+                block = dict(block, retained=True)
+                new["series"][sid] = block
+    return new
+
+
+def document(jodi, us_weekly, now=None):
+    now = now or datetime.now(timezone.utc)
+    return {
+        "schemaVersion": 1,
+        "generated": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "notice": "Official statistics with their own reporting lags. JODI is monthly and countries report "
+                  "1-3 months late; EIA is weekly. Missing values are null, never zero. Days of cover is a Nordl "
+                  "calculation: crude plus product stocks divided by product demand in the same month.",
+        "jodi": jodi,
+        "us_weekly": us_weekly,
+    }
+
+
+def validate(doc):
+    assert doc.get("schemaVersion") == 1
+    j = doc.get("jodi")
+    if j is not None:
+        assert isinstance(j.get("countries"), list) and j["countries"], "no countries"
+        seen = set()
+        for c in j["countries"]:
+            assert c["area"] not in seen
+            seen.add(c["area"])
+            for m, pts in c["series"].items():
+                assert m in METRIC_LABELS
+                for p, v, _q in pts:
+                    assert v is None or (isinstance(v, (int, float)) and math.isfinite(v))
+    u = doc.get("us_weekly")
+    if u is not None:
+        for sid, block in u.get("series", {}).items():
+            assert sid in EIA_SERIES
+            assert all(len(p) == 2 for p in block["points"])
+    return doc
+
+
+def stage(data_dir, out):
+    src = Path(data_dir) / "oil-flow-v1.json"
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if not src.exists():
+        out.write_text(json.dumps({"schemaVersion": 1, "status": "awaiting_first_publication"}), encoding="utf-8")
+        return
+    doc = json.loads(src.read_text(encoding="utf-8"))
+    if doc.get("status") != "awaiting_first_publication":
+        validate(doc)
+    out.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
+
+
+def main(argv):
+    path = Path(argv[1] if len(argv) > 1 else "data/oil-flow-v1.json")
+    previous = None
+    if path.exists():
+        try:
+            previous = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            previous = None
+    jodi = collect_jodi()
+    key = os.environ.get("EIA_API_KEY", "").strip()
+    if key:
+        us = merge_previous(collect_eia(key), previous, "us_weekly")
+    else:
+        us = (previous or {}).get("us_weekly")
+        print("EIA_API_KEY not set; US weekly block kept from the previous file")
+    doc = validate(document(jodi, us))
+    path.write_text(json.dumps(doc, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+    countries = len(jodi["countries"])
+    weekly = len((us or {}).get("series", {}))
+    errs = len((us or {}).get("errors", {}))
+    print(f"jodi countries={countries} months={jodi['months'][0]}..{jodi['months'][-1]} eia series={weekly} eia errors={errs}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

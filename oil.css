@@ -1,0 +1,18 @@
+.oil-page .oil-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:12px 0}
+.oil-page .oil-controls label{display:grid;gap:6px;min-width:0}
+.oil-page .oil-controls select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;max-width:100%;padding:8px}
+.oil-page .oil-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:16px 0}
+.oil-page .oil-kpis article{min-width:0;display:grid;gap:4px;padding:12px;background:var(--panel-lit,var(--panel));border:1px solid var(--line);border-radius:10px}
+.oil-page .oil-kpis strong{font-size:1.15rem;overflow-wrap:anywhere}
+.oil-page .oil-sub,.oil-page .oil-note{color:var(--muted,inherit);font-size:.85rem}
+.oil-page .oil-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.oil-page .oil-chart{margin:0;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.oil-page .oil-chart figcaption{font-weight:600;margin-bottom:6px}
+.oil-page .oil-chart svg{display:block;width:100%;height:auto}
+.oil-page .oil-line{fill:none;stroke:var(--accent,#3fb6a8);stroke-width:2;stroke-linejoin:round}
+.oil-page .oil-dot{fill:var(--accent,#3fb6a8);stroke:var(--panel,#111);stroke-width:2}
+.oil-page .oil-grid{stroke:var(--line,#333);stroke-width:1}
+.oil-page .oil-axis{fill:var(--muted,#999);font-size:11px}
+.oil-page .oil-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.oil-page .oil-table td,.oil-page .oil-table th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.oil-page .oil-credit{font-size:.85rem;margin-top:12px}
