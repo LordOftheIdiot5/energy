@@ -6,40 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "d98323b927246160e4cecb2cbfbcbd67cdbab4b636095b909a1b340691ee7ea7",
- "collectedAt": "2026-12-20T20:49:58.460442+00:00",
- "latestSourceTime": "2026-12-20T20:00:00Z",
+ "sourceSha256": "061a39243aa5924fb94a36fe4425ef79e85d22269ffa63f8403d2e93d61e24c3",
+ "collectedAt": "2026-12-20T21:19:40.351857+00:00",
+ "latestSourceTime": "2026-12-20T20:30:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
  "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero).",
  "rows": [
-  {
-   "startUtc": "2026-12-19T21:00:00Z",
-   "settlementPeriod": 43,
-   "fuels": {
-    "BIOMASS": 3075,
-    "CCGT": 11419,
-    "COAL": 0,
-    "INTELEC": 998,
-    "INTEW": 52,
-    "INTFR": 1502,
-    "INTGRNL": 200,
-    "INTIFA2": 992,
-    "INTIRL": 150,
-    "INTNED": 1060,
-    "INTNEM": 998,
-    "INTNSL": 1098,
-    "INTVKL": 1428,
-    "NPSHYD": 776,
-    "NUCLEAR": 4060,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 677,
-    "PS": 24,
-    "WIND": 4076
-   }
-  },
   {
    "startUtc": "2026-12-19T21:30:00Z",
    "settlementPeriod": 44,
@@ -1130,6 +1104,29 @@
     "OTHER": 526,
     "PS": 282,
     "WIND": 8098
+   }
+  },
+  {
+   "startUtc": "2026-12-20T20:30:00Z",
+   "settlementPeriod": 42,
+   "fuels": {
+    "BIOMASS": 3230,
+    "CCGT": 12071,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTFR": 1500,
+    "INTIFA2": 992,
+    "INTNED": 972,
+    "INTNEM": 758,
+    "INTNSL": 676,
+    "INTVKL": 906,
+    "NPSHYD": 897,
+    "NUCLEAR": 4345,
+    "OCGT": 5,
+    "OIL": 0,
+    "OTHER": 327,
+    "PS": 312,
+    "WIND": 7445
    }
   }
  ]
