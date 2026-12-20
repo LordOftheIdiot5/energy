@@ -90,6 +90,18 @@ class EiaTests(unittest.TestCase):
         self.assertEqual(len(out["errors"]), len(of.EIA_SERIES) - 1)
         self.assertNotIn("SECRETKEY", json.dumps(out))
 
+    def test_daily_prices(self):
+        def fetch(url):
+            self.assertIn("frequency=daily", url)
+            sid = "RBRTE" if "RBRTE" in url else "RWTC"
+            return json.dumps({"response": {"data": [
+                {"period": "2026-12-15", "series": sid, "value": 88.1},
+                {"period": "2026-12-14", "series": sid, "value": "bad"}]}}).encode()
+        out = of.collect_prices("K", fetch=fetch, now=NOW)
+        self.assertEqual(out["series"]["RBRTE"]["points"], [["2026-12-15", 88.1]])
+        self.assertEqual(out["errors"], {})
+        of.validate(of.document(None, None, now=NOW, prices=out))
+
     def test_retains_previous_series(self):
         new = {"series": {}, "errors": {"WCSSTUS1": "x"}}
         prev = {"us_weekly": {"series": {"WCSSTUS1": {"label": "a", "unit": "b", "points": [["2026-12-05", 1.0]]}}}}

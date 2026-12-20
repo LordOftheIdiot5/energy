@@ -127,6 +127,54 @@ function drawPW(){
   box.append(chart(rolling(c.days,idx),label,idx===1?'tankers':'deadweight tonnes',DAY));
 }
 
+// ---- Price drivers: Brent next to the physical drivers, one shared 12-month timeline ----
+function timeChart(points,label,unitText,start,end){
+  const box=E('figure',null,'oil-chart');box.append(E('figcaption',`${label} · ${unitText}`));
+  const pts=points.filter(p=>p[0]>=start&&p[0]<=end);const vals=pts.filter(p=>p[1]!==null);
+  if(vals.length<2){box.append(E('p','Not enough reported values in this period.','oil-note'));return box;}
+  const W=640,H=160,P=40,t=d=>Date.parse(d+'T00:00:00Z'),t0=t(start),t1=t(end);
+  let lo=Math.min(...vals.map(p=>p[1])),hi=Math.max(...vals.map(p=>p[1]));if(lo===hi){lo-=1;hi+=1;}const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
+  const x=d=>P+(W-P-8)*(t(d)-t0)/(t1-t0||1),y=v=>8+(H-8-22)*(1-(v-lo)/(hi-lo));
+  const svg=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':`${label}, ${DAY(start)} to ${DAY(end)}`});
+  for(const v of [lo+pad,hi-pad]){svg.append(S('line',{x1:P,x2:W-8,y1:y(v),y2:y(v),class:'oil-grid'}));const tx=S('text',{x:P-4,y:y(v)+4,'text-anchor':'end',class:'oil-axis'});tx.textContent=Math.abs(v)>=1000?Math.round(v/1000)+'k':(Math.abs(v)<100?v.toFixed(0):Math.round(v));svg.append(tx);}
+  let d='',pen=false;for(const p of pts){if(p[1]===null){pen=false;continue;}d+=(pen?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1);pen=true;}
+  svg.append(S('path',{d,class:'oil-line'}));const lv=vals[vals.length-1];svg.append(S('circle',{cx:x(lv[0]),cy:y(lv[1]),r:4,class:'oil-dot'}));
+  for(const [dd,a] of [[start,'start'],[end,'end']]){const tx=S('text',{x:x(dd),y:H-4,'text-anchor':a,class:'oil-axis'});tx.textContent=DAY(dd);svg.append(tx);}
+  box.append(svg);return box;
+}
+function valueAt(points,date){let v=null;for(const p of points){if(p[0]>date)break;if(p[1]!==null)v=p;}return v;}
+function renderDrivers(d){
+  const pr=d.prices?.series||{},us=d.us_weekly?.series||{},pw=d.portwatch;
+  const hz=pw?.chokepoints?.find(c=>c.name==='Strait of Hormuz');
+  const yanbu=pw?.ports?.find(p=>p.id==='port570'),fuj=pw?.ports?.find(p=>p.id==='port362');
+  const cape=pw?.chokepoints?.find(c=>c.name==='Cape of Good Hope');
+  // Each driver: [label, points (daily or weekly, already smoothed), unit, decimals, what a rise usually means]
+  const drivers=[];
+  if(pr.RBRTE)drivers.push(['Brent crude price',rolling(pr.RBRTE.points,1,5),'US$ per barrel, 5-day average',2,'—']);
+  if(hz)drivers.push(['Tankers through Hormuz',rolling(hz.days,1),'tankers per day, 7-day average',1,'More oil reaching the market; usually eases prices']);
+  if(yanbu||fuj){const map=new Map();for(const p of [yanbu,fuj].filter(Boolean))for(const [day,v] of rolling(p.days,2))if(v!==null)map.set(day,(map.get(day)||0)+v);
+    drivers.push(['Exports from bypass outlets (Yanbu + Fujairah)',[...map].sort((a,b)=>a[0]<b[0]?-1:1),'tonnes per day, 7-day average',0,'Oil rerouted around Hormuz; usually eases prices']);}
+  if(cape)drivers.push(['Tankers rounding the Cape of Good Hope',rolling(cape.days,1),'tankers per day, 7-day average',1,'Longer voyages tie up tankers and raise delivered costs']);
+  if(us.WCSSTUS1)drivers.push(['US Strategic Petroleum Reserve',us.WCSSTUS1.points,'thousand barrels',0,'Refilling adds demand; releases (a fall) add supply']);
+  if(us.WCESTUS1)drivers.push(['US commercial crude stocks',us.WCESTUS1.points,'thousand barrels',0,'Looser market; usually eases prices']);
+  if(us.WPULEUS3)drivers.push(['US refinery utilisation',us.WPULEUS3.points,'percent',1,'Refiners buying more crude; usually supports prices']);
+  if(!drivers.length){$('drv-status').textContent='Driver data is not published yet.';return;}
+  const end=drivers.map(x=>x[1].filter(p=>p[1]!==null).pop()?.[0]).filter(Boolean).sort().pop();
+  const start=shiftYear(end);
+  $('drv-status').textContent=`12 months to ${DAY(end)}. Each source has its own lag; the latest point of each line is marked.`+(pr.RBRTE?'':' Brent prices appear after the next collection run.');
+  const k=$('drv-kpis');k.replaceChildren();
+  if(pr.RBRTE){const b=pr.RBRTE.points,last=b[b.length-1],yr=valueAt(b,shiftYear(last[0]));k.append(kpi('Brent crude',`$${fmt(last[1],2)}`,`${DAY(last[0])}`+(yr?` · ${last[1]>=yr[1]?'+':'−'}${fmt(Math.abs((last[1]-yr[1])/yr[1]*100))}% on a year earlier`:'')));}
+  if(pr.RWTC){const w=pr.RWTC.points,last=w[w.length-1];const b=pr.RBRTE?valueAt(pr.RBRTE.points,last[0]):null;k.append(kpi('WTI crude',`$${fmt(last[1],2)}`,DAY(last[0])+(b&&b[0]===last[0]?` · Brent premium $${fmt(b[1]-last[1],2)}`:'')));}
+  const rows=$('drv-rows');rows.replaceChildren();const charts=$('drv-charts');charts.replaceChildren();
+  for(const [label,pts,u,dec,meaning] of drivers){
+    const last=pts.filter(p=>p[1]!==null).pop();const then=last?valueAt(pts,shiftDays(last[0],-91)):null;
+    let ch='Not available';if(last&&then&&then[1]!==0){const pct=(last[1]-then[1])/Math.abs(then[1])*100;ch=Math.abs(pct)<0.05?'No change':`${pct>=0?'+':'−'}${fmt(Math.abs(pct),Math.abs(pct)<10?1:0)}%`;}
+    const tr=E('tr');const td=E('td');td.append(E('strong',label),E('br'),E('span',u,'oil-sub'));
+    tr.append(td,E('td',last?`${fmt(last[1],dec)} (${DAY(last[0])})`:'Not reported'),E('td',ch),E('td',meaning));rows.append(tr);
+    charts.append(timeChart(pts,label,u,start,end));
+  }
+}
+
 async function load(){
   let d;
   try{const r=await fetch('data/oil-flow-v1.json',{cache:'no-cache'});if(!r.ok)throw Error(r.status);d=await r.json();}
@@ -134,6 +182,7 @@ async function load(){
   if(d.status==='awaiting_first_publication'||d.schemaVersion!==1){$('oil-status').textContent='Awaiting the first publication.';$('us-status').textContent='Awaiting the first publication.';return;}
   renderUS(d.us_weekly);
   renderPW(d.portwatch);
+  try{renderDrivers(d);}catch(e){$('drv-status').textContent='Price drivers could not be drawn.';}
   J=d.jodi;
   if(!J?.countries?.length){$('oil-status').textContent='Country statistics are not published yet.';return;}
   const sel=$('oil-country');
