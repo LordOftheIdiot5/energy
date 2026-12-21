@@ -140,6 +140,24 @@ class EntsogHourly(unittest.TestCase):
         with self.assertRaises(ValueError):
             e.validate(d)  # an hourly file is not a daily file
 
+    def test_reference_follows_the_gas_day(self):
+        # Gas day 20 Dec (until 05:00 UTC on 21 Dec) has 20 points an hour; gas day 21 Dec has 18 (fewer points
+        # report), then a half-reported hour. 18 of 20 would fail a whole-window reference; per gas day it passes.
+        pts = {f"2026-12-21T{h:02d}:00:00Z": 20 for h in range(0, 5)}
+        pts.update({f"2026-12-21T{h:02d}:00:00Z": 18 for h in range(5, 10)})
+        pts["2026-12-21T10:00:00Z"] = 9
+        refs = e.hour_references(pts)
+        self.assertEqual(refs["2026-12-21T04:00:00Z"], 20)
+        self.assertEqual(refs["2026-12-21T05:00:00Z"], 18)
+        self.assertEqual(refs["2026-12-21T10:00:00Z"], 18)
+        # Too early in a gas day to know its usual count: the previous gas day's reference stands.
+        early = {**{f"2026-12-21T{h:02d}:00:00Z": 20 for h in range(0, 5)},
+                 "2026-12-21T05:00:00Z": 18, "2026-12-21T06:00:00Z": 18}
+        self.assertEqual(e.hour_references(early)["2026-12-21T06:00:00Z"], 20)
+        self.assertEqual(e.gas_day_of_hour("2026-12-21T04:00:00Z"), "2026-12-20")
+        self.assertEqual(e.gas_day_of_hour("2026-07-01T04:00:00Z"), "2026-07-01")  # summer: 06:00 CEST = 04:00 UTC
+        self.assertEqual(e.gas_day_of_hour("2026-07-01T03:00:00Z"), "2026-06-30")
+
     def test_hourly_refresh_interval(self):
         now = datetime(2026, 12, 21, 9, 30, tzinfo=timezone.utc)
         calls = []
