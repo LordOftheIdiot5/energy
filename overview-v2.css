@@ -4,6 +4,8 @@
 /* The new view replaces the old overview header (title, geography selector, Ember world cards, NVE snapshot).
    It stays as the fallback if overview-v2.js cannot load. */
 body.ov2-ready #overview.lede,body.ov2-ready .global-overview,body.ov2-ready .overview-operational{display:none}
+/* If overview-v2.js cannot load, the empty section takes no space and the old overview shows as before. */
+.ov2:empty{display:none}
 .ov2-hydro-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:4px}
 .ov2 .ov2-loading,.ov2 .ov2-empty{color:var(--ov2-dim);font-size:14px;margin:16px 0}
 .ov2-eyebrow{margin:0;font:600 11px Inter,sans-serif;letter-spacing:.12em;color:#8ea5b5;display:flex;align-items:center;gap:8px}
