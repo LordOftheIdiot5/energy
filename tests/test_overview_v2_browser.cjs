@@ -1,0 +1,76 @@
+// The live overview (overview-v2.js): map, layers, hover cards, 24 h playback, World view and layout.
+// Run against the allowlisted public build with ENERGY_TEST_URL. Uses current source data, so it checks
+// structure and behaviour, not particular values. A layer whose feed is unavailable may be disabled.
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
+(async () => {
+  const browser = await chromium.launch({args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
+  try {
+    for (const width of [1440, 390]) {
+      const p = await browser.newPage({viewport: {width, height: 900}, reducedMotion: 'reduce'});
+      const errors = [];
+      p.on('pageerror', e => errors.push(String(e)));
+      await p.goto(base, {waitUntil: 'domcontentloaded'});
+      await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
+      assert.ok(await p.evaluate(() => document.body.classList.contains('ov2-ready')));
+      // the old header is replaced, not shown twice
+      assert.equal(await p.locator('#overview.lede').isVisible(), false);
+      assert.equal(await p.locator('#ov2 .ov2-title').innerText(), 'Europe\u2019s power, right now');
+      assert.equal(await p.locator('#ov2 .ov2-kpi').count(), 5);
+      const cols = await p.locator('#ov2 .ov2-svg .ov2-col').count();
+      assert.ok(cols >= 5, 'map columns: ' + cols);
+      // every enabled layer redraws the map and its legend
+      for (const chip of await p.locator('#ov2 [data-layer]').all()) {
+        if (await chip.isDisabled()) continue;
+        const name = await chip.innerText();
+        await chip.click();
+        assert.equal(await p.locator('#ov2 [data-layer][aria-pressed=true]').innerText(), name);
+        assert.match(await p.locator('#ov2 .ov2-legend').innerText(), /Colour and column height/);
+      }
+      await p.locator('#ov2 [data-layer=ren]').click();
+      // hover card on a map column (pointer devices)
+      if (width > 900) {
+        const box = await p.locator('#ov2 .ov2-svg .ov2-col').first().boundingBox();
+        await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await p.locator('#ov2 .ov2-tip:not([hidden])').waitFor();
+        assert.match(await p.locator('#ov2 .ov2-tip').innerText(), /Renewables|No recent data/);
+      }
+      // a country click pins it in the side panel
+      const first = p.locator('#ov2 .ov2-svg .ov2-col').first();
+      const code = await first.getAttribute('data-sel');
+      await first.focus(); await p.keyboard.press('Enter');
+      assert.notEqual(await p.locator('#ov2 .ov2-selname').innerText(), 'Europe', 'selected ' + code);
+      await p.locator('#ov2 .ov2-svg .ov2-col[data-sel="' + code + '"]').focus(); await p.keyboard.press('Enter');
+      assert.equal(await p.locator('#ov2 .ov2-selname').innerText(), 'Europe');
+      // 24 h playback: slider to the first hour, then back to now
+      if (await p.locator('#ov2-hour').count()) {
+        await p.locator('#ov2-hour').evaluate(s => { s.value = 0; s.dispatchEvent(new Event('input', {bubbles: true})); });
+        assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^\d\d:00 UTC/);
+        assert.match(await p.locator('#ov2 .ov2-side').innerText(), /EUROPE AT \d\d:00 UTC/);
+        await p.locator('#ov2 [data-play]').click();
+        assert.match(await p.locator('#ov2 [data-play]').innerText(), /Pause/);
+        await p.locator('#ov2 [data-play]').click();
+        await p.locator('#ov2 [data-live]').click();
+        assert.equal(await p.locator('#ov2 .ov2-at').innerText(), 'Now');
+      }
+      // charts are all present; none of them is empty because of a script error
+      assert.equal(await p.locator('#ov2 section.ov2-card h2').count(), 7);
+      // World view: monthly layers
+      await p.locator('#ov2 [data-view=world]').click();
+      await p.locator('#ov2 .ov2-side .ov2-row').first().waitFor({timeout: 30000});
+      assert.deepEqual(await p.locator('#ov2 [data-layer]').allInnerTexts(), ['Wind + solar', 'Wind', 'Solar']);
+      await p.locator('#ov2 [data-layer=solar]').click();
+      assert.match(await p.locator('#ov2 .ov2-side').innerText(), /HIGHEST SOLAR SHARE/);
+      await p.locator('#ov2 [data-view=europe]').click();
+      await p.locator('#ov2 .ov2-kpi').first().waitFor();
+      // sidebar scope links still work by URL
+      await p.goto(base + '?scope=region%3AWorld', {waitUntil: 'domcontentloaded'});
+      await p.locator('#ov2 [data-view=world][aria-pressed=true]').waitFor({timeout: 60000});
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scroll at ' + width);
+      assert.deepEqual(errors, []);
+      console.log('PASS overview v2 map, layers, playback and World view', width);
+      await p.close();
+    }
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });
