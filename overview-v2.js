@@ -54,6 +54,7 @@
     document.body.classList.add('ov2-ready');
     render();
     if (st.view === 'world') loadWorld();
+    get('data/hydro-v1.json').then(h => { st.hydro = hydroModel(h, en && en.reservoirs); if (st.view === 'europe') render(); });
   });
   function loadWorld() {
     if (st.ember !== undefined) return render();
@@ -136,6 +137,24 @@
     Object.entries(net).forEach(([key, v]) => { if (pairs[key]) return; const [p, q] = key.split('-'); pairs[key] = { from: v >= 0 ? p : q, to: v >= 0 ? q : p, mw: Math.abs(v) }; });
     const flows = Object.values(pairs).filter(p => p.mw >= 50).sort((a, b) => b.mw - a.mw);
     return { C, zones: Object.values(zp).sort((a, b) => a.eur - b.eur), nz, flows };
+  }
+  function hydroModel(h, nat) {
+    if (!h || !Array.isArray(h.rows)) return null;
+    const rows = h.rows.filter(r => r.fill_pct != null && r.stored_twh != null && r.fill_pct > 0);
+    if (!rows.length) return null;
+    const key = r => r.year * 100 + r.week, last = Math.max(...rows.map(key));
+    const zones = rows.filter(r => key(r) === last).sort((a, b) => a.zone < b.zone ? -1 : 1)
+      .map(r => ({ zone: r.zone, fill: r.fill_pct, normal: r.normal_pct, twh: r.stored_twh, cap: r.stored_twh / (r.fill_pct / 100) }));
+    const cap = zones.reduce((a, z) => a + z.cap, 0), twh = zones.reduce((a, z) => a + z.twh, 0);
+    const normal = zones.every(z => z.normal != null) ? zones.reduce((a, z) => a + z.normal * z.cap, 0) / cap : null;
+    const yr = Math.floor(last / 100), byWeek = {};
+    rows.filter(r => r.year === yr).forEach(r => { const w = byWeek[r.week] = byWeek[r.week] || { twh: 0, cap: 0, ncap: 0, nw: 0, n: 0 };
+      const c = r.stored_twh / (r.fill_pct / 100); w.twh += r.stored_twh; w.cap += c; w.n++; if (r.normal_pct != null) { w.ncap += r.normal_pct * c; w.nw += c; } });
+    const weeks = Object.keys(byWeek).map(Number).sort((a, b) => a - b).filter(w => byWeek[w].n === zones.length)
+      .map(w => ({ week: w, fill: byWeek[w].twh / byWeek[w].cap * 100, normal: byWeek[w].nw ? byWeek[w].ncap / byWeek[w].nw : null }));
+    // NVE's own national total when it is for the same week (the zone sum differs slightly from it)
+    const N = nat && nat.national && nat.year === yr && nat.week === last % 100 ? nat.national : null;
+    return { year: yr, week: last % 100, zones, twh: N && N.twh != null ? N.twh : twh, fill: N && N.fill != null ? N.fill * 100 : twh / cap * 100, normal, weeks, updated: h.backfilled_at || h.generated };
   }
   function worldModel(e) {
     const W = {}; if (!e || !e.monthly) return W;
@@ -328,11 +347,41 @@ ${[0, 1, 2, 3].map(i => { const v = lo + (hi - lo) * i / 3, y = Y(v); return `<l
 <section class="ov2-card"><h2>Renewable share, last ${s.length} hours</h2><p class="ov2-sub">${T.seriesN} countries with complete hourly data (Energy-Charts)</p>${line}</section>
 <section class="ov2-card"><h2>Day-ahead price by zone</h2><p class="ov2-sub">This hour, €/MWh · cheapest on the left</p>${Z.length ? `<svg viewBox="0 0 600 230" role="img" aria-label="Day-ahead prices this hour from ${fmt(Z[0].eur)} to ${fmt(Z[Z.length - 1].eur)} euro per megawatt hour" class="ov2-chart"><line x1="20" x2="590" y1="196" y2="196" stroke="#1b3040"/>${bars}</svg>` : '<p class="ov2-empty">No price data for this hour.</p>'}</section>
 </div>
-<div class="ov2-grid3">
+<div class="ov2-grid2">
 <section class="ov2-card"><h2>Where the power comes from</h2><p class="ov2-sub">${T.n} reporting countries · share of generation now</p>${ring}</section>
 <section class="ov2-card"><h2>Who sends power to whom</h2><p class="ov2-sub">Largest measured cross-border flows now, GW</p>${ribbons}</section>
+</div>
+<div class="ov2-grid2">
+<section class="ov2-card"><h2>Norway\u2019s hydro reservoirs</h2><p class="ov2-sub">Fill by price zone${st.hydro ? ', week ' + st.hydro.week + ' of ' + st.hydro.year : ''}</p>${hydroCard()}</section>
 <section class="ov2-card"><h2>Norway — price zones this hour</h2><p class="ov2-sub">NOK/kWh, excl. grid fees and taxes</p>${noTable()}</section>
 </div>`;
+  }
+  function hydroCard() {
+    const H = st.hydro;
+    if (H === undefined) return '<p class="ov2-empty">Loading reservoir data…</p>';
+    if (!H) return '<p class="ov2-empty">No reservoir data available.</p>';
+    const n = H.zones.length, gap = 300 / n, tanks = H.zones.map((z, i) => {
+      const x = 30 + i * gap, w = Math.min(34, gap * .5), top = 40, bot = 170, hh = bot - top, lvl = bot - hh * Math.min(1, z.fill / 100),
+        nl = z.normal != null ? bot - hh * z.normal / 100 : null, d = w * .55, e = -w * .32, low = z.normal != null && z.fill < z.normal - 5,
+        col = low ? '#f2a541' : '#3ddbb0', p = arr => arr.map(f1).join(' ');
+      return `<g><polygon points="${p([x, bot, x + w, bot, x + w + d, bot + e, x + d, bot + e])}" fill="#0a1824"/>
+<polygon points="${p([x, top, x + w, top, x + w, bot, x, bot])}" fill="#10212e" stroke="#25405a"/><polygon points="${p([x + w, top, x + w + d, top + e, x + w + d, bot + e, x + w, bot])}" fill="#0c1a25" stroke="#25405a"/>
+<g class="ov2-col" style="animation-delay:${(i * .08).toFixed(2)}s">${prism(x + w / 2, bot, w, bot - lvl, col)}</g>
+${nl != null ? `<line x1="${f1(x - 4)}" x2="${f1(x + w + d + 2)}" y1="${f1(nl)}" y2="${f1(nl + e * .5)}" stroke="#e7f0f6" stroke-width="2" stroke-dasharray="4 3"/>` : ''}
+<text x="${f1(x + w / 2 + d / 2)}" y="${f1(top + e - 8)}" class="ov2-val">${fmt(z.fill)} %</text>
+<text x="${f1(x + w / 2 + d / 2)}" y="190" class="ov2-ax" text-anchor="middle">${esc(z.zone)}</text>
+<title>${esc(z.zone)}: ${fmt(z.fill, 1)} % full (${fmt(z.twh, 1)} TWh)${z.normal != null ? `, normal for this week ${fmt(z.normal, 1)} %` : ''}</title></g>`; }).join('');
+    const W = H.weeks; let trend = '';
+    if (W.length > 2) {
+      const X = i => 10 + i * (580 / 52), Y = v => 104 - v * .9, path = k => { let d = '', on = false; W.forEach(w => { if (w[k] == null) { on = false; return; } d += (on ? ' L' : ' M') + f1(X(w.week)) + ' ' + f1(Y(w[k])); on = true; }); return d; };
+      trend = `<svg viewBox="0 0 600 112" role="img" aria-label="Norway reservoir fill in ${H.year} against the normal level, week by week" class="ov2-chart"><line x1="10" x2="590" y1="104" y2="104" stroke="#1b3040"/>
+<path d="${path('normal')}" fill="none" stroke="#9fb3c2" stroke-width="1.6" stroke-dasharray="4 3"/><path class="ov2-draw" d="${path('fill')}" fill="none" stroke="#3ddbb0" stroke-width="2.4"/>
+<text x="10" y="12" class="ov2-ax">All of Norway, ${H.year}, week 1–${H.week}</text><text x="590" y="12" class="ov2-ax" text-anchor="end">solid = fill · dashed = normal</text></svg>`;
+    }
+    const diff = H.normal != null ? H.fill - H.normal : null;
+    return `<div class="ov2-hydro-head"><div><div class="ov2-v">${fmt(H.fill, 1)}<span>% full</span></div><div class="ov2-s">${fmt(H.twh, 1)} TWh stored${diff != null ? ` · ${fmt(Math.abs(diff), 1)} points ${diff < 0 ? 'below' : 'above'} normal` : ''}</div></div></div>
+<svg viewBox="0 0 340 200" role="img" aria-label="Reservoir fill by price zone: ${H.zones.map(z => z.zone + ' ' + Math.round(z.fill) + ' percent').join(', ')}" class="ov2-chart">${tanks}</svg>
+${trend}<p class="ov2-note">Dashed line = normal for this week (median of earlier years). Amber = more than 5 points below normal. Source: NVE (NLOD), week ${H.week}.</p>`;
   }
   function pickSpread(a, n) { const out = []; for (let i = 0; i < n; i++) out.push(a[Math.round(i * (a.length - 1) / (n - 1))]); return out; }
   function mixRing(m) {
@@ -375,7 +424,7 @@ ${[0, 1, 2, 3].map(i => { const v = lo + (hi - lo) * i / 3, y = Y(v); return `<l
   }
   function sources() {
     const a = st.view === 'europe'
-      ? ['Generation, demand and flows: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0, largely based on ENTSO-E data', 'Nordic and Baltic: Statnett driftsdata', 'Great Britain: Elexon BMRS', 'Prices: Energy-Charts / Bundesnetzagentur SMARD (CC BY 4.0) and Hva koster strømmen']
+      ? ['Generation, demand and flows: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0, largely based on ENTSO-E data', 'Nordic and Baltic: Statnett driftsdata', 'Great Britain: Elexon BMRS', 'Prices: Energy-Charts / Bundesnetzagentur SMARD (CC BY 4.0) and Hva koster strømmen', 'Reservoirs: NVE (NLOD)']
       : ['Ember, Monthly Electricity Data (CC BY 4.0), adapted by Nordl'];
     return a.map(esc).join(' · ') + (st.view === 'europe' ? ' · CO₂ is our estimate from the generation mix (IPCC lifecycle medians).' : '') + ' Map: Natural Earth (public domain). Each country shows its own data time; countries without recent data are left grey.';
   }
