@@ -107,5 +107,53 @@ class EntsogFlows(unittest.TestCase):
             json.loads(before)
 
 
+class EntsogHourly(unittest.TestCase):
+    def rows(self):
+        out = []
+
+        def hour(t, points, value=10e6, ends=None):
+            start = datetime(2026, 12, 21, 0, tzinfo=timezone.utc) + timedelta(hours=t)
+            for i in range(points):
+                out.append({**row("DE", "2026-12-21", "TransmissionNL---------", "entry", value, bz="DE-THE-----"),
+                            "periodType": "hour", "unit": "kWh/h", "periodFrom": start.isoformat(),
+                            "periodTo": (start + timedelta(hours=1)).isoformat()})
+        for t in range(6):
+            hour(t, 20)
+        hour(6, 19)           # 95% of 20: counts
+        hour(7, 12)           # half reported: blank
+        hour(8, 2, value=0)   # two placeholder zeros: blank
+        hour(12, 20, value=0)  # a future hour: dropped
+        return out
+
+    def test_partial_and_future_hours(self):
+        now = datetime(2026, 12, 21, 9, 30, tzinfo=timezone.utc)
+        d = e.validate(e.document(e.project(self.rows(), now, "hour"), now, e.request_url(now, "hour"), "hour"), "hour")
+        self.assertEqual(d["unit"], "GWh/h")
+        self.assertEqual(d["hours"][-1], "2026-12-21T08:00:00Z")  # nothing after now
+        de = {r[0]: dict(zip(d["rowFields"], r)) for r in d["countries"]["DE"]["rows"]}
+        self.assertEqual(de["2026-12-21T05:00:00Z"]["imports"], 200.0)
+        self.assertEqual(de["2026-12-21T06:00:00Z"]["imports"], 190.0)
+        self.assertIsNone(de["2026-12-21T07:00:00Z"]["imports"])
+        self.assertIsNone(de["2026-12-21T08:00:00Z"]["imports"])
+        self.assertEqual(d["countries"]["DE"]["latestHour"], "2026-12-21T06:00:00Z")
+        self.assertIn("periodType=hour", e.request_url(now, "hour"))
+        with self.assertRaises(ValueError):
+            e.validate(d)  # an hourly file is not a daily file
+
+    def test_hourly_refresh_interval(self):
+        now = datetime(2026, 12, 21, 9, 30, tzinfo=timezone.utc)
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            return {"aggregatedData": self.rows()}
+        with tempfile.TemporaryDirectory() as tmp:
+            e.refresh(tmp, get=get, now=now, period="hour")
+            self.assertIsNone(e.refresh(tmp, get=get, now=now + timedelta(minutes=30), period="hour"))
+            self.assertIsNotNone(e.refresh(tmp, get=get, now=now + timedelta(minutes=57), period="hour"))
+            self.assertEqual(len(calls), 2)
+            self.assertTrue((Path(tmp) / e.HOURLY_NAME).exists() and not (Path(tmp) / e.NAME).exists())
+
+
 if __name__ == "__main__":
     unittest.main()
