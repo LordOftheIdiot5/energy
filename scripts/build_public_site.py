@@ -55,6 +55,9 @@ def stage(root,out):
     if (root/"data/economics-v1.json").exists():  # optional until the first export; validated before it ships
         validate_economics(load(root/"data/economics-v1.json"));copy(root,out,"data/economics-v1.json")
     for p in DOCS:copy(root,out,"docs/"+p)
+    if (root/"data/entsog-gas-flows-v1.json").exists():  # ENTSOG TP, validated before it ships
+        from entsog_flows import validate as validate_entsog
+        validate_entsog(load(root/"data/entsog-gas-flows-v1.json"));copy(root,out,"data/entsog-gas-flows-v1.json")
     write_projection(root/"data",out/"data")
     geo=load(root/"data/weather-geography-v1.json")
     radar=geo.get("radar")

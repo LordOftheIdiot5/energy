@@ -1,0 +1,111 @@
+import json
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import entsog_flows as e  # noqa: E402
+
+NOW = datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc)
+
+
+def row(cc, day, adjacent, direction, kwh, bz=None, status="Provisionnal", ends=None):
+    start = datetime.fromisoformat(day + "T06:00:00+01:00")
+    return {"indicator": "Physical Flow", "periodType": "day", "unit": "kWh/d", "countryKey": cc,
+            "countryLabel": cc + " name", "bzKey": bz or (cc + "---------"), "directionKey": direction,
+            "adjacentSystemsKey": adjacent, "value": kwh, "flowStatus": status,
+            "periodFrom": start.isoformat(), "periodTo": ends or (start + timedelta(days=1)).isoformat(),
+            "lastUpdateDateTime": day + "T08:00:00+01:00"}
+
+
+def sample():
+    rows = []
+    for day in ("2026-12-19", "2026-12-20"):
+        rows += [
+            row("DE", day, "LNG Terminals", "entry", 250e6, bz="DE-THE-----"),
+            row("DE", day, "Storage", "exit", 190e6, bz="DE-THE-----"),
+            row("DE", day, "Storage", "entry", 36e6, bz="DE-THE-----"),
+            row("DE", day, "TransmissionNL---------", "entry", 1000e6, bz="DE-THE-----"),
+            row("DE", day, "TransmissionNL---------", "entry", 500e6, bz="DE-THE-----"),
+            row("DE", day, "TransmissionPL---------", "exit", 100e6, bz="DE-THE-----"),
+            row("DE", day, "TransmissionDE-THE-----", "entry", 999e6, bz="DE-THE-----"),  # own zone
+            row("UK", day, "TransmissionUK-IUK", "entry", 50e6, bz="UK---------"),       # same country
+            row("UK", day, "IE---------|TransmissionUK-NI", "exit", 20e6, bz="UK---------"),
+            row("UK", day, "Final Consumers", "entry", 3e6, bz="UK---------"),           # unmapped
+        ]
+    rows.append(row("DE", "2026-12-21", "TransmissionNL---------", "entry", 111e6, bz="DE-THE-----"))  # running
+    rows.append({**row("DE", "2026-12-20", "Storage", "exit", 1e6), "indicator": "Allocation"})
+    return rows
+
+
+class EntsogFlows(unittest.TestCase):
+    def doc(self, rows=None):
+        return e.document(e.project(rows or sample(), NOW), NOW, e.request_url(NOW))
+
+    def test_projection(self):
+        d = e.validate(self.doc())
+        self.assertEqual(d["days"], ["2026-12-19", "2026-12-20"])  # the running gas day is left out
+        de = dict(zip(d["rowFields"], d["countries"]["DE"]["rows"][-1]))
+        self.assertEqual((de["lng"], de["storageInjection"], de["storageWithdrawal"]), (250.0, 190.0, 36.0))
+        self.assertEqual((de["imports"], de["exports"]), (1500.0, 100.0))  # own zone is not an import
+        self.assertIsNone(de["production"])  # nothing reported: null, not zero
+        self.assertEqual(de["status"], "provisional")
+        self.assertEqual(d["countries"]["DE"]["neighbours"]["NL"], [["2026-12-19", 1500.0, None], ["2026-12-20", 1500.0, None]])
+        self.assertEqual(d["countries"]["DE"]["latestGasDay"], "2026-12-20")
+        self.assertEqual(d["attribution"], "ENTSOG TP [21-12-2026] https://transparency.entsog.eu/")
+
+    def test_same_country_zones_and_combined_keys(self):
+        d = self.doc()
+        uk = d["countries"]["UK"]
+        self.assertEqual(sorted(uk["neighbours"]), ["IE+UK-NI"])  # UK-IUK is transit inside the country
+        r = dict(zip(d["rowFields"], uk["rows"][-1]))
+        self.assertEqual((r["imports"], r["exports"], r["otherEntry"]), (None, 20.0, 3.0))
+        self.assertEqual(e.neighbour("Transmission"), "unspecified")
+        self.assertIsNone(e.neighbour("Storage"))
+
+    def test_missing_value_makes_the_total_unknown(self):
+        rows = sample() + [row("DE", "2026-12-20", "TransmissionNL---------", "entry", None, bz="DE-THE-----")]
+        d = self.doc(rows)
+        de = dict(zip(d["rowFields"], d["countries"]["DE"]["rows"][-1]))
+        self.assertIsNone(de["imports"])
+        self.assertEqual(dict(zip(d["rowFields"], d["countries"]["DE"]["rows"][0]))["imports"], 1500.0)
+
+    def test_refusals(self):
+        with self.assertRaises(ValueError):
+            e.project([], NOW)
+        with self.assertRaises(ValueError):
+            e.project(sample() + [row("DE", "2026-12-20", "Storage", "exit", float("nan"))], NOW)
+        d = self.doc()
+        with self.assertRaises(ValueError):
+            e.validate({**d, "attribution": "ENTSOG TP [01-01-2026] https://transparency.entsog.eu/"})
+        with self.assertRaises(ValueError):
+            e.validate({**d, "termsUrl": "https://example.com"})
+
+    def test_refresh_throttle_and_keep_previous(self):
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            return {"aggregatedData": sample()}
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNotNone(e.refresh(tmp, get=get, now=NOW))
+            self.assertIn("indicator=Physical%20Flow", calls[0])
+            self.assertIsNone(e.refresh(tmp, get=get, now=NOW + timedelta(hours=2)))
+            self.assertEqual(len(calls), 1)
+            before = (Path(tmp) / e.NAME).read_bytes()
+
+            def broken(url):
+                raise OSError("down")
+            with self.assertRaises(OSError):
+                e.refresh(tmp, get=broken, now=NOW + timedelta(hours=7))
+            self.assertEqual((Path(tmp) / e.NAME).read_bytes(), before)
+            with self.assertRaises(ValueError):
+                e.refresh(tmp, get=lambda u: {"aggregatedData": []}, now=NOW + timedelta(hours=7))
+            self.assertEqual((Path(tmp) / e.NAME).read_bytes(), before)
+            json.loads(before)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -903,6 +903,12 @@ def main() -> int:
     gas = collect_gas_storage()
     from shared_energy import retain_gas, retain_news, refresh_shared
     gas = retain_gas(gas, previous.get("gasStorage") or {})
+    # Daily cross-border gas flows, LNG and storage per country (ENTSOG TP, at most every 6 h).
+    try:
+        from entsog_flows import refresh as refresh_entsog_flows
+        refresh_entsog_flows(OUT.parent)
+    except Exception as e:
+        print(f"  ! ENTSOG gas flows: {type(e).__name__}; last-good file retained")
     try:
         refresh_shared(OUT.parent / "entsoe-open.json", get_json)
     except Exception as e:
