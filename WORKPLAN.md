@@ -1,5 +1,10 @@
 # Nordl Energy — current workplan and handoff
 
+## 21 December 2026 - Europe grid: endpoints in parallel, request timings (candidate)
+
+Owner OK, 21 Dec 2026 ("Build the fix PR"). The first `europe-grid.yml` run (19:40 UTC) refreshed only 9 of 31 countries. Energy-Charts answered GitHub's runner in about 40 s per request, against under 2 s from elsewhere, and no request was rate-limited. So the serial loop was bound by response time. `collect()` now gives `public_power` and `cbpf` each their own thread, queue and token bucket (frequency runs in a third). Each endpoint still stays within its own 2-a-minute limit. Injected test clocks keep the serial path. The `EUROPE_GRID` report gains `seconds` (requests, mean and max per endpoint), so the next runs show whether the slowness is per connection (parallel helps, about 18 countries a run) or per address (it does not).
+- Tests: `tests/test_europe_grid.py` 13 (new: parallel endpoints overlap slow responses). Live 60 s smoke from a home connection: 6 + 6 requests, none failed or limited.
+
 ## 21 December 2026 - ENTSOG hourly gas flows (candidate)
 
 Owner OK, 21 Dec 2026 ("ok follow your plan"). `scripts/entsog_flows.py` gains an hourly mode: `data/entsog-gas-flows-hourly-v1.json`, with physical flows per UTC hour for the last 48 hours in GWh/h. It uses the same terms, attribution, categories and border rules as the daily file, and refreshes at most once an hour from `fetch.py`. An hour is shown for a country only when at least 95% of the points that country usually reports (the median over the window) are in. ENTSOG fills not-yet-reported points with 0, so half-reported recent hours stay blank instead of showing too-low sums. Hours that haven't finished are dropped. Live check: 24 countries, most 2 to 6 hours behind real time (Luxembourg and the UK later), 240 KB. `build_public_site.py` validates and publishes the file when present.

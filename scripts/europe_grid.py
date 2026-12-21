@@ -21,6 +21,7 @@ import json
 import math
 import os
 import statistics
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -359,57 +360,93 @@ def _age_order(previous: dict, section: str, endpoint: str) -> list:
 
 
 def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, sleep=time.sleep,
-            budget: float = BUDGET_SECONDS) -> tuple[dict, dict]:
-    """Returns (sections, report). Sections hold only entries refreshed in this run."""
+            budget: float = BUDGET_SECONDS, parallel: bool | None = None) -> tuple[dict, dict]:
+    """Returns (sections, report). Sections hold only entries refreshed in this run.
+
+    From GitHub's runners Energy-Charts answers slowly (about 40 s a request on 21 Dec 2026, under 2 s from
+    elsewhere), so a serial run is bound by response time, not by the rate limit. In parallel mode (the default with
+    the real clock) public_power and cbpf each get their own thread, bucket and queue, so neither waits on the
+    other's slow responses; each endpoint still stays within its own 2-a-minute limit. Injected clocks run serially
+    so tests stay deterministic. The report carries per-endpoint request timings."""
+    if parallel is None:
+        parallel = clock is time.monotonic
     deadline = clock() + budget
     buckets = {e: Bucket(clock) for e in ("public_power", "cbpf", "frequency")}
     start = int((now - timedelta(hours=HOURS + 2)).timestamp())
     end = int(now.timestamp())
-    jobs = [("frequency", None)]
     power, flows = _age_order(previous, "countries", "public_power"), _age_order(previous, "flows", "cbpf")
-    for i in range(max(len(power), len(flows))):
-        if i < len(power):
-            jobs.append(("public_power", power[i]))
-        if i < len(flows):
-            jobs.append(("cbpf", flows[i]))
     fresh = {"countries": {}, "flows": {}, "frequency": None, "lastFailed": {}}
     report = {"ok": [], "failed": {}, "rateLimited": [], "notReached": 0}
-    while jobs:
-        ready = [j for j in jobs if not buckets[j[0]].closed]
-        if not ready:
-            break
-        waits = [(buckets[j[0]].wait_time(), n, j) for n, j in enumerate(ready)]
-        wait, _, job = min(waits)
-        if clock() + wait > deadline:
-            break
-        if wait:
-            sleep(wait)
-        jobs.remove(job)
-        endpoint, code = job
+    seconds: dict[str, list[float]] = {}
+    lock = threading.Lock()
+
+    def drain(jobs: list) -> None:
+        while jobs:
+            ready = [j for j in jobs if not buckets[j[0]].closed]
+            if not ready:
+                return
+            waits = [(buckets[j[0]].wait_time(), n, j) for n, j in enumerate(ready)]
+            wait, _, job = min(waits)
+            if clock() + wait > deadline:
+                return
+            if wait:
+                sleep(wait)
+            jobs.remove(job)
+            request(*job)
+
+    def request(endpoint: str, code: str | None) -> None:
         bucket = buckets[endpoint]
         bucket.take()
         label = endpoint + (":" + code if code else "")
+        began = clock()
         try:
-            if endpoint == "frequency":
-                d = get(f"frequency?region=DE-Freiburg&start={end - 3600}&end={end}")
-                fresh["frequency"] = {**project_frequency(d, now), "fetchedAt": iso(now)}
-            else:
-                ec, name = COUNTRIES[code]
-                d = get(f"{endpoint}?country={ec}&start={start}&end={end}")
-                if endpoint == "public_power":
-                    fresh["countries"][code] = {"name": name, "ecCode": ec, "fetchedAt": iso(now),
-                                                **project_power(d, ec, now)}
+            result = _request(endpoint, code)
+            with lock:
+                if endpoint == "frequency":
+                    fresh["frequency"] = result
                 else:
-                    fresh["flows"][code] = {"name": name, "ecCode": ec, "fetchedAt": iso(now),
-                                            **project_flows(d, ec, now)}
-            report["ok"].append(label)
+                    fresh["countries" if endpoint == "public_power" else "flows"][code] = result
+                report["ok"].append(label)
         except RateLimited:
-            bucket.closed = True
-            report["rateLimited"].append(endpoint)
+            with lock:
+                bucket.closed = True
+                report["rateLimited"].append(endpoint)
         except Exception as e:  # one country never stops the run; the last good entry is kept
-            report["failed"][label] = type(e).__name__ + (": " + str(e)[:40] if isinstance(e, ValueError) else "")
-            fresh["lastFailed"][label] = iso(now)
-    report["notReached"] = len(jobs)
+            with lock:
+                report["failed"][label] = type(e).__name__ + (": " + str(e)[:40] if isinstance(e, ValueError) else "")
+                fresh["lastFailed"][label] = iso(now)
+        finally:
+            with lock:
+                seconds.setdefault(endpoint, []).append(clock() - began)
+
+    def _request(endpoint: str, code: str | None) -> dict:
+        if endpoint == "frequency":
+            d = get(f"frequency?region=DE-Freiburg&start={end - 3600}&end={end}")
+            return {**project_frequency(d, now), "fetchedAt": iso(now)}
+        ec, name = COUNTRIES[code]
+        d = get(f"{endpoint}?country={ec}&start={start}&end={end}")
+        project = project_power if endpoint == "public_power" else project_flows
+        return {"name": name, "ecCode": ec, "fetchedAt": iso(now), **project(d, ec, now)}
+
+    if parallel:
+        queues = [[("frequency", None)], [("public_power", c) for c in power], [("cbpf", c) for c in flows]]
+        threads = [threading.Thread(target=drain, args=(q,), daemon=True) for q in queues]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    else:
+        jobs = [("frequency", None)]
+        for i in range(max(len(power), len(flows))):
+            if i < len(power):
+                jobs.append(("public_power", power[i]))
+            if i < len(flows):
+                jobs.append(("cbpf", flows[i]))
+        queues = [jobs]
+        drain(jobs)
+    report["notReached"] = sum(len(q) for q in queues)
+    report["seconds"] = {e: {"requests": len(v), "mean": round(statistics.fmean(v), 1), "max": round(max(v), 1)}
+                         for e, v in sorted(seconds.items())}
     return fresh, report
 
 
