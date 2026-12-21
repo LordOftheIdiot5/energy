@@ -1,5 +1,13 @@
 # Nordl Energy — current workplan and handoff
 
+## 21 December 2026 - European gas flows from ENTSOG (candidate)
+
+New provider, approved by the owner on 21 Dec 2026 after reading ENTSOG's Transparency Platform terms (LAG0689-26, Rev. 3, 10 Nov 2026, Art. 5: download, storage and good-faith re-use allowed; any quote gives `ENTSOG TP [DD-MM-YYYY] https://transparency.entsog.eu/` and must not suggest ENTSOG endorsement). `scripts/entsog_flows.py`, run inside the existing `fetch.py` at most every 6 h (no new schedule, no key), makes one request for the last 31 gas days of aggregated physical flows and writes `data/entsog-gas-flows-v1.json`.
+- For 26 countries per gas day, in GWh: production, LNG send-out, storage withdrawal and injection, final consumers, distribution, and imports and exports by neighbouring zone. Flows between zones of the same country (UK-IUK, PL-YAMAL) are not counted as imports. Gas days still running are left out.
+- A point without a value makes that day's total null. Unmapped connections go to `otherEntry`/`otherExit`. Each country carries `latestGasDay`, because some TSOs report a day later.
+- `build_public_site.py` validates and publishes the file when present. Not yet shown on a page.
+- Tests: `tests/test_entsog_flows.py` (5). Checked offline against the real 31-day ENTSOG download of 21 Dec (26 countries, about 160 KB).
+
 ## 21 December 2026 - Finland and Spain day-ahead prices, attributed (candidate)
 
 Owner decision 3 on the Europe grid plan ("yes do that", relayed 21 Dec 2026): show the restricted Energy-Charts price zones with attribution under the 19 Dec 2026 data-use rule. Energy-Charts' own `license_info` for these zones says private and internal use only, with external or commercial use prohibited, and refers licensing to the original providers (EPEX SPOT named). `price_rights.ATTRIBUTED_ZONES` (FI, ES: the two zones already in `EUROPE_ZONES` that were dropped) are now collected and shown. Rows carry `priceSource` "Energy-Charts.info (Fraunhofer ISE)", the upstream `licenseInfo` unchanged, and `rightsBasis`; the snapshot projection and `visual-terminal.js` accept them only with that marker. `permitted()` is unchanged, so these rows stay out of the open price history and archive. More zones (PT, SE1-3, NO1/3/4/5, other Italian zones) would each add 31 s to `fetch.py` and are not added.
