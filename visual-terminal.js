@@ -122,10 +122,11 @@ function weatherDrivers(key,d){
 // World and Europe expose only the actually published European market sample.
 const europeanRoomZones=new Set(Object.values(roomZones).flat());
 const regionalSample=key=>key==='region:World'||key==='region:Europe';
-// Same two rights gates as scripts/price_rights.py: open Energy-Charts CC BY zones, or the explicit Energi Data Service allowlist.
-const edsZones=new Set(['SE3']);
+// Same rights gates as scripts/price_rights.py: open Energy-Charts CC BY zones, restricted Energy-Charts zones the
+// owner approved for attributed display (rightsBasis set), or the explicit Energi Data Service allowlist.
+const edsZones=new Set(['SE3']),attributedZones=new Set(['FI','ES']);
 function openPriceRow(z){
- if(z.sourceUrl.startsWith('https://api.energy-charts.info/'))return typeof z.licenseInfo==='string'&&z.licenseInfo.includes('CC BY 4.0');
+ if(z.sourceUrl.startsWith('https://api.energy-charts.info/'))return typeof z.licenseInfo==='string'&&(z.licenseInfo.includes('CC BY 4.0')||attributedZones.has(z.zone)&&typeof z.rightsBasis==='string'&&z.rightsBasis.startsWith('Source: Energy-Charts.info'));
  return edsZones.has(z.zone)&&z.sourceUrl.startsWith('https://api.energidataservice.dk/dataset/DayAheadPrices?')&&typeof z.licenseInfo==='string'&&z.licenseInfo.startsWith('Source: Energinet.');
 }
 function scopedMarketSeries(key,doc,series){

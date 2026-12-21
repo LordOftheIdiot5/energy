@@ -6,10 +6,10 @@ import argparse,json,math
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
-from price_rights import permitted,eds_permitted
+from price_rights import permitted,eds_permitted,attributed
 from shared_energy import validate_shared
 
-PRICE_FIELDS=("date","complete","marketType","intervalSeconds","startsUtc","cents","points","min","max","mean","zone","name","country","unit","priceSource","licenseInfo","sourceUrl","retrievedAt","stale")
+PRICE_FIELDS=("date","complete","marketType","intervalSeconds","startsUtc","cents","points","min","max","mean","zone","name","country","unit","priceSource","licenseInfo","rightsBasis","sourceUrl","retrievedAt","stale")
 WEATHER_FIELDS=("place","tempNow","windNow","windPoint","windFromDegrees","windValidAt","windVectorSource","windVectorLicense","tempMin","tempMax","windMean","heatingDegreeHours","hours","forecastStart","forecastEnd","precipCoverageHours","precipMm","coldPrecipMm","positiveDegreeHours","method","sourceUpdatedAt","retrievedAt","stale")
 GAS_FIELDS=("code","name","fullPct","changePct","twh","date","stale")
 EIA_KEYS={"eia:RBRTE","eia:RWTC"}
@@ -152,7 +152,8 @@ def project_fuel(f):
 def project_snapshot(d):
     prices=[]
     for r in d.get("europe",[]):
-        energy_charts=permitted(r.get("zone"),r.get("licenseInfo")) and approved_url(r.get("sourceUrl"),"api.energy-charts.info")
+        # Open CC BY zones, or a restricted zone explicitly marked for attributed display (owner decision 21 Dec 2026).
+        energy_charts=(permitted(r.get("zone"),r.get("licenseInfo")) or attributed(r.get("zone"),r.get("rightsBasis"))) and approved_url(r.get("sourceUrl"),"api.energy-charts.info")
         # Separate explicit Energi Data Service allowlist (zone set, licence text, host and path).
         eds=eds_permitted(r.get("zone"),r.get("licenseInfo"),r.get("sourceUrl"))
         if r.get("marketType")=="day_ahead" and r.get("complete") is True and (energy_charts or eds) and r.get("unit")=="eurocent/kWh":

@@ -22,7 +22,7 @@ import statistics
 import time
 import urllib.parse
 import urllib.request
-from price_rights import OPEN_ZONES, EDS_ZONES, permitted, eds_permitted, eur_mwh
+from price_rights import OPEN_ZONES, EDS_ZONES, ATTRIBUTED_ZONES, ATTRIBUTED_SOURCE, RIGHTS_BASIS, permitted, attributed, eds_permitted, eur_mwh
 from datetime import date, datetime, timedelta, timezone
 from delivery_prices import nordic_day, european_day, bounds, LOCAL, number
 from pathlib import Path
@@ -285,7 +285,8 @@ def _previous_europe() -> dict:
 
 
 def _euro_zone(code: str, name: str, country: str) -> dict | None:
-    if code not in OPEN_ZONES:
+    shown = code in ATTRIBUTED_ZONES and code not in OPEN_ZONES  # owner decision 21 Dec 2026, see price_rights
+    if code not in OPEN_ZONES and not shown:
         print(f"  ! {code}: Energy-Charts price reuse not permitted; omitted")
         return None
     day=datetime.now(LOCAL).date()
@@ -305,7 +306,8 @@ def _euro_zone(code: str, name: str, country: str) -> dict | None:
     else:
         return None
 
-    if not permitted(code,d.get("license_info")) or not eur_mwh(d.get("unit")):
+    lic=d.get("license_info")
+    if not eur_mwh(d.get("unit")) or not (permitted(code,lic) or (shown and isinstance(lic,str) and lic.strip())):
         print(f"  ! {code}: unverified price license or units; omitted")
         return None
     try:
@@ -313,6 +315,8 @@ def _euro_zone(code: str, name: str, country: str) -> dict | None:
     except ValueError as e:
         print(f"  ! {code}: {e}")
         return None
+    if shown and not permitted(code,lic):
+        return {**row,"zone":code,"name":name,"country":country,"unit":"eurocent/kWh","priceSource":ATTRIBUTED_SOURCE,"licenseInfo":lic,"rightsBasis":RIGHTS_BASIS,"sourceUrl":url,"retrievedAt":datetime.now(timezone.utc).isoformat(),"stale":False}
     return {**row,"zone":code,"name":name,"country":country,"unit":"eurocent/kWh","priceSource":"Energy-Charts.info / Bundesnetzagentur | SMARD.de","licenseInfo":d["license_info"],"sourceUrl":url,"retrievedAt":datetime.now(timezone.utc).isoformat(),"stale":False}
 
 
@@ -382,10 +386,11 @@ def collect_europe() -> list[dict]:
     previous = _previous_europe()
     out, reused = [], 0
     for code, name, country in EUROPE_ZONES:
-        if code not in OPEN_ZONES:
+        if code not in OPEN_ZONES and code not in ATTRIBUTED_ZONES:
             continue
         row = _euro_zone(code, name, country)
-        if row is None and code in previous and permitted(code,previous[code].get("licenseInfo")):
+        prior = previous.get(code) or {}
+        if row is None and prior and (permitted(code,prior.get("licenseInfo")) or attributed(code,prior.get("rightsBasis"))):
             row = dict(previous[code], stale=True)
             reused += 1
         if row:

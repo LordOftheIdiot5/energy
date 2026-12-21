@@ -90,6 +90,20 @@ class PublicationPolicy(unittest.TestCase):
         # The EDS licence never widens the Energy-Charts gate, and vice versa.
         self.assertFalse(eds_permitted("SE3","CC BY 4.0",sample["sourceUrl"]))
         self.assertFalse(eds_permitted("DK1",EDS_LICENSE,sample["sourceUrl"]))
+    def test_attributed_restricted_zones(self):
+        # Owner decision 21 Dec 2026: FI and ES shown with attribution, only when explicitly marked.
+        from price_rights import RIGHTS_BASIS,permitted,attributed
+        d=json.loads((DATA/"energy.json").read_text(encoding="utf-8"))
+        sample=next(r for r in d["europe"] if r["sourceUrl"].startswith("https://api.energy-charts.info/"))
+        restricted="The data provided herein is for private and internal use only."
+        shown={**sample,"zone":"FI","licenseInfo":restricted,"priceSource":"Energy-Charts.info (Fraunhofer ISE)","rightsBasis":RIGHTS_BASIS}
+        out=project_snapshot({**d,"europe":[shown]})["europe"]
+        self.assertEqual([(r["zone"],r["rightsBasis"]) for r in out],[("FI",RIGHTS_BASIS)])
+        bad=[{**shown,"rightsBasis":"x"},{**shown,"zone":"PT"},{**shown,"zone":"NO2","rightsBasis":None},
+             {**shown,"sourceUrl":"https://example.com/price"}]
+        self.assertFalse(project_snapshot({**d,"europe":bad})["europe"])
+        self.assertFalse(permitted("FI",restricted))  # never enters the open history or archive
+        self.assertFalse(attributed("NO2",RIGHTS_BASIS))
     def test_energy_charts_zones_unchanged(self):
         from price_rights import OPEN_ZONES,EDS_ZONES
         self.assertNotIn("SE3",OPEN_ZONES)
