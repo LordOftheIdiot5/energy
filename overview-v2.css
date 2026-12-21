@@ -1,6 +1,6 @@
-/* Nordl Energy overview v2 (overview-v2.js). Scoped to #ov2. */
+/* Nordl Energy overview (overview-v2.js). Scoped to #ov2. */
 .ov2{--ov2-card:#0f1d29;--ov2-line:#1b3040;--ov2-ink:#e7f0f6;--ov2-mut:#9fb3c2;--ov2-dim:#6f8797;--ov2-teal:#3ddbb0;--ov2-amber:#f2a541;
-  display:flex;flex-direction:column;gap:18px;margin:0 0 28px;color:var(--ov2-ink);font-family:Inter,system-ui,sans-serif}
+  display:flex;flex-direction:column;gap:18px;margin:0 0 28px;position:relative;color:var(--ov2-ink);font-family:Inter,system-ui,sans-serif}
 /* The new view replaces the old overview header (title, geography selector, Ember world cards, NVE snapshot).
    It stays as the fallback if overview-v2.js cannot load. */
 body.ov2-ready #overview.lede,body.ov2-ready .global-overview,body.ov2-ready .overview-operational{display:none}
@@ -48,7 +48,7 @@ body.ov2-ready #overview.lede,body.ov2-ready .global-overview,body.ov2-ready .ov
 .ov2-callout{font:600 12px Inter,sans-serif;fill:var(--ov2-ink)}
 .ov2-big{font:700 22px 'Space Grotesk',Inter,sans-serif;fill:#f3fbff}
 .ov2-node{font:12px Inter,sans-serif;fill:#dbe7ef}
-.ov2-mixlegend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-top:4px}
+.ov2-mixlegend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-top:4px;align-content:center}
 .ov2-mixlegend div{display:flex;align-items:center;gap:8px;font-size:13px;color:#c6d6e2}
 .ov2-mixlegend i{width:10px;height:10px;border-radius:3px}
 .ov2-mixlegend b{margin-left:auto;font-variant-numeric:tabular-nums}
@@ -71,3 +71,31 @@ body.ov2-ready #overview.lede,body.ov2-ready .global-overview,body.ov2-ready .ov
 @keyframes ov2-blink{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.ov2-col,.ov2-flow,.ov2-draw,.ov2-pulse,.ov2-live{animation:none}}
 body.reduced .ov2-col,body.reduced .ov2-flow,body.reduced .ov2-draw,body.reduced .ov2-pulse,body.reduced .ov2-live{animation:none}
+/* v3: hover cards, playback, dot plot, net bars, gas stack */
+.ov2-tip{position:absolute;z-index:20;min-width:170px;max-width:260px;padding:10px 12px;border-radius:12px;background:rgba(9,20,30,.96);border:1px solid #2f566e;box-shadow:0 14px 30px -10px #000;pointer-events:none;font-size:13px}
+.ov2-tt{font:600 14px 'Space Grotesk',Inter,sans-serif;color:#f3fbff;margin-bottom:6px}
+.ov2-tr{display:flex;justify-content:space-between;gap:14px;padding:2px 0;color:var(--ov2-mut)}
+.ov2-tr b{color:var(--ov2-ink);font-weight:600;font-variant-numeric:tabular-nums}
+.ov2-tn{margin-top:6px;font-size:11px;color:var(--ov2-dim)}
+.ov2-lab-s{font-weight:500;fill:#c6d6e2;stroke-width:2.5px}
+.ov2-play{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
+.ov2-slide{flex:1 1 180px;display:flex;align-items:center}
+.ov2-slide input{width:100%;accent-color:var(--ov2-amber);min-height:32px;cursor:pointer}
+.ov2-at{font:600 13px 'Space Grotesk',Inter,sans-serif;color:var(--ov2-ink);font-variant-numeric:tabular-nums}
+.ov2-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ov2-chip:disabled{opacity:.45;cursor:default}
+.ov2-sub2{margin-top:6px;font-size:12px;font-weight:600;color:#8ea5b5}
+.ov2-mixwrap{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:16px;align-items:center}
+.ov2-ring{max-width:220px}
+.ov2-stack{display:flex;height:18px;border-radius:9px;overflow:hidden;gap:2px;margin:10px 0 8px;background:#0c1822}
+.ov2-stack i,.ov2-mix i{cursor:default}
+.ov2-dot{transform-box:fill-box;transform-origin:center;animation:ov2-pop .7s cubic-bezier(.2,.8,.2,1) both}
+.ov2-barh{transform-box:fill-box;transform-origin:center;animation:ov2-widen .9s cubic-bezier(.2,.8,.2,1) both}
+.ov2-val[text-anchor=start]{font-size:12px;text-anchor:start}.ov2-val[text-anchor=end]{font-size:12px;text-anchor:end}
+@keyframes ov2-pop{from{transform:scale(0)}}
+@keyframes ov2-widen{from{transform:scaleX(.02)}}
+@media (max-width:520px){.ov2-mixwrap{grid-template-columns:1fr}.ov2-ring{margin:0 auto}.ov2-legend-r{margin-left:0}}
+/* during playback and re-renders the page does not replay its entrance animations */
+.ov2-static .ov2-col,.ov2-static .ov2-draw,.ov2-static .ov2-dot,.ov2-static .ov2-barh{animation:none}
+@media (prefers-reduced-motion:reduce){.ov2-dot,.ov2-barh{animation:none}}
+body.reduced .ov2-dot,body.reduced .ov2-barh{animation:none}
