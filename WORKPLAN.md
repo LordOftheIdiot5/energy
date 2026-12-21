@@ -1,5 +1,10 @@
 # Nordl Energy — current workplan and handoff
 
+## 21 December 2026 - ENTSOG hourly gas flows (candidate)
+
+Owner OK, 21 Dec 2026 ("ok follow your plan"). `scripts/entsog_flows.py` gains an hourly mode: `data/entsog-gas-flows-hourly-v1.json`, with physical flows per UTC hour for the last 48 hours in GWh/h. It uses the same terms, attribution, categories and border rules as the daily file, and refreshes at most once an hour from `fetch.py`. An hour is shown for a country only when at least 95% of the points that country usually reports (the median over the window) are in. ENTSOG fills not-yet-reported points with 0, so half-reported recent hours stay blank instead of showing too-low sums. Hours that haven't finished are dropped. Live check: 24 countries, most 2 to 6 hours behind real time (Luxembourg and the UK later), 240 KB. `build_public_site.py` validates and publishes the file when present.
+- Tests: `tests/test_entsog_flows.py` 7 (2 new: partial and future hours, refresh interval).
+
 ## 21 December 2026 - Europe grid in its own 30-minute job (candidate)
 
 Owner OK, 21 Dec 2026 ("ok follow your plan"). `scripts/europe_grid.py` moves out of `fetch.py` into `.github/workflows/europe-grid.yml`, started by the Nordl scheduler at :22 and :52 (GitHub cron as backup). Energy-Charts allows 2 requests a minute per endpoint, so a 13-minute budget refreshes all 31 countries' mix, demand and flows every run, instead of about 9 per run (each country every 2 hours). The job commits only `data/europe-grid-v1.json`, and only when it changed. The next `fetch.yml` run publishes it with the site, so Pages builds are not doubled. Data on energy.nordl.dev is therefore at most about 45 minutes old.

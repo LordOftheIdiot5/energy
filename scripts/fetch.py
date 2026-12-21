@@ -907,6 +907,7 @@ def main() -> int:
     try:
         from entsog_flows import refresh as refresh_entsog_flows
         refresh_entsog_flows(OUT.parent)
+        refresh_entsog_flows(OUT.parent, period="hour")  # hourly flows, at most once an hour
     except Exception as e:
         print(f"  ! ENTSOG gas flows: {type(e).__name__}; last-good file retained")
     try:

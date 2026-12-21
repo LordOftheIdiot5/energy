@@ -37,6 +37,13 @@ NOTICE = ("Daily physical gas flows as reported by transmission system operators
           "and revised by ENTSOG. Nordl is not sponsored or endorsed by ENTSOG.")
 DAYS = 31
 REFRESH_HOURS = 6
+# Hourly flows (same terms and projection) for the last HOURS hours, refreshed every HOURLY_REFRESH_HOURS. The newest
+# finished hours are reported point by point: an hour counts for a country only when at least 95% of the points it
+# usually reports (median over the window) are present, so a half-reported hour (whose missing points ENTSOG shows as 0) stays blank.
+HOURLY_NAME = "entsog-gas-flows-hourly-v1.json"
+HOURS = 48
+HOURLY_REFRESH_HOURS = 1
+COMPLETE_SHARE = 0.95
 USER_AGENT = "nordl-energy (+https://energy.nordl.dev/)"
 # (adjacent system, direction) -> field. Transmission to a neighbouring zone is handled separately.
 CATEGORIES = {
@@ -61,10 +68,10 @@ def fetch(url: str, timeout: int = 180) -> dict:
         return json.loads(r.read())
 
 
-def request_url(now: datetime) -> str:
+def request_url(now: datetime, period: str = "day") -> str:
     end = now.date() + timedelta(days=1)
-    start = end - timedelta(days=DAYS)
-    return (f"{API}?from={start.isoformat()}&to={end.isoformat()}&periodType=day&timezone=UCT"
+    start = end - (timedelta(days=DAYS) if period == "day" else timedelta(hours=HOURS) + timedelta(days=1))
+    return (f"{API}?from={start.isoformat()}&to={end.isoformat()}&periodType={period}&timezone=UCT"
             "&indicator=Physical%20Flow&limit=-1")
 
 
@@ -72,6 +79,21 @@ def gas_day(row: dict) -> str:
     day = str(row.get("periodFrom") or "")[:10]
     datetime.strptime(day, "%Y-%m-%d")
     return day
+
+
+def hour_utc(row: dict) -> str:
+    t = datetime.fromisoformat(str(row.get("periodFrom")))
+    if t.tzinfo is None or t.minute or t.second:
+        raise ValueError("ENTSOG hour")
+    return iso(t)
+
+
+PERIODS = {
+    "day": {"name": NAME, "unit": "kWh/d", "out": "GWh/d", "key": gas_day, "label": "gasDay", "list": "days",
+            "latest": "latestGasDay", "refresh": REFRESH_HOURS},
+    "hour": {"name": HOURLY_NAME, "unit": "kWh/h", "out": "GWh/h", "key": hour_utc, "label": "hourUtc",
+             "list": "hours", "latest": "latestHour", "refresh": HOURLY_REFRESH_HOURS},
+}
 
 
 def neighbour(adjacent: str) -> str | None:
@@ -104,27 +126,32 @@ def add(cell: dict, key: str, value: float | None) -> None:
     cell[key] = None if value is None else cell.get(key, 0.0) + value
 
 
-def project(rows: list, now: datetime) -> dict:
+def project(rows: list, now: datetime, period: str = "day") -> dict:
+    spec = PERIODS[period]
     if not isinstance(rows, list) or not rows:
         raise ValueError("ENTSOG returned no rows")
     days: set[str] = set()
     countries: dict[str, dict] = {}
+    oldest = iso(now - timedelta(hours=HOURS)) if period == "hour" else ""
     for r in rows:
-        if r.get("indicator") != "Physical Flow" or r.get("periodType") != "day" or r.get("unit") != "kWh/d":
+        if r.get("indicator") != "Physical Flow" or r.get("periodType") != period or r.get("unit") != spec["unit"]:
             continue
         cc, direction = r.get("countryKey"), r.get("directionKey")
         if not isinstance(cc, str) or len(cc) != 2 or direction not in ("entry", "exit"):
             continue
-        day, adjacent = gas_day(r), str(r.get("adjacentSystemsKey") or "")
+        day, adjacent = spec["key"](r), str(r.get("adjacentSystemsKey") or "")
         try:
             ends = datetime.fromisoformat(str(r.get("periodTo")))
         except ValueError:
             continue
         if ends.tzinfo is None or ends > now:
-            continue  # the gas day is still running: its early reports are partial, not a daily total
+            continue  # the period is still running: its early reports are partial, not a total
+        if day < oldest:
+            continue
         days.add(day)
         c = countries.setdefault(cc, {"name": r.get("countryLabel") or cc, "zones": set(), "cells": {},
-                                      "neighbours": {}, "status": {}, "updated": ""})
+                                      "neighbours": {}, "status": {}, "updated": "", "points": {}})
+        c["points"][day] = c["points"].get(day, 0) + 1
         own = str(r.get("bzKey") or "").strip("-")
         c["zones"].add(own)
         value = gwh(r.get("value"))
@@ -150,8 +177,15 @@ def project(rows: list, now: datetime) -> dict:
     for cc in sorted(countries):
         c = countries[cc]
         rows_out = []
+        # Reporting points drift by a few per day (Germany: 66-71 per hour), so an hour counts as reported when at
+        # least COMPLETE_SHARE of the country's median count is present. Half-reported recent hours (Germany 61 of
+        # 68, then 5) stay blank rather than showing a sum with points missing.
+        counts = sorted(c["points"].values())
+        full = COMPLETE_SHARE * counts[len(counts) // 2]
         for day in order:
             cell = c["cells"].get(day)
+            if period == "hour" and c["points"].get(day, 0) < full:
+                cell = None  # too few points have reported this hour yet
             if cell is None:
                 rows_out.append([day] + [None] * len(FIELDS) + [None])
                 continue
@@ -162,15 +196,19 @@ def project(rows: list, now: datetime) -> dict:
         for key in sorted(c["neighbours"]):
             per = c["neighbours"][key]
             neighbours[key] = [[day, rnd(per[day].get("imports")), rnd(per[day].get("exports"))]
-                               for day in order if day in per]
+                               for day in order if day in per
+                               and not (period == "hour" and c["points"].get(day, 0) < full)]
         reported = [r[0] for r in rows_out if any(v is not None for v in r[1:-1])]
         out[cc] = {"name": c["name"], "balancingZones": sorted(z for z in c["zones"] if z),
-                   "latestGasDay": reported[-1] if reported else None,
+                   spec["latest"]: reported[-1] if reported else None,
                    "sourceUpdatedAt": c["updated"] or None, "rows": rows_out, "neighbours": neighbours}
-    return {"days": order, "countries": out}
+    return {spec["list"]: order, "countries": out}
 
 
-def document(projected: dict, now: datetime, url: str) -> dict:
+def document(projected: dict, now: datetime, url: str, period: str = "day") -> dict:
+    spec = PERIODS[period]
+    timing = ({"gasDay": "06:00-06:00 CET/CEST, labelled by its start date"} if period == "day" else
+              {"hour": "UTC hour start; only hours every point of the country has reported"})
     return {
         "schemaVersion": 1,
         "provider": "ENTSOG Transparency Platform",
@@ -179,30 +217,31 @@ def document(projected: dict, now: datetime, url: str) -> dict:
         "termsUrl": TERMS_URL,
         "termsVersion": TERMS_VERSION,
         "attribution": f"ENTSOG TP [{now.strftime('%d-%m-%Y')}] {SOURCE_URL}",
-        "notice": NOTICE,
+        "notice": NOTICE.replace("Daily", "Hourly") if period == "hour" else NOTICE,
         "indicator": "Physical Flow",
-        "unit": "GWh/d",
-        "gasDay": "06:00-06:00 CET/CEST, labelled by its start date",
+        "unit": spec["out"],
+        **timing,
         "collectedAt": iso(now),
-        "rowFields": ["gasDay"] + FIELDS + ["status"],
-        "neighbourFields": ["gasDay", "imports", "exports"],
+        "rowFields": [spec["label"]] + FIELDS + ["status"],
+        "neighbourFields": [spec["label"], "imports", "exports"],
         **projected,
     }
 
 
-def validate(d: dict) -> dict:
+def validate(d: dict, period: str = "day") -> dict:
+    spec = PERIODS[period]
     if d.get("schemaVersion") != 1 or d.get("provider") != "ENTSOG Transparency Platform":
         raise ValueError("entsog provenance")
-    if d.get("sourceUrl") != SOURCE_URL or d.get("termsUrl") != TERMS_URL or d.get("unit") != "GWh/d":
+    if d.get("sourceUrl") != SOURCE_URL or d.get("termsUrl") != TERMS_URL or d.get("unit") != spec["out"]:
         raise ValueError("entsog provenance")
     if not str(d.get("attribution", "")).startswith("ENTSOG TP [") or not str(d["attribution"]).endswith(SOURCE_URL):
         raise ValueError("entsog attribution")
     collected = datetime.fromisoformat(str(d["collectedAt"]).replace("Z", "+00:00"))
     if d["attribution"] != f"ENTSOG TP [{collected.strftime('%d-%m-%Y')}] {SOURCE_URL}":
         raise ValueError("entsog attribution date")
-    if d.get("rowFields") != ["gasDay"] + FIELDS + ["status"]:
+    if d.get("rowFields") != [spec["label"]] + FIELDS + ["status"]:
         raise ValueError("entsog fields")
-    days = d.get("days")
+    days = d.get(spec["list"])
     if not isinstance(days, list) or not days or days != sorted(set(days)):
         raise ValueError("entsog days")
     for cc, c in (d.get("countries") or {}).items():
@@ -232,22 +271,24 @@ def write(path: Path, d: dict) -> None:
     os.replace(tmp, path)
 
 
-def refresh(root, get=fetch, now: datetime | None = None, force: bool = False) -> dict | None:
-    """Refresh when the file is older than REFRESH_HOURS. On failure the previous file stays as it is."""
+def refresh(root, get=fetch, now: datetime | None = None, force: bool = False, period: str = "day") -> dict | None:
+    """Refresh when the file is older than its refresh interval. On failure the previous file stays as it is."""
+    spec = PERIODS[period]
     now = now or datetime.now(timezone.utc)
-    path = Path(root) / NAME
+    path = Path(root) / spec["name"]
     try:
         previous = json.loads(path.read_text(encoding="utf-8"))
         last = datetime.fromisoformat(str(previous["collectedAt"]).replace("Z", "+00:00"))
     except (OSError, ValueError, KeyError, TypeError):
         previous, last = None, None
-    if not force and last and now - last < timedelta(hours=REFRESH_HOURS):
-        print(f"  ENTSOG gas flows: fresh ({iso(last)}), not refreshed")
+    if not force and last and now - last < timedelta(hours=spec["refresh"]) - timedelta(minutes=5):
+        print(f"  ENTSOG gas flows ({period}): fresh ({iso(last)}), not refreshed")
         return None
-    url = request_url(now)
-    d = validate(document(project((get(url) or {}).get("aggregatedData"), now), now, url))
+    url = request_url(now, period)
+    d = validate(document(project((get(url) or {}).get("aggregatedData"), now, period), now, url, period), period)
     write(path, d)
-    print("ENTSOG_FLOWS " + json.dumps({"countries": len(d["countries"]), "days": [d["days"][0], d["days"][-1]]}))
+    span = d[spec["list"]]
+    print("ENTSOG_FLOWS " + json.dumps({"period": period, "countries": len(d["countries"]), "span": [span[0], span[-1]]}))
     return d
 
 
@@ -257,6 +298,7 @@ def main() -> int:
     ap.add_argument("--force", action="store_true", help="refresh even if the file is recent")
     a = ap.parse_args()
     refresh(a.root, force=a.force)
+    refresh(a.root, force=a.force, period="hour")
     return 0
 
 
