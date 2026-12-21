@@ -179,6 +179,20 @@ class Run(unittest.TestCase):
                 g.refresh(tmp, get=fail, now=NOW, clock=FakeClock(), sleep=lambda s: None, budget=10)
             self.assertEqual(p.read_text(encoding="utf-8"), "previous")
 
+    def test_failed_country_moves_to_the_back(self):
+        def get(path):
+            if path.startswith("public_power?country=de"):
+                raise OSError("404")
+            return self.fake_get([])(path)
+        with tempfile.TemporaryDirectory() as tmp:
+            d = g.refresh(tmp, get=get, now=NOW, clock=FakeClock(), sleep=lambda s: None, budget=0.5)
+            self.assertEqual(d["lastFailed"], {"public_power:DE": "2026-12-21T07:40:00Z"})
+            calls = []
+            g.refresh(tmp, get=self.fake_get(calls), now=NOW + timedelta(minutes=30), clock=FakeClock(),
+                      sleep=lambda s: None, budget=0.5)
+            first = [c for c in calls if c.startswith("public_power")][0]
+            self.assertNotIn("country=de", first)
+
     def test_old_entries_are_dropped(self):
         clock = FakeClock()
         with tempfile.TemporaryDirectory() as tmp:

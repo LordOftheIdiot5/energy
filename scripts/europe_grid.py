@@ -346,11 +346,15 @@ class Bucket:
         self.tokens -= 1
 
 
-def _age_order(previous: dict, section: str) -> list:
+def _age_order(previous: dict, section: str, endpoint: str) -> list:
+    # Oldest success or failed attempt first, so a country the source cannot serve (Energy-Charts has no
+    # country-level Danish public_power, 404) does not take the first request of every run.
+    failed = previous.get("lastFailed") or {}
+
     def key(item):
         i, (code, _) = item
-        fetched = ((previous.get(section) or {}).get(code) or {}).get("fetchedAt")
-        return (fetched or "", i)
+        fetched = ((previous.get(section) or {}).get(code) or {}).get("fetchedAt") or ""
+        return (max(fetched, str(failed.get(endpoint + ":" + code) or "")), i)
     return [code for _, (code, _) in sorted(enumerate(COUNTRIES.items()), key=key)]
 
 
@@ -362,13 +366,13 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
     start = int((now - timedelta(hours=HOURS + 2)).timestamp())
     end = int(now.timestamp())
     jobs = [("frequency", None)]
-    power, flows = _age_order(previous, "countries"), _age_order(previous, "flows")
+    power, flows = _age_order(previous, "countries", "public_power"), _age_order(previous, "flows", "cbpf")
     for i in range(max(len(power), len(flows))):
         if i < len(power):
             jobs.append(("public_power", power[i]))
         if i < len(flows):
             jobs.append(("cbpf", flows[i]))
-    fresh = {"countries": {}, "flows": {}, "frequency": None}
+    fresh = {"countries": {}, "flows": {}, "frequency": None, "lastFailed": {}}
     report = {"ok": [], "failed": {}, "rateLimited": [], "notReached": 0}
     while jobs:
         ready = [j for j in jobs if not buckets[j[0]].closed]
@@ -404,6 +408,7 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
             report["rateLimited"].append(endpoint)
         except Exception as e:  # one country never stops the run; the last good entry is kept
             report["failed"][label] = type(e).__name__ + (": " + str(e)[:40] if isinstance(e, ValueError) else "")
+            fresh["lastFailed"][label] = iso(now)
     report["notReached"] = len(jobs)
     return fresh, report
 
@@ -419,6 +424,11 @@ def merge(previous: dict, fresh: dict, now: datetime) -> dict:
                 out[code] = row
         return out
 
+    failed = {k: v for k, v in {**(previous.get("lastFailed") or {}), **fresh["lastFailed"]}.items()
+              if isinstance(v, str) and v >= cutoff and k.split(":")[0] in ("public_power", "cbpf", "frequency")}
+    for section, endpoint in (("countries", "public_power"), ("flows", "cbpf")):
+        for code in fresh[section]:
+            failed.pop(endpoint + ":" + code, None)
     freq = fresh["frequency"] or previous.get("frequency")
     if freq and str(freq.get("fetchedAt") or "") < cutoff:
         freq = None
@@ -432,6 +442,7 @@ def merge(previous: dict, fresh: dict, now: datetime) -> dict:
                  "carries its own fetchedAt. Great Britain: see gb-fuel-mix-v1.json (Elexon)."),
         "groups": list(GROUPS), "hourlyFields": HOURLY_FIELDS,
         "countries": keep("countries"), "flows": keep("flows"), "frequency": freq,
+        "lastFailed": dict(sorted(failed.items())),
     }
 
 
