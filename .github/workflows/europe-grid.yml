@@ -1,0 +1,46 @@
+name: Europe grid (Energy-Charts)
+# Generation mix, demand, physical cross-border flows and grid frequency for 31 European countries from the
+# Energy-Charts API (Fraunhofer ISE, CC BY 4.0), written to data/europe-grid-v1.json by scripts/europe_grid.py.
+# Energy-Charts allows 2 requests a minute per endpoint, so a 13-minute budget refreshes every country on each
+# run. Commits only when the file changed; the next fetch.yml run (:07 and :37) publishes it with the site, so
+# this job never builds Pages itself. Started on time by the Nordl scheduler (nordl.dev ops/scheduler/jobs.json);
+# GitHub's own cron is the backup.
+on:
+  schedule:
+    - cron: '22,52 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/europe_grid.py
+      - tests/test_europe_grid.py
+      - .github/workflows/europe-grid.yml
+permissions:
+  contents: write
+concurrency:
+  group: europe-grid
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_europe_grid.py -v
+      - name: Collect
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: python scripts/europe_grid.py --root data --budget 780
+      - name: Commit if changed
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          if git diff --quiet -- data/europe-grid-v1.json; then echo "No change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/europe-grid-v1.json
+          git commit -m "europe grid: $(date -u +'%Y-%m-%d %H:%M') UTC"
+          for i in 1 2 3 4 5; do
+            git pull --rebase -q origin main && git push -q origin HEAD:main && break
+            sleep $((i * 10))
+          done
