@@ -1,5 +1,12 @@
 # Nordl Energy — current workplan and handoff
 
+## 21 December 2026 - Europe grid layer: mix, demand, flows, frequency (candidate)
+
+New collector `scripts/europe_grid.py`, run inside the existing `fetch.py` (no new schedule): Energy-Charts / Fraunhofer ISE v2 API (no key, CC BY 4.0 per response, refused otherwise) for 31 European countries. It writes `data/europe-grid-v1.json`: generation by type in 10 groups, demand, cross-border trading and renewable share (`public_power`); measured physical flows with every neighbour (`cbpf`, positive = import); and Continental Europe frequency (Freiburg, 1 s samples reduced to per-minute mean/min/max for the last hour). Energy-Charts allows 2 requests a minute per endpoint, so each run spends about 170 s and refreshes the oldest countries (about 9 per run; every country about every 2 hours). Each entry keeps its own `fetchedAt`, and entries not refreshed for 7 days are dropped. The newest Energy-Charts points are often partial (types not yet reported show 0), so `latest` is the newest complete point, and a missing minor series is named in `missingSeries`. Hourly rows are means of complete hours only. Great Britain is excluded here because Elexon covers it (`gb_fuel_mix.py`). Owner approval: "OK build the Europe-wide grid layer, flows and Nordl One feed" (21 Dec 2026). Plan: shared notes `europe-grid-sources/PLAN.md`.
+
+- Second source and backup: Stockwatch `data/entsoe-europe-v1.json` (ENTSO-E load, generation by type for 39 areas, physical flows on 68 borders, every 3 h). Nordl One reads this file first, then the ENTSO-E file. The nordl.dev watchdog gets `europeGrid` (max 3 h).
+- Tests: `tests/test_europe_grid.py` (11). Live run 21 Dec: 8–9 countries, flows and frequency per run, no failures, file about 45 KB. `build_public_site.py` validates and publishes `data/europe-grid-v1.json` when present. Production is pending merge and the first `fetch.yml` run.
+
 ## 21 December 2026 - Oil: PortWatch positions (candidate)
 
 `scripts/oil_flow.py` reads the published latitude and longitude of the tracked chokepoints and ports from PortWatch's own `PortWatch_chokepoints_database` and `PortWatch_ports_database` layers. The positions go into `oil-flow-v1.json` and `oil-summary-v1.json`, and the summary gains a per-port block. Positions are optional: if a lookup fails, the entry carries no position. Nothing is placed by hand. This is for the Stockwatch intelligence map oil layer.

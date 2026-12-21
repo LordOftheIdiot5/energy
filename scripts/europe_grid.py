@@ -1,0 +1,514 @@
+"""Europe-wide live power layer from Energy-Charts (Fraunhofer ISE), CC BY 4.0.
+
+Three Energy-Charts v2 endpoints, written to data/europe-grid-v1.json:
+- public_power per country: generation by type (grouped), load, cross-border trading, renewable share of load;
+- cbpf per country: physical flows with each neighbour (Energy-Charts sign: positive = import);
+- frequency: RG Continental Europe, measured at Fraunhofer ISE in Freiburg (1 s), reduced to per-minute
+  mean/min/max for the last hour.
+
+Energy-Charts limits every endpoint to 2 requests a minute per IP (burst 4), so one run cannot read every
+country. Each run spends a bounded time budget and refreshes the countries whose data is oldest; the others keep
+their last good entry with its own fetch time. Nothing is interpolated: hours with a missing quarter, or a missing
+production type, stay blank. Energy-Charts' newest points are sometimes partial (missing types reported as 0), so
+the "latest" reading is the newest COMPLETE point, never the newest point.
+
+Licence gate: every response must carry Energy-Charts' CC BY 4.0 licence field, or it is refused.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import statistics
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+NAME = "europe-grid-v1.json"
+API = "https://api.energy-charts.info/v2/"
+SOURCE = "https://energy-charts.info/"
+LICENSE = "CC BY 4.0"
+LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
+ATTRIBUTION = ("Source: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0. Largely based on ENTSO-E Transparency "
+               "Platform data.")
+UA = "Nordl Energy research (https://energy.nordl.dev/)"
+MAX_BYTES = 2_000_000
+BUDGET_SECONDS = 170
+RATE_PER_MINUTE = 2      # Energy-Charts default per endpoint and IP
+BURST = 4
+KEEP_DAYS = 7            # entries not refreshed for a week are dropped, never shown as current
+HOURS = 24
+
+# ISO 3166 code -> (Energy-Charts country code, name). Great Britain is left out on purpose: Energy-Charts carries
+# only a few GB types since Brexit; GB comes from Elexon (gb_fuel_mix.py).
+COUNTRIES = {
+    "DE": ("de", "Germany"), "FR": ("fr", "France"), "ES": ("es", "Spain"), "IT": ("it", "Italy"),
+    "PL": ("pl", "Poland"), "NL": ("nl", "Netherlands"), "BE": ("be", "Belgium"), "AT": ("at", "Austria"),
+    "CH": ("ch", "Switzerland"), "CZ": ("cz", "Czechia"), "DK": ("dk", "Denmark"), "SE": ("se", "Sweden"),
+    "NO": ("no", "Norway"), "FI": ("fi", "Finland"), "PT": ("pt", "Portugal"), "IE": ("ie", "Ireland"),
+    "GR": ("gr", "Greece"), "RO": ("ro", "Romania"), "HU": ("hu", "Hungary"), "BG": ("bg", "Bulgaria"),
+    "SK": ("sk", "Slovakia"), "SI": ("si", "Slovenia"), "HR": ("hr", "Croatia"), "EE": ("ee", "Estonia"),
+    "LV": ("lv", "Latvia"), "LT": ("lt", "Lithuania"), "RS": ("rs", "Serbia"), "BA": ("ba", "Bosnia and Herzegovina"),
+    "ME": ("me", "Montenegro"), "MK": ("mk", "North Macedonia"), "LU": ("lu", "Luxembourg"),
+}
+
+# Energy-Charts production series -> Nordl group. Consumption series (pumping, battery charging), load, residual
+# load, trading and shares are handled separately and never counted as generation.
+GROUPS = {
+    "nuclear": ("nuclear",),
+    "hydro": ("hydro_run_of_river", "hydro_water_reservoir", "hydro_pumped_storage"),
+    "windOnshore": ("wind_onshore",),
+    "windOffshore": ("wind_offshore",),
+    "solar": ("solar",),
+    "gas": ("fossil_gas", "fossil_coal_derived_gas"),
+    "coal": ("fossil_brown_coal_lignite", "fossil_hard_coal", "fossil_peat", "fossil_oil_shale"),
+    "oil": ("fossil_oil",),
+    "biomass": ("biomass",),
+    "other": ("geothermal", "waste", "others", "other_renewables", "battery"),
+}
+NOT_GENERATION = {"load", "residual_load", "cross_border_electricity_trading", "hydro_pumped_storage_consumption",
+                  "battery_consumption", "renewable_share_of_load", "renewable_share_of_generation"}
+SERIES_GROUP = {s: g for g, ids in GROUPS.items() for s in ids}
+HOURLY_FIELDS = ["loadMw", "netImportMw", "renewableShareOfLoadPct"] + [g + "Mw" for g in GROUPS]
+
+# cbpf neighbour series ids -> ISO code. An id not listed here is kept under its own name with code None.
+NEIGHBOURS = {
+    "albania": "AL", "austria": "AT", "belarus": "BY", "belgium": "BE", "bosnia_and_herzegovina": "BA",
+    "bosnia_herzegovina": "BA", "bulgaria": "BG", "croatia": "HR", "czech_republic": "CZ", "czechia": "CZ",
+    "denmark": "DK", "estonia": "EE", "finland": "FI", "france": "FR", "germany": "DE", "greece": "GR",
+    "hungary": "HU", "ireland": "IE", "italy": "IT", "kosovo": "XK", "latvia": "LV", "lithuania": "LT",
+    "luxembourg": "LU", "malta": "MT", "moldova": "MD", "montenegro": "ME", "netherlands": "NL",
+    "north_macedonia": "MK", "norway": "NO", "poland": "PL", "portugal": "PT", "romania": "RO", "russia": "RU",
+    "serbia": "RS", "slovakia": "SK", "slovenia": "SI", "spain": "ES", "sweden": "SE", "switzerland": "CH",
+    "turkey": "TR", "ukraine": "UA", "united_kingdom": "GB",
+}
+
+
+class RateLimited(Exception):
+    def __init__(self, retry_after):
+        super().__init__("rate_limited")
+        self.retry_after = retry_after
+
+
+def utc(text: str) -> datetime:
+    t = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    if t.utcoffset() is None:
+        raise ValueError("timestamp without offset")
+    return t.astimezone(timezone.utc)
+
+
+def iso(t: datetime) -> str:
+    return t.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def fetch(path: str) -> dict:
+    req = urllib.request.Request(API + path, headers={"User-Agent": UA, "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=45) as r:
+            raw = r.read(MAX_BYTES + 1)
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            try:
+                wait = float(e.headers.get("Retry-After") or 60)
+            except ValueError:
+                wait = 60.0
+            raise RateLimited(wait) from None
+        raise
+    if len(raw) > MAX_BYTES:
+        raise ValueError("response size")
+    return json.loads(raw)
+
+
+def envelope(d: dict, endpoint: str, unit: str, country: str | None = None) -> list:
+    if not isinstance(d, dict) or d.get("schema_version") != "2.0" or d.get("endpoint") != endpoint:
+        raise ValueError("envelope")
+    if d.get("unit") != unit:
+        raise ValueError("unit")
+    if country is not None and d.get("country") != country:
+        raise ValueError("country")
+    if not str(d.get("license") or "").startswith(LICENSE + " ") or "creativecommons.org/licenses/by/4.0" not in d["license"]:
+        raise ValueError("licence")
+    if d.get("deprecated") is not False:
+        raise ValueError("deprecated")
+    rows = d.get("data")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("no data")
+    return rows
+
+
+def num(v, low, high):
+    if v is None:
+        return None
+    if type(v) not in (int, float) or not math.isfinite(v) or not low <= v <= high:
+        raise ValueError("value")
+    return float(v)
+
+
+def r1(v):
+    return None if v is None else round(v, 1)
+
+
+def project_power(d: dict, ec: str, now: datetime) -> dict:
+    rows = envelope(d, "public_power", "MW", ec)
+    minutes = d.get("interval_minutes")
+    if minutes not in (15, 30, 60):
+        raise ValueError("interval")
+    ids = [s.get("id") for s in d.get("series") or []]
+    if not ids or len(set(ids)) != len(ids):
+        raise ValueError("series")
+    unmapped = sorted(i for i in ids if i not in SERIES_GROUP and i not in NOT_GENERATION)
+    points = []
+    for row in rows:
+        t = utc(row["timestamp"])
+        if t > now:
+            continue
+        v = row.get("values") or {}
+        if set(v) - set(ids):
+            raise ValueError("values")
+        clean = {}
+        for k in ids:
+            if k in ("renewable_share_of_load", "renewable_share_of_generation"):
+                clean[k] = num(v.get(k), 0, 1000)
+            elif k in ("cross_border_electricity_trading", "hydro_pumped_storage_consumption", "battery_consumption"):
+                clean[k] = num(v.get(k), -100000, 100000)
+            else:
+                clean[k] = num(v.get(k), -1000, 300000)
+        points.append((t, clean))
+    points.sort(key=lambda p: p[0])
+    if not points:
+        raise ValueError("no points")
+    # A series is active when it reported anything in the window; an active series missing at a point makes its
+    # group (and that point) incomplete. Unknown production ids count as "other" and are named in the file.
+    members = {g: [s for s in ids if SERIES_GROUP.get(s) == g] for g in GROUPS}
+    members["other"] += unmapped
+    active = {s for s in ids if any(p[1][s] is not None for p in points)}
+
+    def field_values(c):
+        out = {"loadMw": c.get("load"), "netImportMw": c.get("cross_border_electricity_trading"),
+               "renewableShareOfLoadPct": c.get("renewable_share_of_load")}
+        for g, ss in members.items():
+            act = [s for s in ss if s in active]
+            out[g + "Mw"] = None if not act or any(c[s] is None for s in act) else sum(c[s] for s in act)
+        return out
+
+    table = [(t, field_values(c)) for t, c in points]
+    loads = [f["loadMw"] for _, f in table if f["loadMw"]]
+    median_load = statistics.median(loads) if loads else None
+
+    def typical(s):
+        vals = [abs(c[s]) for _, c in points if c[s] is not None]
+        return statistics.median(vals) if vals else 0.0
+
+    # Major = a production series whose typical output exceeds 5% of typical load (solar excluded: it is 0 at
+    # night). The latest point must have every major series reported and non-zero; a missing MINOR series is
+    # allowed there, named in missingSeries, and its group shows the sum of what was reported.
+    gen_active = [s for g in GROUPS for s in members[g] if s in active]
+    major = {s for s in gen_active if median_load and SERIES_GROUP.get(s) != "solar" and typical(s) > 0.05 * median_load}
+    latest = None
+    for t, c in reversed(points):
+        if c.get("load") is None or median_load is None or c["load"] < 0.5 * median_load:
+            continue
+        if any(not c[s] for s in major):
+            continue
+        missing = sorted(s for s in gen_active if c[s] is None)
+        mix = {}
+        for g in GROUPS:
+            act = [s for s in members[g] if s in active]
+            if act:
+                got = [c[s] for s in act if c[s] is not None]
+                mix[g] = r1(sum(got)) if got else None
+        latest = (t, c, mix, missing)
+        break
+    hourly = {}
+    per_hour = 60 // minutes
+    for t, f in table:
+        hourly.setdefault(t.replace(minute=0, second=0, microsecond=0), []).append(f)
+    hour_rows = []
+    for h in sorted(hourly):
+        fs = hourly[h]
+        if len(fs) != per_hour or h + timedelta(hours=1) > now:
+            continue
+        row = [iso(h)]
+        for k in HOURLY_FIELDS:
+            vals = [f[k] for f in fs]
+            row.append(None if any(v is None for v in vals) else r1(sum(vals) / len(vals)))
+        hour_rows.append(row)
+    out = {"intervalMinutes": minutes, "timezone": d.get("timezone"),
+           "sourceGeneratedAt": iso(utc(d["generated_at"])) if d.get("generated_at") else None,
+           # Groups this country reports at all: an absent group is not part of its generation total, while a
+           # reported group that is null in an hour makes that hour's total unknown.
+           "groupsReported": [g for g in GROUPS if any(s in active for s in members[g])],
+           "latest": None, "hourly": hour_rows[-HOURS:]}
+    if unmapped:
+        out["otherIncludes"] = unmapped
+    if latest:
+        t, c, mix, missing = latest
+        out["latest"] = {"timeUtc": iso(t), "loadMw": r1(c["load"]),
+                         "netImportMw": r1(c.get("cross_border_electricity_trading")),
+                         "renewableShareOfLoadPct": r1(c.get("renewable_share_of_load")),
+                         "mixMw": mix, "missingSeries": missing}
+    return out
+
+
+def project_flows(d: dict, ec: str, now: datetime) -> dict:
+    rows = envelope(d, "cbpf", "GW", ec)
+    sign = str((d.get("attributes") or {}).get("sign_convention") or "")
+    if not sign.startswith("positive = import"):
+        raise ValueError("sign convention")
+    ids = [s.get("id") for s in d.get("series") or []]
+    if "sum" not in ids or len(ids) < 2 or len(set(ids)) != len(ids):
+        raise ValueError("series")
+    borders = [i for i in ids if i != "sum"]
+    points = []
+    for row in rows:
+        t = utc(row["timestamp"])
+        if t > now:
+            continue
+        v = row.get("values") or {}
+        points.append((t, {k: num(v.get(k), -100, 100) for k in ids}))
+    points.sort(key=lambda p: p[0])
+    if not points:
+        raise ValueError("no points")
+    # Trailing points often hold 0.0 for borders not yet reported. A border that carried flow in most of the window
+    # must be non-zero for a point to count as complete.
+    active = [b for b in borders if sum(1 for _, v in points if v[b]) * 2 >= len(points)]
+    latest = None
+    for t, v in reversed(points):
+        if any(v[b] is None for b in borders) or v["sum"] is None or any(not v[b] for b in active):
+            continue
+        latest = (t, v)
+        break
+    hourly = {}
+    for t, v in points:
+        hourly.setdefault(t.replace(minute=0, second=0, microsecond=0), []).append(v)
+    minutes = d.get("interval_minutes") or 60
+    if minutes not in (15, 30, 60):
+        raise ValueError("interval")
+    per_hour = 60 // minutes
+    hour_rows = []
+    for h in sorted(hourly):
+        vs = hourly[h]
+        if len(vs) != per_hour or h + timedelta(hours=1) > now:
+            continue
+        if any(v[b] is None or (b in active and not v[b]) for v in vs for b in borders):
+            continue
+        hour_rows.append([iso(h)] + [round(sum(v[b] for v in vs) / len(vs) * 1000, 1) for b in borders])
+    return {"intervalMinutes": minutes, "timezone": d.get("timezone"),
+            "sourceGeneratedAt": iso(utc(d["generated_at"])) if d.get("generated_at") else None,
+            "neighbours": [{"id": b, "code": NEIGHBOURS.get(b)} for b in borders],
+            "latest": None if not latest else {
+                "timeUtc": iso(latest[0]), "netImportMw": round(latest[1]["sum"] * 1000, 1),
+                "byNeighbourMw": {b: round(latest[1][b] * 1000, 1) for b in borders}},
+            "hourly": hour_rows[-HOURS:]}
+
+
+def project_frequency(d: dict, now: datetime) -> dict:
+    rows = envelope(d, "frequency", "Hz")
+    region = (d.get("attributes") or {}).get("region")
+    if region != "DE-Freiburg":
+        raise ValueError("region")
+    minutes = {}
+    last = None
+    for row in rows:
+        t = utc(row["timestamp"])
+        hz = num((row.get("values") or {}).get("frequency"), 45, 55)
+        if hz is None or t > now:
+            continue
+        minutes.setdefault(t.replace(second=0, microsecond=0), []).append(hz)
+        if last is None or t > last[0]:
+            last = (t, hz)
+    if not last:
+        raise ValueError("no samples")
+    out = [[iso(m), round(statistics.fmean(v), 4), min(v), max(v), len(v)] for m, v in sorted(minutes.items())]
+    return {"region": region, "synchronousArea": "RG Continental Europe",
+            "latest": {"timeUtc": iso(last[0]), "hz": last[1]},
+            "minuteFields": ["meanHz", "minHz", "maxHz", "samples"], "minutes": out[-60:]}
+
+
+class Bucket:
+    """Local token bucket mirroring Energy-Charts' published limit, so we never knowingly exceed it."""
+
+    def __init__(self, clock):
+        self.clock, self.tokens, self.t = clock, float(BURST), clock()
+        self.closed = False
+
+    def wait_time(self):
+        now = self.clock()
+        self.tokens = min(BURST, self.tokens + (now - self.t) * RATE_PER_MINUTE / 60)
+        self.t = now
+        return 0.0 if self.tokens >= 1 else (1 - self.tokens) * 60 / RATE_PER_MINUTE
+
+    def take(self):
+        self.wait_time()
+        self.tokens -= 1
+
+
+def _age_order(previous: dict, section: str) -> list:
+    def key(item):
+        i, (code, _) = item
+        fetched = ((previous.get(section) or {}).get(code) or {}).get("fetchedAt")
+        return (fetched or "", i)
+    return [code for _, (code, _) in sorted(enumerate(COUNTRIES.items()), key=key)]
+
+
+def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, sleep=time.sleep,
+            budget: float = BUDGET_SECONDS) -> tuple[dict, dict]:
+    """Returns (sections, report). Sections hold only entries refreshed in this run."""
+    deadline = clock() + budget
+    buckets = {e: Bucket(clock) for e in ("public_power", "cbpf", "frequency")}
+    start = int((now - timedelta(hours=HOURS + 2)).timestamp())
+    end = int(now.timestamp())
+    jobs = [("frequency", None)]
+    power, flows = _age_order(previous, "countries"), _age_order(previous, "flows")
+    for i in range(max(len(power), len(flows))):
+        if i < len(power):
+            jobs.append(("public_power", power[i]))
+        if i < len(flows):
+            jobs.append(("cbpf", flows[i]))
+    fresh = {"countries": {}, "flows": {}, "frequency": None}
+    report = {"ok": [], "failed": {}, "rateLimited": [], "notReached": 0}
+    while jobs:
+        ready = [j for j in jobs if not buckets[j[0]].closed]
+        if not ready:
+            break
+        waits = [(buckets[j[0]].wait_time(), n, j) for n, j in enumerate(ready)]
+        wait, _, job = min(waits)
+        if clock() + wait > deadline:
+            break
+        if wait:
+            sleep(wait)
+        jobs.remove(job)
+        endpoint, code = job
+        bucket = buckets[endpoint]
+        bucket.take()
+        label = endpoint + (":" + code if code else "")
+        try:
+            if endpoint == "frequency":
+                d = get(f"frequency?region=DE-Freiburg&start={end - 3600}&end={end}")
+                fresh["frequency"] = {**project_frequency(d, now), "fetchedAt": iso(now)}
+            else:
+                ec, name = COUNTRIES[code]
+                d = get(f"{endpoint}?country={ec}&start={start}&end={end}")
+                if endpoint == "public_power":
+                    fresh["countries"][code] = {"name": name, "ecCode": ec, "fetchedAt": iso(now),
+                                                **project_power(d, ec, now)}
+                else:
+                    fresh["flows"][code] = {"name": name, "ecCode": ec, "fetchedAt": iso(now),
+                                            **project_flows(d, ec, now)}
+            report["ok"].append(label)
+        except RateLimited:
+            bucket.closed = True
+            report["rateLimited"].append(endpoint)
+        except Exception as e:  # one country never stops the run; the last good entry is kept
+            report["failed"][label] = type(e).__name__ + (": " + str(e)[:40] if isinstance(e, ValueError) else "")
+    report["notReached"] = len(jobs)
+    return fresh, report
+
+
+def merge(previous: dict, fresh: dict, now: datetime) -> dict:
+    cutoff = iso(now - timedelta(days=KEEP_DAYS))
+
+    def keep(section):
+        out = {}
+        for code in COUNTRIES:
+            row = fresh[section].get(code) or (previous.get(section) or {}).get(code)
+            if row and str(row.get("fetchedAt") or "") >= cutoff:
+                out[code] = row
+        return out
+
+    freq = fresh["frequency"] or previous.get("frequency")
+    if freq and str(freq.get("fetchedAt") or "") < cutoff:
+        freq = None
+    return {
+        "schemaVersion": 1, "provider": "Energy-Charts (Fraunhofer ISE)", "sourceUrl": SOURCE, "apiUrl": API,
+        "license": LICENSE, "licenseUrl": LICENSE_URL, "attribution": ATTRIBUTION, "collectedAt": iso(now),
+        "units": {"power": "MW", "share": "%", "frequency": "Hz"},
+        "note": ("Per country. 'latest' is the newest complete point (all reported types present); hourly rows are "
+                 "UTC hour-start means of complete hours only, gaps stay null. netImportMw: Energy-Charts sign, "
+                 "positive = import. Countries are refreshed in rotation (Energy-Charts rate limit); each entry "
+                 "carries its own fetchedAt. Great Britain: see gb-fuel-mix-v1.json (Elexon)."),
+        "groups": list(GROUPS), "hourlyFields": HOURLY_FIELDS,
+        "countries": keep("countries"), "flows": keep("flows"), "frequency": freq,
+    }
+
+
+def validate(d: dict, now: datetime | None = None) -> bool:
+    now = now or datetime.now(timezone.utc)
+    fixed = {"schemaVersion": 1, "provider": "Energy-Charts (Fraunhofer ISE)", "sourceUrl": SOURCE, "apiUrl": API,
+             "license": LICENSE, "licenseUrl": LICENSE_URL, "attribution": ATTRIBUTION,
+             "groups": list(GROUPS), "hourlyFields": HOURLY_FIELDS}
+    if any(d.get(k) != v for k, v in fixed.items()):
+        raise ValueError("europe grid provenance")
+    collected = utc(d["collectedAt"])
+    if collected > now + timedelta(minutes=5):
+        raise ValueError("europe grid vintage")
+    if not isinstance(d.get("countries"), dict) or not isinstance(d.get("flows"), dict):
+        raise ValueError("europe grid sections")
+    if not d["countries"] and not d["flows"] and not d.get("frequency"):
+        raise ValueError("europe grid empty")
+    for section in ("countries", "flows"):
+        for code, row in d[section].items():
+            if code not in COUNTRIES or row.get("ecCode") != COUNTRIES[code][0]:
+                raise ValueError("europe grid country")
+            if utc(row["fetchedAt"]) > collected:
+                raise ValueError("europe grid fetch time")
+            latest = row.get("latest")
+            if latest is not None and utc(latest["timeUtc"]) > utc(row["fetchedAt"]):
+                raise ValueError("europe grid latest time")
+            if section == "countries" and not set(row.get("groupsReported") or []) <= set(GROUPS):
+                raise ValueError("europe grid groups")
+            width = 1 + (len(HOURLY_FIELDS) if section == "countries" else len(row["neighbours"]))
+            prev = None
+            for r in row["hourly"]:
+                if len(r) != width or (prev and r[0] <= prev):
+                    raise ValueError("europe grid hourly")
+                if any(v is not None and (type(v) not in (int, float) or not math.isfinite(v)) for v in r[1:]):
+                    raise ValueError("europe grid value")
+                prev = r[0]
+    f = d.get("frequency")
+    if f is not None and not (45 <= f["latest"]["hz"] <= 55 and len(f["minutes"]) <= 60):
+        raise ValueError("europe grid frequency")
+    return True
+
+
+def write(path: Path, doc: dict):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n",
+                   encoding="utf-8")
+    tmp.replace(path)
+
+
+def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, budget=None):
+    now = (now or datetime.now(timezone.utc)).replace(microsecond=0)
+    path = Path(root) / NAME
+    previous = {}
+    if path.exists():
+        try:
+            previous = json.loads(path.read_text(encoding="utf-8"))
+            validate(previous, now)
+        except Exception as e:
+            print("  ! europe grid: previous file not reused:", type(e).__name__)
+            previous = {}
+    budget = budget if budget is not None else float(os.environ.get("EUROPE_GRID_SECONDS") or BUDGET_SECONDS)
+    fresh, report = collect(previous, now, get=get, clock=clock, sleep=sleep, budget=budget)
+    if not report["ok"]:
+        print("EUROPE_GRID " + json.dumps(report))
+        raise RuntimeError("europe grid: nothing collected; previous file kept")
+    doc = merge(previous, fresh, now)
+    validate(doc, now)
+    write(path, doc)
+    print("EUROPE_GRID " + json.dumps({**report, "countries": len(doc["countries"]), "flows": len(doc["flows"]),
+                                       "frequency": bool(doc["frequency"])}))
+    return doc
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", type=Path, required=True)
+    ap.add_argument("--budget", type=float)
+    a = ap.parse_args()
+    a.root.mkdir(parents=True, exist_ok=True)
+    refresh(a.root, budget=a.budget)
