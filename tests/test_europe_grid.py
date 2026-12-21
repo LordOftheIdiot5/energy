@@ -160,6 +160,28 @@ class Run(unittest.TestCase):
             self.assertTrue(first <= set(d2["countries"]))  # earlier countries kept with their own fetch time
             self.assertEqual(d2["countries"]["DE"]["fetchedAt"], "2026-12-21T07:40:00Z")
 
+    def test_parallel_endpoints_overlap_slow_responses(self):
+        # Real clock, budget inside the burst: each endpoint has its own thread, so two slow endpoints take about
+        # as long as one, and the report carries their timings.
+        import time
+        base = self.fake_get([])
+
+        def slow(path):
+            if not path.startswith("frequency"):
+                time.sleep(0.3)
+            return base(path)
+        began = time.monotonic()
+        fresh, report = g.collect({}, NOW, get=slow, budget=1.0)
+        elapsed = time.monotonic() - began
+        self.assertEqual(report["seconds"]["public_power"]["requests"], report["seconds"]["cbpf"]["requests"])
+        n = report["seconds"]["cbpf"]["requests"]
+        self.assertGreaterEqual(n, 3)            # each endpoint ran about 1.0 s / 0.3 s requests
+        self.assertLess(elapsed, 2 * n * 0.3)    # serial would take 2n x 0.3 s
+        self.assertGreaterEqual(report["seconds"]["cbpf"]["mean"], 0.3)
+        self.assertEqual(len(fresh["countries"]), n)
+        self.assertEqual(len(fresh["flows"]), n)
+        self.assertLessEqual(n, g.BURST)         # never above the per-endpoint burst within one second
+
     def test_rate_limited_endpoint_stops_but_others_continue(self):
         clock, calls = FakeClock(), []
         with tempfile.TemporaryDirectory() as tmp:
