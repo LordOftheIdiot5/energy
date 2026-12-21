@@ -1,5 +1,10 @@
 # Nordl Energy — current workplan and handoff
 
+## 21 December 2026 - ENTSOG hourly: completeness per gas day (candidate)
+
+The first live hourly file (20:07 UTC) showed Germany only up to 04:00 UTC. Germany reported 71 points an hour on gas day 20 Dec and 67 on 21 Dec, so every complete hour of 21 Dec was 94% of the 48-hour median and stayed blank. The completeness reference is now per gas day (06:00 Brussels time): the most common hourly count once at least 3 hours share it, else the previous gas day's reference. Live check after the fix: 22 of 24 countries 1 to 3 hours behind. Finland and Luxembourg publish hourly data only up to the end of the previous gas day, so they correctly stop at 04:00 UTC.
+- Tests: `tests/test_entsog_flows.py` 8 (new: reference follows the gas day, early-day fallback, summer and winter gas-day start).
+
 ## 21 December 2026 - Europe grid: endpoints in parallel, request timings (candidate)
 
 Owner OK, 21 Dec 2026 ("Build the fix PR"). The first `europe-grid.yml` run (19:40 UTC) refreshed only 9 of 31 countries. Energy-Charts answered GitHub's runner in about 40 s per request, against under 2 s from elsewhere, and no request was rate-limited. So the serial loop was bound by response time. `collect()` now gives `public_power` and `cbpf` each their own thread, queue and token bucket (frequency runs in a third). Each endpoint still stays within its own 2-a-minute limit. Injected test clocks keep the serial path. The `EUROPE_GRID` report gains `seconds` (requests, mean and max per endpoint), so the next runs show whether the slowness is per connection (parallel helps, about 18 countries a run) or per address (it does not).

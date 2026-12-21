@@ -39,11 +39,43 @@ DAYS = 31
 REFRESH_HOURS = 6
 # Hourly flows (same terms and projection) for the last HOURS hours, refreshed every HOURLY_REFRESH_HOURS. The newest
 # finished hours are reported point by point: an hour counts for a country only when at least 95% of the points it
-# usually reports (median over the window) are present, so a half-reported hour (whose missing points ENTSOG shows as 0) stays blank.
+# usually reports in that gas day are present, so a half-reported hour (whose missing points ENTSOG shows as 0) stays
+# blank. The set of points changes between gas days (Germany: 71 on 20 Dec, 67 on 21 Dec), so the reference is per gas
+# day: the most common hourly count, once at least MIN_SETTLED hours share it, else the previous gas day's reference.
 HOURLY_NAME = "entsog-gas-flows-hourly-v1.json"
 HOURS = 48
 HOURLY_REFRESH_HOURS = 1
 COMPLETE_SHARE = 0.95
+MIN_SETTLED = 3
+
+
+def _last_sunday(year: int, month: int) -> datetime:
+    d = datetime(year, month + 1, 1, tzinfo=timezone.utc) - timedelta(days=1)
+    return d - timedelta(days=(d.weekday() + 1) % 7)
+
+
+def gas_day_of_hour(hour: str) -> str:
+    """Gas day (06:00 Brussels time, labelled by its start date) of a UTC hour such as '2026-12-21T05:00:00Z'.
+    EU summer time runs from 01:00 UTC on the last Sunday of March to 01:00 UTC on the last Sunday of October."""
+    t = datetime.fromisoformat(hour.replace("Z", "+00:00"))
+    summer = (_last_sunday(t.year, 3) + timedelta(hours=1) <= t < _last_sunday(t.year, 10) + timedelta(hours=1))
+    return (t + timedelta(hours=2 if summer else 1) - timedelta(hours=6)).date().isoformat()
+
+
+def hour_references(points: dict) -> dict:
+    """UTC hour -> number of points that make the hour complete (see the note above COMPLETE_SHARE)."""
+    by_day: dict[str, list[str]] = {}
+    for hour in sorted(points):
+        by_day.setdefault(gas_day_of_hour(hour), []).append(hour)
+    refs, previous = {}, None
+    for day in sorted(by_day):
+        counts = [points[h] for h in by_day[day]]
+        mode = max(set(counts), key=lambda n: (counts.count(n), n))
+        reference = mode if counts.count(mode) >= MIN_SETTLED or previous is None else previous
+        for h in by_day[day]:
+            refs[h] = reference
+        previous = reference
+    return refs
 USER_AGENT = "nordl-energy (+https://energy.nordl.dev/)"
 # (adjacent system, direction) -> field. Transmission to a neighbouring zone is handled separately.
 CATEGORIES = {
@@ -177,14 +209,14 @@ def project(rows: list, now: datetime, period: str = "day") -> dict:
     for cc in sorted(countries):
         c = countries[cc]
         rows_out = []
-        # Reporting points drift by a few per day (Germany: 66-71 per hour), so an hour counts as reported when at
-        # least COMPLETE_SHARE of the country's median count is present. Half-reported recent hours (Germany 61 of
-        # 68, then 5) stay blank rather than showing a sum with points missing.
-        counts = sorted(c["points"].values())
-        full = COMPLETE_SHARE * counts[len(counts) // 2]
+        # An hour counts as reported when at least COMPLETE_SHARE of its gas day's reference count is present.
+        # Half-reported recent hours (Germany 61 of 67, then 23, then 4) stay blank rather than showing a sum with
+        # points missing.
+        refs = hour_references(c["points"]) if period == "hour" else {}
+        partial = lambda h: period == "hour" and c["points"].get(h, 0) < COMPLETE_SHARE * refs.get(h, 0)
         for day in order:
             cell = c["cells"].get(day)
-            if period == "hour" and c["points"].get(day, 0) < full:
+            if partial(day):
                 cell = None  # too few points have reported this hour yet
             if cell is None:
                 rows_out.append([day] + [None] * len(FIELDS) + [None])
@@ -197,7 +229,7 @@ def project(rows: list, now: datetime, period: str = "day") -> dict:
             per = c["neighbours"][key]
             neighbours[key] = [[day, rnd(per[day].get("imports")), rnd(per[day].get("exports"))]
                                for day in order if day in per
-                               and not (period == "hour" and c["points"].get(day, 0) < full)]
+                               and not partial(day)]
         reported = [r[0] for r in rows_out if any(v is not None for v in r[1:-1])]
         out[cc] = {"name": c["name"], "balancingZones": sorted(z for z in c["zones"] if z),
                    spec["latest"]: reported[-1] if reported else None,
