@@ -113,7 +113,12 @@ class PortWatchTests(unittest.TestCase):
     def fetch(self, url):
         import urllib.parse as up
         q = dict(up.parse_qsl(up.urlsplit(url).query))
-        if "Daily_Chokepoints_Data" in url:
+        if "PortWatch_chokepoints_database" in url:
+            feats, more = [{"portid": "chokepoint6", "portname": "Strait of Hormuz", "lat": 26.29685349, "lon": 56.85984844},
+                           {"portid": "chokepoint1", "portname": "Suez Canal", "lat": 999, "lon": 32.4}], False
+        elif "PortWatch_ports_database" in url:
+            feats, more = [{"portid": "port570", "portname": "Yanbu (King Fahd Port)", "lat": 23.95087468, "lon": 38.27170365}], False
+        elif "Daily_Chokepoints_Data" in url:
             pages = {"0": ([{"date": "2026-12-12", "portname": "Strait of Hormuz", "n_tanker": 1, "capacity_tanker": 46684, "n_total": 2},
                             {"date": "2026-12-11", "portname": "Strait of Hormuz", "n_tanker": None, "capacity_tanker": 0, "n_total": 1}], True),
                      "2": ([{"date": "2026-12-12", "portname": "Suez Canal", "n_tanker": 11, "capacity_tanker": 566528, "n_total": 37},
@@ -134,7 +139,18 @@ class PortWatchTests(unittest.TestCase):
         self.assertEqual([p["id"] for p in pw["ports"]], ["port570"])
         self.assertEqual(pw["ports"][0]["days"], [["2026-12-11", 0, 0]])  # true zero kept
         self.assertEqual(pw["latest"], "2026-12-12")
+        pos = {c["name"]: c.get("position") for c in pw["chokepoints"]}
+        self.assertEqual(pos, {"Strait of Hormuz": [26.2969, 56.8598], "Suez Canal": None})  # out-of-range latitude dropped
+        self.assertEqual(pw["ports"][0]["position"], [23.9509, 38.2717])
         of.validate(of.document(None, None, now=NOW, portwatch=pw))
+
+    def test_positions_optional(self):
+        def fetch(url):
+            if "_database" in url:
+                return b'{"error": {"code": 500}}'
+            return self.fetch(url)
+        pw = of.collect_portwatch(fetch=fetch, now=NOW)
+        self.assertTrue(all("position" not in c for c in pw["chokepoints"]))
 
     def test_error_payload_raises(self):
         with self.assertRaises(of.SourceError):
