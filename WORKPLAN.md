@@ -1,5 +1,10 @@
 # Nordl Energy — current workplan and handoff
 
+## 21 December 2026 - Europe grid: one log line per request (candidate)
+
+The first parallel run (#211, 20:26 UTC) made 9 requests per endpoint in its 12.5-minute budget. Every request took under 0.05 s, and none failed or was rate-limited. So the earlier reading that Energy-Charts answers GitHub slowly was wrong: something in the run spaces requests about 90 s apart, against 30 s locally with the same code. Real runs now print one line per request: start offset, time waited for the rate limiter, duration and outcome. The next run's log shows where the time goes. No behaviour change.
+- Tests: `tests/test_europe_grid.py` 13.
+
 ## 21 December 2026 - ENTSOG hourly: completeness per gas day (candidate)
 
 The first live hourly file (20:07 UTC) showed Germany only up to 04:00 UTC. Germany reported 71 points an hour on gas day 20 Dec and 67 on 21 Dec, so every complete hour of 21 Dec was 94% of the 48-hour median and stayed blank. The completeness reference is now per gas day (06:00 Brussels time): the most common hourly count once at least 3 hours share it, else the previous gas day's reference. Live check after the fix: 22 of 24 countries 1 to 3 hours behind. Finland and Luxembourg publish hourly data only up to the end of the previous gas day, so they correctly stop at 04:00 UTC.
