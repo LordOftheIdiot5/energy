@@ -192,13 +192,23 @@ def collect_jodi(fetch=http_get, now=None):
     }
 
 
-def eia_url(route, series, key, start):
-    q = [("api_key", key), ("frequency", "weekly"), ("data[0]", "value"), ("facets[series][]", series),
-         ("start", start), ("sort[0][column]", "period"), ("sort[0][direction]", "desc"), ("length", str(WEEKS_KEPT))]
+# EIA daily spot prices: id -> (API route, label, unit)
+EIA_DAILY = {
+    "RBRTE": ("petroleum/pri/spt", "Brent crude spot price", "US dollars per barrel"),
+    "RWTC": ("petroleum/pri/spt", "WTI crude spot price (Cushing)", "US dollars per barrel"),
+}
+DAILY_KEPT = 400
+
+
+def eia_url(route, series, key, start, frequency="weekly", length=None):
+    length = length or WEEKS_KEPT
+    q = [("api_key", key), ("frequency", frequency), ("data[0]", "value"), ("facets[series][]", series),
+         ("start", start), ("sort[0][column]", "period"), ("sort[0][direction]", "desc"), ("length", str(length))]
     return f"{EIA_API}/{route}/data/?{urllib.parse.urlencode(q)}"
 
 
-def parse_eia(series, payload):
+def parse_eia(series, payload, kept=None):
+    kept = kept or WEEKS_KEPT
     data = (payload.get("response") or {}).get("data")
     if not isinstance(data, list):
         raise SourceError(f"EIA {series}: no data list")
@@ -213,7 +223,7 @@ def parse_eia(series, payload):
             continue
         if len(period) == 10 and math.isfinite(value):
             rows[period] = round(value, 2)
-    return [[p, rows[p]] for p in sorted(rows)][-WEEKS_KEPT:]
+    return [[p, rows[p]] for p in sorted(rows)][-kept:]
 
 
 def collect_eia(key, fetch=http_get, now=None):
@@ -322,12 +332,34 @@ def collect_portwatch(fetch=http_get, now=None):
     }
 
 
+def collect_prices(key, fetch=http_get, now=None):
+    now = now or datetime.now(timezone.utc)
+    start = f"{now.year - 2}-01-01"
+    out, errors = {}, {}
+    for sid, (route, label, unit) in EIA_DAILY.items():
+        try:
+            payload = json.loads(fetch(eia_url(route, sid, key, start, "daily", DAILY_KEPT)).decode("utf-8"))
+            points = parse_eia(sid, payload, DAILY_KEPT)
+            if not points:
+                raise SourceError("no points")
+            out[sid] = {"label": label, "unit": unit, "points": points}
+        except (SourceError, ValueError) as e:
+            errors[sid] = str(e)[:120]
+    return {
+        "source": "U.S. Energy Information Administration, spot prices",
+        "sourceUrl": "https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm",
+        "attribution": "Source: U.S. Energy Information Administration (public domain); EIA republishes these prices from Thomson Reuters",
+        "series": out,
+        "errors": errors,
+    }
+
+
 def merge_previous(new, previous, key):
     """Keep earlier good series when a run fails for one of them."""
     if not previous:
         return new
     old = previous.get(key) or {}
-    if key == "us_weekly":
+    if key in ("us_weekly", "prices"):
         for sid, block in (old.get("series") or {}).items():
             if sid not in new["series"]:
                 block = dict(block, retained=True)
@@ -335,7 +367,7 @@ def merge_previous(new, previous, key):
     return new
 
 
-def document(jodi, us_weekly, now=None, portwatch=None):
+def document(jodi, us_weekly, now=None, portwatch=None, prices=None):
     now = now or datetime.now(timezone.utc)
     return {
         "schemaVersion": 1,
@@ -346,6 +378,7 @@ def document(jodi, us_weekly, now=None, portwatch=None):
         "jodi": jodi,
         "us_weekly": us_weekly,
         "portwatch": portwatch,
+        "prices": prices,
     }
 
 
@@ -362,6 +395,11 @@ def validate(doc):
                 assert m in METRIC_LABELS
                 for p, v, _q in pts:
                     assert v is None or (isinstance(v, (int, float)) and math.isfinite(v))
+    pr = doc.get("prices")
+    if pr is not None:
+        for sid, block in pr.get("series", {}).items():
+            assert sid in EIA_DAILY
+            assert all(len(p) == 2 and len(p[0]) == 10 for p in block["points"])
     pw = doc.get("portwatch")
     if pw is not None:
         for c in pw["chokepoints"]:
@@ -378,6 +416,82 @@ def validate(doc):
     return doc
 
 
+def _avg(rows, idx, end, days):
+    from datetime import date, timedelta
+    e = date.fromisoformat(end)
+    start = (e - timedelta(days=days - 1)).isoformat()
+    vals = [r[idx] for r in rows if start <= r[0] <= end and r[idx] is not None]
+    return round(sum(vals) / len(vals), 1) if len(vals) >= max(1, int(days * 0.7)) else None
+
+
+def _year_before(day):
+    from datetime import date
+    d = date.fromisoformat(day)
+    try:
+        return d.replace(year=d.year - 1).isoformat()
+    except ValueError:
+        return d.replace(year=d.year - 1, day=28).isoformat()
+
+
+def _at(points, day):
+    v = None
+    for p, x in points:
+        if p > day:
+            break
+        if x is not None:
+            v = [p, x]
+    return v
+
+
+def summary(doc):
+    """Small feed for dashboard widgets and other Nordl sites (a few KB, same sources and caveats)."""
+    out = {"schemaVersion": 1, "generated": doc.get("generated"), "page": "https://energy.nordl.dev/oil.html",
+           "notice": "Official statistics and AIS-based estimates, each with its own lag. Not live readings, not a forecast.",
+           "prices": {}, "us": {}, "chokepoints": [], "bypass": None, "countries": {}}
+    for sid, key in (("RBRTE", "brent"), ("RWTC", "wti")):
+        b = ((doc.get("prices") or {}).get("series") or {}).get(sid)
+        if b and b["points"]:
+            last = b["points"][-1]
+            yr = _at(b["points"], _year_before(last[0]))
+            out["prices"][key] = {"date": last[0], "usdPerBarrel": last[1], "yearEarlier": yr[1] if yr else None,
+                                  "source": "EIA"}
+    for sid, key in (("WCSSTUS1", "spr_kbbl"), ("WCESTUS1", "commercial_crude_kbbl"), ("WPULEUS3", "refinery_utilisation_pct")):
+        b = ((doc.get("us_weekly") or {}).get("series") or {}).get(sid)
+        if b and b["points"]:
+            last = b["points"][-1]
+            prev = b["points"][-5] if len(b["points"]) > 4 else None
+            out["us"][key] = {"week": last[0], "value": last[1], "fourWeeksEarlier": prev[1] if prev else None, "source": "EIA"}
+    pw = doc.get("portwatch")
+    if pw:
+        for c in pw["chokepoints"]:
+            end = c["days"][-1][0]
+            out["chokepoints"].append({"name": c["name"], "date": end, "tankersPerDay7d": _avg(c["days"], 1, end, 7),
+                                       "yearEarlier7d": _avg(c["days"], 1, _year_before(end), 7)})
+        outlets = [p for p in pw["ports"] if p["group"] == "Bypass outlet"]
+        if outlets:
+            end = max(p["days"][-1][0] for p in outlets if p["days"])
+            parts = {p["name"]: _avg(p["days"], 2, end, 7) for p in outlets}
+            out["bypass"] = {"date": end, "exportsTonnesPerDay7d": parts, "source": "IMF PortWatch"}
+    j = doc.get("jodi")
+    if j:
+        newest = j["months"][-1]
+        y, m = int(newest[:4]), int(newest[5:]) - 6  # same six-month rule as the page's ranking
+        if m < 1:
+            y, m = y - 1, m + 12
+        cutoff = f"{y}-{m:02d}"
+
+        def top(metric, n=10):
+            rows = [(c["area"], c["latest"][metric]) for c in j["countries"] if metric in c["latest"]]
+            rows = [r for r in rows if r[1]["period"] >= cutoff]
+            rows.sort(key=lambda r: -r[1]["value"])
+            return [{"area": a, "value": v["value"], "period": v["period"], "quality": v["quality"]} for a, v in rows[:n]]
+        out["countries"] = {"refinery_intake_kbd": top("refinery_intake_kbd"), "crude_production_kbd": top("crude_production_kbd"),
+                            "crude_imports_kbd": top("crude_imports_kbd"),
+                            "days_of_cover": sorted(({"area": c["area"], "days": c["days_of_cover"]["days"], "period": c["days_of_cover"]["period"]}
+                                                     for c in j["countries"] if c.get("days_of_cover") and c["days_of_cover"]["period"] >= cutoff), key=lambda x: -x["days"])[:15]}
+    return out
+
+
 def stage(data_dir, out):
     src = Path(data_dir) / "oil-flow-v1.json"
     out = Path(out)
@@ -389,6 +503,11 @@ def stage(data_dir, out):
     if doc.get("status") != "awaiting_first_publication":
         validate(doc)
     out.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
+    side = out.parent / "oil-summary-v1.json"
+    if doc.get("status") == "awaiting_first_publication":
+        side.write_text(json.dumps({"schemaVersion": 1, "status": "awaiting_first_publication"}), encoding="utf-8")
+    else:
+        side.write_text(json.dumps(summary(doc), separators=(",", ":")), encoding="utf-8")
 
 
 def main(argv):
@@ -403,15 +522,17 @@ def main(argv):
     key = os.environ.get("EIA_API_KEY", "").strip()
     if key:
         us = merge_previous(collect_eia(key), previous, "us_weekly")
+        prices = merge_previous(collect_prices(key), previous, "prices")
     else:
         us = (previous or {}).get("us_weekly")
+        prices = (previous or {}).get("prices")
         print("EIA_API_KEY not set; US weekly block kept from the previous file")
     try:
         pw = collect_portwatch()
     except SourceError as e:
         print(f"PortWatch failed ({e}); keeping the previous block")
         pw = (previous or {}).get("portwatch")
-    doc = validate(document(jodi, us, portwatch=pw))
+    doc = validate(document(jodi, us, portwatch=pw, prices=prices))
     path.write_text(json.dumps(doc, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
     countries = len(jodi["countries"])
     weekly = len((us or {}).get("series", {}))

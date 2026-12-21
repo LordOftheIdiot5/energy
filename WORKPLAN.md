@@ -1,5 +1,11 @@
 # Nordl Energy — current workplan and handoff
 
+## 21 December 2026 - Oil page: price drivers (candidate)
+
+Adds EIA daily Brent and WTI spot prices (`petroleum/pri/spt`, RBRTE and RWTC, existing key) to `scripts/oil_flow.py` and a "What moves the oil price" section: Brent and WTI cards, a driver table (latest, 3-month change, what a rise usually means) and small-multiple charts on one shared 12-month timeline for Hormuz transits, Yanbu + Fujairah bypass exports, Cape of Good Hope transits, the US SPR, US commercial stocks and refinery utilisation. No dual axes, no causal attribution and no forecasts. Refinery capacity per country is still open: EIA international has no refinery capacity series (probed 21 Dec), and the Energy Institute and OPEC sites refuse automated downloads.
+
+- Tests: `tests/test_oil_flow.py` (14). Headless WebKit at 1440 and 390 px: no page errors or overflow. Brent appears after the first collector run with the key.
+
 ## 21 December 2026 - Oil page: chokepoints and bypass routes (candidate)
 
 Adds IMF PortWatch (free, no key) to `scripts/oil_flow.py`: daily tanker transits and tanker capacity for 10 chokepoints (Hormuz, Bab el-Mandeb, Suez, Cape of Good Hope, Malacca, Bosporus, Oresund, Gibraltar, Panama, Taiwan) and daily tanker calls and estimated tanker exports for 9 terminals (5 inside the Gulf; Yanbu, Fujairah and Jask as Hormuz bypass outlets; Sidi Kerir for SUMED), last 400 days. The oil page section replaces the placeholder: 7-day averages against the same week a year earlier, a 7-day chart per chokepoint, a monthly Hormuz-versus-bypass table and a 30-day terminal table. AIS-based estimates are labelled as such; ships with transponders off are not counted. Since energy#200 went live, aisstream.io has announced it is closing (no new keys), so PortWatch replaces it.

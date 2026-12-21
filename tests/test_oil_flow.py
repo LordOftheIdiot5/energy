@@ -90,6 +90,18 @@ class EiaTests(unittest.TestCase):
         self.assertEqual(len(out["errors"]), len(of.EIA_SERIES) - 1)
         self.assertNotIn("SECRETKEY", json.dumps(out))
 
+    def test_daily_prices(self):
+        def fetch(url):
+            self.assertIn("frequency=daily", url)
+            sid = "RBRTE" if "RBRTE" in url else "RWTC"
+            return json.dumps({"response": {"data": [
+                {"period": "2026-12-15", "series": sid, "value": 88.1},
+                {"period": "2026-12-14", "series": sid, "value": "bad"}]}}).encode()
+        out = of.collect_prices("K", fetch=fetch, now=NOW)
+        self.assertEqual(out["series"]["RBRTE"]["points"], [["2026-12-15", 88.1]])
+        self.assertEqual(out["errors"], {})
+        of.validate(of.document(None, None, now=NOW, prices=out))
+
     def test_retains_previous_series(self):
         new = {"series": {}, "errors": {"WCSSTUS1": "x"}}
         prev = {"us_weekly": {"series": {"WCSSTUS1": {"label": "a", "unit": "b", "points": [["2026-12-05", 1.0]]}}}}
@@ -135,6 +147,28 @@ class StageTests(unittest.TestCase):
             out = Path(d) / "out" / "oil-flow-v1.json"
             of.stage(Path(d), out)
             self.assertEqual(json.loads(out.read_text())["status"], "awaiting_first_publication")
+
+    def test_summary_written_beside_full_file(self):
+        path = Path(__file__).parent.parent / "data" / "oil-flow-v1.json"
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "data" / "oil-flow-v1.json"
+            of.stage(path.parent, out)
+            side = json.loads((out.parent / "oil-summary-v1.json").read_text())
+            self.assertEqual(side["schemaVersion"], 1)
+            self.assertLess(len(json.dumps(side)), 20000)
+            if "jodi" in json.loads(path.read_text(encoding="utf-8")):
+                cover = side["countries"]["days_of_cover"]
+                self.assertTrue(all(c["period"] >= "2000-01" for c in cover))
+
+    def test_summary_values(self):
+        doc = {"generated": "x", "prices": {"series": {"RBRTE": {"points": [["2025-12-15", 70.0], ["2026-12-15", 88.0]]}}},
+               "portwatch": {"chokepoints": [{"name": "Strait of Hormuz", "days": [[f"2026-12-{d:02d}", 2, 0, 3] for d in range(1, 14)]}],
+                             "ports": [{"name": "Fujairah", "group": "Bypass outlet", "days": [[f"2026-12-{d:02d}", 1, 100] for d in range(1, 12)]}]}}
+        s = of.summary(doc)
+        self.assertEqual(s["prices"]["brent"], {"date": "2026-12-15", "usdPerBarrel": 88.0, "yearEarlier": 70.0, "source": "EIA"})
+        self.assertEqual(s["chokepoints"][0]["tankersPerDay7d"], 2.0)
+        self.assertIsNone(s["chokepoints"][0]["yearEarlier7d"])
+        self.assertEqual(s["bypass"]["exportsTonnesPerDay7d"], {"Fujairah": 100.0})
 
     def test_committed_file_is_valid(self):
         path = Path(__file__).parent.parent / "data" / "oil-flow-v1.json"
