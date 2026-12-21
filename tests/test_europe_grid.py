@@ -187,9 +187,27 @@ class Run(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d = g.refresh(tmp, get=self.fake_get(calls, limited=("public_power",)), now=NOW, clock=clock,
                           sleep=clock.sleep, budget=150)
-            self.assertEqual(len([c for c in calls if c.startswith("public_power")]), 1)
+            # A first 429 waits and retries the same request; the second closes the endpoint for the run.
+            self.assertEqual(len([c for c in calls if c.startswith("public_power")]), 2)
             self.assertFalse(d["countries"])
             self.assertTrue(d["flows"])
+
+    def test_single_rate_limit_waits_then_resumes(self):
+        clock, calls, hits = FakeClock(), [], []
+        base = self.fake_get(calls)
+
+        def get(path):
+            if path.startswith("cbpf") and len([c for c in calls if c.startswith("cbpf")]) == 3 and not hits:
+                hits.append(clock())
+                calls.append(path)
+                raise g.RateLimited(90)
+            return base(path)
+        with tempfile.TemporaryDirectory() as tmp:
+            d = g.refresh(tmp, get=get, now=NOW, clock=clock, sleep=clock.sleep, budget=600)
+        flows = [c for c in calls if c.startswith("cbpf")]
+        self.assertEqual(flows[3], flows[4])          # the limited request is retried first
+        self.assertGreater(len(d["flows"]), 8)        # and the endpoint keeps going afterwards
+        self.assertLessEqual(len(flows), 4 + 1 + 20)  # never above burst + 2 a minute over 600 s, plus the retry
 
     def test_nothing_collected_keeps_previous_file(self):
         with tempfile.TemporaryDirectory() as tmp:

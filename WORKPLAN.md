@@ -1,9 +1,15 @@
 # Nordl Energy — current workplan and handoff
 
+## 21 December 2026 - Europe grid: wait and retry after one rate limit (candidate)
+
+Found in the first request log (owner merged #213 to get it). The 20:55 run refreshed all 27 power series, but Energy-Charts returned 429 on the fourth `cbpf` request, 2.7 s into the run and within the burst our bucket allows. Its counter likely also counts other clients on the shared runner address. Until now one 429 closed that endpoint for the whole run, so only 3 flow series were refreshed. Now the first 429 empties that endpoint's bucket, waits what Energy-Charts asks (Retry-After, clamped to 30-120 s) and retries the same request first. A second 429 closes the endpoint for the run, as before. The other endpoint is never affected. The report lists each rate-limited request.
+- Tests: `tests/test_europe_grid.py` 14 (new: a single rate limit waits then resumes; the existing test now expects two attempts before closing).
+
 ## 21 December 2026 - Europe grid: one log line per request (candidate)
 
 The first parallel run (#211, 20:26 UTC) made 9 requests per endpoint in its 12.5-minute budget. Every request took under 0.05 s, and none failed or was rate-limited. So the earlier reading that Energy-Charts answers GitHub slowly was wrong: something in the run spaces requests about 90 s apart, against 30 s locally with the same code. Real runs now print one line per request: start offset, time waited for the rate limiter, duration and outcome. The next run's log shows where the time goes. No behaviour change.
 - Tests: `tests/test_europe_grid.py` 13.
+- **Correction (21 Dec, 21:10 UTC):** the "9 countries" figure was wrong. It came from the summary line the unit tests print in the same job, not from the collection. The real Collect-step summaries show 27 power and 29 flow series per run (29 countries; Energy-Charts has no country-level data for DK and ME) in the 19:40 serial run and the 20:26 parallel run alike. Energy-Charts was not slow toward GitHub either. The parallel mode and the request log are harmless and kept.
 
 ## 21 December 2026 - ENTSOG hourly: completeness per gas day (candidate)
 
@@ -14,6 +20,7 @@ The first live hourly file (20:07 UTC) showed Germany only up to 04:00 UTC. Germ
 
 Owner OK, 21 Dec 2026 ("Build the fix PR"). The first `europe-grid.yml` run (19:40 UTC) refreshed only 9 of 31 countries. Energy-Charts answered GitHub's runner in about 40 s per request, against under 2 s from elsewhere, and no request was rate-limited. So the serial loop was bound by response time. `collect()` now gives `public_power` and `cbpf` each their own thread, queue and token bucket (frequency runs in a third). Each endpoint still stays within its own 2-a-minute limit. Injected test clocks keep the serial path. The `EUROPE_GRID` report gains `seconds` (requests, mean and max per endpoint), so the next runs show whether the slowness is per connection (parallel helps, about 18 countries a run) or per address (it does not).
 - Tests: `tests/test_europe_grid.py` 13 (new: parallel endpoints overlap slow responses). Live 60 s smoke from a home connection: 6 + 6 requests, none failed or limited.
+- **Correction (21 Dec, 21:10 UTC):** the "9 countries" figure was wrong. It came from the summary line the unit tests print in the same job, not from the collection. The real Collect-step summaries show 27 power and 29 flow series per run (29 countries; Energy-Charts has no country-level data for DK and ME) in the 19:40 serial run and the 20:26 parallel run alike. Energy-Charts was not slow toward GitHub either. The parallel mode and the request log are harmless and kept.
 
 ## 21 December 2026 - ENTSOG hourly gas flows (candidate)
 
