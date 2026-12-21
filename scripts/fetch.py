@@ -992,12 +992,7 @@ def main() -> int:
         print('  ! GB fuel mix (Elexon):',type(e).__name__,'; last-good source retained')
     # Europe-wide mix, load, physical flows and Continental frequency (Energy-Charts, CC BY 4.0). Rate limited
     # upstream, so each run refreshes the oldest countries within a fixed time budget.
-    print("\nEurope grid (Energy-Charts)")
-    try:
-        from europe_grid import refresh as refresh_europe_grid
-        refresh_europe_grid(OUT.parent)
-    except Exception as e:
-        print('  ! Europe grid:',type(e).__name__,'; last-good file retained')
+    # The Europe grid layer (scripts/europe_grid.py) has its own job, europe-grid.yml, every 30 minutes.
     try:
         from ember_renewables import refresh as refresh_ember
         refresh_ember(OUT.parent)
