@@ -370,7 +370,8 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
     so tests stay deterministic. The report carries per-endpoint request timings."""
     if parallel is None:
         parallel = clock is time.monotonic
-    deadline = clock() + budget
+    opened = clock()
+    deadline = opened + budget
     buckets = {e: Bucket(clock) for e in ("public_power", "cbpf", "frequency")}
     start = int((now - timedelta(hours=HOURS + 2)).timestamp())
     end = int(now.timestamp())
@@ -392,13 +393,14 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
             if wait:
                 sleep(wait)
             jobs.remove(job)
-            request(*job)
+            request(*job, wait)
 
-    def request(endpoint: str, code: str | None) -> None:
+    def request(endpoint: str, code: str | None, waited: float = 0.0) -> None:
         bucket = buckets[endpoint]
         bucket.take()
         label = endpoint + (":" + code if code else "")
         began = clock()
+        outcome = "ok"
         try:
             result = _request(endpoint, code)
             with lock:
@@ -408,16 +410,21 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
                     fresh["countries" if endpoint == "public_power" else "flows"][code] = result
                 report["ok"].append(label)
         except RateLimited:
+            outcome = "rate-limited"
             with lock:
                 bucket.closed = True
                 report["rateLimited"].append(endpoint)
         except Exception as e:  # one country never stops the run; the last good entry is kept
+            outcome = type(e).__name__
             with lock:
                 report["failed"][label] = type(e).__name__ + (": " + str(e)[:40] if isinstance(e, ValueError) else "")
                 fresh["lastFailed"][label] = iso(now)
         finally:
             with lock:
                 seconds.setdefault(endpoint, []).append(clock() - began)
+            if parallel:  # real runs only: one line per request, so pacing can be read from the job log
+                print(f"  europe grid request {label}: started +{began - opened:.1f}s after waiting {waited:.1f}s, "
+                      f"took {clock() - began:.1f}s, {outcome}", flush=True)
 
     def _request(endpoint: str, code: str | None) -> dict:
         if endpoint == "frequency":
