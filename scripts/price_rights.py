@@ -15,6 +15,17 @@ EDS_PATH="/dataset/DayAheadPrices"
 EDS_TERMS="https://www.energidataservice.dk/terms-and-conditions"
 EDS_LICENSE="Source: Energinet. Energi Data Service terms: free reuse including commercial use with credit ("+EDS_TERMS+")"
 EDS_SOURCE="Energi Data Service / Energinet (DayAheadPrices)"
+# Energy-Charts zones whose day-ahead prices are not CC BY 4.0 (Energy-Charts' response says "private and internal
+# use only" and refers licensing to the original providers such as EPEX SPOT). Shown with attribution on the owner's
+# decision ("yes do that", 21 Dec 2026, under the 19 Dec 2026 data-use rule). Display only: these rows carry
+# RIGHTS_BASIS, keep the upstream licence text, and stay out of the open price history and archive (permitted()).
+ATTRIBUTED_ZONES=frozenset({"FI","ES"})
+ATTRIBUTED_SOURCE="Energy-Charts.info (Fraunhofer ISE)"
+RIGHTS_BASIS=("Source: Energy-Charts.info (Fraunhofer ISE). Shown with attribution under the Nordl owner's data-use "
+              "decision of 19 Dec 2026; the upstream terms for this zone (licenseInfo) are not an open licence.")
+def attributed(zone,rights_basis):
+    """Restricted Energy-Charts zone, explicitly marked for attributed display."""
+    return zone in ATTRIBUTED_ZONES and zone not in OPEN_ZONES and rights_basis==RIGHTS_BASIS
 def permitted(zone,license_info):
     s=str(license_info or "").lower()
     return zone in OPEN_ZONES and ("cc by 4.0" in s or "creativecommons.org/licenses/by/4.0" in s) and not any(term in s for term in ("private and internal","private use","non-commercial","prohibited","not permitted"))

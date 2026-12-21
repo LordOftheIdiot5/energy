@@ -149,6 +149,12 @@ def stage(root,out):
         if path.exists():
             __import__(module).validate(load(path))
             copy(root,out,"data/"+name)
+    # Europe grid layer (Energy-Charts, CC BY 4.0): optional until the first fetch writes it; validated before it ships.
+    europe=root/"data/europe-grid-v1.json"
+    if europe.exists():
+        from europe_grid import validate as validate_europe_grid
+        validate_europe_grid(load(europe))
+        copy(root,out,"data/europe-grid-v1.json")
     usgrid=root/"data/us-grid-v1.json"
     if usgrid.exists():
         from eia930_us_grid import validate_public
