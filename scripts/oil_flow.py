@@ -268,16 +268,16 @@ PORTS = {
 }
 
 
-def arcgis_url(layer, where, fields, offset=0, count=1000):
-    q = [("where", where), ("outFields", ",".join(fields)), ("orderByFields", "date"),
+def arcgis_url(layer, where, fields, offset=0, count=1000, order="date"):
+    q = [("where", where), ("outFields", ",".join(fields)), ("orderByFields", order),
          ("resultOffset", str(offset)), ("resultRecordCount", str(count)), ("f", "json")]
     return f"{PORTWATCH}/{layer}/FeatureServer/0/query?{urllib.parse.urlencode(q)}"
 
 
-def arcgis_rows(layer, where, fields, fetch):
+def arcgis_rows(layer, where, fields, fetch, order="date"):
     rows, offset = [], 0
     while True:
-        payload = json.loads(fetch(arcgis_url(layer, where, fields, offset)).decode("utf-8"))
+        payload = json.loads(fetch(arcgis_url(layer, where, fields, offset, order=order)).decode("utf-8"))
         if "error" in payload or not isinstance(payload.get("features"), list):
             raise SourceError(f"PortWatch {layer}: bad response")
         rows += [f.get("attributes") or {} for f in payload["features"]]
@@ -290,6 +290,25 @@ def arcgis_rows(layer, where, fields, fetch):
 
 def count(v):
     return v if isinstance(v, int) and v >= 0 else (int(v) if isinstance(v, float) and math.isfinite(v) and v >= 0 else None)
+
+
+def portwatch_positions(fetch=http_get):
+    """Published latitude/longitude of the chokepoints and ports we track, from PortWatch's own databases.
+
+    Optional: if a lookup fails, the entries simply carry no position (nothing is placed by hand)."""
+    out = {}
+    names = ",".join("'" + n.replace("'", "''") + "'" for n in CHOKEPOINTS)
+    ids = ",".join(f"'{p}'" for p in PORTS)
+    for layer, where, key in (("PortWatch_chokepoints_database", f"portname IN ({names})", "portname"),
+                              ("PortWatch_ports_database", f"portid IN ({ids})", "portid")):
+        try:
+            for r in arcgis_rows(layer, where, ["portid", "portname", "lat", "lon"], fetch, order="portid"):
+                lat, lon = r.get("lat"), r.get("lon")
+                if isinstance(lat, (int, float)) and isinstance(lon, (int, float)) and -90 <= lat <= 90 and -180 <= lon <= 180 and r.get(key):
+                    out[r[key]] = [round(lat, 4), round(lon, 4)]
+        except (SourceError, ValueError, KeyError, TypeError, OSError):
+            continue
+    return out
 
 
 def collect_portwatch(fetch=http_get, now=None):
@@ -319,6 +338,13 @@ def collect_portwatch(fetch=http_get, now=None):
     chokepoints = [{"name": n, "days": d} for n, d in chokepoints.items() if d]
     if not chokepoints:
         raise SourceError("PortWatch: no chokepoint rows")
+    where = portwatch_positions(fetch)
+    for c in chokepoints:
+        if c["name"] in where:
+            c["position"] = where[c["name"]]
+    for k, p in ports.items():
+        if k in where:
+            p["position"] = where[k]
     latest = max(c["days"][-1][0] for c in chokepoints)
     return {
         "source": "IMF PortWatch",
@@ -408,6 +434,9 @@ def validate(doc):
         for p in pw["ports"]:
             assert p["id"] in PORTS
             assert all(len(d) == 3 and len(d[0]) == 10 for d in p["days"])
+        for e in pw["chokepoints"] + pw["ports"]:
+            pos = e.get("position")
+            assert pos is None or (len(pos) == 2 and -90 <= pos[0] <= 90 and -180 <= pos[1] <= 180)
     u = doc.get("us_weekly")
     if u is not None:
         for sid, block in u.get("series", {}).items():
@@ -447,7 +476,8 @@ def summary(doc):
     """Small feed for dashboard widgets and other Nordl sites (a few KB, same sources and caveats)."""
     out = {"schemaVersion": 1, "generated": doc.get("generated"), "page": "https://energy.nordl.dev/oil.html",
            "notice": "Official statistics and AIS-based estimates, each with its own lag. Not live readings, not a forecast.",
-           "prices": {}, "us": {}, "chokepoints": [], "bypass": None, "countries": {}}
+           "prices": {}, "us": {}, "chokepoints": [], "ports": [], "bypass": None, "countries": {},
+           "credit": "EIA (public domain), IMF PortWatch (AIS-based estimates; positions from PortWatch), JODI Oil World Database"}
     for sid, key in (("RBRTE", "brent"), ("RWTC", "wti")):
         b = ((doc.get("prices") or {}).get("series") or {}).get(sid)
         if b and b["points"]:
@@ -466,7 +496,15 @@ def summary(doc):
         for c in pw["chokepoints"]:
             end = c["days"][-1][0]
             out["chokepoints"].append({"name": c["name"], "date": end, "tankersPerDay7d": _avg(c["days"], 1, end, 7),
-                                       "yearEarlier7d": _avg(c["days"], 1, _year_before(end), 7)})
+                                       "yearEarlier7d": _avg(c["days"], 1, _year_before(end), 7), "position": c.get("position")})
+        out["ports"] = []
+        for p in pw["ports"]:
+            if not p["days"]:
+                continue
+            end = p["days"][-1][0]
+            out["ports"].append({"id": p.get("id"), "name": p.get("name"), "group": p.get("group"), "note": p.get("note"), "date": end,
+                                 "exportsTonnesPerDay7d": _avg(p["days"], 2, end, 7),
+                                 "yearEarlier7d": _avg(p["days"], 2, _year_before(end), 7), "position": p.get("position")})
         outlets = [p for p in pw["ports"] if p["group"] == "Bypass outlet"]
         if outlets:
             end = max(p["days"][-1][0] for p in outlets if p["days"])

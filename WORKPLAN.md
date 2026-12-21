@@ -1,5 +1,9 @@
 # Nordl Energy — current workplan and handoff
 
+## 21 December 2026 - Oil: PortWatch positions (candidate)
+
+`scripts/oil_flow.py` reads the published latitude and longitude of the tracked chokepoints and ports from PortWatch's own `PortWatch_chokepoints_database` and `PortWatch_ports_database` layers. The positions go into `oil-flow-v1.json` and `oil-summary-v1.json`, and the summary gains a per-port block. Positions are optional: if a lookup fails, the entry carries no position. Nothing is placed by hand. This is for the Stockwatch intelligence map oil layer.
+
 ## 21 December 2026 - Oil page: price drivers (candidate)
 
 Adds EIA daily Brent and WTI spot prices (`petroleum/pri/spt`, RBRTE and RWTC, existing key) to `scripts/oil_flow.py` and a "What moves the oil price" section: Brent and WTI cards, a driver table (latest, 3-month change, what a rise usually means) and small-multiple charts on one shared 12-month timeline for Hormuz transits, Yanbu + Fujairah bypass exports, Cape of Good Hope transits, the US SPR, US commercial stocks and refinery utilisation. No dual axes, no causal attribution and no forecasts. Refinery capacity per country is still open: EIA international has no refinery capacity series (probed 21 Dec), and the Energy Institute and OPEC sites refuse automated downloads.
