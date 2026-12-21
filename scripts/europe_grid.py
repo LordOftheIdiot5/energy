@@ -335,12 +335,28 @@ class Bucket:
     def __init__(self, clock):
         self.clock, self.tokens, self.t = clock, float(BURST), clock()
         self.closed = False
+        self.until = self.t   # set after a 429: no request before this time
+        self.strikes = 0      # 429s seen; the second one closes the endpoint for the run
 
     def wait_time(self):
         now = self.clock()
         self.tokens = min(BURST, self.tokens + (now - self.t) * RATE_PER_MINUTE / 60)
         self.t = now
-        return 0.0 if self.tokens >= 1 else (1 - self.tokens) * 60 / RATE_PER_MINUTE
+        base = 0.0 if self.tokens >= 1 else (1 - self.tokens) * 60 / RATE_PER_MINUTE
+        return max(base, self.until - now)
+
+    def rate_limited(self, retry_after: float) -> bool:
+        """Energy-Charts answered 429 (its counter can include other clients on a shared runner address). The first
+        time: empty the bucket and wait what it asks (30 to 120 s), then retry the same request. The second time:
+        close the endpoint for this run. Returns True when the request should be retried."""
+        self.strikes += 1
+        if self.strikes >= 2:
+            self.closed = True
+            return False
+        self.wait_time()
+        self.tokens = 0.0
+        self.until = self.clock() + min(max(float(retry_after or 60), 30.0), 120.0)
+        return True
 
     def take(self):
         self.wait_time()
@@ -393,14 +409,15 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
             if wait:
                 sleep(wait)
             jobs.remove(job)
-            request(*job, wait)
+            if request(*job, wait):
+                jobs.insert(0, job)  # rate-limited once: the same request goes first after the wait
 
-    def request(endpoint: str, code: str | None, waited: float = 0.0) -> None:
+    def request(endpoint: str, code: str | None, waited: float = 0.0) -> bool:
         bucket = buckets[endpoint]
         bucket.take()
         label = endpoint + (":" + code if code else "")
         began = clock()
-        outcome = "ok"
+        outcome, retry = "ok", False
         try:
             result = _request(endpoint, code)
             with lock:
@@ -409,11 +426,11 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
                 else:
                     fresh["countries" if endpoint == "public_power" else "flows"][code] = result
                 report["ok"].append(label)
-        except RateLimited:
-            outcome = "rate-limited"
+        except RateLimited as e:
             with lock:
-                bucket.closed = True
-                report["rateLimited"].append(endpoint)
+                retry = bucket.rate_limited(e.retry_after)
+                report["rateLimited"].append(label)
+            outcome = "rate-limited, retrying after the wait" if retry else "rate-limited again, endpoint closed"
         except Exception as e:  # one country never stops the run; the last good entry is kept
             outcome = type(e).__name__
             with lock:
@@ -425,6 +442,7 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
             if parallel:  # real runs only: one line per request, so pacing can be read from the job log
                 print(f"  europe grid request {label}: started +{began - opened:.1f}s after waiting {waited:.1f}s, "
                       f"took {clock() - began:.1f}s, {outcome}", flush=True)
+        return retry
 
     def _request(endpoint: str, code: str | None) -> dict:
         if endpoint == "frequency":
