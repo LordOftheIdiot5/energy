@@ -60,8 +60,15 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.notEqual(await p.locator('#ov2 .ov2-selname').innerText(), 'Europe', 'selected ' + code);
       await p.locator('#ov2 .ov2-svg .ov2-col[data-sel="' + code + '"]').focus(); await p.keyboard.press('Enter');
       assert.match(await p.locator('#ov2 .ov2-side .ov2-eyebrow').innerText(), /^EUROPE · LATEST · /);
+      // every measured link is drawn: one arc per link in the headline "N measured links"
+      const links = +((await p.locator('#ov2').innerText()).match(/(\d+) measured links/) || [0, 0])[1];
+      assert.equal(await p.locator('#ov2 .ov2-svg .ov2-arc').count(), links, 'arcs = measured links (' + links + ')');
       // 24 h playback: slider to the first hour, then back to now
       if (await p.locator('#ov2-hour').count()) {
+        if (links) {   // a played-back hour draws that hour's flows from the hourly rows
+          await p.locator('#ov2-hour').evaluate(s => { s.value = Math.round(+s.max * .75); s.dispatchEvent(new Event('input', {bubbles: true})); });
+          assert.ok(await p.locator('#ov2 .ov2-svg .ov2-arc').count() > 0, 'flows during playback');
+        }
         await p.locator('#ov2-hour').evaluate(s => { s.value = 0; s.dispatchEvent(new Event('input', {bubbles: true})); });
         assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^\d\d:00 UTC/);
         assert.match(await p.locator('#ov2 .ov2-side').innerText(), /EUROPE AT \d\d:00 UTC · /);
