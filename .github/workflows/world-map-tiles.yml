@@ -39,12 +39,12 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --disable-pip-version-check 'duckdb==1.4.2'
       - run: python -m unittest discover -s tests -p test_world_map_sources.py -v
-      - name: Install tippecanoe (felt/tippecanoe 2.79.0 from source; the Ubuntu package is 2.49)
+      - name: Install tippecanoe (felt/tippecanoe 2.79.0 from source; Ubuntu's 2.49 package writes one feature per tile)
         run: |
-          sudo apt-get install -y libsqlite3-dev zlib1g-dev tippecanoe
+          sudo apt-get install -y libsqlite3-dev zlib1g-dev
           git clone --depth 1 --branch 2.79.0 https://github.com/felt/tippecanoe.git "$RUNNER_TEMP/tc"
           make -C "$RUNNER_TEMP/tc" -j4 >/dev/null && sudo make -C "$RUNNER_TEMP/tc" install PREFIX=/usr/local >/dev/null
-          hash -r; /usr/local/bin/tippecanoe --version; /usr/bin/tippecanoe --version
+          hash -r; tippecanoe --version
       - name: Latest Overture release
         id: ov
         run: |
@@ -56,21 +56,6 @@ jobs:
           python -u scripts/world_grid_extract.py --release "${{ steps.ov.outputs.release }}" --out "$RUNNER_TEMP/src/grid" --threads 4 $box
       - name: Power plants
         run: python -u scripts/gem_power_plants.py --download --release "$GEM_RELEASE" --out "$RUNNER_TEMP/src/plants"
-      - name: Tippecanoe variants (diagnosis, pull requests only)
-        if: github.event_name == 'pull_request'
-        run: |
-          set +e
-          python -m pip install --disable-pip-version-check -q 'pmtiles>=3.4,<4' 'mapbox-vector-tile>=2.1,<3'
-          P="$RUNNER_TEMP/src/plants/plants.geojsonl"; D="$RUNNER_TEMP/diag"; mkdir -p "$D"
-          head -c 600 "$P"; echo
-          python -c "import json,sys;[print(json.dumps({k:v for k,v in json.loads(l).items() if k!='tippecanoe'})) for l in open(sys.argv[1])]" "$P" > "$D/plain.geojsonl"
-          /usr/bin/tippecanoe -q --force -o "$D/a-apt.pmtiles" -z8 -L plants:"$P"
-          /usr/local/bin/tippecanoe -q --force -o "$D/b-src.pmtiles" -z8 -r1 --no-tile-size-limit -L plants:"$P"
-          /usr/local/bin/tippecanoe -q --force -o "$D/c-src-plain.pmtiles" -z8 -r1 -L plants:"$D/plain.geojsonl"
-          /usr/local/bin/tippecanoe -q --force -P -o "$D/d-src-P-r1.pmtiles" -z8 -r1 -L plants:"$P"
-          /usr/local/bin/tippecanoe -q --force -o "$D/e-src.mbtiles" -z8 -r1 -L plants:"$P"
-          python -c "from pmtiles.convert import mbtiles_to_pmtiles as c;import sys;c(sys.argv[1],sys.argv[2],None)" "$D/e-src.mbtiles" "$D/e-src-mb.pmtiles" || true
-          for f in "$D"/*.pmtiles; do python scripts/world_tile_report.py "$f" | grep -E "^z(4|8) |probe|PROBLEM" | sed "s|^|$(basename $f): |"; done
       - name: Build tiles
         run: |
           mkdir -p "$RUNNER_TEMP/tiles" "$RUNNER_TEMP/part"
@@ -78,7 +63,6 @@ jobs:
           # Detail arrives by zoom through each feature's own minzoom (voltage / capacity tiers set by the scripts).
           # No "as-needed" dropping: tippecanoe applies that thinning to every tile of a zoom level, which emptied the map.
           # Zoomed-out tiers keep only the fields the map draws with; full details start at z8 (grid) and z6 (plants).
-          export PATH=/usr/local/bin:$PATH
           OPTS="-P --force --no-feature-limit --no-tile-size-limit"
           tippecanoe $OPTS -o "$T/grid-low.pmtiles" -Z0 -z7 --simplification=6 --coalesce -y kv -y band -y cls \
             -L lines:"$G/lines.geojsonl" -L substations:"$G/substations.geojsonl"
@@ -86,7 +70,7 @@ jobs:
             -L lines:"$G/lines.geojsonl" -L substations:"$G/substations.geojsonl"
           tippecanoe $OPTS -o "$T/plants-low.pmtiles" -Z0 -z5 -r1 --order-descending-by=mw -y id -y name -y type -y status -y mw -y country \
             -L plants:"$P/plants.geojsonl"
-          tippecanoe $OPTS -o "$T/plants-high.pmtiles" -Z6 -z12 -r1 --order-descending-by=mw -L plants:"$P/plants.geojsonl"
+          tippecanoe $OPTS -o "$T/plants-high.pmtiles" -Z6 -z10 -r1 --order-descending-by=mw -L plants:"$P/plants.geojsonl"
           tile-join -pk --force -o "$RUNNER_TEMP/tiles/grid.pmtiles" --name "Nordl world grid" \
             --attribution "© OpenStreetMap contributors (ODbL), via Overture Maps" "$T/grid-low.pmtiles" "$T/grid-high.pmtiles"
           tile-join -pk --force -o "$RUNNER_TEMP/tiles/plants.pmtiles" --name "Nordl power plants" \
