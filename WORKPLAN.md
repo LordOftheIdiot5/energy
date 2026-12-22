@@ -14,7 +14,7 @@ New layer from HydroWASTE v1.0 (Ehalt Macedo et al. 2022, data of December 2021)
 
 ## 22 December 2026 - ENTSO-E archive: six missing days restored (candidate)
 
-While the shared reader was stuck (fixed in #233), `data/archive/entsoe-series` missed delivery days 13 to 20 December. Days 13 to 17 and 20 are restored from the snapshots Stockwatch published at the time, kept in its git history: 126 rows, all 21 series on each day. `first_retrieved_at` is the snapshot's own collection time. No ENTSO-E request was made and no existing row changed. 18 and 19 December are still missing: Stockwatch published no snapshot on the weekend that would have held them.
+While the shared reader was stuck (fixed in #233), `data/archive/entsoe-series` missed delivery days 13 to 20 December. Days 13 to 17 and 20 are restored from the snapshots Stockwatch published at the time, kept in its git history: 126 rows, all 21 series on each day. `first_retrieved_at` is the snapshot's own collection time. No ENTSO-E request was made and no existing row changed. 18 and 19 December had no snapshot (Stockwatch did not collect on weekends until stockwatch#635). They were fetched from ENTSO-E on 22 December in a one-off run and added as 42 rows, all 21 series on each day.
 
 ## 22 December 2026 - World map: refineries and water plants worldwide (candidate)
 
