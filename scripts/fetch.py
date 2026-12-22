@@ -920,7 +920,7 @@ def main() -> int:
     try:
         refresh_shared(OUT.parent / "entsoe-open.json", get_json)
     except Exception as e:
-        print(f"  ! shared ENTSO-E: {type(e).__name__}")
+        print(f"  ! shared ENTSO-E: {type(e).__name__}: {e}; last-good file retained")
     fuel, france = {}, {}
     # Nordic generation mix and cross-border flows from Statnett's open operational data.
     print("\ngrid (Statnett)")

@@ -1,5 +1,10 @@
 # Nordl Energy — current workplan and handoff
 
+## 22 December 2026 - Shared ENTSO-E file updates again (candidate)
+
+`data/entsoe-open.json` stopped at the 13 December snapshot. Stockwatch added `imbalance_price` and `transmission_unavailability` series to the shared file, and `scripts/shared_energy.py` rejected the whole file for them. The reader now drops kinds other than `day_ahead_load_forecast` (6.1.b) and `physical_flow` (12.1.g) before validation. A malformed series of a supported kind still rejects the file, and the "No reported points" and "not older" rules are unchanged. The published scope stays the same: no prices or outages are stored. `scripts/fetch.py` now prints the reason when the file is not refreshed. No new source call, schedule or credential.
+- Tests: `tests/test_shared_energy.py`.
+
 ## 21 December 2026 - Europe grid: wait and retry after one rate limit (candidate)
 
 Found in the first request log (owner merged #213 to get it). The 20:55 run refreshed all 27 power series, but Energy-Charts returned 429 on the fourth `cbpf` request, 2.7 s into the run and within the burst our bucket allows. Its counter likely also counts other clients on the shared runner address. Until now one 429 closed that endpoint for the whole run, so only 3 flow series were refreshed. Now the first 429 empties that endpoint's bucket, waits what Energy-Charts asks (Retry-After, clamped to 30-120 s) and retries the same request first. A second 429 closes the endpoint for the run, as before. The other endpoint is never affected. The report lists each rate-limited request.
