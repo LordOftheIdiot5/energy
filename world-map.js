@@ -230,7 +230,8 @@
       <dl>${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>
       ${p.wiki && /^https:\/\/www\.gem\.wiki\//.test(p.wiki) ? `<p><a href="${esc(p.wiki)}" target="_blank" rel="noopener">GEM wiki page</a></p>` : ''}
       <p class="wm-src">Source: ${esc(src)}</p>`;
-    $('#wmInfo').hidden = false; $('#wmInfo .wm-x').onclick = () => { $('#wmInfo').hidden = true; };
+    $('#wmInfo').hidden = false; $('#wmInfo .wm-x').onclick = closeInfo;
+    document.body.classList.add('wm-detail'); document.body.classList.remove('wm-open'); panelState();   // one sheet at a time on a phone
   }
 
   // ------------------------------------------------------------------ search (plants list loaded on first use, plus loaded layers)
@@ -271,7 +272,22 @@
     // isStyleLoaded() is false while tiles still load, so a click then was ignored; apply now, or on the next style.load
     try { map.setProjection({ type: p }); } catch { /* style not parsed yet: the style.load handler applies st.proj */ }
   }
+  // The panel starts open on a desktop (wm-closed hides it) and closed on a phone (wm-open shows it).
+  const phone = matchMedia('(max-width: 760px)');
+  function panelState() {
+    const b = document.body.classList, open = phone.matches ? b.contains('wm-open') : !b.contains('wm-closed');
+    $('.wm-panel-toggle').setAttribute('aria-expanded', open);
+  }
+  function closeInfo() { $('#wmInfo').hidden = true; document.body.classList.remove('wm-detail'); }
+  function bindPanel() {
+    $('.wm-panel-toggle').onclick = () => {
+      if (phone.matches) { closeInfo(); document.body.classList.toggle('wm-open'); } else document.body.classList.toggle('wm-closed');
+      panelState();
+    };
+    phone.addEventListener('change', panelState); panelState();
+  }
   async function start() {
+    bindPanel();
     if (!window.maplibregl) { status('The map library could not load.'); return; }
     if (window.pmtiles) { const proto = new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles', proto.tile); }
     st.tiles = await get('data/world-map/tiles-v1.json');
@@ -283,15 +299,14 @@
     window.__wm = map;
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
-    map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
+    // desktop starts with the credits folded; a phone shows them until the map is first moved
+    if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
     const clickable = () => ['plants', 'stations', 'grid', 'grid-cable', 'price', ...Object.keys(st.json)].filter(l => map.getLayer(l));
     map.on('click', e => { const f = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable() })[0]; if (f) showInfo(f); });
     map.on('mousemove', e => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length ? 'pointer' : ''; });
     document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));
     document.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => setProj(b.dataset.proj));
-    const tog = $('.wm-panel-toggle'); tog.onclick = () => { const open = !document.body.classList.toggle('wm-closed'); tog.setAttribute('aria-expanded', open); };
-    if (matchMedia('(max-width: 760px)').matches) { document.body.classList.add('wm-closed'); tog.setAttribute('aria-expanded', 'false'); }
     renderPanel(); bindSearch();
     for (const id of st.on) await ensureJson(id);
     if (!st.tiles) status('Worldwide grid and plant tiles are being published; the other layers work now.');

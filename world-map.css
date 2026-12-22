@@ -45,6 +45,8 @@ button, input, select { font: inherit; color: inherit; }
 .wm-tchip i { width: 8px; height: 8px; border-radius: 50%; }
 .wm-tchip:not(.on) i { opacity: .35; }
 .wm-note { color: var(--ink3); font-size: 12px; margin: 14px 4px 6px; }
+.wm-classic { margin: 0 12px 10px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--ink2); font-size: 12px; }
+.wm-classic a { color: var(--acc); }
 .wm-about { margin: 0 12px 12px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--ink2); font-size: 12px; }
 .wm-about summary { cursor: pointer; color: var(--ink3); }
 
@@ -74,12 +76,25 @@ button, input, select { font: inherit; color: inherit; }
 .maplibregl-ctrl-scale { background: rgba(9, 20, 31, .7); color: var(--ink2); border-color: var(--ink3); }
 
 @media (max-width: 760px) {
-  .wm-top { right: 12px; width: auto; }
+  /* Phone: header, then the style bar, then the map. The layer panel and the details are bottom sheets, and the map
+     ends where the open sheet begins, so its own zoom buttons and attribution always stay clear of the sheet. */
+  :root { --sheet: 50vh; --sheet: 50dvh; }
+  .wm-top { right: 12px; width: auto; justify-content: space-between; }
   .wm-top h1 { display: none; }
-  .wm-panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 62vh; border-radius: 14px 14px 0 0; }
-  .wm-closed .wm-panel { transform: translateY(105%); }
-  .wm-base { top: auto; bottom: 46px; right: 50%; transform: translateX(50%); }
-  .wm-status { bottom: auto; top: 74px; width: calc(100% - 24px); text-align: center; }
-  .wm-info { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 50vh; }
+  .wm-base { top: 66px; left: 12px; right: 12px; justify-content: space-between; }
+  .wm-chip { flex: 1; padding: 6px 4px; }
+  .wm-panel, .wm-info { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: var(--sheet); max-height: none; border-radius: 14px 14px 0 0; }
+  /* closed until the Layers button opens it, also before the script has run */
+  body:not(.wm-open) .wm-panel { transform: translateY(105%); opacity: 0; pointer-events: none; visibility: hidden; }
+  .wm-open .wm-map, .wm-detail .wm-map { bottom: var(--sheet); }
+  .wm-status { bottom: auto; top: 140px; width: calc(100% - 24px); text-align: center; }
+  /* the scale sits under the style bar, so the attribution has the whole bottom edge */
+  .maplibregl-ctrl-bottom-left { top: 114px; bottom: auto; }
+  .maplibregl-ctrl-bottom-right { max-width: 100%; }
+  /* every layer adds a credit: past five lines the credits scroll instead of growing over the map controls */
+  .maplibregl-ctrl-attrib-inner { max-height: 100px; overflow-y: auto; scrollbar-width: thin; }
+}
+@media (max-width: 760px) and (max-height: 760px) {   /* short phones: pinch to zoom while a sheet is open */
+  .wm-open .maplibregl-ctrl-group, .wm-detail .maplibregl-ctrl-group { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .wm-panel { transition: none; } }
