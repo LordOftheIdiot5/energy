@@ -153,12 +153,21 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       if (width < 760) for (const [w, h] of [[320, 568], [390, 860]]) { await p.setViewportSize({width: w, height: h}); await p.waitForTimeout(400); await clear(p, `Norwegian layers ${w}x${h}`, ['attribution', 'panel']); }
       for (const l of ['snow', 'nvestations', 'magasin', 'catchments', 'transfers', 'hydrology', 'nvegrid']) await p.locator(`[data-layer=${l}]`).uncheck();
       assert.equal(await p.evaluate(() => window.__wm.getLayoutProperty('nve-published-grid-overlay', 'visibility')), 'none');
+      // refineries and water plants: every published site is drawn, a missing capacity stays missing, the 2017 refineries are gone
+      for (const [l, least] of [['refineries', 700], ['waterworks', 30000], ['wastewater', 60000], ['desalination', 100], ['nacei', 1200]]) {
+        await on(l); const n = Number((await p.locator(`[data-layer=${l}] ~ span .wm-n`).innerText()).replace(/,/g, ''));
+        const file = l === 'nacei' ? null : await (await p.request.get(base + `data/world-map/${l}-v1.json`)).json();
+        assert.ok(n >= least && (!file || n === file.rows.length), l + ' ' + n);
+        if (l === 'refineries') { const shownRef = await props(l); assert.ok(shownRef.some(r => r.bpd > 500000) && !shownRef.some(r => r.bpd === 0)); }
+        if (l === 'nacei') assert.equal(n, 1278 + 15);
+        await p.locator(`[data-layer=${l}]`).uncheck();
+      }
       await p.locator('[data-layer=dams]').check();
       await p.waitForFunction(() => window.__wm.getLayer('dams'), null, {timeout: 30000});
       const dams = Number((await p.locator('[data-layer=dams] ~ span .wm-n').innerText()).replace(/,/g, ''));
       assert.ok(dams > 30000, 'dams ' + dams);
       if (width < 760) {   // more layers mean longer credits; they must still fit, on the smallest phone too
-        for (const l of ['pipes', 'mfg', 'dc']) { await p.locator(`[data-layer=${l}]`).check(); await p.waitForFunction(id => window.__wm.getLayer(id), l, {timeout: 30000}); }
+        for (const l of ['pipes', 'mfg', 'dc', 'refineries', 'wastewater']) { await p.locator(`[data-layer=${l}]`).check(); await p.waitForFunction(id => window.__wm.getLayer(id), l, {timeout: 30000}); }
         await p.waitForFunction(() => document.querySelector('.maplibregl-ctrl-attrib-inner').textContent.includes('GeoNames'), null, {timeout: 30000});
         for (const [w, h] of [[320, 568], [390, 860]]) { await p.setViewportSize({width: w, height: h}); await p.waitForTimeout(400); await clear(p, `many layers ${w}x${h}`, ['attribution', 'panel']); }
       }

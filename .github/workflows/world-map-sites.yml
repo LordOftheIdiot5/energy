@@ -1,0 +1,58 @@
+name: World map refineries and water plants
+# Refineries (Climate TRACE, CC BY 4.0) and water plants (OpenStreetMap, ODbL) -> data/world-map/*-v1.json for map.html.
+# Started by hand only: no schedule. Each collector keeps the published files if the answer is too small.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/world_refineries.py'
+      - 'scripts/world_water.py'
+      - 'scripts/world_data_centres.py'
+      - 'tests/test_world_sites.py'
+      - 'data/world-map/refineries-v1.json'
+      - 'data/world-map/waterworks-v1.json'
+      - 'data/world-map/wastewater-v1.json'
+      - 'data/world-map/desalination-v1.json'
+      - '.github/workflows/world-map-sites.yml'
+permissions:
+  contents: read
+concurrency:
+  group: world-map-sites-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_world_sites.py -v
+  collect:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/world_refineries.py --out data/world-map/refineries-v1.json
+      - run: python scripts/world_water.py --out data/world-map
+      - name: Commit the new lists
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/world-map/refineries-v1.json data/world-map/waterworks-v1.json data/world-map/wastewater-v1.json data/world-map/desalination-v1.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "World map refineries and water plants: $(date -u +%Y-%m-%d)"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 10; done
+          exit 1

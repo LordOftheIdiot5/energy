@@ -1,5 +1,11 @@
 # Nordl Energy — current workplan and handoff
 
+## 22 December 2026 - World map: refineries and water plants worldwide (candidate)
+
+New layers on `map.html`, all off at the start: 728 oil refineries (Climate TRACE, CC BY 4.0), 40,679 drinking-water works, 82,161 wastewater plants and 183 desalination plants (OpenStreetMap, ODbL). A refinery without a capacity is drawn hollow, never as zero, and the map says that the source gives no open or closed status. Climate TRACE's emissions and output are model estimates and are left out. OpenStreetMap does not record how much water a plant treats, so nothing is shown for it. The 2017 North American refineries left the NACEI layer; its LNG terminals and gas plants stay, and the classic atlas is unchanged.
+- Collectors: `scripts/world_refineries.py`, `scripts/world_water.py`. Workflow `world-map-sites.yml` runs the tests on pull requests and refreshes the files when started by hand. It has no schedule; adding one needs the owner's approval.
+- Tests: `tests/test_world_sites.py` 10, `tests/test_world_map_browser.cjs`.
+
 ## 22 December 2026 - Shared ENTSO-E file updates again (candidate)
 
 `data/entsoe-open.json` stopped at the 13 December snapshot. Stockwatch added `imbalance_price` and `transmission_unavailability` series to the shared file, and `scripts/shared_energy.py` rejected the whole file for them. The reader now drops kinds other than `day_ahead_load_forecast` (6.1.b) and `physical_flow` (12.1.g) before validation. A malformed series of a supported kind still rejects the file, and the "No reported points" and "not older" rules are unchanged. The published scope stays the same: no prices or outages are stored. `scripts/fetch.py` now prints the reason when the file is not refreshed. No new source call, schedule or credential.
