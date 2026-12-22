@@ -42,6 +42,8 @@
 
   const LEVELS = [['Advanced', '#c4f5ea'], ['Secondary', '#4fb0ae'], ['Primary', '#2c6e7f']];   // wastewater treatment, one hue: lighter = cleaner
 
+  const CANALS = [['ship', '#8fd0ff', 'Ship canal'], ['boat', '#4d8dff', 'Open to boats'], ['', '#3560a8', 'Other or not stated']];
+
   // ------------------------------------------------------------------ layer catalogue
   // kind: tiles = from the PMTiles manifest; json = our own file, loaded on first use and turned into GeoJSON
   const CAT = [
@@ -60,6 +62,9 @@
       { id: 'hydrowaste', name: 'Wastewater: people served (2021)', one: 'Wastewater treatment plant', kind: 'json', url: 'data/world-map/hydrowaste-v1.json', color: '#4fb0ae',
         note: 'A research list. Size = people served, partly estimated; colour = treatment; faded = not operating. Positions can be off' },
       { id: 'desalination', name: 'Desalination plants', one: 'Desalination plant', kind: 'json', url: 'data/world-map/desalination-v1.json', color: '#f9f871', note: 'Only those marked or named so in OpenStreetMap: far from all' },
+      { id: 'canals', name: 'Canals', one: 'Canal', kind: 'tiles', file: 'water.pmtiles', color: '#4d8dff', note: 'Long and ship canals first; zoom in for the rest. Ditches and drains are left out' },
+      { id: 'towers', name: 'Water towers', one: 'Water tower', kind: 'tiles', file: 'water.pmtiles', color: '#d0a8ff', note: 'Zoomed out, one dot stands for several; every tower from zoom 9' },
+      { id: 'pumping', name: 'Pumping stations', one: 'Pumping station', kind: 'json', url: 'data/world-map/pumping-v1.json', color: '#7ee787', note: 'Water and sewage, as mapped in OpenStreetMap; coverage differs by country' },
       { id: 'dams', name: 'Dams and river barriers', kind: 'json', url: 'data/gdw/gdw-barriers-v1.json', color: '#56cfe1' },
       { id: 'reservoirs', name: 'Reservoir levels, Norway', kind: 'json', url: 'data/energy.json', color: '#3ddbb0', live: true, note: 'Percent full by price zone, weekly. Orange = below normal, green = above' }] },
     { group: 'Country detail', items: [
@@ -117,6 +122,7 @@
     refineries: async d => ({ data: fc((d.rows || []).map(r => pt([r[0], r[1]], { name: r[2], kind: r[3], owner: r[4], country: r[5], bpd: r[6] }))), attribution: d.attribution || 'Climate TRACE (CC BY 4.0)' }),
     hydrowaste: async d => ({ data: fc((d.rows || []).map(r => pt([r[0], r[1]], { name: r[2], country: d.countries[r[3]], people: r[4], peopleQ: r[5], flow: r[6], flowQ: r[7],
       level: d.levels[r[8]], levelQ: r[9], status: d.statuses[r[10]], posQ: r[11] }))), attribution: d.attribution }),
+    pumping: async d => ({ data: fc((d.rows || []).map(r => pt([r[0], r[1]], { name: r[3] || null, operator: r[4] || null, area: r[2] || 0, pumps: r[5] || null }))), attribution: d.attribution }),
     waterworks: waterSites, wastewater: waterSites, desalination: waterSites,
     // its 2017 refineries are left out: the worldwide layer above covers them with newer data
     nacei: async d => ({ data: fc(Object.entries(d.rows || {}).filter(e => e[0] !== 'refineries').flatMap(e => e[1]).map(r => pt(r.geometry, { name: r.facility, kind: r.type || r.kind, owner: r.owner, country: r.country,
@@ -247,7 +253,15 @@
     if (st.base === 'relief' || st.base === 'satellite') {
       if (!map.getLayer('hill')) map.addLayer({ id: 'hill', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': st.base === 'satellite' ? 0.25 : 0.45, 'hillshade-shadow-color': '#0b1620' } });
     }
-    const grid = tileUrl('grid.pmtiles'), plants = tileUrl('plants.pmtiles');
+    const grid = tileUrl('grid.pmtiles'), plants = tileUrl('plants.pmtiles'), water = tileUrl('water.pmtiles');
+    if (water) {
+      if (!map.getSource('water')) map.addSource('water', { type: 'vector', url: water, attribution: st.tiles.water.attribution });
+      const wide = ['match', ['get', 'use'], 'ship', 1.8, 'boat', 1.2, 0.8];
+      map.addLayer({ id: 'canals', type: 'line', source: 'water', 'source-layer': 'canals', layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['match', ['get', 'use'], 'ship', CANALS[0][1], 'boat', CANALS[1][1], CANALS[2][1]], 'line-width': ['interpolate', ['linear'], ['zoom'], 1, ['*', wide, 0.6], 6, wide, 13, ['*', wide, 2.6]], 'line-opacity': 0.9 } });
+      map.addLayer({ id: 'towers', type: 'circle', source: 'water', 'source-layer': 'towers',
+        paint: { 'circle-color': ITEMS.towers.color, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 0.8, 6, 1.5, 10, 3.2, 14, 6], 'circle-stroke-color': '#06101a', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 0, 9, 0.8] } });
+    }
     if (grid && !map.getSource('grid')) map.addSource('grid', { type: 'vector', url: grid, attribution: st.tiles.grid.attribution });
     if (plants && !map.getSource('plants')) map.addSource('plants', { type: 'vector', url: plants, attribution: st.tiles.plants.attribution });
     if (grid) {
@@ -343,7 +357,7 @@
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['+', 0.5, ['*', r, 0.06]], 5, ['+', 1.1, ['*', r, 0.2]], 10, ['+', 3.5, ['*', r, 0.45]]],
         'circle-stroke-color': '#06101a', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 0, 6, 0.7],
         'circle-opacity': ['match', ['get', 'status'], ['Operational', 'Not Reported', 'Construction Completed'], 0.88, 0.35] } });
-    } else if (id === 'waterworks' || id === 'wastewater' || id === 'desalination') {
+    } else if (id === 'waterworks' || id === 'wastewater' || id === 'desalination' || id === 'pumping') {
       const few = id === 'desalination', big = ['interpolate', ['linear'], ['sqrt', ['get', 'area']], 0, 1, 700, 2.6];   // side length in metres of a square of that area
       map.addLayer({ id, type: 'circle', source: id, layout: { 'circle-sort-key': ['get', 'area'] }, paint: { 'circle-color': it.color,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['*', big, few ? 2 : 0.55], 5, ['*', big, few ? 3.2 : 1.3], 9, ['*', big, few ? 4.5 : 3], 14, ['*', big, 6]],
@@ -476,6 +490,7 @@
         <ul class="wm-legend">${KV.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[2])}</li>`).join('')}<li><i class="dash"></i>cable</li></ul></div>` : ''}
       ${it.id === 'nvegrid' && st.on.has('nvegrid') ? `<div class="wm-sub"><label>Show <select data-nve>${[['all', 'Everything'], ['transmission', 'Transmission'], ['regional', 'Regional'], ['cables', 'Sea cables'], ['stations', 'Transformer stations']].map(([v, n]) => `<option value="${v}"${st.nveGrid === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <ul class="wm-legend">${NVE_KV.map(k => `<li><i style="background:${k[0]}"></i>${esc(k[1])}</li>`).join('')}</ul></div>` : ''}
+      ${it.id === 'canals' && tileOk(it) && st.on.has(it.id) ? `<div class="wm-sub"><ul class="wm-legend">${CANALS.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[2])}</li>`).join('')}</ul></div>` : ''}
       ${it.id === 'hydrowaste' && st.on.has(it.id) ? `<div class="wm-sub"><ul class="wm-legend">${LEVELS.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[0])}</li>`).join('')}</ul></div>` : ''}
       ${it.id === 'plants' && tileOk(it) && st.on.has('plants') ? `<div class="wm-sub"><div class="wm-chips">${TYPES.map(t => `<button type="button" class="wm-tchip${st.types.has(t[0]) ? ' on' : ''}" data-type="${t[0]}" aria-pressed="${st.types.has(t[0])}"><i style="background:${t[1]}"></i>${esc(t[2])}</button>`).join('')}</div>
         <div class="wm-chips">${STATUSES.map(s => `<button type="button" class="wm-tchip${st.statuses.has(s[0]) ? ' on' : ''}" data-status="${s[0]}" aria-pressed="${st.statuses.has(s[0])}">${esc(s[1])}</button>`).join('')}</div>
@@ -521,13 +536,16 @@
       ['Water treated', served(p.flow, ' m³ a day', ['', ' (design capacity)', ' (kind of figure unclear)', ' (estimate)'][p.flowQ - 1])],
       ['Treatment', p.level + (p.levelQ === 2 ? ' (estimate)' : '')], ['Status', p.status === 'Not Reported' ? 'not reported; the study assumes it operates' : p.status], ['Country', p.country],
       ['Position', ['tested as mostly right in this country', 'in this country 50 to 80% of tested positions were right', 'in this country under half of tested positions were right', 'not tested in this country'][p.posQ - 1]], ['Data from', 'December 2021']],
+    canals: p => [['Use', { ship: 'ships (class or ship tag)', boat: 'open to boats' }[p.use] || p.use || 'not stated'], ['Ship class (CEMT)', p.cemt], ['Width', p.width != null ? fmt(p.width, 1) + ' m' : null], ['Operator', p.op], ['More', map.getZoom() < 8 ? 'Zoom in for ship class, width and operator' : null]],
+    towers: p => [['Height', p.height != null ? fmt(p.height, 1) + ' m' : null], ['Built', p.built], ['Operator', p.op], ['In use', 'not stated; many old towers are kept as landmarks'], ['More', map.getZoom() < 8 ? 'Zoom in for height and operator' : null]],
+    pumping: p => [['Pumps', p.pumps || 'not stated'], ['Operator', p.operator], ['Mapped area', p.area ? fmt(p.area) + ' m²' : 'mapped as a point']],
     waterworks: waterRows, wastewater: waterRows, desalination: waterRows,
     price: p => [['Day-ahead price', fmt(p.eur) + ' €/MWh'], ['Hour', p.time], ['Source', p.src]],
     _: p => [['Type', p.kind], ['Capacity', p.mw != null ? fmt(p.mw, 1) + ' MW' : p.cap], ['Status', p.status], ['Owner', p.owner || p.operator], ['River', p.river],
       ['Reservoir', p.reservoir], ['Mapped area', p.area ? fmt(p.area) + ' m²' : null], ['Place', p.place || p.region || p.state || p.country], ['Target', p.target]]
   };
   const compass = d => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(d / 45) % 8];
-  const SRC = { grid: () => st.tiles.grid.attribution, stations: () => st.tiles.grid.attribution, plants: () => st.tiles.plants.attribution };
+  const SRC = { grid: () => st.tiles.grid.attribution, stations: () => st.tiles.grid.attribution, plants: () => st.tiles.plants.attribution, canals: () => st.tiles.water.attribution, towers: () => st.tiles.water.attribution };
   function showInfo(f) {
     const id = f.layer.id.replace(/-(label|cable|arrow|case)$/, ''), p = f.properties || {}, rows = (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
     const name = p.name || (id === 'grid' ? (p.kv ? fmt(p.kv) + ' kV ' : '') + (p.cls === 'cable' ? 'cable' : 'power line') : id === 'stations' ? 'Substation' : ITEMS[id] ? ITEMS[id].one ? ITEMS[id].one + ' (no name mapped)' : ITEMS[id].name : 'Feature');
@@ -612,7 +630,7 @@
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     setInterval(refreshLive, 600000);
-    const clickable = () => ['plants', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', 'weather-label', 'snow-label', ...Object.keys(st.json)].filter(l => map.getLayer(l));
+    const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', 'weather-label', 'snow-label', ...Object.keys(st.json)].filter(l => map.getLayer(l));
     map.on('click', e => { const f = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable() })[0]; if (f) showInfo(f); });
     map.on('mousemove', e => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length ? 'pointer' : ''; });
     document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));

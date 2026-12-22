@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import world_grid_extract as g  # noqa: E402
 import gem_power_plants as gem  # noqa: E402
+import world_water_network as net  # noqa: E402
 
 
 class Voltage(unittest.TestCase):
@@ -32,6 +33,29 @@ class Voltage(unittest.TestCase):
         self.assertEqual(g.line_minzoom(132, "power_line"), 5)
         self.assertEqual(g.line_minzoom(None, "cable"), 8)
         self.assertLess(g.station_minzoom(380), g.station_minzoom(66))
+
+
+class WaterNetwork(unittest.TestCase):
+    def test_use_comes_from_tags_only(self):
+        self.assertEqual(net.use_of("Va", "yes", None, None, None), "ship")
+        self.assertEqual(net.use_of(None, None, "yes", None, None), "ship")
+        self.assertEqual(net.use_of("0", "yes", None, None, None), "boat")
+        self.assertEqual(net.use_of(None, "no", None, "irrigation", None), "irrigation")
+        self.assertIsNone(net.use_of(None, "no", None, None, None))
+
+    def test_long_and_ship_canals_come_first(self):
+        z = net.canal_minzoom
+        self.assertEqual([z(None, 700), z("ship", None), z(None, 50), z("boat", 1), z(None, 2), z(None, None)], [1, 3, 3, 5, 7, 8])
+
+    def test_metres(self):
+        self.assertEqual([net.metres(t) for t in ("22", "22.5 m", "70 ft", "0", "wide", None)], [22, 22.5, None, None, None, None])
+
+    def test_towers_thin_out_per_zoom_but_none_is_lost(self):
+        t = net.Thin()
+        z = [t.minzoom(5 + i * .0001, 52) for i in range(50)]
+        self.assertEqual((z[0], z[-1]), (0, net.ALL_TOWERS_ZOOM))      # the first stands for its neighbours
+        self.assertTrue(all(0 <= v <= net.ALL_TOWERS_ZOOM for v in z))
+        self.assertEqual(t.minzoom(-70, -33), 0)                         # far away: its own dot at once
 
 
 ROWS = [

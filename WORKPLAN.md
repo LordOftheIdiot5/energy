@@ -1,5 +1,11 @@
 # Nordl Energy — current workplan and handoff
 
+## 22 December 2026 - World map: canals, water towers and pumping stations (candidate)
+
+Canals and water towers come from Overture (OpenStreetMap, ODbL) as `water.pmtiles`, a third file in the existing tile job and bucket. Overture sorts ditches and drains apart from canals; only canals are used. Ship and boat canals are marked from their tags (CEMT, ship, boat); others say "not stated". Towers have no size to rank by, so zoomed out one dot stands for several, and every tower shows from zoom 9. Pumping stations are not in Overture, so `scripts/world_water.py` reads them from OpenStreetMap; stations that pump gas, oil, brine or heating water are left out.
+- After the merge the tile job must be started by hand once (or wait for its monthly run on the 4th). Until then the map shows both tile layers as "being published".
+- Tests: `tests/test_world_map_sources.py`, `tests/test_world_sites.py`, `tests/test_world_map_browser.cjs`.
+
 ## 22 December 2026 - World map: wastewater plants by people served (candidate)
 
 New layer from HydroWASTE v1.0 (Ehalt Macedo et al. 2022, data of December 2021): 58,502 plants with people served, water treated, treatment level and status. The study marks each figure as reported or estimated, and the details panel keeps those marks. It stays separate from the OpenStreetMap plants: only 51% of its positions lie within 1 km of one (1% in Mexico), so a join would give plants the wrong figures. The Figshare record and README state no licence; the owner approved the download, and the file says so in `licenseNote`.

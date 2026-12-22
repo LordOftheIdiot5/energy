@@ -154,7 +154,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       for (const l of ['snow', 'nvestations', 'magasin', 'catchments', 'transfers', 'hydrology', 'nvegrid']) await p.locator(`[data-layer=${l}]`).uncheck();
       assert.equal(await p.evaluate(() => window.__wm.getLayoutProperty('nve-published-grid-overlay', 'visibility')), 'none');
       // refineries and water plants: every published site is drawn, a missing capacity stays missing, the 2017 refineries are gone
-      for (const [l, least] of [['refineries', 700], ['waterworks', 30000], ['wastewater', 60000], ['hydrowaste', 58502], ['desalination', 100], ['nacei', 1200]]) {
+      for (const [l, least] of [['refineries', 700], ['waterworks', 30000], ['wastewater', 60000], ['hydrowaste', 58502], ['desalination', 100], ['pumping', 25000], ['nacei', 1200]]) {
         await on(l); const n = Number((await p.locator(`[data-layer=${l}] ~ span .wm-n`).innerText()).replace(/,/g, ''));
         const file = l === 'nacei' ? null : await (await p.request.get(base + `data/world-map/${l}-v1.json`)).json();
         assert.ok(n >= least && (!file || n === file.rows.length), l + ' ' + n);
@@ -162,6 +162,11 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         if (l === 'hydrowaste') { const all = await props(l); assert.ok(['Primary', 'Secondary', 'Advanced'].every(v => all.some(a => a.level === v)) && all.every(a => a.level && a.status && a.country && a.peopleQ && a.flowQ)); }
         if (l === 'nacei') assert.equal(n, 1278 + 15);
         await p.locator(`[data-layer=${l}]`).uncheck();
+      }
+      const water = manifest.ok() && (await manifest.json()).files['water.pmtiles'];   // canals and towers wait for the first tile run
+      for (const l of ['canals', 'towers']) {
+        if (!water) { assert.ok(await p.locator(`[data-layer=${l}]`).isDisabled(), l); continue; }
+        await on(l); await p.waitForFunction(id => window.__wm.queryRenderedFeatures({layers: [id]}).length > 0, l, {timeout: 30000}); await p.locator(`[data-layer=${l}]`).uncheck();
       }
       await p.locator('[data-layer=dams]').check();
       await p.waitForFunction(() => window.__wm.getLayer('dams'), null, {timeout: 30000});
