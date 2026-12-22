@@ -73,6 +73,23 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       }
       assert.deepEqual(await p.locator('.wm-group h2').allInnerTexts(),
         ['ELECTRICITY GRID', 'POWER PLANTS', 'OIL AND GAS', 'WATER', 'COUNTRY DETAIL', 'DIGITAL AND INDUSTRY', 'LIVE MARKET (EUROPE)']);
+      // live power flows: on by default, each border once, real direction and time, one arrow per line
+      await p.waitForFunction(() => window.__wm.getLayer('flows') && window.__wm.getLayer('flows-arrow'), null, {timeout: 30000});
+      const flows = await p.evaluate(() => { const s = window.__wm.getStyle().sources; return {rows: s.flows.data.features.map(f => ({...f.properties, a: f.geometry.coordinates[0], b: f.geometry.coordinates.at(-1)})), mid: s['flows-mid'].data.features.length}; });
+      assert.ok(flows.rows.length > 30, 'flows ' + flows.rows.length); assert.equal(flows.mid, flows.rows.length);
+      assert.equal(new Set(flows.rows.map(f => [f.from, f.to].sort().join('-'))).size, flows.rows.length, 'a border is drawn once');
+      assert.ok(flows.rows.every(f => f.flow >= 0 && f.time.endsWith('UTC') && ['Statnett', 'Energy-Charts'].includes(f.src)));
+      const en = await (await p.request.get(base + 'data/energy.json')).json();
+      const nordic = en.grid.flows.filter(f => f.from !== 'EN' && f.to !== 'EN' && f.mw > 0);
+      if (Date.now() - Date.parse(en.grid.checkedAt) < 71 * 3600e3) for (const f of nordic) assert.ok(flows.rows.some(r => r.from === f.from && r.to === f.to && r.flow === Math.round(f.mw)), f.from + ' to ' + f.to);
+      // reservoir levels: the published percentages, off until switched on
+      assert.ok(!(await p.locator('[data-layer=reservoirs]').isChecked()));
+      await p.locator('[data-layer=reservoirs]').check();
+      await p.waitForFunction(() => window.__wm.getLayer('reservoirs'), null, {timeout: 30000});
+      const res = await p.evaluate(() => window.__wm.getStyle().sources.reservoirs.data.features.map(f => f.properties));
+      assert.equal(res.length, Object.keys(en.reservoirs.zones).length);
+      for (const r of res) assert.ok(Math.abs(r.fill - en.reservoirs.zones[r.zone].fill * 100) < 1e-6 && r.week === en.reservoirs.week);
+      await p.locator('[data-layer=reservoirs]').uncheck();
       await p.locator('[data-layer=dams]').check();
       await p.waitForFunction(() => window.__wm.getLayer('dams'), null, {timeout: 30000});
       const dams = Number((await p.locator('[data-layer=dams] ~ span .wm-n').innerText()).replace(/,/g, ''));
@@ -98,7 +115,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         await p.locator('#wmInfo .wm-x').click();
       }
       await p.locator('[data-base=satellite]').click();
-      await p.waitForFunction(() => window.__wm.isStyleLoaded() && window.__wm.getLayer('sat') && window.__wm.getLayer('dams') && window.__wm.getLayer('price'), null, {timeout: 30000});
+      await p.waitForFunction(() => window.__wm.isStyleLoaded() && window.__wm.getLayer('sat') && window.__wm.getLayer('dams') && window.__wm.getLayer('price') && window.__wm.getLayer('flows-arrow') && window.__wm.hasImage('flow-arrow'), null, {timeout: 30000});
       await p.locator('[data-proj=mercator]').click();
       assert.equal((await p.evaluate(() => window.__wm.getProjection())).type, 'mercator');
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
