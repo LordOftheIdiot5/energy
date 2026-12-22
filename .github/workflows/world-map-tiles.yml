@@ -39,22 +39,37 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --disable-pip-version-check 'duckdb==1.4.2'
       - run: python -m unittest discover -s tests -p test_world_map_sources.py -v
-      - name: Install tippecanoe
+      - name: Install tippecanoe (felt/tippecanoe 2.79.0 from source; the Ubuntu package is 2.49)
         run: |
-          if ! sudo apt-get install -y tippecanoe; then
-            git clone --depth 1 --branch 2.79.0 https://github.com/felt/tippecanoe.git "$RUNNER_TEMP/tc"
-            make -C "$RUNNER_TEMP/tc" -j4 && sudo make -C "$RUNNER_TEMP/tc" install
-          fi
-          tippecanoe --version
+          sudo apt-get install -y libsqlite3-dev zlib1g-dev tippecanoe
+          git clone --depth 1 --branch 2.79.0 https://github.com/felt/tippecanoe.git "$RUNNER_TEMP/tc"
+          make -C "$RUNNER_TEMP/tc" -j4 >/dev/null && sudo make -C "$RUNNER_TEMP/tc" install PREFIX=/usr/local >/dev/null
+          hash -r; /usr/local/bin/tippecanoe --version; /usr/bin/tippecanoe --version
       - name: Latest Overture release
         id: ov
         run: |
           rel=$(curl -sf https://stac.overturemaps.org/catalog.json | python -c "import json,sys;print(json.load(sys.stdin)['latest'])")
           echo "release=$rel" >> "$GITHUB_OUTPUT"; echo "Overture $rel"
-      - name: Extract the worldwide grid
-        run: python -u scripts/world_grid_extract.py --release "${{ steps.ov.outputs.release }}" --out "$RUNNER_TEMP/src/grid" --threads 4
+      - name: Extract the grid (worldwide; a Germany and Benelux sample on pull requests)
+        run: |
+          box=""; [ "${{ github.event_name }}" = "pull_request" ] && box="--bbox 2,47,16,56"
+          python -u scripts/world_grid_extract.py --release "${{ steps.ov.outputs.release }}" --out "$RUNNER_TEMP/src/grid" --threads 4 $box
       - name: Power plants
         run: python -u scripts/gem_power_plants.py --download --release "$GEM_RELEASE" --out "$RUNNER_TEMP/src/plants"
+      - name: Tippecanoe variants (diagnosis, pull requests only)
+        if: github.event_name == 'pull_request'
+        run: |
+          python -m pip install --disable-pip-version-check -q 'pmtiles>=3.4,<4' 'mapbox-vector-tile>=2.1,<3'
+          P="$RUNNER_TEMP/src/plants/plants.geojsonl"; D="$RUNNER_TEMP/diag"; mkdir -p "$D"
+          head -c 600 "$P"; echo
+          python -c "import json,sys;[print(json.dumps({k:v for k,v in json.loads(l).items() if k!='tippecanoe'})) for l in open(sys.argv[1])]" "$P" > "$D/plain.geojsonl"
+          /usr/bin/tippecanoe -q --force -o "$D/a-apt.pmtiles" -z8 -L plants:"$P"
+          /usr/local/bin/tippecanoe -q --force -o "$D/b-src.pmtiles" -z8 -L plants:"$P"
+          /usr/local/bin/tippecanoe -q --force -o "$D/c-src-plain.pmtiles" -z8 -r1 -L plants:"$D/plain.geojsonl"
+          /usr/local/bin/tippecanoe -q --force -P -o "$D/d-src-P-r1.pmtiles" -z8 -r1 -L plants:"$P"
+          /usr/local/bin/tippecanoe -q --force -o "$D/e-src.mbtiles" -z8 -r1 -L plants:"$P"
+          python -c "from pmtiles.convert import mbtiles_to_pmtiles as c;import sys;c(sys.argv[1],sys.argv[2],None)" "$D/e-src.mbtiles" "$D/e-src-mb.pmtiles" || true
+          for f in "$D"/*.pmtiles; do python scripts/world_tile_report.py "$f" | grep -E "^z(4|8) |probe|PROBLEM" | sed "s|^|$(basename $f): |"; done
       - name: Build tiles
         run: |
           mkdir -p "$RUNNER_TEMP/tiles" "$RUNNER_TEMP/part"
@@ -62,6 +77,7 @@ jobs:
           # Detail arrives by zoom through each feature's own minzoom (voltage / capacity tiers set by the scripts).
           # No "as-needed" dropping: tippecanoe applies that thinning to every tile of a zoom level, which emptied the map.
           # Zoomed-out tiers keep only the fields the map draws with; full details start at z8 (grid) and z6 (plants).
+          export PATH=/usr/local/bin:$PATH
           OPTS="-P --force --no-feature-limit --no-tile-size-limit"
           tippecanoe $OPTS -o "$T/grid-low.pmtiles" -Z0 -z7 --simplification=6 --coalesce -y kv -y band -y cls \
             -L lines:"$G/lines.geojsonl" -L substations:"$G/substations.geojsonl"
