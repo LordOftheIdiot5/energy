@@ -75,9 +75,20 @@ class Plants(unittest.TestCase):
         ps = {p["id"]: p for p in gem.plants(ROWS)}
         self.assertEqual(set(ps), {"P1", "P2"})          # no coordinates, no plant
         a = ps["P1"]
-        self.assertEqual((a["mw"], a["mw_operating"], a["units"], a["status"], a["type"], a["start"]), (500.0, 300.0, 2, "operating", "hydro", 1970))
+        self.assertEqual((a["mw"], a["mw_operating"], a["units"], a["status"], a["type"], a["start"]), (300.0, 300.0, 2, "operating", "hydro", 1970))
+        self.assertEqual(a["mw_construction"], 200.0)    # the part being built is kept apart
         self.assertEqual(ps["P2"]["status"], "planned")
         self.assertEqual(ps["P2"]["type"], "solar")
+
+    def test_a_large_plan_does_not_hide_a_running_plant(self):
+        unit = lambda cap, status: {**ROWS[0], "project-id": "B", "asset-type": "nuclear", "capacity": cap, "status": status}
+        plant = lambda *u: gem.plants([unit(*x) for x in u])[0]
+        b = plant(("485", "operating"), ("3330", "announced"))
+        self.assertEqual((b["status"], b["mw"], b["mw_operating"], b["mw_planned"]), ("operating", 485.0, 485.0, 3330.0))
+        self.assertEqual(plant(("10", "construction"), ("900", "announced"))["status"], "construction")
+        r = plant(("441", "retired"), ("5", "cancelled"))
+        self.assertEqual((r["status"], r["mw"], r["mw_operating"], r["mw_cancelled"]), ("retired", 441.0, 0.0, 5.0))
+        self.assertEqual(plant(("", "operating"), ("900", "announced"))["status"], "operating")   # capacity not reported, still running
 
     def test_outputs(self):
         with tempfile.TemporaryDirectory() as d:
@@ -86,7 +97,7 @@ class Plants(unittest.TestCase):
             search = json.loads((Path(d) / "search-v1.json").read_text(encoding="utf-8"))
         self.assertEqual(idx["plants"], 2)
         self.assertIn("CC BY 4.0", idx["attribution"])
-        self.assertEqual(lines[0]["tippecanoe"]["minzoom"], 2)   # 500 MW
+        self.assertEqual(lines[0]["tippecanoe"]["minzoom"], 2)   # 300 MW running
         self.assertEqual(lines[0]["geometry"]["coordinates"], [7.2, 60.1])
         self.assertEqual(search["fields"][:2], ["id", "name"])
 

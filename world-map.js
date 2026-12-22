@@ -557,7 +557,7 @@
     grid: p => [['Voltage', p.kv != null ? fmt(p.kv, p.kv < 10 ? 1 : 0) + ' kV' : 'not tagged'], ['Type', p.cls === 'cable' ? 'Cable (underground or submarine)' : 'Overhead line'], ['Operator', p.op]],
     stations: p => [['Voltage', p.kv != null ? fmt(p.kv, p.kv < 10 ? 1 : 0) + ' kV' : 'not tagged'], ['Kind', p.kind], ['Operator', p.op]],
     plants: p => [['Type', (TYPES.find(t => t[0] === p.type) || [0, 0, p.type])[2] + (p.tech ? ' · ' + p.tech : '')], ['Capacity', fmt(p.mw) + ' MW' + (p.mw_operating && p.mw_operating !== p.mw ? ` (${fmt(p.mw_operating)} MW operating)` : '')],
-      ['Status', p.status], ['Units', p.units], ['First unit', p.start], ['Owner', p.owner], ['Country', p.country], ['Location', p.accuracy === 'approximate' ? 'approximate' : null],
+      ['Status', p.status], ['Also here', ['construction', 'planned', 'mothballed', 'shelved', 'cancelled', 'retired', 'other'].filter(s => p['mw_' + s]).map(s => fmt(p['mw_' + s]) + ' MW ' + ({ construction: 'under construction', other: 'status unknown' }[s] || s)).join(', ')], ['Units', p.units], ['First unit', p.start], ['Owner', p.owner], ['Country', p.country], ['Location', p.accuracy === 'approximate' ? 'approximate' : null],
       ['More', p.units == null ? 'Zoom in for owner, units and the GEM wiki page' : null]],
     flows: p => [['Power flow', fmt(p.flow) + ' MW'], ['Measured', p.time], ['Source', p.src], ['Line', 'joins area centres, not a cable route']],
     reservoirs: p => [['Filling', fmt(p.fill, 1) + ' %'], ['Normal for the week', p.normal != null ? fmt(p.normal, 1) + ' %' : null],
