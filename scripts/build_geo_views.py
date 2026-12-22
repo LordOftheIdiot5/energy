@@ -38,6 +38,13 @@ ANCHORS = {
  "RU":(60,58),"TR":(35,39),"SA":(45,24),"EG":(30,26.5),"NG":(8,9.5),"ID":(117,-2),"VN":(106,16),"TH":(101,15),"KZ":(67,48)
 }
 
+# Bidding-zone label positions (approximate visual centres of each price zone, for map columns only; not zone borders).
+ZONES = {"NO1":(11.0,60.3),"NO2":(7.3,58.9),"NO3":(10.6,63.4),"NO4":(17.0,68.6),"NO5":(6.2,61.0),
+ "SE1":(20.6,66.9),"SE2":(16.3,63.6),"SE3":(15.4,59.3),"SE4":(14.0,56.3),"DK1":(9.0,56.2),"DK2":(12.0,55.4),
+ "FI":(26,63),"DE-LU":(10.4,51.1),"NL":(5.6,52.2),"BE":(4.6,50.6),"FR":(2.4,46.6),"AT":(14.5,47.6),"CH":(8.2,46.8),
+ "ES":(-3.6,40.2),"PT":(-8.1,39.6),"PL":(19.4,52.1),"IT-North":(10.2,45.4),"CZ":(15.4,49.8),"SK":(19.5,48.7),"HU":(19.4,47.2),
+ "SI":(14.8,46.1),"HR":(16.2,45.4),"RO":(25,45.9),"BG":(25.2,42.7),"GR":(22,39.3),"EE":(25.5,58.7),"LV":(24.9,56.9),"LT":(23.9,55.3)}
+
 def build(name, lonlat_ok, tilt, width, all_anchors):
     pts = []
     for poly in land:
@@ -78,7 +85,8 @@ def build(name, lonlat_ok, tilt, width, all_anchors):
         if all_anchors and code not in pts_at and pr.get("LABEL_X") is not None: pts_at[code] = (pr["LABEL_X"], pr["LABEL_Y"])
     anchors = {k: [round(P(*v)[0], 1), round(P(*v)[1], 1)] for k, v in pts_at.items()
                if 0 <= P(*v)[0] <= width and 0 <= P(*v)[1] <= h}
-    return {"w": width, "h": round(h, 1), "land": landd, "borders": "".join(bd), "anchors": anchors, "countries": shapes, "names": names, "iso3": iso3}
+    zones = {k: [round(P(*v)[0], 1), round(P(*v)[1], 1)] for k, v in ZONES.items()} if not all_anchors else {}
+    return {"w": width, "h": round(h, 1), "zones": zones, "land": landd, "borders": "".join(bd), "anchors": anchors, "countries": shapes, "names": names, "iso3": iso3}
 
 world = build("world", lambda lon, lat: lat > -58, 0.78, 1000, True)
 europe = build("europe", lambda lon, lat: -12 <= lon <= 33 and 35 <= lat <= 71.5, 0.66, 1000, False)

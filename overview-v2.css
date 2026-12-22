@@ -40,7 +40,7 @@ body.ov2-ready[data-workspace="overview"] p.en-disclaimer{display:none}
 .ov2-lab{font:600 15px 'Space Grotesk',Inter,sans-serif;fill:#f3fbff;stroke:#06101a;stroke-width:3px;paint-order:stroke;text-anchor:middle;pointer-events:none}
 .ov2-legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--ov2-mut)}
 .ov2-legend i{width:28px;height:10px;border-radius:3px;display:inline-block}
-.ov2-legend i.ov2-nodata{background:#152633;border:1px solid #2f566e;margin-left:10px}
+.ov2-legend i.ov2-nodata{background:repeating-linear-gradient(45deg,#0f1b25 0 3px,#2a4356 3px 5px);border:1px solid #2f566e}
 .ov2-legend-r{margin-left:auto}
 .ov2-side{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:10px}
 .ov2-selname{font:700 28px/1 'Space Grotesk',Inter,sans-serif;color:#7ee8c8}
@@ -123,3 +123,14 @@ body.reduced .ov2-dot,body.reduced .ov2-barh{animation:none}
 .ov2-sm-h{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#c6d6e2}
 .ov2-sm-h b{font:600 14px 'Space Grotesk',Inter,sans-serif;color:var(--ov2-ink);font-variant-numeric:tabular-nums}
 .ov2-sm-h b.ov2-up{color:var(--ov2-amber)}
+/* One map standard: numbered legend steps, leader lines, smooth column changes */
+.ov2-legend{gap:6px 12px}
+.ov2-lg{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ov2-legend-u{font-weight:600;color:var(--ov2-ink);margin-right:4px}
+.ov2-legend .ov2-legend-r{flex-basis:100%;margin-left:0;font-size:12px;line-height:1.45}
+.ov2-lead{stroke:#c6d6e2;stroke-width:1;stroke-opacity:.7;pointer-events:none}
+.ov2-tw{transform-box:fill-box;transform-origin:50% 100%;animation:ov2-tw .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ov2-tw{from{transform:scaleY(var(--f))}}
+body.reduced .ov2-tw{animation:none}
+@media (prefers-reduced-motion:reduce){.ov2-tw{animation:none}}
+.ov2-side .ov2-s{margin:-2px 0 8px;color:var(--ov2-mut);font-size:12px}
