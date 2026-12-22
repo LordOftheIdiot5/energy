@@ -17,15 +17,14 @@ try{for(const width of [1920,1440,390]){
  await page.screenshot({path:'visual-audit/n58/energy-'+width+'.png'});
  await page.route('**/data/us-grid-v1.json',r=>r.fulfill({status:503,body:'Unavailable'}));
  await page.route('**/data/economic-reference-v1.json',r=>r.fulfill({status:503,body:'Unavailable'}));
- // Hold the Norwegian zones until the warnings show: they redraw the homepage maps and must not wipe the warnings.
- let release;const held=new Promise(r=>{release=r;});
- await page.route('**/data/norway-zones-v1.json',async r=>{await held;await r.continue();});
+ // The Norwegian zones used to redraw the homepage maps late and wipe these warnings; the homepage no longer loads them.
+ let zones=0;page.on('request',r=>{if(r.url().includes('norway-zones-v1.json'))zones++;});
  await page.reload({waitUntil:'domcontentloaded'});
  for(const id of ['grid','fuels']){
   await page.waitForFunction(id=>document.getElementById('preview-'+id)?.textContent.includes('Warning:')&&document.getElementById('preview-'+id)?.dataset.previewStatus==='degraded',id,{timeout:30000});
   assert.equal(await page.locator('#preview-'+id+' .en-preview-row').count(),0);
  }
- const zones=page.waitForResponse('**/data/norway-zones-v1.json');release();await (await zones).finished();await page.waitForTimeout(500);
+ await page.waitForTimeout(1500);assert.equal(zones,0,'homepage must not load the hidden atlas');
  for(const id of ['grid','fuels'])assert.match(await page.locator('#preview-'+id).innerText(),/Warning:/,id+' warning must survive the late map redraw');
  console.log('PASS N58 energy populated previews and failed-source warnings '+width);await page.close();
 }}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

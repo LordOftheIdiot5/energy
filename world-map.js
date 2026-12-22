@@ -57,7 +57,7 @@
       { id: 'uk', name: 'Great Britain: renewable projects (REPD)', kind: 'json', url: 'data/uk-repd-projects-v1.json', color: '#b5e48c' },
       { id: 'nve', name: 'Norway: hydro licensing records (NVE)', kind: 'json', url: 'data/energy-projects-v1.json', color: '#a0c4ff' }] },
     { group: 'Digital and industry', items: [
-      { id: 'dc', name: 'Data centres (pilot regions)', kind: 'json', url: 'data/osm-odbl/index-v1.json', color: '#f15bb5' },
+      { id: 'dc', name: 'Data centres', kind: 'json', url: 'data/world-map/data-centres-v1.json', color: '#ff5fa8', note: 'Sites mapped in OpenStreetMap; size = mapped area' },
       { id: 'mfg', name: 'Grid equipment factories', kind: 'json', url: 'data/grid-manufacturing-projects-v1.json', color: '#fee440' }] },
     { group: 'Live market (Europe)', items: [
       { id: 'price', name: 'Day-ahead price by zone', on: true, kind: 'json', url: 'data/energy.json', color: '#f2a541' }] }
@@ -83,10 +83,9 @@
       attribution: d.attribution || 'DESNZ REPD (Open Government Licence)' }),
     nve: async d => ({ data: fc((d.rows || []).flatMap(r => (r.points || []).slice(0, 1).map(p => pt(p, { name: r.name, kind: r.type, status: r.status, place: r.location })))),
       attribution: d.attribution || 'NVE (NLOD)' }),
-    dc: async d => { const parts = await Promise.all((d.datasets || []).map(s => get('data/osm-odbl/' + String(s.path).split('/').pop())));
-      const rows = parts.filter(Boolean).flatMap(p => p.rows || []);
-      return { data: fc(rows.map(r => pt(r.geometry || r.coordinates || (r.lon != null ? [r.lon, r.lat] : null), { name: r.name || 'Data centre', operator: r.operator, kind: 'Data centre' }))),
-        attribution: d.attribution || '© OpenStreetMap contributors (ODbL)' }; },
+    dc: async d => { const names = Object.fromEntries((d.countries || []).map(c => [c[0], c[1]]));
+      return { data: fc((d.rows || []).map(r => pt([r[0], r[1]], { name: r[2] || (r[3] ? r[3] + ' data centre' : 'Unnamed data centre'), operator: r[3], kind: 'Data centre', country: names[r[4]], area: r[5] }))),
+        attribution: d.attribution || '\u00a9 OpenStreetMap contributors (ODbL)' }; },
     // town or region references reviewed in atlas-manufacturing.js (one table, joined on id + place + country), not factory sites
     mfg: async d => { let places = {};
       try { const t = await fetch('atlas-manufacturing.js').then(r => r.text()); const a = t.indexOf('const PLACES={'), b = t.indexOf('\n};', a);
@@ -162,6 +161,10 @@
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3.5, 3.5, 9, 6, 15], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.92 } });
       map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-allow-overlap': true },
         paint: { 'text-color': '#06101a' } });
+    } else if (id === 'dc') {
+      const big = ['interpolate', ['linear'], ['sqrt', ['coalesce', ['get', 'area'], 0]], 0, 1, 1000, 2.4];   // side length in metres of a square of that area
+      map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': it.color, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['*', big, 1.8], 6, ['*', big, 3.6], 13, ['*', big, 7]],
+        'circle-stroke-color': '#ffe3f0', 'circle-stroke-width': 0.6, 'circle-opacity': 0.85 } });
     } else {
       map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': it.color, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 2, 8, 4, 13, 7],
         'circle-stroke-color': '#06101a', 'circle-stroke-width': 0.8, 'circle-opacity': 0.9 } });
@@ -219,7 +222,7 @@
       ['More', p.units == null ? 'Zoom in for owner, units and the GEM wiki page' : null]],
     price: p => [['Day-ahead price', fmt(p.eur) + ' €/MWh, this hour'], ['Source', p.src]],
     _: p => [['Type', p.kind], ['Capacity', p.mw != null ? fmt(p.mw, 1) + ' MW' : p.cap], ['Status', p.status], ['Owner', p.owner || p.operator], ['River', p.river],
-      ['Reservoir', p.reservoir], ['Place', p.place || p.region || p.state || p.country], ['Target', p.target]]
+      ['Reservoir', p.reservoir], ['Mapped area', p.area ? fmt(p.area) + ' m²' : null], ['Place', p.place || p.region || p.state || p.country], ['Target', p.target]]
   };
   const SRC = { grid: () => st.tiles.grid.attribution, stations: () => st.tiles.grid.attribution, plants: () => st.tiles.plants.attribution };
   function showInfo(f) {
@@ -287,6 +290,8 @@
     phone.addEventListener('change', panelState); panelState();
   }
   async function start() {
+    // ?show=dc opens the map with that layer over the grid only (links from the Data centres page)
+    const show = new URLSearchParams(location.search).get('show'); if (ITEMS[show]) st.on = new Set(['grid', 'stations', show]);
     bindPanel();
     if (!window.maplibregl) { status('The map library could not load.'); return; }
     if (window.pmtiles) { const proto = new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles', proto.tile); }
