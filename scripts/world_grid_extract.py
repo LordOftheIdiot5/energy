@@ -32,10 +32,10 @@ def kv_of(voltage: str | None) -> int | None:
         if not m:
             continue
         v = float(m.group())
-        kv = v / 1000 if v >= 1000 else v           # OSM uses volts; some mappers write kV
+        kv = v if "kv" in part.lower() else v / 1000  # OSM voltage is in volts unless the mapper wrote "kV"
         if 0 < kv <= 1500:
             best = kv if best is None else max(best, kv)
-    return round(best) if best is not None else None
+    return None if best is None else (round(best, 1) if best < 10 else round(best))
 
 
 def band(kv: int | None) -> str:
