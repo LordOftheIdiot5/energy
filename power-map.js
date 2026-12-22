@@ -26,6 +26,9 @@
     asia: { name: 'Asia', continent: 'Asia', bounds: [[26, -11], [150, 55]], plantsMinMw: 200 },
     china: { name: 'China', country: 'CHN', bounds: [[73, 18], [135, 53.5]], plantsMinMw: 50 }
   };
+  // Cross-border flows: colour and width step up with size, same steps as the Overview map (FLOW in overview-v2.js)
+  const FLOW = { bins: [250, 500, 1000, 2000], ramp: ['#4f7fd9', '#2fc4c9', '#e8dc55', '#ff9a33', '#ff4a6e'], steps: ['under 0.25', '0.25\u20130.5', '0.5\u20131', '1\u20132', '2 +'] };
+  const FLOW_COLOUR = ['step', ['get', 'mw'], FLOW.ramp[0]].concat(...FLOW.bins.map((b, i) => [b, FLOW.ramp[i + 1]]));
   const key = (new URLSearchParams(location.search).get('region') || 'world').toLowerCase();
   const R = REGIONS[key] ? Object.assign({ key }, REGIONS[key]) : Object.assign({ key: 'world' }, REGIONS.world);
   const st = { map: null, data: {}, countries: [], layers: { countries: true, plants: true, flows: true } };
@@ -139,7 +142,8 @@
       <div class="pm-keys"><span class="pm-key"><span class="pm-sw" style="background:${NONE}"></span>No data</span></div>`];
     L.push(`<label class="pm-layer"><input type="checkbox" data-layer="plants" ${st.layers.plants ? 'checked' : ''}> Power plants <small>${R.live ? '≥ 250 MW, GEM 2026' : '≥ ' + R.plantsMinMw + ' MW, WRI 2021 snapshot'}</small></label>
       <div class="pm-keys">${Object.keys(FUEL).filter(f => f !== 'other').map(f => `<span class="pm-key"><span class="pm-sw" style="background:${FUEL[f][1]}"></span>${FUEL[f][0]}</span>`).join('')}</div>`);
-    if (R.live) L.push(`<label class="pm-layer"><input type="checkbox" data-layer="flows" ${st.layers.flows ? 'checked' : ''}> Cross-border flows now <small>width = MW</small></label>`);
+    if (R.live) L.push(`<label class="pm-layer"><input type="checkbox" data-layer="flows" ${st.layers.flows ? 'checked' : ''}> Cross-border flows now <small>GW</small></label>
+      <div class="pm-keys">${FLOW.ramp.map((c, i) => `<span class="pm-key"><span class="pm-sw" style="background:${c}"></span>${FLOW.steps[i]}</span>`).join('')}</div>`);
     $('pmLayers').innerHTML = L.join('');
     $('pmLayers').querySelectorAll('input[data-layer]').forEach(i => i.addEventListener('change', () => { st.layers[i.dataset.layer] = i.checked; applyVisibility(); }));
     // capacity by fuel
@@ -201,6 +205,7 @@
       const a = st.byCode2[x.from], b = st.byCode2[x.to]; if (!a || !b || !a.at || !b.at || x.mw < 50) return;
       f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [a.at, b.at] }, properties: { mw: x.mw, label: a.name + ' → ' + b.name } });
     });
+    f.sort((p, q) => p.properties.mw - q.properties.mw);   // largest drawn last, on top
     return { type: 'FeatureCollection', features: f };
   }
   function addLayers() {
@@ -212,11 +217,11 @@
     if (R.live) {
       map.addSource('flows', { type: 'geojson', data: flowGeo() });
       map.addLayer({ id: 'flows', type: 'line', source: 'flows', layout: { 'line-cap': 'round' }, paint: {
-        'line-color': '#f2c879', 'line-opacity': 0.75, 'line-width': ['interpolate', ['linear'], ['get', 'mw'], 50, 1, 1000, 2.5, 5000, 8] } });
+        'line-color': FLOW_COLOUR, 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['get', 'mw'], 50, 1, 1000, 2.5, 5000, 8] } });
       // arrowheads point from exporter to importer (lines run from -> to)
       map.addLayer({ id: 'flows-arrow', type: 'symbol', source: 'flows', layout: { 'symbol-placement': 'line-center', 'text-field': '▶', 'text-font': ['Noto Sans Regular'],
         'text-size': ['interpolate', ['linear'], ['get', 'mw'], 50, 9, 5000, 16], 'text-keep-upright': false, 'text-allow-overlap': true, 'text-rotation-alignment': 'map' },
-        paint: { 'text-color': '#f2c879', 'text-halo-color': '#070d14', 'text-halo-width': 1 } });
+        paint: { 'text-color': FLOW_COLOUR, 'text-halo-color': '#070d14', 'text-halo-width': 1 } });
     }
     map.addSource('countries', { type: 'geojson', data: countryGeo() });
     map.addLayer({ id: 'countries', type: 'circle', source: 'countries', paint: {

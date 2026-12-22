@@ -48,17 +48,19 @@
     ['biomass', 'Biomass', '#7fbf6a'], ['gas', 'Gas', '#ff7d66'], ['coal', 'Coal & lignite', '#9b8a78'], ['other', 'Other & oil', '#6b7f90']];
   const groupOf = t => t.startsWith('wind') ? 'wind' : t === 'oil' || t === 'thermal' ? 'other' : t;
   const LAYERS = {
-    ren: { name: 'Renewables', what: 'renewable share of generation', unit: ' %', d: 0, max: 100, lo: '< 20 %', hi: '≥ 80 %', bins: [20, 40, 60, 80], ramp: ['#1c4a4a', '#1f6f60', '#26a07f', '#3ddbb0', '#8af7d6'] },
-    price: { name: 'Price', what: 'day-ahead price, €/MWh', unit: ' €', d: 0, max: 0, lo: '', hi: '', bins: [50, 70, 90, 110], ramp: ['#3d3a24', '#6f5a22', '#a87a23', '#e09a2e', '#ffc35a'] },
-    demand: { name: 'Demand', what: 'electricity demand, GW', unit: ' GW', d: 1, max: 0, lo: 'small', hi: 'large', bins: [5, 15, 30, 50], ramp: ['#1f3d63', '#285a8c', '#3a7fc0', '#5aa9e6', '#9fd4ff'] },
-    co2: { name: 'CO₂', what: 'CO₂ per kWh (our estimate from the mix)', unit: ' g', d: 0, max: 900, lo: '< 100 g', hi: '≥ 500 g', bins: [100, 200, 350, 500], ramp: ['#2a6b55', '#6f8a45', '#b38a3a', '#d9663f', '#ff6b5a'] },
-    gas: { name: 'Gas use', what: 'gas use, GWh per hour (ENTSOG)', unit: ' GWh/h', d: 1, max: 0, lo: 'small', hi: 'large', bins: [5, 15, 30, 60], ramp: ['#3b2a1f', '#6b3f22', '#a35a2a', '#d9783a', '#ffa25e'] },
-    ws: { name: 'Wind + solar', what: 'wind and solar share of generation, last month (Ember)', unit: ' %', d: 0, max: 70, lo: '< 10 %', hi: '≥ 40 %', bins: [10, 20, 30, 40], ramp: ['#1c4a4a', '#1f6f60', '#26a07f', '#3ddbb0', '#8af7d6'] },
-    wind: { name: 'Wind', what: 'wind share of generation, last month (Ember)', unit: ' %', d: 0, max: 60, lo: '< 5 %', hi: '≥ 30 %', bins: [5, 10, 20, 30], ramp: ['#1f3d63', '#285a8c', '#3a7fc0', '#5aa9e6', '#9fd4ff'] },
-    solar: { name: 'Solar', what: 'solar share of generation, last month (Ember)', unit: ' %', d: 0, max: 40, lo: '< 2 %', hi: '≥ 15 %', bins: [2, 5, 10, 15], ramp: ['#3d3a24', '#6f5a22', '#a87a23', '#e09a2e', '#ffc35a'] },
-    crude: { name: 'Crude oil output', what: 'crude oil production, thousand barrels a day (JODI, latest month per country)', unit: ' kb/d', d: 0, max: 0, lo: 'small', hi: 'large', bins: [100, 500, 1000, 3000], ramp: ['#2b2a33', '#4a3d5c', '#6e4f8a', '#9a6bc0', '#c9a0ff'] },
-    refining: { name: 'Refining', what: 'crude oil refinery intake, thousand barrels a day (JODI, latest month per country)', unit: ' kb/d', d: 0, max: 0, lo: 'small', hi: 'large', bins: [100, 500, 1000, 3000], ramp: ['#2b2a33', '#4a3d5c', '#6e4f8a', '#9a6bc0', '#c9a0ff'] }
+    ren: { name: 'Renewables', what: 'renewable share of generation', unit: ' %', d: 0, max: 100, lo: '< 20 %', hi: '≥ 80 %', bins: [20, 40, 60, 80], ramp: ['#20505a', '#1f7f74', '#2bb08a', '#5fe0a6', '#c4ffd0'] },
+    price: { name: 'Price', what: 'day-ahead price, €/MWh', unit: ' €', d: 0, max: 0, lo: '', hi: '', bins: [50, 100, 150, 200], ramp: ['#5b3f8f', '#a03f93', '#e0526f', '#ff8f4a', '#ffd95a'] },
+    demand: { name: 'Demand', what: 'electricity demand, GW', unit: ' GW', d: 1, max: 0, lo: 'small', hi: 'large', bins: [5, 15, 30, 50], ramp: ['#27497a', '#2f74b5', '#3fa0dc', '#74c9f2', '#c8f0ff'] },
+    co2: { name: 'CO₂', what: 'CO₂ per kWh (our estimate from the mix)', unit: ' g', d: 0, max: 900, lo: '< 100 g', hi: '≥ 500 g', bins: [100, 200, 350, 500], ramp: ['#2f9e74', '#9dbb4a', '#f0c23f', '#f58a3a', '#ef4d5a'] },
+    gas: { name: 'Gas use', what: 'gas use, GWh per hour (ENTSOG)', unit: ' GWh/h', d: 1, max: 0, lo: 'small', hi: 'large', bins: [2, 10, 20, 40], ramp: ['#5a3a2c', '#94492b', '#cf6a2c', '#f59a45', '#ffd08a'] },
+    ws: { name: 'Wind + solar', what: 'wind and solar share of generation, last month (Ember)', unit: ' %', d: 0, max: 70, lo: '< 10 %', hi: '≥ 40 %', bins: [10, 20, 30, 40], ramp: ['#20505a', '#1f7f74', '#2bb08a', '#5fe0a6', '#c4ffd0'] },
+    wind: { name: 'Wind', what: 'wind share of generation, last month (Ember)', unit: ' %', d: 0, max: 60, lo: '< 5 %', hi: '≥ 30 %', bins: [5, 10, 20, 30], ramp: ['#27497a', '#2f74b5', '#3fa0dc', '#74c9f2', '#c8f0ff'] },
+    solar: { name: 'Solar', what: 'solar share of generation, last month (Ember)', unit: ' %', d: 0, max: 40, lo: '< 2 %', hi: '≥ 15 %', bins: [2, 5, 10, 15], ramp: ['#54461f', '#8f6a1c', '#c9941f', '#f5bd33', '#ffe88a'] },
+    crude: { name: 'Crude oil output', what: 'crude oil production, thousand barrels a day (JODI, latest month per country)', unit: ' kb/d', d: 0, max: 0, lo: 'small', hi: 'large', bins: [100, 500, 1000, 5000], ramp: ['#3f3560', '#654a9b', '#9067cf', '#bb92f2', '#e6d2ff'] },
+    refining: { name: 'Refining', what: 'crude oil refinery intake, thousand barrels a day (JODI, latest month per country)', unit: ' kb/d', d: 0, max: 0, lo: 'small', hi: 'large', bins: [100, 500, 1000, 5000], ramp: ['#3f3560', '#654a9b', '#9067cf', '#bb92f2', '#e6d2ff'] }
   };
+  // Cross-border flows: colour and thickness both step up with size (GW). power-map.js uses the same steps.
+  const FLOW = { bins: [.25, .5, 1, 2], ramp: ['#4f7fd9', '#2fc4c9', '#e8dc55', '#ff9a33', '#ff4a6e'], steps: ['under 0.25', '0.25\u20130.5', '0.5\u20131', '1\u20132', '2 +'] };
   const EU_LAYERS = ['ren', 'price', 'demand', 'co2', 'gas'], WORLD_LAYERS = ['ws', 'wind', 'solar', 'crude', 'refining'], OIL_LAYERS = ['crude', 'refining'];
   const WORLD_COLS = 24;
   // One format for every layer: [prefix, short unit (map labels), long unit (panels), legend unit, source]
@@ -185,7 +187,7 @@
     const priceAt = (k, h) => { const v = Object.values(zinfo).filter(z => (z.country === k || (k === 'LU' && z.zone === 'DE-LU')) && zh[z.zone][h] != null).map(z => zh[z.zone][h]); return v.length ? sum(v) / v.length : null; };
     const pcodes = new Set(Object.values(zinfo).map(z => z.country).concat(['LU']));
     pcodes.forEach(k => { const p = priceAt(k, nowKey); if (p != null) put(k, { price: p }); });
-    const zones = Object.values(zinfo).filter(z => !z.nordic && zh[z.zone][nowKey] != null).map(z => Object.assign({ eur: zh[z.zone][nowKey] }, z)).sort((a, b) => a.eur - b.eur);
+    const zones = Object.values(zinfo).filter(z => zh[z.zone][nowKey] != null).map(z => Object.assign({ eur: zh[z.zone][nowKey] }, z)).sort((a, b) => a.eur - b.eur);
     // 5) Cross-border flows now (Energy-Charts per-neighbour; Statnett zone links netted per country)
     const pairs = {}, codeOf = {};
     if (eg && eg.flows) Object.entries(eg.flows).forEach(([k, f]) => {
@@ -233,11 +235,16 @@
     const F = g.rowFields, ix = n => F.indexOf(n), now = Date.now(), M = { UK: 'GB' }, C = {};
     const use = r => { const a = r[ix('finalConsumers')], b = r[ix('distribution')]; return a == null && b == null ? null : (a || 0) + (b || 0); };
     Object.entries(g.countries).forEach(([k0, c]) => {
-      const k = M[k0] || k0, rows = c.rows || [], byH = {};
+      const k = M[k0] || k0, all = (c.rows || []).filter(r => r[0] <= c.latestHour), byH = {};
+      // The newest hours arrive as zeros or blanks until the operators report. They are not measurements: stop at the last real hour.
+      const hasUse = all.some(r => use(r) > 0), real = r => hasUse ? use(r) > 0 : r.slice(1).some(v => typeof v === 'number' && v > 0);
+      let end = all.length; while (end > 0 && !real(all[end - 1])) end--;
+      // a newest hour under half of the hour before it is only partly reported (one operator of several): step back one hour
+      if (hasUse && end > 1 && use(all[end - 1]) < use(all[end - 2]) * .5) end--;
+      const rows = all.slice(0, end), last = rows[end - 1];
       rows.forEach(r => { byH[hk(r[0])] = r; });
-      const last = rows.filter(r => r[0] <= c.latestHour).pop();
       const outside = {}; ((c.neighbours || {}).unspecified || []).forEach(x => { outside[hk(x[0])] = x[1]; });
-      C[k] = { code: k, name: c.name, latest: c.latestHour, fresh: !!c.latestHour && now - Date.parse(c.latestHour) < GAS_STALE_MS, byH,
+      C[k] = { code: k, name: c.name, latest: last ? last[0] : null, fresh: !!last && now - Date.parse(last[0]) < GAS_STALE_MS, byH,
         use: last ? use(last) : null, lng: last ? last[ix('lng')] : null, prod: last ? last[ix('production')] : null, stor: last ? last[ix('storageWithdrawal')] : null,
         out: last ? outside[hk(last[0])] : null };
     });
@@ -383,23 +390,6 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
     let li = arr.length - 1; while (li > 0 && arr[li] == null) li--;
     return `<svg viewBox="-4 0 168 36" role="img" aria-label="${esc(label)}" class="ov2-spark"><path class="ov2-draw" d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/><circle cx="${f1(X(li))}" cy="${f1(Y(arr[li]))}" r="3" fill="${color}"/></svg>`;
   }
-  function priceBands() {
-    const v = Object.values(st.d.C).map(c => c.price).concat(st.d.zones.map(z => z.eur)).filter(x => x != null && isFinite(x));
-    if (v.length < 2) return; const lo = Math.min(...v), hi = Math.max(...v), w = (hi - lo) / 5 || 1, P = LAYERS.price;
-    P.bins = [1, 2, 3, 4].map(i => Math.round(lo + w * i)); P.lo = '≤ €' + Math.round(lo + w); P.hi = '≥ €' + Math.round(lo + 4 * w);
-  }
-  function gasBands() {
-    if (!st.gas) return; const v = Object.values(st.gas.C).map(c => c.fresh ? c.use : null).filter(x => x != null && x > 0).sort((a, b) => a - b);
-    if (v.length < 5) return; const q = p => v[Math.floor(p * (v.length - 1))], L = LAYERS.gas;
-    L.bins = [q(.2), q(.4), q(.6), q(.8)].map(x => Math.round(x * 10) / 10); L.lo = '≤ ' + fmt(L.bins[0], 1); L.hi = '≥ ' + fmt(L.bins[3], 1) + ' GWh/h';
-  }
-
-  function oilBands() {
-    if (!st.oil) return;
-    OIL_LAYERS.forEach(l => { const v = Object.values(st.oil.C).map(c => c[l] && c[l].v).filter(x => x != null && x > 0).sort((a, b) => a - b); if (v.length < 5) return;
-      const q = p => v[Math.floor(p * (v.length - 1))], L = LAYERS[l]; L.bins = [q(.2), q(.4), q(.6), q(.8)].map(x => Math.round(x)); L.lo = '≤ ' + fmt(L.bins[0]); L.hi = '≥ ' + fmt(L.bins[3]) + ' kb/d'; });
-  }
-
   /* ---------- render ---------- */
   function europeNow() {
     const C = st.d.C, eu = Object.keys(st.geo.europe.anchors);
@@ -410,7 +400,6 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
   }
   function render() {
     tips = [];
-    priceBands(); gasBands(); oilBands();
     const T = europeNow(), Z = st.d.zones, isEU = st.view === 'europe', S = st.d.series;
     const cheap = Z[0], dear = Z[Z.length - 1];
     const X = window.OvInsights, euCodes = Object.keys(st.geo.europe.anchors), times = {};
@@ -576,15 +565,16 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
     // Played-back hours use that hour's Energy-Charts rows. Neighbours outside the map's countries get an edge point (FLOW_ENDS).
     const shown = !isEU ? [] : st.hour == null ? st.d.flows : (st.d.flowsAt[st.d.hours[st.hour]] || []);
     const end = k => V.anchors[k] || FLOW_ENDS[k];
-    shown.forEach(fl => {
+    shown.slice().sort((p, q) => p.mw - q.mw).forEach(fl => {
       const a = end(fl.from), b = end(fl.to); if (!a || !b) return;
       const gw = fl.mw / 1000, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - Math.hypot(b[0] - a[0], b[1] - a[1]) * .35, d = `M${a[0]} ${a[1]} Q${f1(mx)} ${f1(my)} ${b[0]} ${b[1]}`;
-      const op = Math.min(1, .3 + gw * .5), w = Math.max(.5, gw * .7), when = st.hour == null ? 'Flow now' : 'Flow at ' + hl(st.d.hours[st.hour]) + ' UTC';
+      const fc = FLOW.ramp[stepOf(FLOW, gw)], op = Math.min(1, .55 + gw * .35), w = Math.min(4, .8 + gw * .8), when = st.hour == null ? 'Flow now' : 'Flow at ' + hl(st.d.hours[st.hour]) + ' UTC';
       // arrowhead at the curve's midpoint (t = .5), pointing along its tangent there (parallel to a -> b)
       const px = .25 * a[0] + .5 * mx + .25 * b[0], py = .25 * a[1] + .5 * my + .25 * b[1], ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, s2 = 2.2 + Math.min(3, gw * 1.2);
-      arcs += `<g class="ov2-arc" data-flow="${esc(fl.from)}-${esc(fl.to)}"><path d="${d}" fill="none" stroke="#5aa9e6" stroke-opacity="${f1(.08 + op * .14)}" stroke-width="${f1(Math.max(6, gw * 3))}" stroke-linecap="round"${tip(`<div class="ov2-tt">${esc(NAMES[fl.from] || fl.from)} → ${esc(NAMES[fl.to] || fl.to)}</div>${tipRows([[when, fl.mw < 1000 ? fmt(fl.mw) + ' MW' : fmt(gw, 2) + ' GW']])}`)}/>`
-        + `<path class="ov2-flow" d="${d}" fill="none" stroke="#9fd4ff" stroke-opacity="${f1(op)}" stroke-width="${f1(w)}" stroke-linecap="round" pointer-events="none"/>`
-        + `<path d="M${f1(s2)} 0 L${f1(-s2)} ${f1(s2 * .8)} L${f1(-s2)} ${f1(-s2 * .8)}Z" transform="translate(${f1(px)} ${f1(py)}) rotate(${f1(ang)})" fill="#9fd4ff" fill-opacity="${f1(op)}" pointer-events="none"/></g>`;
+      arcs += `<g class="ov2-arc" data-flow="${esc(fl.from)}-${esc(fl.to)}"><path d="${d}" fill="none" stroke="${fc}" stroke-opacity="${(.05 + op * .12).toFixed(2)}" stroke-width="${f1(Math.max(6, gw * 3))}" stroke-linecap="round"${tip(`<div class="ov2-tt">${esc(NAMES[fl.from] || fl.from)} → ${esc(NAMES[fl.to] || fl.to)}</div>${tipRows([[when, fl.mw < 1000 ? fmt(fl.mw) + ' MW' : fmt(gw, 2) + ' GW']])}`)}/>`
+        + `<path d="${d}" fill="none" stroke="#06101a" stroke-opacity="${f1(op * .6)}" stroke-width="${f1(w + 1.4)}" stroke-linecap="round" pointer-events="none"/>`
+        + `<path class="ov2-flow" d="${d}" fill="none" stroke="${fc}" stroke-opacity="${f1(op)}" stroke-width="${f1(w)}" stroke-linecap="round" pointer-events="none"/>`
+        + `<path d="M${f1(s2)} 0 L${f1(-s2)} ${f1(s2 * .8)} L${f1(-s2)} ${f1(-s2 * .8)}Z" transform="translate(${f1(px)} ${f1(py)}) rotate(${f1(ang)})" fill="${fc}" fill-opacity="${f1(op)}" stroke="#06101a" stroke-width=".5" pointer-events="none"/></g>`;
     });
     const sel = st.sel && V.anchors[st.sel] ? `<circle class="ov2-pulse" cx="${V.anchors[st.sel][0]}" cy="${V.anchors[st.sel][1]}" r="9" fill="none" stroke="#f2a541" stroke-width="2"/>` : '';
     return `<svg viewBox="${vx} -${pad} ${vw} ${V.h + pad}" role="img" aria-label="${isEU ? 'Map of Europe' : 'World map'}: countries coloured and 3D columns sized by ${esc(L.what)}${st.hour != null ? ' at ' + hl(st.d.hours[st.hour]) + ' UTC' : ''}" class="ov2-svg">
@@ -600,7 +590,7 @@ ${shapes}<path d="${V.borders}" fill="none" stroke="#2f566e" stroke-width=".7" p
     const isEU = st.view === 'europe', old = (st.items || []).filter(x => x.t && ageNote(x.t)).length;
     const when = !isEU ? (OIL_LAYERS.includes(l) ? 'Latest month each country reported.' : 'Last full month.')
       : st.hour != null ? `Hour shown: ${hl(st.d.hours[st.hour])} UTC.` : l === 'price' ? 'This hour.' : `Latest value per country${old ? `; ${old} ${old === 1 ? 'is' : 'are'} more than 2 h old (hover for the time)` : ''}.`;
-    return `<div class="ov2-legend"><span class="ov2-legend-u">${esc(F[3])}</span>${L.ramp.map((c, i) => `<span class="ov2-lg"><i style="background:${c}"></i>${esc(steps[i])}</span>`).join('')}<span class="ov2-lg"><i class="ov2-nodata"></i>no data</span>
+    return `<div class="ov2-legend"><span class="ov2-legend-u">${esc(F[3])}</span>${L.ramp.map((c, i) => `<span class="ov2-lg"><i style="background:${c}"></i>${esc(steps[i])}</span>`).join('')}<span class="ov2-lg"><i class="ov2-nodata"></i>no data</span>${isEU ? `<span class="ov2-legend-f"><span class="ov2-legend-u">Power flow between countries, GW</span>${FLOW.ramp.map((c, i) => `<span class="ov2-lg"><i style="background:${c};height:${2 + i}px"></i>${esc(FLOW.steps[i])}</span>`).join('')}</span>` : ''}
 <span class="ov2-legend-r">Colour and column height = ${esc(L.what)}${st.layer === 'price' && isEU ? ', one column per bidding zone' : ''}. ${esc(when)} Source: ${esc(F[4])}.</span></div>`;
   }
   function sidePanel(T) {
