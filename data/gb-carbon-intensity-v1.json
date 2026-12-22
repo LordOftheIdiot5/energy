@@ -3,15 +3,15 @@
  "provider": "NESO Carbon Intensity API",
  "sourceUrl": "https://carbonintensity.org.uk/",
  "apiUrls": [
-  "https://api.carbonintensity.org.uk/intensity/2026-12-22T11:30Z/pt24h",
-  "https://api.carbonintensity.org.uk/intensity/2026-12-22T11:30Z/fw48h"
+  "https://api.carbonintensity.org.uk/intensity/2026-12-22T12:00Z/pt24h",
+  "https://api.carbonintensity.org.uk/intensity/2026-12-22T12:00Z/fw48h"
  ],
  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
  "attribution": "Carbon Intensity API, National Energy System Operator (NESO), CC BY 4.0",
- "sourceSha256": "839b8eb9dc7ec184c33569c908846e7172414a45f7bf992cd583ea8735d54c24",
- "collectedAt": "2026-12-22T11:50:33.630530+00:00",
- "currentPeriodUtc": "2026-12-22T11:30Z",
- "latestSourceTime": "2026-12-24T11:00Z",
+ "sourceSha256": "5a290750e9acd346083fff4457c561621fd2ab8ae34fe0d25254ae5d2e9bafc5",
+ "collectedAt": "2026-12-22T12:20:49.072680+00:00",
+ "currentPeriodUtc": "2026-12-22T12:00Z",
+ "latestSourceTime": "2026-12-24T11:30Z",
  "scope": "GB_national_carbon_intensity",
  "units": "gCO2/kWh",
  "note": "Half-hour national intensity. 'forecast' is NESO's forecast for the period; 'actual' is NESO's estimated outturn, null until published. Periods after the current one are forecasts only.",
@@ -124,9 +124,9 @@
    "fromUtc": "2026-12-22T11:30Z",
    "toUtc": "2026-12-22T12:00Z",
    "forecast": 156,
-   "actual": null,
+   "actual": 161,
    "index": "moderate",
-   "status": "current"
+   "status": "past"
   },
   {
    "fromUtc": "2026-12-22T12:00Z",
@@ -134,7 +134,7 @@
    "forecast": 155,
    "actual": null,
    "index": "moderate",
-   "status": "forecast"
+   "status": "current"
   },
   {
    "fromUtc": "2026-12-22T12:30Z",
@@ -884,6 +884,14 @@
    "fromUtc": "2026-12-24T11:00Z",
    "toUtc": "2026-12-24T11:30Z",
    "forecast": 76,
+   "actual": null,
+   "index": "low",
+   "status": "forecast"
+  },
+  {
+   "fromUtc": "2026-12-24T11:30Z",
+   "toUtc": "2026-12-24T12:00Z",
+   "forecast": 74,
    "actual": null,
    "index": "low",
    "status": "forecast"
