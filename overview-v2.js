@@ -161,7 +161,9 @@
     });
     (en && en.europe || []).forEach(z => {
       if (z.stale || !z.startsUtc) return; const acc = {};
-      z.startsUtc.forEach((t, i) => { const v = z.cents[i]; if (v == null) return; const h = hk(t); (acc[h] = acc[h] || []).push(v * 10); });
+      // yesterday's day (kept by the collector in previousDay) first, then today's
+      [z.previousDay, z].forEach(d => { if (!d || !Array.isArray(d.startsUtc) || !Array.isArray(d.cents)) return;
+        d.startsUtc.forEach((t, i) => { const v = d.cents[i]; if (v == null) return; const h = hk(t); (acc[h] = acc[h] || []).push(v * 10); }); });
       zh[z.zone] = zh[z.zone] || {}; Object.entries(acc).forEach(([h, a]) => { zh[z.zone][h] = sum(a) / a.length; });
       zinfo[z.zone] = { zone: z.zone, name: z.name, country: z.country };
     });
@@ -170,7 +172,9 @@
       const t = z.today; if (!t || z.stale || !t.hourStartsUtc || !['NO', 'SE'].includes(z.country)) return;
       const i = t.hourStartsUtc.map(hk).indexOf(nowKey);
       if (z.country === 'NO' && i >= 0) nz.push({ zone: z.zone, label: z.label, nok: t.local[i], prevNok: i > 0 ? t.local[i - 1] : null });
-      zh[z.zone] = zh[z.zone] || {}; t.hourStartsUtc.forEach((s, j) => { if (t.eur[j] != null) zh[z.zone][hk(s)] = t.eur[j] * 1000; });
+      zh[z.zone] = zh[z.zone] || {};
+      [z.yesterday, t].forEach(d => { if (!d || !Array.isArray(d.hourStartsUtc) || !Array.isArray(d.eur)) return;
+        d.hourStartsUtc.forEach((s, j) => { if (d.eur[j] != null) zh[z.zone][hk(s)] = d.eur[j] * 1000; }); });
       zinfo[z.zone] = { zone: z.zone, name: (z.country === 'NO' ? 'Norway ' : 'Sweden ') + z.zone, country: z.country, nordic: true };
     });
     const priceAt = (k, h) => { const v = Object.values(zinfo).filter(z => (z.country === k || (k === 'LU' && z.zone === 'DE-LU')) && zh[z.zone][h] != null).map(z => zh[z.zone][h]); return v.length ? sum(v) / v.length : null; };

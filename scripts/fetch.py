@@ -25,6 +25,7 @@ import urllib.request
 from price_rights import OPEN_ZONES, EDS_ZONES, ATTRIBUTED_ZONES, ATTRIBUTED_SOURCE, RIGHTS_BASIS, permitted, attributed, eds_permitted, eur_mwh
 from datetime import date, datetime, timedelta, timezone
 from delivery_prices import nordic_day, european_day, bounds, LOCAL, number
+from price_history import nordic_yesterday, europe_previous_day
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -159,11 +160,13 @@ def collect_spot(previous=None) -> list[dict]:
                 out.append({**old,"stale":True,"tomorrow":None})
             continue
         nxt = spot_day(zone, host, field, tomorrow)
+        # yesterday: carried over from the previous run; asked from the source only when there is nothing to carry
+        yday = nordic_yesterday(previous.get(zone), today) or spot_day(zone, host, field, today - timedelta(days=1))
         peak_at = day["local"].index(day["max"])
         out.append({
             "zone": zone, "country": country, "label": label,
             "currency": "NOK" if country == "NO" else "SEK",
-            "today": day, "tomorrow": nxt, "stale":False,
+            "today": day, "tomorrow": nxt, "yesterday": yday, "stale":False,
             "cheapest1": window(day["local"], 1),
             "cheapest3": window(day["local"], 3),
             "peakHour": peak_at,
@@ -390,6 +393,8 @@ def collect_europe() -> list[dict]:
             continue
         row = _euro_zone(code, name, country)
         prior = previous.get(code) or {}
+        if row is not None and row.get("date"):
+            row["previousDay"] = europe_previous_day(prior, row["date"])
         if row is None and prior and (permitted(code,prior.get("licenseInfo")) or attributed(code,prior.get("rightsBasis"))):
             row = dict(previous[code], stale=True)
             reused += 1
@@ -405,6 +410,8 @@ def collect_europe() -> list[dict]:
             continue
         row = _eds_zone(code, name, country)
         prior = previous.get(code)
+        if row is not None and row.get("date"):
+            row["previousDay"] = europe_previous_day(prior, row["date"])
         if row is None and prior and eds_permitted(code, prior.get("licenseInfo"), prior.get("sourceUrl")):
             row = dict(prior, stale=True)
             reused += 1
