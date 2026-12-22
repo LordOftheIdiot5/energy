@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import world_hydrowaste as H  # noqa: E402
 import world_refineries as R  # noqa: E402
 import world_water as W  # noqa: E402
 
@@ -83,6 +84,34 @@ class Water(unittest.TestCase):
                 W.main(["--raw", str(raw), "--out", str(out)])
             self.assertEqual([p.name for p in out.iterdir()], ["wastewater-v1.json"])
             self.assertEqual(Path(out, "wastewater-v1.json").read_text(encoding="utf-8"), '{"sites":90000}')
+
+
+class HydroWaste(unittest.TestCase):
+    ROW = {"WASTE_ID": "1", "WWTP_NAME": " Akmenes ", "COUNTRY": "Lithuania", "LON_WWTP": "22.726", "LAT_WWTP": "56.247", "POP_SERVED": "1060", "QUAL_POP": "2",
+           "WASTE_DIS": "148.213", "QUAL_WASTE": "4", "LEVEL": "Advanced", "QUAL_LEVEL": "1", "STATUS": "Not Reported", "QUAL_LOC": "2"}
+
+    def test_values_keep_their_marks_and_zero_is_not_blank(self):
+        d = H.build([self.ROW, {**self.ROW, "WWTP_NAME": "", "POP_SERVED": "0", "WASTE_DIS": "", "STATUS": "Closed"}])
+        self.assertEqual(d["rows"][0], [22.726, 56.247, "Akmenes", 0, 1060, 2, 148, 4, 2, 1, 1, 2])
+        self.assertEqual(d["rows"][1][2:8], [None, 0, 0, 2, None, 4])
+
+    def test_impossible_values_stop_the_build(self):
+        for bad in ({"POP_SERVED": "-1"}, {"WASTE_DIS": "nan"}, {"LAT_WWTP": "95"}, {"LEVEL": "Other"}):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                H.build([{**self.ROW, **bad}])
+
+    def test_another_file_is_refused(self):
+        with tempfile.TemporaryDirectory() as t:
+            Path(t, "x.zip").write_bytes(b"other")
+            with self.assertRaises(SystemExit):
+                H.main(["--zip", str(Path(t, "x.zip")), "--out", str(Path(t, "out.json"))])
+            self.assertFalse(Path(t, "out.json").exists())
+
+    def test_published_file(self):
+        d = json.loads((ROOT / "data/world-map/hydrowaste-v1.json").read_text(encoding="utf-8"))
+        self.assertEqual((len(d["rows"]), len(d["countries"])), (58502, 188))
+        self.assertIsNone(d["license"])
+        self.assertTrue(all(len(r) == len(d["rowFields"]) for r in d["rows"]))
 
 
 class Published(unittest.TestCase):

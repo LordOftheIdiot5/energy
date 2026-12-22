@@ -1,5 +1,11 @@
 # Nordl Energy — current workplan and handoff
 
+## 22 December 2026 - World map: wastewater plants by people served (candidate)
+
+New layer from HydroWASTE v1.0 (Ehalt Macedo et al. 2022, data of December 2021): 58,502 plants with people served, water treated, treatment level and status. The study marks each figure as reported or estimated, and the details panel keeps those marks. It stays separate from the OpenStreetMap plants: only 51% of its positions lie within 1 km of one (1% in Mexico), so a join would give plants the wrong figures. The Figshare record and README state no licence; the owner approved the download, and the file says so in `licenseNote`.
+- Script: `scripts/world_hydrowaste.py`, run by hand on the downloaded zip; it refuses any other file by checksum. A fixed release, so nothing to refresh.
+- Tests: `tests/test_world_sites.py` 14, `tests/test_world_map_browser.cjs`.
+
 ## 22 December 2026 - World map: refineries and water plants worldwide (candidate)
 
 New layers on `map.html`, all off at the start: 728 oil refineries (Climate TRACE, CC BY 4.0), 40,679 drinking-water works, 82,161 wastewater plants and 183 desalination plants (OpenStreetMap, ODbL). A refinery without a capacity is drawn hollow, never as zero, and the map says that the source gives no open or closed status. Climate TRACE's emissions and output are model estimates and are left out. OpenStreetMap does not record how much water a plant treats, so nothing is shown for it. The 2017 North American refineries left the NACEI layer; its LNG terminals and gas plants stay, and the classic atlas is unchanged.
