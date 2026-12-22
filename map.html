@@ -3,7 +3,7 @@
 <title>World energy infrastructure map | Nordl Energy</title>
 <meta name="description" content="Power lines, substations, every power plant, pipelines, dams and live prices on one worldwide map. Open data with sources on every feature.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="world-map.css?v=1">
+<link rel="stylesheet" href="world-map.css?v=2">
 </head>
 <body class="wm">
 <div id="wmMap" class="wm-map" role="application" aria-label="World energy infrastructure map"></div>
@@ -17,6 +17,7 @@
     <input id="wmFind" type="search" placeholder="Find a power plant, dam, pipeline…" autocomplete="off" aria-describedby="wmFindHint">
     <ul id="wmHits" class="wm-hits" role="listbox" hidden></ul><p id="wmFindHint" class="wm-sr">Results appear as you type; press Enter to fly to the first.</p></div>
   <div id="wmLayers" class="wm-layers"><p class="wm-note">Loading layers…</p></div>
+  <p class="wm-classic">Cross-border flows, reservoirs, weather and the detailed Norwegian layers are in the <a href="index.html#energyMap">classic atlas</a>.</p>
   <details class="wm-about"><summary>About this map</summary>
     <p>Every feature comes from open data, and its source is named in the details panel and in the credits at the bottom right. Positions and statuses are as the source reports them; they are not engineering drawings or confirmed operating status.</p>
   </details>
@@ -34,5 +35,5 @@
 <noscript><p class="wm-noscript">This map needs JavaScript. The <a href="index.html#energyMap">classic atlas</a> lists the same sources.</p></noscript>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js" defer></script>
-<script src="world-map.js?v=3" defer></script>
+<script src="world-map.js?v=4" defer></script>
 </body></html>
