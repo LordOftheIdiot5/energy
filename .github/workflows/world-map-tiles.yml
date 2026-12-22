@@ -1,0 +1,145 @@
+name: World infrastructure map tiles
+# Builds the worldwide map tiles for map.html:
+#   grid    - transmission lines, cables and substations with voltage (OpenStreetMap via Overture Maps, ODbL)
+#   plants  - every power plant (Global Energy Monitor, Global Integrated Power Tracker, CC BY 4.0)
+# Tiles are too large for the Pages site, so they live in R2 (tiles.nordl.dev). On pull requests the tiles are only
+# built and kept as a run artifact for review; publishing happens on main, and only when the R2 secrets exist.
+on:
+  pull_request:
+    paths:
+      - 'scripts/world_grid_extract.py'
+      - 'scripts/gem_power_plants.py'
+      - 'tests/test_world_map_sources.py'
+      - '.github/workflows/world-map-tiles.yml'
+  workflow_dispatch:
+    inputs:
+      gem_release:
+        description: 'GEM Global Integrated Power Tracker map release (YYYY-MM)'
+        default: '2026-09'
+  schedule:
+    - cron: '30 3 4 * *'
+permissions:
+  contents: read
+concurrency:
+  group: world-map-tiles-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      GEM_RELEASE: ${{ inputs.gem_release || '2026-09' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check 'duckdb==1.4.2'
+      - run: python -m unittest discover -s tests -p test_world_map_sources.py -v
+      - name: Install tippecanoe
+        run: |
+          if ! sudo apt-get install -y tippecanoe; then
+            git clone --depth 1 --branch 2.79.0 https://github.com/felt/tippecanoe.git "$RUNNER_TEMP/tc"
+            make -C "$RUNNER_TEMP/tc" -j4 && sudo make -C "$RUNNER_TEMP/tc" install
+          fi
+          tippecanoe --version
+      - name: Latest Overture release
+        id: ov
+        run: |
+          rel=$(curl -sf https://stac.overturemaps.org/catalog.json | python -c "import json,sys;print(json.load(sys.stdin)['latest'])")
+          echo "release=$rel" >> "$GITHUB_OUTPUT"; echo "Overture $rel"
+      - name: Extract the worldwide grid
+        run: python -u scripts/world_grid_extract.py --release "${{ steps.ov.outputs.release }}" --out "$RUNNER_TEMP/src/grid" --threads 4
+      - name: Power plants
+        run: python -u scripts/gem_power_plants.py --download --release "$GEM_RELEASE" --out "$RUNNER_TEMP/src/plants"
+      - name: Build tiles
+        run: |
+          mkdir -p "$RUNNER_TEMP/tiles"
+          tippecanoe -o "$RUNNER_TEMP/tiles/grid.pmtiles" -Z0 -z12 -P --force \
+            -L lines:"$RUNNER_TEMP/src/grid/lines.geojsonl" -L substations:"$RUNNER_TEMP/src/grid/substations.geojsonl" \
+            --drop-densest-as-needed --maximum-tile-bytes=1500000 --simplification=4 \
+            --name "Nordl world grid" --attribution "© OpenStreetMap contributors (ODbL), via Overture Maps"
+          tippecanoe -o "$RUNNER_TEMP/tiles/plants.pmtiles" -Z0 -z12 -P --force -r1 \
+            -L plants:"$RUNNER_TEMP/src/plants/plants.geojsonl" --drop-densest-as-needed \
+            --name "Nordl power plants" --attribution "Global Energy Monitor, Global Integrated Power Tracker ($GEM_RELEASE), CC BY 4.0"
+          cp "$RUNNER_TEMP/src/plants/search-v1.json" "$RUNNER_TEMP/tiles/plants-search-v1.json"
+          python - <<'PY'
+          import hashlib, json, os, pathlib
+          t = pathlib.Path(os.environ["RUNNER_TEMP"]) / "tiles"
+          src = pathlib.Path(os.environ["RUNNER_TEMP"]) / "src"
+          files = {}
+          for p in sorted(t.iterdir()):
+              b = p.read_bytes(); h = hashlib.sha256(b).hexdigest()
+              files[p.name] = {"bytes": len(b), "sha256": h, "path": f"world-map/{p.stem}-{h[:16]}{p.suffix}"}
+          man = {"schemaVersion": 1, "files": files,
+                 "grid": json.loads((src / "grid" / "meta.json").read_text()),
+                 "plants": json.loads((src / "plants" / "index-v1.json").read_text())}
+          (t / "manifest.json").write_text(json.dumps(man, indent=1) + "\n")
+          print(json.dumps({k: v["bytes"] for k, v in files.items()}))
+          PY
+          ls -la "$RUNNER_TEMP/tiles"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: world-map-tiles
+          path: ${{ runner.temp }}/tiles/
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_TILES_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_TILES_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      BUCKET: nordl-map-tiles
+      BASE_URL: https://tiles.nordl.dev
+    steps:
+      - name: Skip until the tile bucket is set up
+        id: gate
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$AWS_ACCESS_KEY_ID" ]; then echo "::notice::R2 tile secrets not set; tiles built but not published"; echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'yes'
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.go == 'yes'
+        with:
+          name: world-map-tiles
+          path: ${{ runner.temp }}/tiles
+      - name: Upload content-addressed tiles and point the map at them
+        if: steps.gate.outputs.go == 'yes'
+        run: |
+          set -euo pipefail
+          ep="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+          python - <<'PY' > "$RUNNER_TEMP/uploads.txt"
+          import json, os
+          m = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "tiles", "manifest.json")))
+          for name, f in m["files"].items(): print(name, f["path"])
+          PY
+          while read -r name key; do
+            aws s3 cp "$RUNNER_TEMP/tiles/$name" "s3://$BUCKET/$key" --endpoint-url "$ep" --only-show-errors \
+              --cache-control "public, max-age=31536000, immutable"
+          done < "$RUNNER_TEMP/uploads.txt"
+          mkdir -p data/world-map
+          python - <<'PY'
+          import json, os
+          m = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "tiles", "manifest.json")))
+          base = os.environ["BASE_URL"]
+          for f in m["files"].values(): f["url"] = base + "/" + f["path"]
+          json.dump(m, open("data/world-map/tiles-v1.json", "w"), indent=1)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/world-map/tiles-v1.json
+          git diff --cached --quiet && exit 0
+          git commit -m "World map: new grid and plant tiles"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 10; done; exit 1
