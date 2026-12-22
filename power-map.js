@@ -1,0 +1,298 @@
+// Region power maps (power-map.html?region=world|europe|north-america|south-america|asia|china).
+// Each region shows only its own power data: country markers (size = operating capacity, colour = renewable share),
+// power plants, and in Europe the live mix, prices, flows and grid frequency. Missing data is grey and listed.
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (v, d = 0) => v == null || !isFinite(v) ? null : v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const FRESH_MS = 7 * 3600e3;            // same "up to date" rule as the Overview
+  const NONE = '#5b6470';                 // grey = no data
+  const FUEL = {                          // same colours as the Overview
+    coal: ['Coal', '#9b8a78'], gas: ['Gas', '#ff7d66'], oil: ['Oil', '#6b7f90'], nuclear: ['Nuclear', '#a493ff'], hydro: ['Hydro', '#3ddbb0'],
+    wind: ['Wind', '#5aa9e6'], solar: ['Solar', '#f2c879'], bioenergy: ['Bioenergy', '#7fbf6a'], geothermal: ['Geothermal', '#d98fb8'], other: ['Other', '#8a94a3']
+  };
+  const WRI_FUEL = { Coal: 'coal', Gas: 'gas', Oil: 'oil', Petcoke: 'oil', Nuclear: 'nuclear', Hydro: 'hydro', Wind: 'wind', Solar: 'solar',
+    Biomass: 'bioenergy', Waste: 'bioenergy', Geothermal: 'geothermal' };
+  const GEM_GROUP = { coal: 'coal', gas: 'gas', 'oil/gas': 'gas', oil: 'oil', nuclear: 'nuclear', hydro: 'hydro', hydropower: 'hydro', wind: 'wind', solar: 'solar',
+    bioenergy: 'bioenergy', geothermal: 'geothermal' };
+  // Sequential scale for renewable share (one hue, dark to light on the dark map)
+  const SEQ = [[0, '#17413b'], [25, '#1f6f5e'], [50, '#2fa486'], [75, '#5fd3ae'], [100, '#b8f2dc']];
+  const REGIONS = {
+    world: { name: 'World', bounds: [[-170, -50], [180, 72]], globe: true, plantsMinMw: 300 },
+    europe: { name: 'Europe', continent: 'Europe', bounds: [[-25, 34], [42, 71]], live: true },
+    'north-america': { name: 'North America', continent: 'North America', bounds: [[-168, 7], [-52, 72]], us: true, plantsMinMw: 50 },
+    'south-america': { name: 'South America', continent: 'South America', bounds: [[-92, -56], [-32, 14]], plantsMinMw: 20 },
+    asia: { name: 'Asia', continent: 'Asia', bounds: [[26, -11], [150, 55]], plantsMinMw: 200 },
+    china: { name: 'China', country: 'CHN', bounds: [[73, 18], [135, 53.5]], plantsMinMw: 50 }
+  };
+  const key = (new URLSearchParams(location.search).get('region') || 'world').toLowerCase();
+  const R = REGIONS[key] ? Object.assign({ key }, REGIONS[key]) : Object.assign({ key: 'world' }, REGIONS.world);
+  const st = { map: null, data: {}, countries: [], layers: { countries: true, plants: true, flows: true } };
+
+  async function get(url) { try { const r = await fetch(url, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } }
+  const inRegion = c => R.country ? c.code === R.country : R.continent ? c.continent === R.continent : true;
+  const inBounds = ([lon, lat]) => lon >= R.bounds[0][0] && lon <= R.bounds[1][0] && lat >= R.bounds[0][1] && lat <= R.bounds[1][1];
+
+  // ---- figures ----------------------------------------------------------------------------------------------
+  function emberLatest(ember) {                      // wind + solar share of generation, latest year per country
+    const out = {};
+    ((ember && ember.yearly && ember.yearly.geographies) || []).forEach(g => {
+      const r = (g.rows || [])[g.rows.length - 1]; if (!r) return;
+      const s = r.solar || {}, w = r.wind || {}, sh = (s.share || 0) + (w.share || 0);
+      const twh = (s.twh || 0) + (w.twh || 0);
+      const gen = s.share > 0 ? s.twh / (s.share / 100) : w.share > 0 ? w.twh / (w.share / 100) : null;
+      out[g.code] = { year: r.period, share: s.share == null && w.share == null ? null : sh, twh, gen };
+    });
+    return out;
+  }
+  function europeLive(eg, en, now) {               // live mix, price and flows per country (≤ 7 h old)
+    const live = {};
+    Object.entries((eg && eg.countries) || {}).forEach(([cc, c]) => {
+      const l = c.latest; if (!l || !l.mixMw || now - Date.parse(l.timeUtc) > FRESH_MS) return;
+      const m = l.mixMw, tot = Object.values(m).reduce((a, v) => a + (v || 0), 0);
+      const ren = ['hydro', 'windOnshore', 'windOffshore', 'solar', 'biomass'].reduce((a, k) => a + (m[k] || 0), 0);
+      if (tot > 0) live[cc] = { genMw: tot, loadMw: l.loadMw, ren: 100 * ren / tot, at: l.timeUtc };
+    });
+    const prices = {};
+    ((en && en.europe) || []).forEach(z => {
+      if (z.stale || !Array.isArray(z.startsUtc) || !Array.isArray(z.cents)) return;
+      let i = -1; z.startsUtc.forEach((t, j) => { if (Date.parse(t) <= now) i = j; });
+      if (i < 0 || z.cents[i] == null || now - Date.parse(z.startsUtc[i]) > 3600e3) return;
+      const cc = z.zone === 'DE-LU' ? 'DE' : z.country || z.zone.slice(0, 2);
+      (prices[cc] = prices[cc] || []).push(z.cents[i] * 10);
+    });
+    ((en && en.zones) || []).forEach(z => {
+      const t = z.today; if (!t || z.stale || !Array.isArray(t.hourStartsUtc) || !Array.isArray(t.eur)) return;
+      let i = -1; t.hourStartsUtc.forEach((s, j) => { if (Date.parse(s) <= now) i = j; });
+      if (i >= 0 && t.eur[i] != null && now - Date.parse(t.hourStartsUtc[i]) <= 3600e3) (prices[z.country] = prices[z.country] || []).push(t.eur[i] * 1000);
+    });
+    Object.keys(prices).forEach(cc => { const a = prices[cc]; if (live[cc]) live[cc].price = a.reduce((x, y) => x + y, 0) / a.length; else live[cc] = { price: a.reduce((x, y) => x + y, 0) / a.length }; });
+    const flows = {};
+    Object.entries((eg && eg.flows) || {}).forEach(([cc, f]) => {
+      const l = f.latest; if (!l || !l.byNeighbourMw || now - Date.parse(l.timeUtc) > FRESH_MS) return;
+      const code = {}; (f.neighbours || []).forEach(n => { code[n.id] = n.code; });
+      Object.entries(l.byNeighbourMw).forEach(([id, mw]) => {
+        const nb = code[id]; if (!nb || mw == null) return;
+        const k = [cc, nb].sort().join('-'); if (flows[k]) return;
+        // positive = import into the reporting country
+        flows[k] = mw >= 0 ? { from: nb, to: cc, mw } : { from: cc, to: nb, mw: -mw };
+      });
+    });
+    let freq = null; const fq = eg && eg.frequency && eg.frequency.latest;
+    if (fq && fq.hz && now - Date.parse(fq.timeUtc) <= 3600e3) freq = fq;
+    return { live, flows: Object.values(flows), freq };
+  }
+  // Europe colours by the live share only (no yearly fallback, so one measure per map); grey = no live data
+  function shareOf(c) { return R.live ? (c.live && c.live.ren != null ? c.live.ren : null) : c.ember && c.ember.share != null ? c.ember.share : null; }
+  function colourFor(v) {
+    if (v == null) return NONE;
+    for (let i = SEQ.length - 1; i >= 0; i--) if (v >= SEQ[i][0]) return SEQ[i][1];
+    return SEQ[0][1];
+  }
+
+  // ---- panel ------------------------------------------------------------------------------------------------
+  function kpi(label, value, note) {
+    return `<div><dt>${esc(label)}</dt>${value == null ? `<dd class="pm-na">No data</dd>` : `<dd>${value}${note ? `<small>${esc(note)}</small>` : ''}</dd>`}</div>`;
+  }
+  function renderPanel() {
+    const cs = st.countries, D = st.data, ages = [];
+    const capGw = {}; cs.forEach(c => Object.entries(c.gw).forEach(([f, v]) => { capGw[f] = (capGw[f] || 0) + v; }));
+    const totalGw = Object.values(capGw).reduce((a, v) => a + v, 0), plants = cs.reduce((a, c) => a + c.plants, 0);
+    const em = cs.filter(c => c.ember && c.ember.gen), emGen = em.reduce((a, c) => a + c.ember.gen, 0), emWs = em.reduce((a, c) => a + c.ember.twh, 0);
+    const years = [...new Set(em.map(c => c.ember.year))].sort();
+    const kp = [];
+    const badge = $('pmBadge');
+    if (R.live) {
+      const lv = cs.filter(c => c.live && c.live.genMw);
+      const gen = lv.reduce((a, c) => a + c.live.genMw, 0), ren = lv.reduce((a, c) => a + c.live.genMw * c.live.ren / 100, 0);
+      const pr = cs.filter(c => c.live && c.live.price != null), avgP = pr.length ? pr.reduce((a, c) => a + c.live.price, 0) / pr.length : null;
+      const big = D.eu.flows.slice().sort((a, b) => b.mw - a.mw)[0];
+      badge.textContent = 'Live · ' + R.name; badge.className = 'pm-eyebrow';
+      $('pmLede').textContent = `${lv.length} of ${cs.length} countries reporting live generation (newest data ≤ 7 h old).`;
+      kp.push(kpi('Generation now', gen ? fmt(gen / 1000) + ' GW' : null, lv.length + ' countries'));
+      kp.push(kpi('Renewable share now', gen ? fmt(100 * ren / gen) + ' %' : null, 'hydro, wind, solar, biomass'));
+      kp.push(kpi('Average day-ahead price', avgP != null ? '€' + fmt(avgP) + '/MWh' : null, pr.length + ' countries, this hour'));
+      kp.push(kpi('Largest flow', big ? fmt(big.mw / 1000, 1) + ' GW' : null, big ? name(big.from) + ' → ' + name(big.to) : ''));
+      kp.push(kpi('Grid frequency', D.eu.freq ? fmt(D.eu.freq.hz, 3) + ' Hz' : null, D.eu.freq ? 'Continental Europe, ' + hhmm(D.eu.freq.timeUtc) + ' UTC' : ''));
+      kp.push(kpi('Operating capacity', fmt(totalGw) + ' GW', fmt(plants) + ' plants (GEM)'));
+    } else {
+      badge.textContent = (R.us ? 'Daily US data + yearly' : 'Yearly data') + ' · ' + R.name; badge.className = 'pm-eyebrow pm-yearly';
+      $('pmLede').textContent = R.us ? 'Live hourly generation is not collected for this region yet. United States figures are the latest full day from EIA-930; the rest are yearly.'
+        : 'Live generation, prices and flows are not collected for this region yet. These figures are yearly: operating capacity and the wind and solar share of generation.';
+      kp.push(kpi('Operating capacity', fmt(totalGw) + ' GW', (R.country ? '' : cs.length + ' countries, ') + 'GEM ' + (D.rp.release || '')));
+      kp.push(kpi('Power plants', fmt(plants), 'operating units grouped by plant'));
+      kp.push(kpi('Wind + solar share', emGen ? fmt(100 * emWs / emGen, 1) + ' %' : null, years.length ? 'of generation, ' + years[years.length - 1] + ' (Ember)' : ''));
+      if (!R.country) kp.push(kpi('Largest fleet', cs[0] ? fmt(Object.values(cs[0].gw).reduce((a, v) => a + v, 0)) + ' GW' : null, cs[0] ? cs[0].name : ''));
+      if (R.us && D.us) {
+        const a = D.us.authorities || [], dem = a.reduce((x, y) => x + (y.demandMWh || 0), 0), gen = a.reduce((x, y) => x + (y.generationMWh || 0), 0);
+        kp.push(kpi('US demand, average', dem ? fmt(dem / 24 / 1000) + ' GW' : null, D.us.date + ' · ' + a.length + ' balancing authorities'));
+        kp.push(kpi('US generation, average', gen ? fmt(gen / 24 / 1000) + ' GW' : null, 'EIA-930, preliminary'));
+        ages.push(D.us.date);
+      }
+    }
+    $('pmKpis').innerHTML = kp.join('');
+    // layers + legends
+    const L = [`<label class="pm-layer"><input type="checkbox" data-layer="countries" ${st.layers.countries ? 'checked' : ''}> Countries <small>size = capacity</small></label>
+      <div class="pm-scale" style="background:linear-gradient(90deg,${SEQ.map(s => s[1]).join(',')})" aria-hidden="true"></div>
+      <div class="pm-scale-lab"><span>0 %</span><span>${R.live ? 'Renewable share of generation now' : 'Wind + solar share, latest year'}</span><span>100 %</span></div>
+      <div class="pm-keys"><span class="pm-key"><span class="pm-sw" style="background:${NONE}"></span>No data</span></div>`];
+    L.push(`<label class="pm-layer"><input type="checkbox" data-layer="plants" ${st.layers.plants ? 'checked' : ''}> Power plants <small>${R.live ? '≥ 250 MW, GEM 2026' : '≥ ' + R.plantsMinMw + ' MW, WRI 2021 snapshot'}</small></label>
+      <div class="pm-keys">${Object.keys(FUEL).filter(f => f !== 'other').map(f => `<span class="pm-key"><span class="pm-sw" style="background:${FUEL[f][1]}"></span>${FUEL[f][0]}</span>`).join('')}</div>`);
+    if (R.live) L.push(`<label class="pm-layer"><input type="checkbox" data-layer="flows" ${st.layers.flows ? 'checked' : ''}> Cross-border flows now <small>width = MW</small></label>`);
+    $('pmLayers').innerHTML = L.join('');
+    $('pmLayers').querySelectorAll('input[data-layer]').forEach(i => i.addEventListener('change', () => { st.layers[i.dataset.layer] = i.checked; applyVisibility(); }));
+    // capacity by fuel
+    const max = Math.max(...Object.values(capGw), 0.001);
+    $('pmCap').innerHTML = Object.keys(FUEL).filter(f => capGw[f] > 0).sort((a, b) => capGw[b] - capGw[a]).map(f =>
+      `<div class="pm-cap-row"><b>${FUEL[f][0]}</b><span class="pm-cap-bar" style="width:${(100 * capGw[f] / max).toFixed(1)}%;background:${FUEL[f][1]}"></span><span>${fmt(capGw[f], capGw[f] < 10 ? 1 : 0)} GW</span></div>`).join('')
+      || '<p class="pm-na">No data</p>';
+    // countries table
+    const shareH = R.live ? 'Renew. now' : 'Wind+solar';
+    $('pmTop').innerHTML = `<table class="pm-table"><thead><tr><th>Country</th><th>GW</th><th>${shareH}</th>${R.live ? '<th>€/MWh</th>' : '<th>Plants</th>'}</tr></thead><tbody>${
+      cs.slice(0, R.country ? 1 : 15).map(c => { const s = shareOf(c), tot = Object.values(c.gw).reduce((a, v) => a + v, 0);
+        return `<tr><td><button type="button" data-code="${esc(c.code)}">${esc(c.name)}</button></td><td>${fmt(tot, tot < 10 ? 1 : 0)}</td><td>${s == null ? '<span class="pm-na">no data</span>' : fmt(s) + ' %'}</td>${
+          R.live ? `<td>${c.live && c.live.price != null ? fmt(c.live.price) : '<span class="pm-na">no data</span>'}</td>` : `<td>${fmt(c.plants)}</td>`}</tr>`; }).join('')}</tbody></table>`
+      + (cs.length > 15 && !R.country ? `<p class="pm-na" style="font-size:11px;margin:4px 0 0">Largest 15 of ${cs.length} by capacity; all are on the map.</p>` : '');
+    $('pmTop').querySelectorAll('button[data-code]').forEach(b => b.addEventListener('click', () => focusCountry(b.dataset.code)));
+    // what is missing here
+    const miss = R.live ? ['Live data for countries outside the ENTSO-E area (UK figures are on the GB pages)', 'Power lines and substations (on the world infrastructure map)']
+      : ['Live generation mix', 'Day-ahead prices', 'Cross-border flows', 'Grid frequency'].concat(R.us ? [] : ['Demand'], ['Power lines and substations (on the world infrastructure map)']);
+    $('pmMissing').innerHTML = miss.map(m => `<li>${esc(m)}</li>`).join('');
+    const src = ['<a href="https://globalenergymonitor.org/projects/global-integrated-power-tracker/">Global Energy Monitor</a> (capacity' + (R.live ? ', plants' : '') + ', CC BY 4.0)',
+      '<a href="https://ember-energy.org/">Ember</a> (wind and solar share, CC BY 4.0)'];
+    if (R.live) src.push('<a href="https://www.energy-charts.info/">Energy-Charts</a> (live mix, flows, frequency, CC BY 4.0)', 'day-ahead prices as on the Overview');
+    else src.push('<a href="https://datasets.wri.org/datasets/global-power-plant-database">WRI Global Power Plant Database</a> (plants, 2021 snapshot, CC BY 4.0)');
+    if (R.us) src.push('<a href="https://www.eia.gov/electricity/gridmonitor/">EIA-930</a> (US demand and generation)');
+    $('pmSources').innerHTML = 'Sources: ' + src.join(' · ') + '. Country markers sit at the middle of each country\'s plants; they are not facility locations.';
+  }
+  const name = cc => { const c = st.byCode2[cc]; return c ? c.name : cc; };
+  const hhmm = t => new Date(t).toISOString().slice(11, 16);
+
+  // ---- map --------------------------------------------------------------------------------------------------
+  function countryGeo() {
+    return { type: 'FeatureCollection', features: st.countries.filter(c => c.at).map(c => {
+      const s = shareOf(c), tot = Object.values(c.gw).reduce((a, v) => a + v, 0);
+      return { type: 'Feature', geometry: { type: 'Point', coordinates: c.at }, properties: { code: c.code, name: c.name, gw: tot, colour: colourFor(s), share: s == null ? -1 : s } };
+    }) };
+  }
+  function plantGeo() {
+    const D = st.data, f = [];
+    if (R.live && D.lp) (D.lp.rows || []).forEach(r => {
+      const p = { name: r[1], group: r[3], mw: r[4], lon: r[5], lat: r[6] };   // fields: id, name, country, group, mw, lon, lat, wiki
+      if (p.lon == null || p.lat == null || !inBounds([p.lon, p.lat])) return;
+      const fu = GEM_GROUP[String(p.group || '').toLowerCase()] || 'other';
+      f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { name: p.name, mw: p.mw, fuel: fu, colour: FUEL[fu][1], src: 'GEM 2026-09' } });
+    });
+    else if (D.wri) {
+      const codes = new Set(st.countries.map(c => c.code));
+      (D.wri.rows || []).forEach(p => {
+        if (!p.geometry || !(p.capacity_mw >= R.plantsMinMw)) return;
+        if (R.key !== 'world' && !codes.has(p.country)) return;
+        const fu = WRI_FUEL[p.fuel] || 'other';
+        f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: p.geometry }, properties: { name: p.name, mw: p.capacity_mw, fuel: fu, colour: FUEL[fu][1], src: 'WRI 2021' } });
+      });
+    }
+    return { type: 'FeatureCollection', features: f };
+  }
+  function flowGeo() {
+    const f = [];
+    if (R.live) st.data.eu.flows.forEach(x => {
+      const a = st.byCode2[x.from], b = st.byCode2[x.to]; if (!a || !b || !a.at || !b.at || x.mw < 50) return;
+      f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [a.at, b.at] }, properties: { mw: x.mw, label: a.name + ' → ' + b.name } });
+    });
+    return { type: 'FeatureCollection', features: f };
+  }
+  function addLayers() {
+    const map = st.map;
+    map.addSource('plants', { type: 'geojson', data: plantGeo() });
+    map.addLayer({ id: 'plants', type: 'circle', source: 'plants', paint: {
+      'circle-color': ['get', 'colour'], 'circle-opacity': 0.8, 'circle-stroke-color': '#070d14', 'circle-stroke-width': 0.6,
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 4, 1, 70, 4], 6, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 4, 2.5, 70, 11]] } });
+    if (R.live) {
+      map.addSource('flows', { type: 'geojson', data: flowGeo() });
+      map.addLayer({ id: 'flows', type: 'line', source: 'flows', layout: { 'line-cap': 'round' }, paint: {
+        'line-color': '#f2c879', 'line-opacity': 0.75, 'line-width': ['interpolate', ['linear'], ['get', 'mw'], 50, 1, 1000, 2.5, 5000, 8] } });
+      // arrowheads point from exporter to importer (lines run from -> to)
+      map.addLayer({ id: 'flows-arrow', type: 'symbol', source: 'flows', layout: { 'symbol-placement': 'line-center', 'text-field': '▶', 'text-font': ['Noto Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['get', 'mw'], 50, 9, 5000, 16], 'text-keep-upright': false, 'text-allow-overlap': true, 'text-rotation-alignment': 'map' },
+        paint: { 'text-color': '#f2c879', 'text-halo-color': '#070d14', 'text-halo-width': 1 } });
+    }
+    map.addSource('countries', { type: 'geojson', data: countryGeo() });
+    map.addLayer({ id: 'countries', type: 'circle', source: 'countries', paint: {
+      'circle-color': ['get', 'colour'], 'circle-opacity': 0.85, 'circle-stroke-color': '#e8eef5', 'circle-stroke-width': 1.2, 'circle-stroke-opacity': 0.6,
+      'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'gw']], 0, 4, 5, 9, 15, 18, 40, 30] } });
+    map.addLayer({ id: 'countries-label', type: 'symbol', source: 'countries', minzoom: R.key === 'world' ? 2.6 : 2, layout: {
+      'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-offset': [0, 1.6], 'text-anchor': 'top', 'text-optional': true },
+      paint: { 'text-color': '#e8eef5', 'text-halo-color': '#070d14', 'text-halo-width': 1.4 } });
+    ['countries', 'plants', 'flows'].forEach(id => {
+      if (!map.getLayer(id)) return;
+      map.on('click', id, e => popup(id, e));
+      map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
+      map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
+    });
+    applyVisibility();
+  }
+  function applyVisibility() {
+    const map = st.map; if (!map) return;
+    [['countries', 'countries'], ['countries-label', 'countries'], ['plants', 'plants'], ['flows', 'flows'], ['flows-arrow', 'flows']].forEach(([id, k]) => {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', st.layers[k] ? 'visible' : 'none');
+    });
+  }
+  function countryHtml(c) {
+    const tot = Object.values(c.gw).reduce((a, v) => a + v, 0), top = Object.entries(c.gw).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const rows = [`<p>Operating capacity ${fmt(tot, tot < 10 ? 1 : 0)} GW · ${fmt(c.plants)} plants</p>`,
+      `<p>Largest: ${top.map(([f, v]) => FUEL[f][0] + ' ' + fmt(v, v < 10 ? 1 : 0) + ' GW').join(', ')}</p>`];
+    if (R.live) rows.push(c.live && c.live.ren != null ? `<p>Renewable share now ${fmt(c.live.ren)} % of ${fmt(c.live.genMw / 1000, 1)} GW (${hhmm(c.live.at)} UTC)</p>` : '<p class="pm-na">No live generation data</p>',
+      c.live && c.live.price != null ? `<p>Day-ahead price now €${fmt(c.live.price)}/MWh</p>` : '<p class="pm-na">No price this hour</p>');
+    rows.push(c.ember && c.ember.share != null ? `<p>Wind + solar ${fmt(c.ember.share, 1)} % of generation (${esc(c.ember.year)})</p>` : '<p class="pm-na">No yearly wind and solar data</p>');
+    return `<div class="pm-pop"><h3>${esc(c.name)}</h3>${rows.join('')}</div>`;
+  }
+  function popup(id, e) {
+    const f = e.features && e.features[0]; if (!f) return; const p = f.properties; let html;
+    if (id === 'countries') html = countryHtml(st.byCode[p.code]);
+    else if (id === 'plants') html = `<div class="pm-pop"><h3>${esc(p.name)}</h3><p>${FUEL[p.fuel][0]} · ${fmt(+p.mw)} MW</p><p>Source: ${esc(p.src)}</p></div>`;
+    else html = `<div class="pm-pop"><h3>${esc(p.label)}</h3><p>${fmt(+p.mw)} MW now (Energy-Charts)</p></div>`;
+    new maplibregl.Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(e.lngLat).setHTML(html).addTo(st.map);
+  }
+  function focusCountry(code) {
+    const c = st.byCode[code]; if (!c || !c.at || !st.map) return;
+    st.map.flyTo({ center: c.at, zoom: Math.max(st.map.getZoom(), R.key === 'china' ? 4 : 4.5), essential: true });
+    new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(c.at).setHTML(countryHtml(c)).addTo(st.map);
+  }
+
+  async function start() {
+    document.title = R.name + ' power map | Nordl Energy';
+    $('pmTitle').textContent = R.name + ' power map';
+    document.querySelectorAll('.pm-regions a').forEach(a => { if (a.dataset.region === R.key) a.setAttribute('aria-current', 'page'); });
+    const tg = document.querySelector('.pm-panel-toggle');
+    tg.addEventListener('click', () => { const p = $('pmPanel'), open = p.classList.toggle('pm-closed'); tg.setAttribute('aria-expanded', String(!open)); });
+    $('pmStatus').textContent = 'Loading data…';
+    const now = Date.now();
+    const want = [get('data/region-power-v1.json'), get('data/ember-renewables-v1.json'),
+      R.live ? get('data/europe-grid-v1.json') : null, R.live ? get('data/energy.json') : null, R.live ? get('data/europe-large-plants-v1.json') : null,
+      R.us ? get('data/us-grid-v1.json') : null, R.live ? null : get('data/global-plants-wri-v130.json')];
+    const [rp, ember, eg, en, lp, us, wri] = await Promise.all(want);
+    if (!rp) { $('pmStatus').textContent = 'Capacity data could not be loaded; try again later.'; }
+    const em = emberLatest(ember);
+    st.data = { rp: rp || {}, eg, en, lp, us, wri, eu: R.live ? europeLive(eg, en, now) : { flows: [], live: {} } };
+    // Energy-Charts uses two-letter codes; GEM/Ember use three-letter ones
+    const A2 = { AUT: 'AT', BIH: 'BA', BEL: 'BE', BGR: 'BG', CHE: 'CH', CZE: 'CZ', DEU: 'DE', DNK: 'DK', EST: 'EE', ESP: 'ES', FIN: 'FI', FRA: 'FR', GRC: 'GR',
+      HRV: 'HR', HUN: 'HU', IRL: 'IE', ITA: 'IT', LTU: 'LT', LUX: 'LU', LVA: 'LV', MKD: 'MK', NLD: 'NL', NOR: 'NO', POL: 'PL', PRT: 'PT', ROU: 'RO', SRB: 'RS',
+      SWE: 'SE', SVN: 'SI', SVK: 'SK', GBR: 'GB', MNE: 'ME', ALB: 'AL', XKX: 'XK', MDA: 'MD', UKR: 'UA' };
+    st.byCode = {}; st.byCode2 = {};
+    st.countries = Object.entries((rp && rp.countries) || {}).map(([code, c]) => Object.assign({ code, a2: A2[code] || null, ember: em[code] || null }, c))
+      .filter(inRegion).map(c => { if (c.a2 && st.data.eu.live[c.a2]) c.live = st.data.eu.live[c.a2]; return c; })
+      .sort((a, b) => Object.values(b.gw).reduce((x, y) => x + y, 0) - Object.values(a.gw).reduce((x, y) => x + y, 0));
+    st.countries.forEach(c => { st.byCode[c.code] = c; if (c.a2) st.byCode2[c.a2] = c; });
+    renderPanel();
+    if (!window.maplibregl) { $('pmStatus').textContent = 'The map library could not load; the figures still apply.'; return; }
+    const map = st.map = new maplibregl.Map({ container: 'pmMap', style: 'https://tiles.openfreemap.org/styles/dark',
+      ...(R.globe ? { center: innerWidth < 760 ? [20, 30] : [-5, 25], zoom: innerWidth < 760 ? 1.1 : 2.1 } : { bounds: R.bounds }),
+      fitBoundsOptions: { padding: innerWidth < 760 ? { top: 100, bottom: Math.round(innerHeight * 0.5), left: 10, right: 10 } : { top: 70, bottom: 30, left: 390, right: 30 } }, attributionControl: { compact: true }, renderWorldCopies: false });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+    map.on('style.load', () => { try { map.setProjection({ type: R.globe ? 'globe' : 'mercator' }); } catch {} });
+    map.on('load', () => { addLayers(); $('pmStatus').textContent = ''; document.body.dataset.ready = '1'; });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
