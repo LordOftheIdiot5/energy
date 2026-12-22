@@ -1,8 +1,9 @@
 """Global Energy Monitor, Global Integrated Power Tracker: every power plant worldwide, one row per plant.
 
 Source: the public CSV that GEM's own tracker map loads (units, one row per generating unit). Units are grouped into
-plants (GEM project id): capacity is summed per status, the plant's status is the status holding most capacity, and
-its type is the asset type holding most capacity. Licence: CC BY 4.0, attribution "Global Energy Monitor,
+plants (GEM project id) and capacity is summed per status. A plant with any running unit is operating, else one with a
+unit being built is under construction, else its status is the one holding most capacity. Its size (mw) is the capacity in
+that status only; planned, retired and other parts are kept apart. Its type is the asset type holding most capacity. Licence: CC BY 4.0, attribution "Global Energy Monitor,
 Global Integrated Power Tracker, <release>".
 
 Outputs (for the world infrastructure map):
@@ -32,6 +33,11 @@ TYPES = {"utility-scale solar": "solar", "wind": "wind", "oil/gas": "gas", "coal
 # grouped for map filters; order = how "live" the plant is
 STATUS = {"operating": "operating", "construction": "construction", "pre-construction": "planned", "announced": "planned",
           "mothballed": "mothballed", "shelved": "shelved", "cancelled": "cancelled", "retired": "retired"}
+
+
+def status_of(mw: dict[str, float]) -> str:
+    """What stands there today comes first: a large plan must not hide a running plant."""
+    return next((s for s in ("operating", "construction") if s in mw), None) or max(mw, key=lambda s: mw[s])
 
 
 def attribution(release: str) -> str:
@@ -64,16 +70,19 @@ def plants(rows) -> list[dict]:
             mw[st] += c
             kind[TYPES.get((u.get("asset-type") or "").strip().lower(), "other")] += c or 0.001
         first = units[0]
-        status = max(mw, key=lambda s: (mw[s], s == "operating"))
+        status = status_of(mw)
         starts = [int(float(u["start-year"])) for u in units if num(u.get("start-year"))]
         lat, lon = num(first["Latitude"]), num(first["Longitude"])
         p = {"id": pid, "name": (first.get("name") or "").strip() or pid, "country": (first.get("country-area1") or "").strip(),
              "type": max(kind, key=kind.get), "tech": (first.get("tech-type") or "").strip(),
              "fuel": (first.get("fuel") or "").strip(), "status": status,
-             "mw": round(sum(mw.values()), 1), "mw_operating": round(mw.get("operating", 0.0), 1),
+             "mw": round(mw[status], 1), "mw_operating": round(mw.get("operating", 0.0), 1),
              "units": len(units), "start": min(starts) if starts else None,
              "owner": (first.get("owner") or "").strip()[:120], "accuracy": (first.get("location-accuracy") or "").strip().lower(),
              "wiki": (first.get("url") or "").strip(), "lon": round(lon, 5), "lat": round(lat, 5)}
+        for s, v in mw.items():
+            if s != status and round(v, 1):
+                p["mw_" + s] = round(v, 1)
         out.append(p)
     out.sort(key=lambda p: (-p["mw"], p["id"]))
     return out
@@ -94,6 +103,8 @@ def write(ps: list[dict], out: Path, release: str) -> dict:
     idx = {"schemaVersion": 1, "release": release, "plants": len(ps), "units": sum(p["units"] for p in ps),
            "by_type": {t: sum(1 for p in ps if p["type"] == t) for t in sorted({p["type"] for p in ps})},
            "by_status": {s: sum(1 for p in ps if p["status"] == s) for s in sorted({p["status"] for p in ps})},
+           # running plants whose planned, retired or other parts are larger than what runs
+           "operating_minority": sum(1 for p in ps if p["status"] == "operating" and max((v for k, v in p.items() if k.startswith("mw_") and k != "mw_operating"), default=0) > p["mw"]),
            "mw_operating": round(sum(p["mw_operating"] for p in ps)), "source": SOURCE_PAGE, "license": LICENSE,
            "attribution": attribution(release)}
     (out / "index-v1.json").write_text(json.dumps(idx, indent=1) + "\n", encoding="utf-8")
@@ -117,7 +128,7 @@ def main(argv=None) -> int:
     if len(ps) < 50_000:
         raise SystemExit(f"Only {len(ps)} plants: refusing a partial release")
     idx = write(ps, Path(a.out), a.release)
-    print(json.dumps({k: idx[k] for k in ("release", "plants", "units", "mw_operating", "by_type")}))
+    print(json.dumps({k: idx[k] for k in ("release", "plants", "units", "mw_operating", "by_type", "by_status", "operating_minority")}))
     return 0
 
 

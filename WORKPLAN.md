@@ -1,5 +1,9 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - World map: running plants are no longer hidden by their own plans (candidate)
+
+`scripts/gem_power_plants.py` gave a plant the status holding most capacity, so Borssele nuclear (running, with a larger planned extension) counted as planned and was hidden at the start. Now any running unit makes a plant operating, and any unit being built makes it under construction. A plant's size is the capacity in that status only; it used to add planned and retired parts too. The details panel lists those parts as "Also here". Needs one run of the tile job after the merge; old tiles keep working until then.
+
 ## 23 December 2026 - World map: a simpler start and four more 3D symbols (candidate)
 
 - The map opens with two layers, power lines and power plants. Five ready-made views (`VIEWS` in `world-map.js`) and folded groups under "Add a layer" bring in the rest; "On your map" lists what is on, with a remove button. Heavy layers show their download size (`mb`, compressed; update it when a file grows a lot).
