@@ -154,11 +154,12 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       for (const l of ['snow', 'nvestations', 'magasin', 'catchments', 'transfers', 'hydrology', 'nvegrid']) await p.locator(`[data-layer=${l}]`).uncheck();
       assert.equal(await p.evaluate(() => window.__wm.getLayoutProperty('nve-published-grid-overlay', 'visibility')), 'none');
       // refineries and water plants: every published site is drawn, a missing capacity stays missing, the 2017 refineries are gone
-      for (const [l, least] of [['refineries', 700], ['waterworks', 30000], ['wastewater', 60000], ['desalination', 100], ['nacei', 1200]]) {
+      for (const [l, least] of [['refineries', 700], ['waterworks', 30000], ['wastewater', 60000], ['hydrowaste', 58502], ['desalination', 100], ['nacei', 1200]]) {
         await on(l); const n = Number((await p.locator(`[data-layer=${l}] ~ span .wm-n`).innerText()).replace(/,/g, ''));
         const file = l === 'nacei' ? null : await (await p.request.get(base + `data/world-map/${l}-v1.json`)).json();
         assert.ok(n >= least && (!file || n === file.rows.length), l + ' ' + n);
         if (l === 'refineries') { const shownRef = await props(l); assert.ok(shownRef.some(r => r.bpd > 500000) && !shownRef.some(r => r.bpd === 0)); }
+        if (l === 'hydrowaste') { const all = await props(l); assert.ok(['Primary', 'Secondary', 'Advanced'].every(v => all.some(a => a.level === v)) && all.every(a => a.level && a.status && a.country && a.peopleQ && a.flowQ)); }
         if (l === 'nacei') assert.equal(n, 1278 + 15);
         await p.locator(`[data-layer=${l}]`).uncheck();
       }

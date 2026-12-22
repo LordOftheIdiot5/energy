@@ -7,12 +7,14 @@ on:
     paths:
       - 'scripts/world_refineries.py'
       - 'scripts/world_water.py'
+      - 'scripts/world_hydrowaste.py'
       - 'scripts/world_data_centres.py'
       - 'tests/test_world_sites.py'
       - 'data/world-map/refineries-v1.json'
       - 'data/world-map/waterworks-v1.json'
       - 'data/world-map/wastewater-v1.json'
       - 'data/world-map/desalination-v1.json'
+      - 'data/world-map/hydrowaste-v1.json'
       - '.github/workflows/world-map-sites.yml'
 permissions:
   contents: read

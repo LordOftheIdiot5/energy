@@ -1,5 +1,11 @@
 # Nordl Energy — current workplan and handoff
 
+## 22 December 2026 - World map: wastewater plants by people served (candidate)
+
+New layer from HydroWASTE v1.0 (Ehalt Macedo et al. 2022, data of December 2021): 58,502 plants with people served, water treated, treatment level and status. The study marks each figure as reported or estimated, and the details panel keeps those marks. It stays separate from the OpenStreetMap plants: only 51% of its positions lie within 1 km of one (1% in Mexico), so a join would give plants the wrong figures. The Figshare record and README state no licence; the owner approved the download, and the file says so in `licenseNote`.
+- Script: `scripts/world_hydrowaste.py`, run by hand on the downloaded zip; it refuses any other file by checksum. A fixed release, so nothing to refresh.
+- Tests: `tests/test_world_sites.py` 14, `tests/test_world_map_browser.cjs`.
+
 ## 22 December 2026 - ENTSO-E archive: six missing days restored (candidate)
 
 While the shared reader was stuck (fixed in #233), `data/archive/entsoe-series` missed delivery days 13 to 20 December. Days 13 to 17 and 20 are restored from the snapshots Stockwatch published at the time, kept in its git history: 126 rows, all 21 series on each day. `first_retrieved_at` is the snapshot's own collection time. No ENTSO-E request was made and no existing row changed. 18 and 19 December are still missing: Stockwatch published no snapshot on the weekend that would have held them.

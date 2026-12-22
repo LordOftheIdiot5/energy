@@ -40,6 +40,8 @@
   const STATUSES = [['operating', 'Operating'], ['construction', 'Under construction'], ['planned', 'Planned'], ['retired', 'Retired'],
     ['other', 'Shelved, cancelled or mothballed']];
 
+  const LEVELS = [['Advanced', '#c4f5ea'], ['Secondary', '#4fb0ae'], ['Primary', '#2c6e7f']];   // wastewater treatment, one hue: lighter = cleaner
+
   // ------------------------------------------------------------------ layer catalogue
   // kind: tiles = from the PMTiles manifest; json = our own file, loaded on first use and turned into GeoJSON
   const CAT = [
@@ -55,6 +57,8 @@
     { group: 'Water', items: [
       { id: 'waterworks', name: 'Drinking-water works', one: 'Drinking-water works', kind: 'json', url: 'data/world-map/waterworks-v1.json', color: '#4cc9f0', note: 'Mapped in OpenStreetMap; coverage differs by country. Size = mapped area' },
       { id: 'wastewater', name: 'Wastewater treatment', one: 'Wastewater treatment plant', kind: 'json', url: 'data/world-map/wastewater-v1.json', color: '#c08552', note: 'Mapped in OpenStreetMap; coverage differs by country. Size = mapped area' },
+      { id: 'hydrowaste', name: 'Wastewater: people served (2021)', one: 'Wastewater treatment plant', kind: 'json', url: 'data/world-map/hydrowaste-v1.json', color: '#4fb0ae',
+        note: 'A research list. Size = people served, partly estimated; colour = treatment; faded = not operating. Positions can be off' },
       { id: 'desalination', name: 'Desalination plants', one: 'Desalination plant', kind: 'json', url: 'data/world-map/desalination-v1.json', color: '#f9f871', note: 'Only those marked or named so in OpenStreetMap: far from all' },
       { id: 'dams', name: 'Dams and river barriers', kind: 'json', url: 'data/gdw/gdw-barriers-v1.json', color: '#56cfe1' },
       { id: 'reservoirs', name: 'Reservoir levels, Norway', kind: 'json', url: 'data/energy.json', color: '#3ddbb0', live: true, note: 'Percent full by price zone, weekly. Orange = below normal, green = above' }] },
@@ -111,6 +115,8 @@
     pipes: async d => ({ data: { type: 'FeatureCollection', features: (d.features || []).map(f => ({ ...f, properties: { name: (f.properties || {}).pipeline_id, id: (f.properties || {}).pipeline_id } })) },
       attribution: d.attribution || 'Global Energy Monitor, Global Gas Infrastructure Tracker (CC BY 4.0)' }),
     refineries: async d => ({ data: fc((d.rows || []).map(r => pt([r[0], r[1]], { name: r[2], kind: r[3], owner: r[4], country: r[5], bpd: r[6] }))), attribution: d.attribution || 'Climate TRACE (CC BY 4.0)' }),
+    hydrowaste: async d => ({ data: fc((d.rows || []).map(r => pt([r[0], r[1]], { name: r[2], country: d.countries[r[3]], people: r[4], peopleQ: r[5], flow: r[6], flowQ: r[7],
+      level: d.levels[r[8]], levelQ: r[9], status: d.statuses[r[10]], posQ: r[11] }))), attribution: d.attribution }),
     waterworks: waterSites, wastewater: waterSites, desalination: waterSites,
     // its 2017 refineries are left out: the worldwide layer above covers them with newer data
     nacei: async d => ({ data: fc(Object.entries(d.rows || {}).filter(e => e[0] !== 'refineries').flatMap(e => e[1]).map(r => pt(r.geometry, { name: r.facility, kind: r.type || r.kind, owner: r.owner, country: r.country,
@@ -331,6 +337,12 @@
       map.addLayer({ id, type: 'circle', source: id, layout: { 'circle-sort-key': ['-', 0, ['coalesce', ['get', 'bpd'], 0]] }, paint: { 'circle-color': ['case', none, 'rgba(0,0,0,0)', it.color],
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['+', 1.4, ['*', r, 0.13]], 5, ['+', 2.6, ['*', r, 0.32]], 11, ['+', 5, ['*', r, 0.6]]],
         'circle-stroke-color': ['case', none, it.color, '#2b0f06'], 'circle-stroke-width': ['case', none, 1.4, 0.8], 'circle-opacity': 0.88 } });
+    } else if (id === 'hydrowaste') {
+      const r = ['sqrt', ['/', ['coalesce', ['get', 'people'], 0], 1000]];   // 100,000 people = 10, 5 million = 71
+      map.addLayer({ id, type: 'circle', source: id, layout: { 'circle-sort-key': ['-', 0, ['coalesce', ['get', 'people'], 0]] }, paint: { 'circle-color': ['match', ['get', 'level'], ...LEVELS.slice(0, 2).flat(), LEVELS[2][1]],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['+', 0.5, ['*', r, 0.06]], 5, ['+', 1.1, ['*', r, 0.2]], 10, ['+', 3.5, ['*', r, 0.45]]],
+        'circle-stroke-color': '#06101a', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 0, 6, 0.7],
+        'circle-opacity': ['match', ['get', 'status'], ['Operational', 'Not Reported', 'Construction Completed'], 0.88, 0.35] } });
     } else if (id === 'waterworks' || id === 'wastewater' || id === 'desalination') {
       const few = id === 'desalination', big = ['interpolate', ['linear'], ['sqrt', ['get', 'area']], 0, 1, 700, 2.6];   // side length in metres of a square of that area
       map.addLayer({ id, type: 'circle', source: id, layout: { 'circle-sort-key': ['get', 'area'] }, paint: { 'circle-color': it.color,
@@ -464,6 +476,7 @@
         <ul class="wm-legend">${KV.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[2])}</li>`).join('')}<li><i class="dash"></i>cable</li></ul></div>` : ''}
       ${it.id === 'nvegrid' && st.on.has('nvegrid') ? `<div class="wm-sub"><label>Show <select data-nve>${[['all', 'Everything'], ['transmission', 'Transmission'], ['regional', 'Regional'], ['cables', 'Sea cables'], ['stations', 'Transformer stations']].map(([v, n]) => `<option value="${v}"${st.nveGrid === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <ul class="wm-legend">${NVE_KV.map(k => `<li><i style="background:${k[0]}"></i>${esc(k[1])}</li>`).join('')}</ul></div>` : ''}
+      ${it.id === 'hydrowaste' && st.on.has(it.id) ? `<div class="wm-sub"><ul class="wm-legend">${LEVELS.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[0])}</li>`).join('')}</ul></div>` : ''}
       ${it.id === 'plants' && tileOk(it) && st.on.has('plants') ? `<div class="wm-sub"><div class="wm-chips">${TYPES.map(t => `<button type="button" class="wm-tchip${st.types.has(t[0]) ? ' on' : ''}" data-type="${t[0]}" aria-pressed="${st.types.has(t[0])}"><i style="background:${t[1]}"></i>${esc(t[2])}</button>`).join('')}</div>
         <div class="wm-chips">${STATUSES.map(s => `<button type="button" class="wm-tchip${st.statuses.has(s[0]) ? ' on' : ''}" data-status="${s[0]}" aria-pressed="${st.statuses.has(s[0])}">${esc(s[1])}</button>`).join('')}</div>
         <label>Size <select data-mw>${[[0, 'Any size'], [10, '10 MW+'], [100, '100 MW+'], [500, '500 MW+'], [1000, '1 GW+']].map(([v, n]) => `<option value="${v}"${st.minMw === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>` : ''}`).join('')}</section>`).join('')
@@ -483,6 +496,7 @@
   }
 
   // ------------------------------------------------------------------ details drawer
+  const served = (v, unit, mark) => v == null ? 'not reported' : v === 0 ? '0 in the source' : fmt(v, v < 10 ? 1 : 0) + unit + mark;
   const waterRows = p => [['Operator', p.operator], ['Mapped area', p.area ? fmt(p.area) + ' m²' : 'mapped as a point'], ['Amount treated', 'not recorded in OpenStreetMap']];
   const ROWS = {
     grid: p => [['Voltage', p.kv != null ? fmt(p.kv, p.kv < 10 ? 1 : 0) + ' kV' : 'not tagged'], ['Type', p.cls === 'cable' ? 'Cable (underground or submarine)' : 'Overhead line'], ['Operator', p.op]],
@@ -503,6 +517,10 @@
       ['Forecast for', p.time + (p.old ? ' (older forecast)' : '')], ['Model run', p.updated], ['Kind', 'forecast, not a measurement']],
     snow: p => [['Water in the snow', fmt(p.mm, 1) + ' mm'], ['Date', p.date + (p.stale ? ' (last known)' : '')], ['Altitude', p.alt != null ? fmt(p.alt) + ' m' : null], ['Kind', 'modelled for this one point, not an area average']],
     refineries: p => [['Capacity', p.bpd != null ? fmt(p.bpd) + ' barrels a day' : 'not reported'], ['Type', p.kind], ['Owner', p.owner], ['Country', p.country], ['Open or closed', 'not stated by the source']],
+    hydrowaste: p => [['People served', served(p.people, '', ['', ' (population equivalent, so industry counts too)', ' (estimate)', ' (estimate)'][p.peopleQ - 1])],
+      ['Water treated', served(p.flow, ' m³ a day', ['', ' (design capacity)', ' (kind of figure unclear)', ' (estimate)'][p.flowQ - 1])],
+      ['Treatment', p.level + (p.levelQ === 2 ? ' (estimate)' : '')], ['Status', p.status === 'Not Reported' ? 'not reported; the study assumes it operates' : p.status], ['Country', p.country],
+      ['Position', ['tested as mostly right in this country', 'in this country 50 to 80% of tested positions were right', 'in this country under half of tested positions were right', 'not tested in this country'][p.posQ - 1]], ['Data from', 'December 2021']],
     waterworks: waterRows, wastewater: waterRows, desalination: waterRows,
     price: p => [['Day-ahead price', fmt(p.eur) + ' €/MWh'], ['Hour', p.time], ['Source', p.src]],
     _: p => [['Type', p.kind], ['Capacity', p.mw != null ? fmt(p.mw, 1) + ' MW' : p.cap], ['Status', p.status], ['Owner', p.owner || p.operator], ['River', p.river],
