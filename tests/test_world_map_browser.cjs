@@ -25,6 +25,14 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
     const home = await browser.newPage({viewport: {width: 1440, height: 900}});
     await home.goto(base, {waitUntil: 'domcontentloaded'});
     assert.equal(await home.locator('#enNav a', {hasText: 'Global infrastructure atlas'}).getAttribute('href'), 'map.html');
+    // so does every other link that promises the atlas or the map; only links that say "classic", or the 2021 plant card, keep the old one
+    for (const page of ['', 'grid-supply.html', 'oil.html', 'solar-wind.html', 'us-grid.html']) {
+      const html = await (await home.request.get(base + page)).text();
+      const old = [...html.matchAll(/<a [^>]*href="\/?#energyMap"[^>]*>(.*?)<\/a>/g)].map(m => m[1].replace(/<[^>]+>/g, ''));
+      assert.ok(old.length, page + ' keeps a link to the classic atlas');
+      assert.deepEqual(old.filter(t => !/classic atlas/i.test(t)), [], page);
+    }
+    assert.equal(await home.locator('.en-map-jump').getAttribute('href'), 'map.html');
     await home.locator('#enNav a[href="#energyMap"]').click();
     await home.locator('#energyMap #atlasMap').waitFor();
     await home.close();
