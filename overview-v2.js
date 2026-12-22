@@ -97,6 +97,11 @@
     if (st.view === 'world') loadWorld();
     get('data/entsog-gas-flows-hourly-v1.json').then(g => { st.gas = gasModel(g); if (st.view === 'europe' && !st.timer) render(); });
     get('data/hydro-v1.json').then(h => { st.hydro = hydroModel(h, en && en.reservoirs); if (st.view === 'europe' && !st.timer) render(); });
+    // Past hours: energy.json holds the current CET day only, so earlier hours come from our own day-ahead archive.
+    const months = [...new Set([0, 30].map(hrs => new Date(Date.now() - hrs * 3600e3).toISOString().slice(0, 7)))];
+    Promise.all(months.map(m => get('data/archive/day-ahead/' + m + '.json'))).then(parts => {
+      const rows = parts.filter(Boolean).flatMap(x => Array.isArray(x.rows) ? x.rows : []); if (!rows.length) return;
+      st.arch = rows; st.d = model(eg, en, gb, rows); if (st.view === 'europe' && !st.timer) render(); });
   });
   function loadWorld() {
     if (st.ember !== undefined) return render();
@@ -110,7 +115,7 @@
     Object.entries(mix).forEach(([t, v]) => { if (v == null || v < 0) return; gen += v; if (RENEW.includes(t)) ren += v; co2 += v * (EF[t] != null ? EF[t] : 300); g[groupOf(t)] = (g[groupOf(t)] || 0) + v; });
     return gen > 0 ? { gen, ren: ren / gen * 100, co2: co2 / gen, groups: g } : null;
   }
-  function model(eg, en, gb) {
+  function model(eg, en, gb, arch) {
     const C = {}, now = Date.now();
     const put = (k, rec) => { C[k] = Object.assign(C[k] || { code: k, name: NAMES[k] || k, byHour: {} }, rec); };
     const F = eg && eg.hourlyFields, mixFields = F ? F.filter(f => f.endsWith('Mw') && !['loadMw', 'netImportMw'].includes(f)) : [];
@@ -145,10 +150,21 @@
     Object.values(C).forEach(c => { if (!c.mix) return; const s = mixStats(c.mix); if (s) Object.assign(c, { genMw: s.gen, ren: s.ren, co2: s.co2, groups: s.groups }); if (c.loadMw == null) c.loadMw = c.genMw; });
     // 4) Prices: hourly €/MWh per zone; current hour per country
     const zh = {}, zinfo = {}, nowKey = hk(now);
+    // archived complete days (EUR/MWh), hourly averages; live data below overrides any hour it also has
+    const zCountry = z => z === 'DE-LU' ? 'DE' : z === 'IT-North' ? 'IT' : z.slice(0, 2);
+    (arch || []).forEach(r => {
+      if (!r || !r.zone || !Array.isArray(r.prices) || !r.start_utc || !r.interval_seconds) return;
+      const t0 = Date.parse(r.start_utc); if (!isFinite(t0) || now - t0 > 3 * 864e5) return; const acc = {};
+      r.prices.forEach((v, i) => { if (v == null || !isFinite(v)) return; const h = hk(t0 + i * r.interval_seconds * 1000); (acc[h] = acc[h] || []).push(v); });
+      zh[r.zone] = zh[r.zone] || {}; Object.entries(acc).forEach(([h, a]) => { zh[r.zone][h] = sum(a) / a.length; });
+      if (!zinfo[r.zone]) zinfo[r.zone] = { zone: r.zone, name: NAMES[r.zone] || r.zone, country: zCountry(r.zone) };
+    });
     (en && en.europe || []).forEach(z => {
       if (z.stale || !z.startsUtc) return; const acc = {};
-      z.startsUtc.forEach((t, i) => { const v = z.cents[i]; if (v == null) return; const h = hk(t); (acc[h] = acc[h] || []).push(v * 10); });
-      zh[z.zone] = {}; Object.entries(acc).forEach(([h, a]) => { zh[z.zone][h] = sum(a) / a.length; });
+      // yesterday's day (kept by the collector in previousDay) first, then today's
+      [z.previousDay, z].forEach(d => { if (!d || !Array.isArray(d.startsUtc) || !Array.isArray(d.cents)) return;
+        d.startsUtc.forEach((t, i) => { const v = d.cents[i]; if (v == null) return; const h = hk(t); (acc[h] = acc[h] || []).push(v * 10); }); });
+      zh[z.zone] = zh[z.zone] || {}; Object.entries(acc).forEach(([h, a]) => { zh[z.zone][h] = sum(a) / a.length; });
       zinfo[z.zone] = { zone: z.zone, name: z.name, country: z.country };
     });
     const nz = [];
@@ -156,7 +172,9 @@
       const t = z.today; if (!t || z.stale || !t.hourStartsUtc || !['NO', 'SE'].includes(z.country)) return;
       const i = t.hourStartsUtc.map(hk).indexOf(nowKey);
       if (z.country === 'NO' && i >= 0) nz.push({ zone: z.zone, label: z.label, nok: t.local[i], prevNok: i > 0 ? t.local[i - 1] : null });
-      zh[z.zone] = {}; t.hourStartsUtc.forEach((s, j) => { if (t.eur[j] != null) zh[z.zone][hk(s)] = t.eur[j] * 1000; });
+      zh[z.zone] = zh[z.zone] || {};
+      [z.yesterday, t].forEach(d => { if (!d || !Array.isArray(d.hourStartsUtc) || !Array.isArray(d.eur)) return;
+        d.hourStartsUtc.forEach((s, j) => { if (d.eur[j] != null) zh[z.zone][hk(s)] = d.eur[j] * 1000; }); });
       zinfo[z.zone] = { zone: z.zone, name: (z.country === 'NO' ? 'Norway ' : 'Sweden ') + z.zone, country: z.country, nordic: true };
     });
     const priceAt = (k, h) => { const v = Object.values(zinfo).filter(z => (z.country === k || (k === 'LU' && z.zone === 'DE-LU')) && zh[z.zone][h] != null).map(z => zh[z.zone][h]); return v.length ? sum(v) / v.length : null; };
@@ -398,7 +416,7 @@ ${isEU ? charts(T) : ''}
 
   function mapSvg() {
     const isEU = st.view === 'europe', V = st.geo[st.view], L = LAYERS[st.layer];
-    if (!isEU && st.ember === null) return '<p class="ov2-loading">Loading world data…</p>';
+    if (!isEU && st.ember === null) { st.items = []; return '<p class="ov2-loading">Loading world data…</p>'; }
     const narrow = root.clientWidth < 640, pad = isEU ? 60 : 70;
     const vx = isEU && narrow ? 120 : 0, vw = isEU && narrow ? 760 : 1000;
     let codes = Object.keys(V.anchors).filter(k => isEU || !EUROPE_SMALL.includes(k));
@@ -519,6 +537,7 @@ ${shapes}<path d="${V.borders}" fill="none" stroke="#2f566e" stroke-width=".7" p
 ${rows(r)}${groups ? mixBar(groups) : ''}<p class="ov2-note">Source: ${esc(c && c.src || 'ENTSOG')}${c && c.gbNote ? ' (transmission-metered; excludes embedded solar and most embedded wind)' : ''}.</p>`;
   }
   function overviewPanel(T) {
+    if (st.view !== 'europe' && st.ember === null) return '<div class="ov2-eyebrow">WORLD</div><p class="ov2-loading">Loading world data…</p>';
     const l = st.layer, L = LAYERS[l], isEU = st.view === 'europe', h = isEU && st.hour != null ? st.d.hours[st.hour] : null, s = h ? st.d.series[st.hour] : null;
     const rows = r => r.filter(x => x[1] != null).map(([a, b]) => `<div class="ov2-row"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('');
     const items = (st.items || []).slice().sort((a, b) => b.v - a.v), n = items.length;
