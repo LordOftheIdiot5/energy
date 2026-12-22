@@ -1,5 +1,12 @@
 # Nordl Energy — current workplan and handoff
 
+## 22 December 2026 - World map: three 3D symbols, a test (candidate)
+
+Zoomed in past 12.2, a wind turbine, a dam or a refinery stands on the dot of a wind farm, a dam or a refinery, when that layer is on. A "3D" button leans the view over. The models are made by `scripts/blender_map_models.py` (headless Blender) into `data/world-map/models-v1.json` (35 kB compressed), which loads only when the first model is needed. `world-map-3d.js` draws them itself; no 3D library was added.
+- They are symbols: one turbine per wind farm, one dam and one refinery shape for all, drawn larger than life. The page says so whenever one is on screen and under "About this map". Wind farms that are not operating are see-through.
+- At most 40 at a time and never closer than 95 px. The rotor turns only on larger screens and not with reduced motion.
+- Locks, low barriers and lake control dams keep their plain dot. Speed on a real phone is not measured.
+
 ## 22 December 2026 - World map: canals, water towers and pumping stations (candidate)
 
 Canals and water towers come from Overture (OpenStreetMap, ODbL) as `water.pmtiles`, a third file in the existing tile job and bucket. Overture sorts ditches and drains apart from canals; only canals are used. Ship and boat canals are marked from their tags (CEMT, ship, boat); others say "not stated". Towers have no size to rank by, so zoomed out one dot stands for several, and every tower shows from zoom 9. Pumping stations are not in Overture, so `scripts/world_water.py` reads them from OpenStreetMap; stations that pump gas, oil, brine or heating water are left out.
