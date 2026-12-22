@@ -152,7 +152,7 @@
 <script src="energy-land.js?v=36" defer></script>
 <script src="map-navigation.js?v=71" defer></script>
 <script src="terminal.js?v=9012" defer></script>
-<script src="geo-labels.js?v=36" defer></script><script src="energy-map.js?v=9012" defer></script>
+<script src="geo-labels.js?v=36" defer></script><script src="energy-map.js?v=9013" defer></script>
 <script src="nordl-charts.js?v=905a" defer></script><script src="research-tools.js?v=905a" defer></script><script src="chart-lab.js?v=905b" defer></script><script src="ssb-energy.js?v=906" defer></script><script src="energinet-energy.js?v=906b" defer></script>
 <script src="hydro-intelligence.js?v=9011" defer></script>
 <script src="shared-energy.js?v=9011" defer></script>
@@ -774,7 +774,7 @@ function placeHints() {
 }
 window.addEventListener("resize", placeHints);
 
-let snapshotLoading=false;
+let snapshotLoading=false,domReady=false;document.addEventListener("DOMContentLoaded",()=>{domReady=true;},{once:true});
 function showSnapshotFailure(message) {
   const bar=$("staleBar");
   bar.textContent=message+" ";
@@ -823,8 +823,9 @@ fetch("data/energy.json?cb=" + Date.now(),{cache:"no-cache",signal:controller.si
     $("staleBar").dataset.state="unavailable";
     showSnapshotFailure("Energy snapshot unavailable or timed out. No current values can be verified. Retry or consult the official source.");
     window.dispatchEvent(new Event("energy:unavailable"));
-    // A fast failure can precede deferred UI listeners; replay once after they register.
-    if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{
+    // A fast failure can precede deferred UI listeners; replay once after they register. Deferred scripts run while
+    // readyState is already "interactive", so wait for DOMContentLoaded itself, not for readyState.
+    if(!domReady)document.addEventListener("DOMContentLoaded",()=>{
       if(!DATA)window.dispatchEvent(new Event("energy:unavailable"));
     },{once:true});
     $("stamp").classList.add("stale");
@@ -842,6 +843,6 @@ refreshPublished();setInterval(()=>{if(!document.hidden)refreshPublished();},300
 <script src="plant-profile.js?v=9012" defer></script>
 <script src="release-research.js?v=9011" defer></script>
 <script src="feed-freshness.js?v=9012" defer></script>
-<script src="intl-fuel.js?v=1" defer></script><script src="overview-insights.js?v=1" defer></script><script src="overview-v2.js?v=11" defer></script><script src="overview-world.js?v=2" defer></script>
+<script src="intl-fuel.js?v=1" defer></script><script src="overview-insights.js?v=1" defer></script><script src="overview-v2.js?v=12" defer></script><script src="overview-world.js?v=2" defer></script>
 </body>
 </html>

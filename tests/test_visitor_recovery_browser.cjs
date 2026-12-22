@@ -12,6 +12,8 @@ const routePattern='**/data/energy.json?cb=*';
       const errors=[];
       page.on('pageerror',error=>errors.push(error.message));
       await page.route(routePattern,route=>route.fulfill({status:503,contentType:'text/plain',body:'Simulated snapshot outage'}));
+      // A late script must still hear about an outage that happened before it loaded.
+      await page.route('**/visual-terminal.js*',async route=>{await new Promise(r=>setTimeout(r,1500));await route.continue();});
       await page.goto(base,{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>document.querySelector('#staleBar')?.dataset.state==='unavailable');
       await page.waitForFunction(()=>document.querySelector('#visualPrice')?.textContent?.includes('No complete published delivery series'));

@@ -15,6 +15,9 @@
   const fmt = (n, d) => n == null || !isFinite(n) ? '–' : n.toLocaleString('en-GB', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
   const hk = t => { const d = new Date(t); return isNaN(d) ? '' : d.toISOString().slice(0, 13); };   // hour key, UTC
   const hl = k => k.slice(11, 13) + ':00';                                                               // hour label
+  // Map points for flow neighbours that are not countries on the Europe view (UA, MD, AL, TR, RU, MT, XK): their
+  // approximate geographic centres put through the same Equal Earth fit as the view's anchors (median fit error 0.7 px).
+  const FLOW_ENDS = { UA: [895.1, 334.2], MD: [843.2, 367.4], AL: [678.4, 484.6], TR: [959.7, 514.5], RU: [987.2, 215.7], MT: [560.8, 589.7], XK: [694.3, 455.1] };
   const sum = a => a.reduce((x, y) => x + y, 0);
   // Use the latest real value a source has, even if it is hours or a day old; only drop values older than 3 days.
   // Values more than 2 hours old carry their age ("as of 09:00 UTC · 5 h ago"); grey means no real value at all.
@@ -194,11 +197,23 @@
     });
     const net = {};
     if (g && g.flows && now - Date.parse(g.checkedAt) < STALE_MS) g.flows.forEach(fl => {
-      const a = fl.from.slice(0, 2), b = fl.to.slice(0, 2); if (a === b || fl.mw == null) return;
+      // Statnett zone names: 'EN' is England (the North Sea Link), so it counts as GB
+      const cc = z => z === 'EN' ? 'GB' : z.slice(0, 2), a = cc(fl.from), b = cc(fl.to); if (a === b || fl.mw == null) return;
       const [p, q] = [a, b].sort(); net[p + '-' + q] = (net[p + '-' + q] || 0) + (a === p ? fl.mw : -fl.mw);
     });
     Object.entries(net).forEach(([key, v]) => { if (pairs[key]) return; const [p, q] = key.split('-'); pairs[key] = { from: v >= 0 ? p : q, to: v >= 0 ? q : p, mw: Math.abs(v) }; });
-    const flows = Object.values(pairs).filter(p => p.mw >= 50).sort((a, b) => b.mw - a.mw);
+    // every measured link is kept (small ones are drawn thin and faint, not hidden)
+    const flows = Object.values(pairs).sort((a, b) => b.mw - a.mw);
+    // 5b) Flows per played-back hour from the Energy-Charts hourly rows (same direction rule; Statnett has no hourly links)
+    const flowsAt = {};
+    if (eg && eg.flows) Object.entries(eg.flows).forEach(([k, f]) => {
+      const L = f.latest; if (!L || now - Date.parse(L.timeUtc) > STALE_MS) return;
+      const nb = (f.neighbours || []).map(n => n.code);
+      (f.hourly || []).forEach(row => { const h = hk(row[0]), P = flowsAt[h] = flowsAt[h] || {};
+        nb.forEach((o, i) => { const mw = row[i + 1]; if (!o || mw == null) return;
+          const from = mw > 0 ? o : k, to = mw > 0 ? k : o, key = [from, to].sort().join('-'); if (!P[key]) P[key] = { from, to, mw: Math.abs(mw) }; }); });
+    });
+    Object.keys(flowsAt).forEach(h => { flowsAt[h] = Object.values(flowsAt[h]).sort((a, b) => b.mw - a.mw); });
     // 6) Hourly flow volume (sum of |flows| reported by each country, halved for double counting)
     const fvol = {};
     if (eg && eg.flows) Object.values(eg.flows).forEach(f => (f.hourly || []).forEach(row => { const h = hk(row[0]); fvol[h] = (fvol[h] || 0) + sum(row.slice(1).filter(v => v != null).map(Math.abs)) / 2; }));
@@ -211,7 +226,7 @@
       const ps = zones.map(z => zh[z.zone][h]).filter(v => v != null);
       return { h, n: cnt[h], ren: gen ? ren / gen * 100 : null, co2: gen ? co2 / gen : null, gw: load / 1000, groups, price: ps.length ? sum(ps) / ps.length : null, flows: fvol[h] != null ? fvol[h] / 1000 : null };
     });
-    return { C, zones, zh, zinfo, priceAt, nz, flows, hours, series, nowKey };
+    return { C, zones, zh, zinfo, priceAt, nz, flows, flowsAt, hours, series, nowKey };
   }
   function gasModel(g) {
     if (!g || !g.countries || !Array.isArray(g.rowFields)) return null;
@@ -475,7 +490,7 @@ ${isEU ? charts(T) : ''}
     const marks = st.marks || [], chips = window.OvInsights ? OvInsights.pickChips(marks, 6) : [], sel = st.hour != null ? chips.find(m => m.i === st.hour) || marks.find(m => m.i === st.hour) : null;
     return `<div class="ov2-play"><button type="button" class="ov2-chip" data-play aria-label="${st.timer ? 'Pause' : 'Play the last ' + H.length + ' hours'}">${st.timer ? '❚❚ Pause' : '▶ Play ' + H.length + ' h'}</button>
 <label class="ov2-slide"><span class="ov2-sr">Hour shown on the map</span><input id="ov2-hour" type="range" min="0" max="${H.length - 1}" step="1" value="${i}" aria-valuetext="${esc(at)}">${marks.map(m => `<span class="ov2-mk ov2-mk-${m.kind}" style="left:calc(8px + (100% - 16px) * ${(m.i / (H.length - 1)).toFixed(4)})" aria-hidden="true"${tip(`<div class="ov2-tt">${esc(hl(m.h))} UTC</div><div class="ov2-tn">${esc(m.detail)}</div>`)}></span>`).join('')}</label>
-<span class="ov2-at">${esc(at)}${st.hour != null ? ' · flow arcs show now only' : ''}</span>${st.hour != null ? '<button type="button" class="ov2-chip" data-live>Back to now</button>' : ''}</div>
+<span class="ov2-at">${esc(at)}</span>${st.hour != null ? '<button type="button" class="ov2-chip" data-live>Back to now</button>' : ''}</div>
 ${chips.length ? `<div class="ov2-mkchips" role="group" aria-label="Notable hours in the last ${H.length} hours">${chips.map(m => `<button type="button" class="ov2-mkchip ov2-mk-${m.kind}" data-hour="${m.i}" aria-pressed="${st.hour === m.i || (st.hour == null && m.i === H.length - 1)}" title="${esc(m.detail)}"><i aria-hidden="true"></i>${esc(m.chip)}</button>`).join('')}</div>` : ''}
 ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
   }
@@ -557,10 +572,19 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
       labels += `<text x="${f1(x)}" y="${f1(y)}" class="ov2-lab${isBig ? '' : ' ov2-lab-s'}" style="font-size:${fs}px">${esc(text)}</text>`;
     });
     let arcs = '';
-    if (isEU && st.hour == null) st.d.flows.slice(0, 14).forEach(fl => {
-      const a = V.anchors[fl.from], b = V.anchors[fl.to]; if (!a || !b) return;
+    // every measured link: thickness by GW, small links thin and faint; arrowhead mid-arc points exporter -> importer.
+    // Played-back hours use that hour's Energy-Charts rows. Neighbours outside the map's countries get an edge point (FLOW_ENDS).
+    const shown = !isEU ? [] : st.hour == null ? st.d.flows : (st.d.flowsAt[st.d.hours[st.hour]] || []);
+    const end = k => V.anchors[k] || FLOW_ENDS[k];
+    shown.forEach(fl => {
+      const a = end(fl.from), b = end(fl.to); if (!a || !b) return;
       const gw = fl.mw / 1000, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - Math.hypot(b[0] - a[0], b[1] - a[1]) * .35, d = `M${a[0]} ${a[1]} Q${f1(mx)} ${f1(my)} ${b[0]} ${b[1]}`;
-      arcs += `<path d="${d}" fill="none" stroke="#5aa9e6" stroke-opacity=".22" stroke-width="${f1(Math.max(6, gw * 3))}" stroke-linecap="round"${tip(`<div class="ov2-tt">${esc(NAMES[fl.from] || fl.from)} → ${esc(NAMES[fl.to] || fl.to)}</div>${tipRows([['Flow now', fmt(gw, 2) + ' GW']])}`)}/><path class="ov2-flow" d="${d}" fill="none" stroke="#9fd4ff" stroke-width="${f1(Math.max(.8, gw * .7))}" stroke-linecap="round" pointer-events="none"/>`;
+      const op = Math.min(1, .3 + gw * .5), w = Math.max(.5, gw * .7), when = st.hour == null ? 'Flow now' : 'Flow at ' + hl(st.d.hours[st.hour]) + ' UTC';
+      // arrowhead at the curve's midpoint (t = .5), pointing along its tangent there (parallel to a -> b)
+      const px = .25 * a[0] + .5 * mx + .25 * b[0], py = .25 * a[1] + .5 * my + .25 * b[1], ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, s2 = 2.2 + Math.min(3, gw * 1.2);
+      arcs += `<g class="ov2-arc" data-flow="${esc(fl.from)}-${esc(fl.to)}"><path d="${d}" fill="none" stroke="#5aa9e6" stroke-opacity="${f1(.08 + op * .14)}" stroke-width="${f1(Math.max(6, gw * 3))}" stroke-linecap="round"${tip(`<div class="ov2-tt">${esc(NAMES[fl.from] || fl.from)} → ${esc(NAMES[fl.to] || fl.to)}</div>${tipRows([[when, fl.mw < 1000 ? fmt(fl.mw) + ' MW' : fmt(gw, 2) + ' GW']])}`)}/>`
+        + `<path class="ov2-flow" d="${d}" fill="none" stroke="#9fd4ff" stroke-opacity="${f1(op)}" stroke-width="${f1(w)}" stroke-linecap="round" pointer-events="none"/>`
+        + `<path d="M${f1(s2)} 0 L${f1(-s2)} ${f1(s2 * .8)} L${f1(-s2)} ${f1(-s2 * .8)}Z" transform="translate(${f1(px)} ${f1(py)}) rotate(${f1(ang)})" fill="#9fd4ff" fill-opacity="${f1(op)}" pointer-events="none"/></g>`;
     });
     const sel = st.sel && V.anchors[st.sel] ? `<circle class="ov2-pulse" cx="${V.anchors[st.sel][0]}" cy="${V.anchors[st.sel][1]}" r="9" fill="none" stroke="#f2a541" stroke-width="2"/>` : '';
     return `<svg viewBox="${vx} -${pad} ${vw} ${V.h + pad}" role="img" aria-label="${isEU ? 'Map of Europe' : 'World map'}: countries coloured and 3D columns sized by ${esc(L.what)}${st.hour != null ? ' at ' + hl(st.d.hours[st.hour]) + ' UTC' : ''}" class="ov2-svg">
