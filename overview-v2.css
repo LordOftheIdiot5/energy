@@ -134,3 +134,35 @@ body.reduced .ov2-dot,body.reduced .ov2-barh{animation:none}
 body.reduced .ov2-tw{animation:none}
 @media (prefers-reduced-motion:reduce){.ov2-tw{animation:none}}
 .ov2-side .ov2-s{margin:-2px 0 8px;color:var(--ov2-mut);font-size:12px}
+/* Today in energy: the daily briefing under the headline figures (data/briefings, scripts/briefing.py) */
+.ov2-brief{display:flex;flex-direction:column;gap:14px;padding:16px 18px 18px}
+.ov2-brief-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.ov2-brief-head h2{margin:0;font-size:17px;font-weight:700;letter-spacing:.01em}
+.ov2-brief-meta{color:var(--ov2-mut);font-size:13px}
+.ov2-brief-past{margin-left:auto;color:var(--ov2-teal);font-size:13px;text-decoration:none}
+.ov2-brief-past:hover,.ov2-brief-go:hover{text-decoration:underline}
+.ov2-brief h3{margin:2px 0 6px;font-weight:700;line-height:1.25;color:var(--ov2-ink)}
+.ov2-brief-lead{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:18px;align-items:center;padding:14px 16px;border-radius:12px;background:#0b1620;border:1px solid var(--ov2-line)}
+.ov2-brief-lead h3{font-size:24px}
+.ov2-brief-d{margin:0 0 6px;color:var(--ov2-mut);font-size:14px;line-height:1.45}
+.ov2-brief-lead .ov2-brief-d{font-size:15px;color:#c9d8e3}
+.ov2-brief-tag{margin:0;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--ov2-mut);display:flex;align-items:center;gap:6px}
+.ov2-brief-tag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--t,#9fb3c2)}
+.ov2-t-power{--t:#f2a541}.ov2-t-gas{--t:#9fd4ff}.ov2-t-oil{--t:#ff8a73}.ov2-t-world{--t:#3ddbb0}.ov2-t-tomorrow{--t:#c3a6ff}
+.ov2-brief-src{margin:0 0 6px;color:var(--ov2-dim);font-size:12px;line-height:1.4}
+.ov2-brief-est{color:var(--ov2-amber)}
+.ov2-brief-go{color:var(--ov2-teal);font-size:13px;font-weight:600;text-decoration:none}
+.ov2-brief-spark{margin:0}
+.ov2-brief-spark svg{width:100%;height:auto;display:block}
+.ov2-brief-spark figcaption{color:var(--ov2-dim);font-size:11px;margin-top:2px}
+.ov2-brief-norm{stroke:#6f8797;stroke-width:1.2;stroke-dasharray:4 4}
+.ov2-brief-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ov2-brief-card{display:flex;flex-direction:column;padding:12px 14px;border-radius:12px;background:#0b1620;border:1px solid var(--ov2-line);min-width:0}
+.ov2-brief-card h3{font-size:16px}
+.ov2-brief-card .ov2-brief-go{margin-top:auto}
+@media (max-width:900px){.ov2-brief-lead{grid-template-columns:1fr}.ov2-brief-spark{max-width:320px}}
+/* Phone: the lead story in full, the other stories as a short list */
+@media (max-width:640px){.ov2-brief{padding:14px}.ov2-brief-lead{padding:12px}.ov2-brief-lead h3{font-size:20px}
+  .ov2-brief-cards{grid-template-columns:1fr;gap:0;border-top:1px solid var(--ov2-line)}
+  .ov2-brief-card{background:none;border:0;border-bottom:1px solid var(--ov2-line);border-radius:0;padding:10px 2px}
+  .ov2-brief-card h3{font-size:15px;margin:2px 0 4px}.ov2-brief-card .ov2-brief-d,.ov2-brief-card .ov2-brief-src{display:none}}

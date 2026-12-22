@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Past briefings: Today in energy | Nordl Energy</title>
+<meta name="description" content="Every daily Today in energy briefing from Nordl Energy, written from published data with its sources.">
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#07111a;color:#e7f0f6;font:15px/1.5 Inter,system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+a{color:#3ddbb0}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.09em;color:#9fb3c2;text-transform:uppercase;margin:0}
+h1{margin:4px 0 6px;font-size:30px}
+.lede{color:#9fb3c2;margin:0 0 22px;max-width:70ch}
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:22px}
+.days{list-style:none;margin:0;padding:0;border-top:1px solid #1b3040}
+.days a{display:block;padding:9px 4px;border-bottom:1px solid #1b3040;text-decoration:none;color:#e7f0f6}
+.days a[aria-current=true]{color:#3ddbb0;font-weight:700}
+.days small{display:block;color:#6f8797;font-size:12px;line-height:1.35}
+.story{background:#0f1d29;border:1px solid #1b3040;border-radius:14px;padding:14px 16px;margin:0 0 12px}
+.story h2{margin:2px 0 6px;font-size:19px;line-height:1.3}
+.story:first-of-type h2{font-size:23px}
+.tag{margin:0;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#9fb3c2}
+.detail{margin:0 0 6px;color:#c9d8e3}
+.src{margin:0;color:#6f8797;font-size:12.5px}
+.est{color:#f2a541}
+.meta{color:#9fb3c2;margin:0 0 12px}
+.method{color:#6f8797;font-size:13px;margin-top:20px}
+@media (max-width:700px){.layout{grid-template-columns:1fr}.days{display:flex;overflow-x:auto;border:0;gap:8px}.days a{border:1px solid #1b3040;border-radius:10px;white-space:nowrap}.days small{display:none}}
+</style></head>
+<body>
+<main>
+<p class="eyebrow"><a href="index.html#overview">Nordl Energy</a> / Today in energy</p>
+<h1>Past briefings</h1>
+<p class="lede">Each morning we score every series we publish against its own normal and write up the biggest moves, with their numbers, sources and times. Written from fixed templates, no AI model. The briefing adds tomorrow's day-ahead prices after the noon auction.</p>
+<div class="layout">
+<nav aria-label="Briefing dates"><ul class="days" id="days"><li class="meta">Loading…</li></ul></nav>
+<section id="brief" aria-live="polite"></section>
+</div>
+<p class="method">Sources are credited on each story; their data-use terms apply. Estimates are labelled. A source that is missing or out of date leaves its story out rather than showing zero.</p>
+</main>
+<script src="briefings.js?v=1" defer></script>
+</body></html>

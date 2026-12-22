@@ -11,9 +11,26 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       const p = await browser.newPage({viewport: {width, height: 900}, reducedMotion: 'reduce'});
       const errors = [];
       p.on('pageerror', e => errors.push(String(e)));
+      // Today in energy: serve the committed briefing dated today, so the check does not depend on the file's age
+      await p.route('**/data/briefings/latest.json*', async r => { const res = await r.fetch(); const j = await res.json();
+        j.date = new Date().toISOString().slice(0, 10); await r.fulfill({response: res, json: j}); });
       await p.goto(base, {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       assert.ok(await p.evaluate(() => document.body.classList.contains('ov2-ready')));
+      await p.locator('#ov2 .ov2-brief').waitFor({timeout: 30000});
+      assert.equal(await p.locator('#ov2-brief-h').innerText(), 'Today in energy');
+      assert.match(await p.locator('#ov2 .ov2-brief-meta').innerText(), /^\w{3} \d{1,2} \w{3}( · updated \d\d:\d\d UTC)?$/);
+      assert.equal(await p.locator('#ov2 .ov2-brief-past').getAttribute('href'), 'briefings.html');
+      assert.ok((await p.locator('#ov2 .ov2-brief-lead h3').innerText()).length > 10);
+      assert.match(await p.locator('#ov2 .ov2-brief-lead .ov2-brief-src').innerText(), /\w/);
+      const cards = p.locator('#ov2 .ov2-brief-card');
+      assert.ok(await cards.count() >= 1 && await cards.count() <= 3, 'briefing cards');
+      assert.equal(await cards.last().locator('.ov2-brief-tag').innerText(), 'TOMORROW');
+      // briefing sits between the headline figures and the map
+      const order = await p.evaluate(() => ['.ov2-kpis', '.ov2-brief', '.ov2-mapcard'].map(s => document.querySelector('#ov2 ' + s).getBoundingClientRect().top));
+      assert.ok(order[0] < order[1] && order[1] < order[2], 'briefing order ' + order);
+      // phone: the other stories become a short list (titles and links only)
+      assert.equal(await cards.first().locator('.ov2-brief-d').isVisible(), width > 640);
       // the old header is replaced, not shown twice
       assert.equal(await p.locator('#overview.lede').isVisible(), false);
       assert.equal(await p.locator('#ov2 .ov2-title').innerText(), 'Europe\u2019s power, right now');
@@ -55,7 +72,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         assert.equal(await p.locator('#ov2 .ov2-at').innerText(), 'Now');
       }
       // charts are all present; none of them is empty because of a script error
-      assert.equal(await p.locator('#ov2 section.ov2-card h2').count(), 7);
+      assert.equal(await p.locator('#ov2 section.ov2-card h2').count(), 8);   // 7 charts + Today in energy
       // World view: monthly layers
       await p.locator('#ov2 [data-view=world]').click();
       await p.waitForFunction(() => /Highest/.test(document.querySelector('#ov2 .ov2-side')?.innerText || ''), null, {timeout: 30000});

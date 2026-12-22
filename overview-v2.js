@@ -96,6 +96,7 @@
     render();
     if (st.view === 'world') loadWorld();
     get('data/entsog-gas-flows-hourly-v1.json').then(g => { st.gas = gasModel(g); if (st.view === 'europe' && !st.timer) render(); });
+    get('data/briefings/latest.json').then(bf => { st.brief = briefOk(bf) ? bf : null; if (st.brief && st.view === 'europe' && !st.timer) render(); });
     get('data/hydro-v1.json').then(h => { st.hydro = hydroModel(h, en && en.reservoirs); if (st.view === 'europe' && !st.timer) render(); });
     // Past hours: energy.json holds the current CET day only, so earlier hours come from our own day-ahead archive.
     const months = [...new Set([0, 30].map(hrs => new Date(Date.now() - hrs * 3600e3).toISOString().slice(0, 7)))];
@@ -306,6 +307,59 @@
   let tips = [];
   const tip = html => { tips.push(html); return ` data-tip="${tips.length - 1}"`; };
   const tipRows = r => r.filter(x => x[1] != null && x[1] !== '–').map(([a, b]) => `<div class="ov2-tr"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('');
+  // ---- Today in energy: the daily briefing (data/briefings/latest.json, written by scripts/briefing.py) ----
+  const TOPIC = { power: 'Power', gas: 'Gas', oil: 'Oil', world: 'World', tomorrow: 'Tomorrow' };
+  function briefOk(b) {
+    if (!b || !Array.isArray(b.stories) || !b.stories.length || !b.date) return false;
+    return (Date.now() - Date.parse(b.date + 'T00:00:00Z')) / 864e5 < 2;   // today's or yesterday's, never older
+  }
+  function briefGo(L) {
+    if (L.view) {
+      stopPlay(); st.view = L.view; st.label = L.view === 'europe' ? 'Europe' : 'World'; st.sel = null;
+      st.layer = L.layer || (L.view === 'europe' ? 'ren' : 'ws');
+      const i = L.hour && st.d ? st.d.hours.indexOf(hk(L.hour)) : -1; st.hour = i >= 0 && i < st.d.hours.length - 1 ? i : null;
+      if (L.view === 'world') loadWorld(); else render();
+    }
+    const how = { behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' };
+    const target = L.scroll ? document.getElementById(L.scroll) : L.view ? root.querySelector('.ov2-mapcard') : null;
+    if (target) { target.scrollIntoView(how); return; }
+    // cards in "Europe and the world" are drawn when that section comes near the screen: go there, then to the card
+    const world = L.scroll && /^ov2w-/.test(L.scroll) ? document.getElementById('ov2w') : null;
+    if (world) {
+      world.scrollIntoView({ behavior: 'auto', block: 'start' });
+      let tries = 0; const wait = () => { const t = document.getElementById(L.scroll); if (t) t.scrollIntoView({ behavior: 'auto', block: 'start' }); else if (++tries < 50) setTimeout(wait, 100); };
+      wait(); return;
+    }
+    if (!L.view && L.href && L.href !== '#overview') location.hash = L.href;
+  }
+  function briefLink(s) {
+    const L = s.link || {}, label = esc(L.label || 'Open') + ' <span aria-hidden="true">\u2192</span>';
+    const go = L.view || L.scroll;
+    return `<a class="ov2-brief-go" href="${esc(L.href || '#overview')}"${go ? ` data-go="${esc(JSON.stringify(L))}"` : ''}>${label}</a>`;
+  }
+  function briefSrc(s) {
+    return `<p class="ov2-brief-src">${esc(s.source || '')}${s.ageNote ? ' \u00b7 ' + esc(s.ageNote) : ''}${s.estimate ? ' \u00b7 <span class="ov2-brief-est">estimate</span>' : ''}</p>`;
+  }
+  function briefSpark(sp) {
+    const v = (sp && sp.values || []).filter(x => x != null && isFinite(x)); if (v.length < 3) return '';
+    const all = sp.normal != null ? v.concat([sp.normal]) : v, mx = Math.max(...all), mn = Math.min(...all);
+    const W = 220, H = 44, X = i => i * W / (v.length - 1), Y = x => H - 4 - (x - mn) / ((mx - mn) || 1) * (H - 8);
+    const d = v.map((x, i) => (i ? 'L' : 'M') + f1(X(i)) + ' ' + f1(Y(x))).join(' ');
+    const n = sp.normal != null ? `<line x1="0" x2="${W}" y1="${f1(Y(sp.normal))}" y2="${f1(Y(sp.normal))}" class="ov2-brief-norm"/>` : '';
+    const lab = `Last ${v.length} values, ${sp.unit || ''}${sp.normal != null ? '; dashed line = normal (' + fmt(sp.normal, Math.abs(sp.normal) < 10 ? 2 : 0) + ')' : ''}`;
+    return `<figure class="ov2-brief-spark"><svg viewBox="-3 0 ${W + 6} ${H}" role="img" aria-label="${esc(lab)}">${n}<path d="${d}" fill="none" stroke="#f2a541" stroke-width="2" stroke-linejoin="round"/><circle cx="${f1(X(v.length - 1))}" cy="${f1(Y(v[v.length - 1]))}" r="3.2" fill="#f2a541"/></svg><figcaption>${esc(sp.unit || '')} \u00b7 dashed = normal</figcaption></figure>`;
+  }
+  function briefPanel() {
+    const b = st.brief; if (!b) return '';
+    const [lead, ...rest] = b.stories, tm = rest.find(s => s.type === 'tomorrow'), cards = rest.filter(s => s !== tm).slice(0, tm ? 2 : 3).concat(tm ? [tm] : []), dt = new Date(b.date + 'T12:00:00Z'), gen = b.generated ? new Date(b.generated) : null;
+    const day = dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
+    const card = s => `<article class="ov2-brief-card ov2-t-${esc(s.topic)}"><p class="ov2-brief-tag">${esc(TOPIC[s.topic] || s.topic)}</p><h3>${esc(s.title)}</h3><p class="ov2-brief-d">${esc(s.detail)}</p>${briefSrc(s)}${briefLink(s)}</article>`;
+    return `<section class="ov2-card ov2-brief" aria-labelledby="ov2-brief-h">
+<div class="ov2-brief-head"><h2 id="ov2-brief-h">Today in energy</h2><span class="ov2-brief-meta">${esc(day)}${gen && !isNaN(gen) ? ' \u00b7 updated ' + esc(gen.toISOString().slice(11, 16)) + ' UTC' : ''}</span><a class="ov2-brief-past" href="briefings.html">Past briefings</a></div>
+<article class="ov2-brief-lead ov2-t-${esc(lead.topic)}"><div class="ov2-brief-text"><p class="ov2-brief-tag">${esc(TOPIC[lead.topic] || lead.topic)}</p><h3>${esc(lead.title)}</h3><p class="ov2-brief-d">${esc(lead.detail)}</p>${briefSrc(lead)}${briefLink(lead)}</div>${briefSpark(lead.spark)}</article>
+${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>` : ''}
+</section>`;
+  }
   function spark(arr, color, label) {
     const v = arr.filter(x => x != null); if (v.length < 2) return '<div class="ov2-spark"></div>';
     const mx = Math.max(...v), mn = Math.min(...v), X = i => i * 160 / (arr.length - 1), Y = x => 32 - (x - mn) / ((mx - mn) || 1) * 26;
@@ -364,6 +418,7 @@
 <div class="ov2-head"><p class="ov2-eyebrow">${isEU ? '<span class="ov2-live" aria-hidden="true"></span>LIVE' : 'MONTHLY'} · ${isEU && fresh ? 'newest data ' + esc(new Date(fresh).toUTCString().slice(17, 22)) + ' UTC' : 'Ember monthly data'}</p>
 <h1 class="ov2-title">${title}</h1><p class="ov2-lede">${head}</p></div>
 ${kp.length ? `<div class="ov2-kpis">${kp.map(k => `<div class="ov2-card ov2-kpi"><div class="ov2-k">${k[0]}</div><div class="ov2-v">${k[1]}<span>${k[2]}</span></div><div class="ov2-s">${k[3]}</div>${spark(k[4], k[5], k[0] + ' over the last ' + k[4].length + ' hours')}</div>`).join('')}</div>` : ''}
+${isEU ? briefPanel() : ''}
 <section class="ov2-card ov2-mapcard" aria-label="Map">
   <div class="ov2-bar"><div role="group" aria-label="Map area">${[['europe', 'Europe'], ['world', 'World']].map(([v, n]) => `<button type="button" class="ov2-chip${st.view === v ? ' on' : ''}" data-view="${v}" aria-pressed="${st.view === v}">${n}</button>`).join('')}</div>
   <div role="group" aria-label="Map layer">${layers.map(l => `<button type="button" class="ov2-chip${st.layer === l ? ' on' : ''}" data-layer="${l}" aria-pressed="${st.layer === l}"${l === 'gas' && !st.gas ? ' disabled' : ''}>${LAYERS[l].name}</button>`).join('')}</div></div>
@@ -380,6 +435,7 @@ ${isEU ? charts(T) : ''}
     const restart = () => { st.anim = true; };
     root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { stopPlay(); st.view = b.dataset.view; st.label = st.view === 'europe' ? 'Europe' : 'World'; st.sel = null; st.hour = null; st.layer = st.view === 'europe' ? 'ren' : 'ws'; restart(); if (st.view === 'world') loadWorld(); else render(); });
     root.querySelectorAll('[data-layer]').forEach(b => b.onclick = () => { st.layer = b.dataset.layer; render(); });
+    root.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { let L; try { L = JSON.parse(a.dataset.go); } catch (_) { return; } e.preventDefault(); briefGo(L); });
     root.querySelectorAll('[data-sel]').forEach(el => { const pick = () => { st.sel = el.dataset.sel === st.sel ? null : el.dataset.sel; render(); };
       el.addEventListener('click', pick); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } }); });
     const slider = root.querySelector('#ov2-hour');
@@ -579,7 +635,7 @@ ${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${us}
 <section class="ov2-card"><h2>Net exporters and importers</h2><p class="ov2-sub">Cross-border balance right now, GW · left sends power out, right takes power in</p>${netBars()}</section>
 </div>
 <div class="ov2-grid2">
-<section class="ov2-card"><h2>Europe\u2019s gas supply</h2><p class="ov2-sub">Physical gas flows, GWh per hour (ENTSOG)</p>${gasCard()}</section>
+<section class="ov2-card" id="ov2-gas"><h2>Europe\u2019s gas supply</h2><p class="ov2-sub">Physical gas flows, GWh per hour (ENTSOG)</p>${gasCard()}</section>
 <section class="ov2-card"><h2>Norway\u2019s hydro reservoirs</h2><p class="ov2-sub">Fill by price zone${st.hydro ? ', week ' + st.hydro.week + ' of ' + st.hydro.year : ''}</p>${hydroCard()}</section>
 </div>
 <section class="ov2-card"><h2>Norway — price zones this hour</h2><p class="ov2-sub">NOK/kWh, excl. grid fees and taxes</p>${noTable()}</section>`;
