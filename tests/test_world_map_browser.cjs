@@ -169,6 +169,17 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         await on(l); await p.waitForFunction(id => window.__wm.queryRenderedFeatures({layers: [id]}).length > 0, l, {timeout: 30000}); await p.locator(`[data-layer=${l}]`).uncheck();
       }
       await p.locator('[data-layer=dams]').check();
+      // 3D symbols: only close up, only for layers that are on, and a tap on one opens that site
+      await p.waitForFunction(() => window.__wm.getLayer('dams') && window.__wm.getLayer('models3d'), null, {timeout: 30000});
+      assert.equal(await p.evaluate(() => NordlMap3D.shown.length), 0, 'no models while zoomed out');
+      const was = await p.evaluate(() => { const m = window.__wm, v = {center: m.getCenter().toArray(), zoom: m.getZoom()}; m.jumpTo({center: [-114.735, 36.018], zoom: 14.3, pitch: 60}); return v; });
+      await p.waitForFunction(() => NordlMap3D.shown.some(s => s.kind === 'dam' && s.name === 'Hoover'), null, {timeout: 30000});
+      assert.ok(await p.locator('#wm3dNote').isVisible(), 'says the models are symbols');
+      assert.equal(await p.locator('[data-tilt]').getAttribute('aria-pressed'), 'true');
+      const onDam = await p.evaluate(() => { const m = window.__wm, q = m.project([-114.73501, 36.01819]); return NordlMap3D.hit({x: q.x, y: q.y - 20})?.properties.name; });
+      assert.equal(onDam, 'Hoover');
+      await p.evaluate(v => { window.__wm.jumpTo({...v, pitch: 0}); }, was);
+      await p.waitForFunction(() => NordlMap3D.shown.length === 0 && document.querySelector('#wm3dNote').hidden, null, {timeout: 30000});
       await p.waitForFunction(() => window.__wm.getLayer('dams'), null, {timeout: 30000});
       const dams = Number((await p.locator('[data-layer=dams] ~ span .wm-n').innerText()).replace(/,/g, ''));
       assert.ok(dams > 30000, 'dams ' + dams);

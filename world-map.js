@@ -286,6 +286,7 @@
     }
     Object.keys(st.json).forEach(addJsonLayer);
     RASTERS.forEach(id => { if (st.on.has(id)) addRaster(id); });
+    if (window.NordlMap3D) NordlMap3D.add();
     applyVisibility();
   }
   function gridFilter(cls) {
@@ -621,8 +622,9 @@
     if (q && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(q)) {
       const m = await get(q + 'manifest.json'); if (m) { Object.entries(m.files).forEach(([n, f]) => { f.url = q + n; }); st.tiles = m; }
     }
-    map = new maplibregl.Map({ container: 'wmMap', style: BASES.dark, center: [14, 32], zoom: innerWidth < 760 ? 1.15 : 2.15, hash: 'map', attributionControl: { compact: true }, maxPitch: 70 });
+    map = new maplibregl.Map({ container: 'wmMap', style: BASES.dark, center: [14, 32], zoom: innerWidth < 760 ? 1.15 : 2.15, hash: 'map', attributionControl: { compact: true }, maxPitch: 70, canvasContextAttributes: { antialias: !phone.matches } });
     window.__wm = map;
+    if (window.NordlMap3D) NordlMap3D.attach(map, { get, onChange: n => { $('#wm3dNote').hidden = !n; } });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     // desktop starts with the credits folded; a phone shows them until the map is first moved
@@ -631,8 +633,11 @@
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     setInterval(refreshLive, 600000);
     const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', 'weather-label', 'snow-label', ...Object.keys(st.json)].filter(l => map.getLayer(l));
-    map.on('click', e => { const f = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable() })[0]; if (f) showInfo(f); });
-    map.on('mousemove', e => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length ? 'pointer' : ''; });
+    map.on('click', e => { const f = (window.NordlMap3D && NordlMap3D.hit(e.point)) || map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable() })[0]; if (f) showInfo(f); });
+    map.on('mousemove', e => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
+    const tilt = document.querySelector('[data-tilt]');
+    tilt.onclick = () => map.easeTo({ pitch: map.getPitch() > 10 ? 0 : 60, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700 });
+    const leaning = () => { const on = map.getPitch() > 10; tilt.classList.toggle('on', on); tilt.setAttribute('aria-pressed', on); }; map.on('pitchend', leaning); leaning();
     document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));
     document.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => setProj(b.dataset.proj));
     bindTime(); renderPanel(); bindSearch();

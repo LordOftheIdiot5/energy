@@ -1,0 +1,144 @@
+/* 3D symbols on the World map: a wind turbine, a dam and a refinery (modelled in Blender, scripts/blender_map_models.py).
+   They stand on a site's own dot once the map is close enough, and say what kind of site it is. They are not copies of the
+   real site and are drawn larger than life until the map is very close. The model file loads only when it is first needed.
+   Drawn with plain WebGL in a MapLibre custom layer, so the map needs no extra 3D library. */
+(function () {
+  'use strict';
+  const MIN_ZOOM = 12.2, MAX_MODELS = 40, APART = 95;      // px between two models, so they never pile up
+  const SIZE = { turbine: 125, dam: 165, refinery: 170 };  // smallest size on screen, px (turbine: height, others: width)
+  const PLANNED = 0.42;                                     // opacity of a wind farm that is not operating
+  const VS = `attribute vec3 p; attribute vec3 n; attribute vec3 c; uniform mat4 m; uniform vec2 spin; varying vec3 v; uniform vec3 at;
+    vec3 turn(vec3 q) { return vec3(q.x * spin.x + q.z * spin.y, q.y, q.z * spin.x - q.x * spin.y); }
+    void main() { vec3 k = turn(n); float sun = max(dot(k, normalize(vec3(-.45, -.6, .75))), 0.); float sky = .5 + .5 * k.z;
+      v = c * (.34 + .3 * sky + .5 * sun); gl_Position = m * vec4(turn(p) + at, 1.); }`;
+  const FS = `precision mediump float; varying vec3 v; uniform float a; void main() { gl_FragColor = vec4(min(v, 1.) * a, a); }`;
+
+  let map, opts, file, loading, chosen = [], timer = 0, spinning = false, last = null;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 760px)');
+
+  // one flat normal and one colour per triangle, so points are not shared
+  function vertices(part, colors) {
+    const n = part.colors.length, out = new Float32Array(n * 27);
+    for (let t = 0, o = 0; t < n; t++) {
+      const q = [0, 1, 2].map(k => { const i = part.triangles[t * 3 + k] * 3; return [part.points[i] / 10, part.points[i + 1] / 10, part.points[i + 2] / 10]; });
+      const u = q[1].map((x, i) => x - q[0][i]), w = q[2].map((x, i) => x - q[0][i]);
+      const nn = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...nn) || 1;
+      const h = colors[part.colors[t]], c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+      for (const x of q) { out.set(x, o); out.set(nn.map(z => z / l), o + 3); out.set(c, o + 6); o += 9; }
+    }
+    return out;
+  }
+
+  function multiply(a, b) {      // column-major, in doubles: map coordinates are too fine for 32-bit numbers
+    const o = new Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    return o;
+  }
+
+  const layer = {
+    id: 'models3d', type: 'custom', renderingMode: '3d',
+    onAdd(m, gl) {
+      const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+      const g = this.g = { prog: gl.createProgram(), parts: {} };
+      gl.attachShader(g.prog, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(g.prog, shader(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(g.prog);
+      g.ok = gl.getProgramParameter(g.prog, gl.LINK_STATUS);
+      for (const k of ['p', 'n', 'c']) g[k] = gl.getAttribLocation(g.prog, k);
+      for (const k of ['m', 'spin', 'at', 'a']) g['u_' + k] = gl.getUniformLocation(g.prog, k);
+    },
+    onRemove(m, gl) { if (!this.g) return; Object.values(this.g.parts).flat().forEach(p => gl.deleteBuffer(p.buffer)); gl.deleteProgram(this.g.prog); this.g = null; },
+    parts(gl, kind) {
+      return this.g.parts[kind] || (this.g.parts[kind] = file.models[kind].parts.map(p => {
+        const data = vertices(p, file.colors), buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        return { buffer, count: data.length / 9, at: p.at, rotor: p.name === 'rotor' };
+      }));
+    },
+    render(gl, args) {
+      last = null; spinning = false;
+      const pd = args.defaultProjectionData;
+      if (!file || !chosen.length || !this.g || !this.g.ok || map.getZoom() < MIN_ZOOM || pd.projectionTransition > 0) return;   // still a round globe: wait
+      const g = this.g, world = Array.from(pd.mainMatrix), now = performance.now() / 1000;
+      gl.useProgram(g.prog); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      for (const k of ['p', 'n', 'c']) gl.enableVertexAttribArray(g[k]);
+      last = [];
+      for (const s of chosen) {
+        const k = scaleOf(s) * s.unit;      // map units per metre
+        const m = multiply(world, [k, 0, 0, 0, 0, -k, 0, 0, 0, 0, k, 0, s.x, s.y, 0, 1]);
+        last.push({ s, m });
+        gl.uniformMatrix4fv(g.u_m, false, new Float32Array(m)); gl.uniform1f(g.u_a, s.faded ? PLANNED : 1);
+        for (const part of this.parts(gl, s.kind)) {
+          const move = part.rotor && !s.faded && !calm.matches && !small.matches, turn = part.rotor ? s.x * 1e5 % 6.28 + (move ? now * .9 : 0) : 0;
+          if (move) spinning = true;
+          gl.uniform2f(g.u_spin, Math.cos(turn), Math.sin(turn)); gl.uniform3fv(g.u_at, part.at);
+          gl.bindBuffer(gl.ARRAY_BUFFER, part.buffer);
+          gl.vertexAttribPointer(g.p, 3, gl.FLOAT, false, 36, 0); gl.vertexAttribPointer(g.n, 3, gl.FLOAT, false, 36, 12); gl.vertexAttribPointer(g.c, 3, gl.FLOAT, false, 36, 24);
+          gl.drawArrays(gl.TRIANGLES, 0, part.count);
+        }
+      }
+      if (spinning && !document.hidden) map.triggerRepaint();
+    },
+  };
+
+  // real size once the map is very close; before that, enlarged so that it can be read, growing in over half a zoom level
+  function scaleOf(s) {
+    const z = map.getZoom(), metresPerPx = 78271.517 * Math.cos(s.lat * Math.PI / 180) / 2 ** z, model = file.models[s.kind];
+    const real = (s.kind === 'turbine' ? model.height : model.width) / metresPerPx, want = SIZE[s.kind] * (small.matches ? .8 : 1);
+    return Math.max(1, want / real) * Math.min(1, .35 + (z - MIN_ZOOM) * 1.3);
+  }
+
+  const kindOf = f => f.layer.id === 'refineries' ? 'refinery' : f.layer.id === 'dams' ? (f.properties.kind === 'Dam' ? 'dam' : null) : f.properties.type === 'wind' ? 'turbine' : null;
+
+  async function choose() {
+    timer = 0;
+    if (!map.getLayer(layer.id)) return;
+    let next = [];
+    const layers = ['plants', 'refineries', 'dams'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
+    if (map.getZoom() >= MIN_ZOOM && layers.length) {
+      const seen = new Set(chosen.map(s => s.key)), found = new Map();
+      for (const f of map.queryRenderedFeatures({ layers })) {
+        const kind = kindOf(f); if (!kind || f.geometry.type !== 'Point') continue;
+        const [lon, lat] = f.geometry.coordinates, key = kind + lon.toFixed(4) + ',' + lat.toFixed(4);
+        if (!found.has(key)) found.set(key, { key, kind, lon, lat, feature: f, faded: kind === 'turbine' && f.properties.status !== 'operating', size: +(f.properties.mw || f.properties.bpd || 0) });
+      }
+      // those already standing stay; then the larger sites first
+      const list = [...found.values()].sort((a, b) => seen.has(b.key) - seen.has(a.key) || b.size - a.size || (a.key < b.key ? -1 : 1));
+      for (const s of list) {
+        const q = map.project([s.lon, s.lat]);
+        if (next.length >= MAX_MODELS || next.some(o => Math.hypot(o.q.x - q.x, o.q.y - q.y) < APART)) continue;
+        const c = maplibregl.MercatorCoordinate.fromLngLat([s.lon, s.lat]);
+        next.push(Object.assign(s, { q, x: c.x, y: c.y, unit: c.meterInMercatorCoordinateUnits() }));
+      }
+      if (next.length && !file) {
+        if (!loading) loading = opts.get('data/world-map/models-v1.json').then(d => { if (d && d.models) { file = d; map.triggerRepaint(); } });
+        await loading;
+      }
+    }
+    if (!file) next = [];
+    const changed = next.map(s => s.key).sort().join() !== chosen.map(s => s.key).sort().join();
+    if (!changed) return;
+    chosen = next; opts.onChange(chosen.length);
+    const order = map.getLayersOrder(); if (order[order.length - 1] !== layer.id && map.getLayer(layer.id)) map.moveLayer(layer.id);
+    map.triggerRepaint();
+  }
+
+  // the site whose model is under the pointer: a box around each drawn model
+  function hit(point) {
+    if (!last) return null;
+    const { clientWidth: w, clientHeight: h } = map.getCanvas();
+    const on = (m, x, y, z) => { const d = m[3] * x + m[7] * y + m[11] * z + m[15]; return [((m[0] * x + m[4] * y + m[8] * z + m[12]) / d + 1) / 2 * w, (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / d) / 2 * h, d]; };
+    let best = null;
+    for (const { s, m } of last) {
+      const { height, width } = file.models[s.kind], r = s.kind === 'turbine' ? 14 : width / 2.4, pts = [];
+      for (const x of [-r, r]) for (const y of [-r * .7, r * .7]) for (const z of [0, height]) pts.push(on(m, x, y, z));
+      if (pts.some(p => p[2] <= 0)) continue;
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      if (point.x >= Math.min(...xs) && point.x <= Math.max(...xs) && point.y >= Math.min(...ys) && point.y <= Math.max(...ys) && (!best || pts[0][2] < best.d)) best = { d: pts[0][2], f: s.feature };
+    }
+    return best && best.f;
+  }
+
+  window.NordlMap3D = {
+    attach(m, o) { map = m; opts = o; map.on('render', () => { if (!timer) timer = setTimeout(choose, 250); }); },
+    add() { if (map && !map.getLayer(layer.id)) map.addLayer(layer); },
+    hit, get shown() { return chosen.map(s => ({ kind: s.kind, name: s.feature.properties.name || null, faded: s.faded, lon: s.lon, lat: s.lat })); }, MIN_ZOOM,
+  };
+})();
