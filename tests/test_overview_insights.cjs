@@ -121,6 +121,8 @@ test('utilisation and plants: estimate = installed x utilisation of that fuel in
   const p = I.plantsNow(doc, u, 8);
   assert.deepStrictEqual(p.map(x => x.name), ['Gravelines', 'Neurath'], 'Poland has no utilisation here: skipped');
   assert.strictEqual(Math.round(p[0].est), Math.round(5706 * 0.75));
+  const many = { fields: doc.fields, rows: [1, 2, 3, 4].map(i => ['n' + i, 'FR nuclear ' + i, 'FR', 'nuclear', 5000 - i, 0, 0, null]).concat([doc.rows[2]]) };
+  assert.deepStrictEqual(I.plantsNow(many, u, 8).map(x => x.name), ['FR nuclear 1', 'FR nuclear 2', 'Neurath'], 'at most 2 per country and fuel');
 });
 
 console.log(`${n} tests passed`);

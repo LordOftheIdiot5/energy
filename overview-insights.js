@@ -162,7 +162,9 @@
     return doc.rows.map(r => {
       const c = r[F.country], f = r[F.group], q = u && u[c] && u[c][f];
       return num(q) ? { id: r[F.id], name: r[F.name], country: c, fuel: f, mw: r[F.mw], est: r[F.mw] * q, util: q, wiki: r[F.wiki] } : null;
-    }).filter(Boolean).sort((a, b) => b.est - a.est || b.mw - a.mw).slice(0, n || 8);
+    }).filter(Boolean).sort((a, b) => b.est - a.est || b.mw - a.mw)
+      // at most 2 per country and fuel: every plant of one country-fuel shares the same estimated utilisation
+      .filter(function (p) { const k = p.country + p.fuel; this[k] = (this[k] || 0) + 1; return this[k] <= 2; }, {}).slice(0, n || 8);
   }
 
   const api = { explain, markers, pickChips, freshness, frequency, utilisation, plantsNow, FUELS };
