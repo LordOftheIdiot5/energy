@@ -6,350 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "e8c500cb1ea64ec5a4bbd23ef6ec1e869a63c09b43b8c8e2160a2b0402907858",
- "collectedAt": "2026-12-22T07:12:37.029502+00:00",
- "latestSourceTime": "2026-12-22T06:30:00Z",
+ "sourceSha256": "895296cc5fe78ed6e396933fc0b9d83b4606855eb169c5989e5d6cb455ff5279",
+ "collectedAt": "2026-12-22T15:20:40.525624+00:00",
+ "latestSourceTime": "2026-12-22T14:30:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
  "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero).",
  "rows": [
-  {
-   "startUtc": "2026-12-21T07:30:00Z",
-   "settlementPeriod": 16,
-   "fuels": {
-    "BIOMASS": 3176,
-    "CCGT": 18442,
-    "COAL": 0,
-    "INTELEC": 164,
-    "INTEW": 0,
-    "INTIFA2": 108,
-    "INTIRL": 18,
-    "NPSHYD": 545,
-    "NUCLEAR": 4583,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 1293,
-    "WIND": 8343
-   }
-  },
-  {
-   "startUtc": "2026-12-21T08:00:00Z",
-   "settlementPeriod": 17,
-   "fuels": {
-    "BIOMASS": 3177,
-    "CCGT": 18525,
-    "COAL": 0,
-    "INTELEC": 386,
-    "INTEW": 0,
-    "INTFR": 742,
-    "INTIFA2": 282,
-    "INTIRL": 0,
-    "NPSHYD": 537,
-    "NUCLEAR": 4584,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 1152,
-    "WIND": 8571
-   }
-  },
-  {
-   "startUtc": "2026-12-21T08:30:00Z",
-   "settlementPeriod": 18,
-   "fuels": {
-    "BIOMASS": 3180,
-    "CCGT": 18493,
-    "COAL": 0,
-    "INTELEC": 404,
-    "INTEW": 0,
-    "INTFR": 816,
-    "INTIFA2": 300,
-    "INTIRL": 0,
-    "NPSHYD": 519,
-    "NUCLEAR": 4585,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 1893,
-    "WIND": 8745
-   }
-  },
-  {
-   "startUtc": "2026-12-21T09:00:00Z",
-   "settlementPeriod": 19,
-   "fuels": {
-    "BIOMASS": 3178,
-    "CCGT": 18539,
-    "COAL": 0,
-    "INTELEC": 564,
-    "INTEW": 0,
-    "INTFR": 958,
-    "INTIFA2": 496,
-    "INTIRL": 0,
-    "NPSHYD": 514,
-    "NUCLEAR": 4580,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 1372,
-    "WIND": 9136
-   }
-  },
-  {
-   "startUtc": "2026-12-21T09:30:00Z",
-   "settlementPeriod": 20,
-   "fuels": {
-    "BIOMASS": 3178,
-    "CCGT": 18510,
-    "COAL": 0,
-    "INTELEC": 570,
-    "INTEW": 0,
-    "INTFR": 968,
-    "INTIFA2": 508,
-    "INTIRL": 0,
-    "NPSHYD": 511,
-    "NUCLEAR": 4584,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 882,
-    "PS": 12,
-    "WIND": 9993
-   }
-  },
-  {
-   "startUtc": "2026-12-21T10:00:00Z",
-   "settlementPeriod": 21,
-   "fuels": {
-    "BIOMASS": 3177,
-    "CCGT": 18388,
-    "COAL": 0,
-    "INTELEC": 566,
-    "INTEW": 0,
-    "INTFR": 1062,
-    "INTIFA2": 578,
-    "INTIRL": 0,
-    "NPSHYD": 512,
-    "NUCLEAR": 4589,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 250,
-    "WIND": 10877
-   }
-  },
-  {
-   "startUtc": "2026-12-21T10:30:00Z",
-   "settlementPeriod": 22,
-   "fuels": {
-    "BIOMASS": 3173,
-    "CCGT": 18042,
-    "COAL": 0,
-    "INTELEC": 560,
-    "INTEW": 0,
-    "INTFR": 1066,
-    "INTIFA2": 582,
-    "INTIRL": 0,
-    "NPSHYD": 515,
-    "NUCLEAR": 4648,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 530,
-    "WIND": 11187
-   }
-  },
-  {
-   "startUtc": "2026-12-21T11:00:00Z",
-   "settlementPeriod": 23,
-   "fuels": {
-    "BIOMASS": 3223,
-    "CCGT": 17978,
-    "COAL": 0,
-    "INTELEC": 458,
-    "INTEW": 0,
-    "INTFR": 1050,
-    "INTGRNL": 56,
-    "INTIFA2": 586,
-    "INTIRL": 0,
-    "NPSHYD": 516,
-    "NUCLEAR": 4707,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 415,
-    "WIND": 11343
-   }
-  },
-  {
-   "startUtc": "2026-12-21T11:30:00Z",
-   "settlementPeriod": 24,
-   "fuels": {
-    "BIOMASS": 3233,
-    "CCGT": 17635,
-    "COAL": 0,
-    "INTELEC": 462,
-    "INTEW": 0,
-    "INTFR": 1052,
-    "INTGRNL": 182,
-    "INTIFA2": 590,
-    "INTIRL": 74,
-    "NPSHYD": 515,
-    "NUCLEAR": 4753,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 337,
-    "WIND": 11774
-   }
-  },
-  {
-   "startUtc": "2026-12-21T12:00:00Z",
-   "settlementPeriod": 25,
-   "fuels": {
-    "BIOMASS": 3228,
-    "CCGT": 17526,
-    "COAL": 0,
-    "INTELEC": 692,
-    "INTEW": 0,
-    "INTFR": 1166,
-    "INTGRNL": 196,
-    "INTIFA2": 720,
-    "INTIRL": 208,
-    "NPSHYD": 518,
-    "NUCLEAR": 4787,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 598,
-    "PS": 274,
-    "WIND": 11421
-   }
-  },
-  {
-   "startUtc": "2026-12-21T12:30:00Z",
-   "settlementPeriod": 26,
-   "fuels": {
-    "BIOMASS": 3232,
-    "CCGT": 17881,
-    "COAL": 0,
-    "INTELEC": 690,
-    "INTEW": 34,
-    "INTFR": 1152,
-    "INTGRNL": 196,
-    "INTIFA2": 718,
-    "INTIRL": 244,
-    "NPSHYD": 529,
-    "NUCLEAR": 4811,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 512,
-    "PS": 292,
-    "WIND": 11250
-   }
-  },
-  {
-   "startUtc": "2026-12-21T13:00:00Z",
-   "settlementPeriod": 27,
-   "fuels": {
-    "BIOMASS": 3241,
-    "CCGT": 18018,
-    "COAL": 0,
-    "INTELEC": 364,
-    "INTEW": 42,
-    "INTFR": 566,
-    "INTGRNL": 196,
-    "INTIFA2": 486,
-    "INTIRL": 244,
-    "NPSHYD": 559,
-    "NUCLEAR": 4815,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 1146,
-    "PS": 506,
-    "WIND": 11219
-   }
-  },
-  {
-   "startUtc": "2026-12-21T13:30:00Z",
-   "settlementPeriod": 28,
-   "fuels": {
-    "BIOMASS": 3243,
-    "CCGT": 17884,
-    "COAL": 0,
-    "INTELEC": 348,
-    "INTEW": 42,
-    "INTFR": 548,
-    "INTGRNL": 196,
-    "INTIFA2": 476,
-    "INTIRL": 244,
-    "NPSHYD": 636,
-    "NUCLEAR": 4816,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 768,
-    "PS": 14,
-    "WIND": 12211
-   }
-  },
-  {
-   "startUtc": "2026-12-21T14:00:00Z",
-   "settlementPeriod": 29,
-   "fuels": {
-    "BIOMASS": 3235,
-    "CCGT": 18038,
-    "COAL": 0,
-    "INTELEC": 330,
-    "INTEW": 42,
-    "INTFR": 738,
-    "INTGRNL": 196,
-    "INTIFA2": 476,
-    "INTIRL": 244,
-    "NPSHYD": 649,
-    "NUCLEAR": 4816,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 899,
-    "PS": 366,
-    "WIND": 12077
-   }
-  },
-  {
-   "startUtc": "2026-12-21T14:30:00Z",
-   "settlementPeriod": 30,
-   "fuels": {
-    "BIOMASS": 3231,
-    "CCGT": 18002,
-    "COAL": 0,
-    "INTELEC": 346,
-    "INTEW": 6,
-    "INTFR": 748,
-    "INTGRNL": 180,
-    "INTIFA2": 474,
-    "INTIRL": 234,
-    "NPSHYD": 648,
-    "NUCLEAR": 4823,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 1211,
-    "PS": 180,
-    "WIND": 11778
-   }
-  },
-  {
-   "startUtc": "2026-12-21T15:00:00Z",
-   "settlementPeriod": 31,
-   "fuels": {
-    "BIOMASS": 3221,
-    "CCGT": 17404,
-    "COAL": 0,
-    "INTELEC": 716,
-    "INTEW": 0,
-    "INTFR": 764,
-    "INTGRNL": 52,
-    "INTIFA2": 456,
-    "INTIRL": 140,
-    "NPSHYD": 743,
-    "NUCLEAR": 4818,
-    "OCGT": 5,
-    "OIL": 0,
-    "OTHER": 1345,
-    "PS": 200,
-    "WIND": 12104
-   }
-  },
   {
    "startUtc": "2026-12-21T15:30:00Z",
    "settlementPeriod": 32,
@@ -999,6 +663,321 @@
     "OTHER": 243,
     "PS": 26,
     "WIND": 12134
+   }
+  },
+  {
+   "startUtc": "2026-12-22T07:00:00Z",
+   "settlementPeriod": 15,
+   "fuels": {
+    "BIOMASS": 3159,
+    "CCGT": 13196,
+    "COAL": 0,
+    "INTELEC": 942,
+    "INTFR": 1452,
+    "INTIFA2": 672,
+    "NPSHYD": 581,
+    "NUCLEAR": 4939,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 197,
+    "PS": 18,
+    "WIND": 11798
+   }
+  },
+  {
+   "startUtc": "2026-12-22T07:30:00Z",
+   "settlementPeriod": 16,
+   "fuels": {
+    "BIOMASS": 3019,
+    "CCGT": 14937,
+    "COAL": 0,
+    "INTELEC": 950,
+    "INTFR": 1450,
+    "INTIFA2": 678,
+    "NPSHYD": 581,
+    "NUCLEAR": 4940,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 556,
+    "PS": 102,
+    "WIND": 11654
+   }
+  },
+  {
+   "startUtc": "2026-12-22T08:00:00Z",
+   "settlementPeriod": 17,
+   "fuels": {
+    "BIOMASS": 3165,
+    "CCGT": 15278,
+    "COAL": 0,
+    "INTELEC": 996,
+    "INTFR": 1464,
+    "INTIFA2": 978,
+    "NPSHYD": 610,
+    "NUCLEAR": 4941,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 371,
+    "PS": 92,
+    "WIND": 11657
+   }
+  },
+  {
+   "startUtc": "2026-12-22T08:30:00Z",
+   "settlementPeriod": 18,
+   "fuels": {
+    "BIOMASS": 3108,
+    "CCGT": 15489,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTFR": 1464,
+    "INTIFA2": 992,
+    "NPSHYD": 779,
+    "NUCLEAR": 4930,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 1035,
+    "PS": 202,
+    "WIND": 11369
+   }
+  },
+  {
+   "startUtc": "2026-12-22T09:00:00Z",
+   "settlementPeriod": 19,
+   "fuels": {
+    "BIOMASS": 3178,
+    "CCGT": 15517,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTFR": 1504,
+    "INTIFA2": 992,
+    "INTNEM": 4,
+    "NPSHYD": 818,
+    "NUCLEAR": 4937,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 407,
+    "PS": 106,
+    "WIND": 10429
+   }
+  },
+  {
+   "startUtc": "2026-12-22T09:30:00Z",
+   "settlementPeriod": 20,
+   "fuels": {
+    "BIOMASS": 3192,
+    "CCGT": 15641,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTFR": 1504,
+    "INTIFA2": 992,
+    "INTNEM": 24,
+    "NPSHYD": 798,
+    "NUCLEAR": 4937,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 375,
+    "PS": 106,
+    "WIND": 9992
+   }
+  },
+  {
+   "startUtc": "2026-12-22T10:00:00Z",
+   "settlementPeriod": 21,
+   "fuels": {
+    "BIOMASS": 3203,
+    "CCGT": 15510,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTFR": 1506,
+    "INTIFA2": 992,
+    "NPSHYD": 797,
+    "NUCLEAR": 4931,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 382,
+    "PS": 106,
+    "WIND": 9869
+   }
+  },
+  {
+   "startUtc": "2026-12-22T10:30:00Z",
+   "settlementPeriod": 22,
+   "fuels": {
+    "BIOMASS": 3205,
+    "CCGT": 15127,
+    "COAL": 0,
+    "INTELEC": 992,
+    "INTFR": 1506,
+    "INTIFA2": 986,
+    "NPSHYD": 800,
+    "NUCLEAR": 4984,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 453,
+    "PS": 106,
+    "WIND": 9491
+   }
+  },
+  {
+   "startUtc": "2026-12-22T11:00:00Z",
+   "settlementPeriod": 23,
+   "fuels": {
+    "BIOMASS": 3195,
+    "CCGT": 15305,
+    "COAL": 0,
+    "INTELEC": 838,
+    "INTFR": 1476,
+    "INTGRNL": 0,
+    "INTIFA2": 852,
+    "NPSHYD": 814,
+    "NUCLEAR": 5016,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 570,
+    "PS": 106,
+    "WIND": 8828
+   }
+  },
+  {
+   "startUtc": "2026-12-22T11:30:00Z",
+   "settlementPeriod": 24,
+   "fuels": {
+    "BIOMASS": 3195,
+    "CCGT": 15508,
+    "COAL": 0,
+    "INTELEC": 830,
+    "INTFR": 1476,
+    "INTGRNL": 0,
+    "INTIFA2": 846,
+    "NPSHYD": 815,
+    "NUCLEAR": 5020,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 331,
+    "PS": 106,
+    "WIND": 8534
+   }
+  },
+  {
+   "startUtc": "2026-12-22T12:00:00Z",
+   "settlementPeriod": 25,
+   "fuels": {
+    "BIOMASS": 3176,
+    "CCGT": 15836,
+    "COAL": 0,
+    "INTELEC": 990,
+    "INTFR": 1506,
+    "INTGRNL": 0,
+    "INTIFA2": 986,
+    "NPSHYD": 623,
+    "NUCLEAR": 5021,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 579,
+    "PS": 44,
+    "WIND": 8402
+   }
+  },
+  {
+   "startUtc": "2026-12-22T12:30:00Z",
+   "settlementPeriod": 26,
+   "fuels": {
+    "BIOMASS": 3195,
+    "CCGT": 16294,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTFR": 1508,
+    "INTGRNL": 0,
+    "INTIFA2": 992,
+    "NPSHYD": 606,
+    "NUCLEAR": 5014,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 635,
+    "PS": 58,
+    "WIND": 7987
+   }
+  },
+  {
+   "startUtc": "2026-12-22T13:00:00Z",
+   "settlementPeriod": 27,
+   "fuels": {
+    "BIOMASS": 3186,
+    "CCGT": 16725,
+    "COAL": 0,
+    "INTELEC": 976,
+    "INTFR": 1508,
+    "INTGRNL": 0,
+    "INTIFA2": 956,
+    "NPSHYD": 576,
+    "NUCLEAR": 5018,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 1210,
+    "PS": 300,
+    "WIND": 7594
+   }
+  },
+  {
+   "startUtc": "2026-12-22T13:30:00Z",
+   "settlementPeriod": 28,
+   "fuels": {
+    "BIOMASS": 3163,
+    "CCGT": 17486,
+    "COAL": 0,
+    "INTELEC": 966,
+    "INTFR": 1506,
+    "INTGRNL": 0,
+    "INTIFA2": 952,
+    "NPSHYD": 584,
+    "NUCLEAR": 5017,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 1091,
+    "PS": 162,
+    "WIND": 7883
+   }
+  },
+  {
+   "startUtc": "2026-12-22T14:00:00Z",
+   "settlementPeriod": 29,
+   "fuels": {
+    "BIOMASS": 3145,
+    "CCGT": 18163,
+    "COAL": 0,
+    "INTELEC": 758,
+    "INTFR": 1430,
+    "INTGRNL": 0,
+    "INTIFA2": 886,
+    "NPSHYD": 765,
+    "NUCLEAR": 5020,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 1035,
+    "PS": 104,
+    "WIND": 7830
+   }
+  },
+  {
+   "startUtc": "2026-12-22T14:30:00Z",
+   "settlementPeriod": 30,
+   "fuels": {
+    "BIOMASS": 3145,
+    "CCGT": 18668,
+    "COAL": 0,
+    "INTELEC": 760,
+    "INTFR": 1430,
+    "INTGRNL": 0,
+    "INTIFA2": 886,
+    "INTNSL": 28,
+    "NPSHYD": 783,
+    "NUCLEAR": 5012,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 1155,
+    "PS": 106,
+    "WIND": 7676
    }
   }
  ]
