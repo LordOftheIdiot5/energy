@@ -70,8 +70,8 @@
 <section class="ov2-card"><h2>Wind and solar, worldwide</h2><p class="ov2-sub">Share of the world\u2019s electricity, 2011 onwards (Ember, yearly)</p>${emberWorld()}</section>
 </div>
 <div class="ov2-grid2">
-<section class="ov2-card"><h2>Crude oil prices</h2><p class="ov2-sub">Brent and WTI spot, US dollars per barrel, last 12 months (EIA)</p>${oilPrices()}</section>
-<section class="ov2-card"><h2>Tankers through the chokepoints</h2><p class="ov2-sub">Tanker transits per day, 7-day average, last 12 months (IMF PortWatch, estimated from ship positions)</p>${chokepoints()}</section>
+<section class="ov2-card" id="ov2w-oil"><h2>Crude oil prices</h2><p class="ov2-sub">Brent and WTI spot, US dollars per barrel, last 12 months (EIA)</p>${oilPrices()}</section>
+<section class="ov2-card" id="ov2w-choke"><h2>Tankers through the chokepoints</h2><p class="ov2-sub">Tanker transits per day, 7-day average, last 12 months (IMF PortWatch, estimated from ship positions)</p>${chokepoints()}</section>
 </div>
 <div class="ov2-grid2">
 <section class="ov2-card"><h2>Largest crude oil producers</h2><p class="ov2-sub">Thousand barrels a day, latest month each country reported (JODI)</p>${producers()}</section>

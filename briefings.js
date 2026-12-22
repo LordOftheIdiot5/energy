@@ -1,0 +1,31 @@
+// Past briefings: lists data/briefings/index.json and shows one day's briefing (?d=YYYY-MM-DD, default newest).
+(function () {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const TOPIC = { power: 'Power', gas: 'Gas', oil: 'Oil', world: 'World', tomorrow: 'Tomorrow' };
+  const get = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const days = document.getElementById('days'), box = document.getElementById('brief');
+  const label = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const valid = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+
+  function show(date, list) {
+    days.querySelectorAll('a').forEach(a => a.setAttribute('aria-current', String(a.dataset.d === date)));
+    box.innerHTML = '<p class="meta">Loading…</p>';
+    get('data/briefings/' + date + '.json').then(b => {
+      if (!b || !Array.isArray(b.stories)) { box.innerHTML = '<p class="meta">This briefing could not be loaded.</p>'; return; }
+      const gen = b.generated ? new Date(b.generated) : null;
+      box.innerHTML = `<p class="meta">${esc(label(b.date))}${gen && !isNaN(gen) ? ' · written ' + esc(gen.toISOString().slice(11, 16)) + ' UTC' : ''}</p>` +
+        b.stories.map(s => `<article class="story"><p class="tag">${esc(TOPIC[s.topic] || s.topic)}</p><h2>${esc(s.title)}</h2><p class="detail">${esc(s.detail)}</p>` +
+          `<p class="src">${s.sourceUrl && /^https:\/\//.test(s.sourceUrl) ? `<a href="${esc(s.sourceUrl)}" rel="noopener">${esc(s.source)}</a>` : esc(s.source)}` +
+          `${s.ageNote ? ' · ' + esc(s.ageNote) : ''}${s.estimate ? ' · <span class="est">estimate</span>' : ''}</p></article>`).join('');
+    });
+  }
+
+  get('data/briefings/index.json').then(idx => {
+    const list = (idx && Array.isArray(idx.briefings) ? idx.briefings : []).filter(e => valid(e.date));
+    if (!list.length) { days.innerHTML = '<li class="meta">No briefings yet.</li>'; return; }
+    days.innerHTML = list.map(e => `<li><a href="?d=${esc(e.date)}" data-d="${esc(e.date)}">${esc(label(e.date))}<small>${esc(e.lead || '')}</small></a></li>`).join('');
+    days.querySelectorAll('a').forEach(a => a.onclick = ev => { ev.preventDefault(); history.replaceState(null, '', '?d=' + a.dataset.d); show(a.dataset.d, list); });
+    const want = new URLSearchParams(location.search).get('d');
+    show(valid(want) && list.some(e => e.date === want) ? want : list[0].date, list);
+  });
+})();

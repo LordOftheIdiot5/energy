@@ -1,0 +1,64 @@
+name: Today in energy briefing
+# Writes the daily briefing (data/briefings/YYYY-MM-DD.json, latest.json, index.json) from data already published here.
+# 06:20 UTC: after the morning collector runs. 12:50 UTC: again, once tomorrow's day-ahead prices are out (noon auction),
+# so the Tomorrow card carries them. Started on time by the Nordl scheduler (nordl.dev ops/scheduler/jobs.json);
+# the cron below is GitHub's own fallback. The next Fetch run publishes the new files.
+on:
+  schedule:
+    - cron: '20 6 * * *'
+    - cron: '50 12 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/briefing.py'
+      - 'tests/test_briefing.py'
+      - 'briefings.html'
+      - 'briefings.js'
+      - '.github/workflows/daily-briefing.yml'
+permissions:
+  contents: read
+concurrency:
+  group: daily-briefing-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_briefing.py -v
+      - name: Dry run on the data in this commit
+        run: python scripts/briefing.py --print
+  write:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Write today's briefing
+        run: python scripts/briefing.py
+      - name: Commit the briefing
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/briefings
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Today in energy: $(date -u +%Y-%m-%d) briefing"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1
