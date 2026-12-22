@@ -42,12 +42,12 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await first.focus(); await p.keyboard.press('Enter');
       assert.notEqual(await p.locator('#ov2 .ov2-selname').innerText(), 'Europe', 'selected ' + code);
       await p.locator('#ov2 .ov2-svg .ov2-col[data-sel="' + code + '"]').focus(); await p.keyboard.press('Enter');
-      assert.equal(await p.locator('#ov2 .ov2-selname').innerText(), 'Europe');
+      assert.match(await p.locator('#ov2 .ov2-side .ov2-eyebrow').innerText(), /^EUROPE · LATEST · /);
       // 24 h playback: slider to the first hour, then back to now
       if (await p.locator('#ov2-hour').count()) {
         await p.locator('#ov2-hour').evaluate(s => { s.value = 0; s.dispatchEvent(new Event('input', {bubbles: true})); });
         assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^\d\d:00 UTC/);
-        assert.match(await p.locator('#ov2 .ov2-side').innerText(), /EUROPE AT \d\d:00 UTC/);
+        assert.match(await p.locator('#ov2 .ov2-side').innerText(), /EUROPE AT \d\d:00 UTC · /);
         await p.locator('#ov2 [data-play]').click();
         assert.match(await p.locator('#ov2 [data-play]').innerText(), /Pause/);
         await p.locator('#ov2 [data-play]').click();
@@ -59,11 +59,35 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       // World view: monthly layers
       await p.locator('#ov2 [data-view=world]').click();
       await p.locator('#ov2 .ov2-side .ov2-row').first().waitFor({timeout: 30000});
-      assert.deepEqual(await p.locator('#ov2 [data-layer]').allInnerTexts(), ['Wind + solar', 'Wind', 'Solar']);
+      assert.deepEqual(await p.locator('#ov2 [data-layer]').allInnerTexts(), ['Wind + solar', 'Wind', 'Solar', 'Crude oil output', 'Refining']);
       await p.locator('#ov2 [data-layer=solar]').click();
-      assert.match(await p.locator('#ov2 .ov2-side').innerText(), /HIGHEST SOLAR SHARE/);
+      assert.match(await p.locator('#ov2 .ov2-side').innerText(), /WORLD · SOLAR[\s\S]*Highest/);
       await p.locator('#ov2 [data-view=europe]').click();
       await p.locator('#ov2 .ov2-kpi').first().waitFor();
+      // the old Norway panel is replaced by "Europe and the world"
+      // one map standard: five numbered legend steps + no data, and price columns per bidding zone
+      assert.equal(await p.locator('#ov2 .ov2-legend .ov2-lg').count(), 6);
+      await p.locator('#ov2 [data-layer=price]').click();
+      assert.match(await p.locator('#ov2 .ov2-legend').innerText(), /one column per bidding zone/);
+      assert.match(await p.locator('#ov2 .ov2-side').innerText(), /EUROPE · LATEST · PRICE[\s\S]*average of \d+ bidding zones/);
+      await p.locator('#ov2 [data-layer=ren]').click();
+      assert.equal(await p.locator('#energyMap').isVisible(), false);
+      assert.equal(await p.locator('#enKpis').isVisible(), false);
+      await p.locator('#ov2w').scrollIntoViewIfNeeded();
+      await p.locator('#ov2w section.ov2-card h2').first().waitFor({timeout: 60000});
+      assert.deepEqual(await p.locator('#ov2w section.ov2-card h2').allInnerTexts(), ['Prices across Europe today', 'Renewable share, country by country', 'A month of gas',
+        'Wind and solar, worldwide', 'Crude oil prices', 'Tankers through the chokepoints', 'Largest crude oil producers', 'The US grid by region']);
+      assert.ok(await p.locator('#ov2w .ov2-heat').count() === 2, 'two heatmaps');
+      // World view: oil layers
+      await p.locator('#ov2 [data-view=world]').click();
+      await p.locator('#ov2 [data-layer=crude]').click();
+      assert.match(await p.locator('#ov2 .ov2-side').innerText(), /WORLD · CRUDE OIL OUTPUT[\s\S]*Highest/);
+      await p.locator('#ov2 [data-view=europe]').click();
+      // other workspaces do not show the overview
+      await p.goto(base + '#hydro', {waitUntil: 'domcontentloaded'});
+      await p.waitForFunction(() => document.body.dataset.workspace === 'hydro');
+      assert.equal(await p.locator('#ov2').isVisible(), false);
+      assert.equal(await p.locator('#ov2w').isVisible(), false);
       // sidebar scope links still work by URL
       await p.goto(base + '?scope=region%3AWorld', {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 [data-view=world][aria-pressed=true]').waitFor({timeout: 60000});

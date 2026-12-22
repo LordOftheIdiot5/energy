@@ -1,4 +1,5 @@
 // Run against the allowlisted site with ENERGY_TEST_URL. Use current source data.
+// Tests the fallback overview (Norway control room); the live overview is covered by test_overview_v2_browser.cjs.
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const base=process.env.ENERGY_TEST_URL||'http://127.0.0.1:8782/';
@@ -9,6 +10,8 @@ const base=process.env.ENERGY_TEST_URL||'http://127.0.0.1:8782/';
    const p=await browser.newPage({viewport:{width,height:900},timezoneId:'Europe/Oslo',reducedMotion:'reduce',hasTouch:width<900});
    const errors=[];
    p.on('pageerror',e=>errors.push(e.message));
+   // The Norway control-room panel is the fallback page now (shown when overview-v2.js cannot load); block it to test that page.
+   await p.route('**/overview-v2.js*',r=>r.abort());
    await p.goto(base+'?scope=country%3ANOR#overview',{waitUntil:'domcontentloaded'});
    const cards=p.locator('#roomHeadlineCards');
    await cards.locator('[data-count]').waitFor();
@@ -40,20 +43,14 @@ const base=process.env.ENERGY_TEST_URL||'http://127.0.0.1:8782/';
    await p.locator('#energyMap').waitFor();
    await p.goBack();
    await cards.locator('[data-count]').waitFor();
-   // The old scope selector is hidden under the new overview (#ov2); scope now comes from the URL (sidebar links).
-   await p.locator('#ov2 .ov2-svg').waitFor();
-   assert.equal(await p.locator('#overviewScope').isVisible(),false);
-   await p.goto(base+'?scope=region%3AWorld#overview',{waitUntil:'domcontentloaded'});
-   await p.locator('#ov2 [data-view=world][aria-pressed=true]').waitFor();
+   await p.locator('#overviewScope').selectOption('region:World');
    await p.locator('#roomGuide [data-count]').waitFor();
    assert.equal(await cards.isVisible(),false);
    assert.equal(await prices.isVisible(),false);
    assert.ok(await fits(),'World '+width);
-   await p.goto(base+'?scope=country%3ACHN#overview',{waitUntil:'domcontentloaded'});
-   await p.locator('#roomGuide [data-count]').waitFor();
+   await p.locator('#overviewScope').selectOption('country:CHN');
    assert.doesNotMatch(await p.locator('#roomGuide').innerText(),/Statnett|NOK\/kWh|NO[1-5]/);
-   await p.goto(base+'?scope=country%3ANOR#overview',{waitUntil:'domcontentloaded'});
-   await cards.locator('[data-count]').waitFor();
+   await p.locator('.room-norway').click();
    await cards.getByRole('link',{name:/Reservoir fill/i}).click();
    await p.waitForURL('**#hydro');
    assert.ok(await p.locator('#hydro').isVisible());
