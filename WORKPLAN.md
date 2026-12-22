@@ -6,6 +6,10 @@ New layer from HydroWASTE v1.0 (Ehalt Macedo et al. 2022, data of December 2021)
 - Script: `scripts/world_hydrowaste.py`, run by hand on the downloaded zip; it refuses any other file by checksum. A fixed release, so nothing to refresh.
 - Tests: `tests/test_world_sites.py` 14, `tests/test_world_map_browser.cjs`.
 
+## 22 December 2026 - ENTSO-E archive: six missing days restored (candidate)
+
+While the shared reader was stuck (fixed in #233), `data/archive/entsoe-series` missed delivery days 13 to 20 December. Days 13 to 17 and 20 are restored from the snapshots Stockwatch published at the time, kept in its git history: 126 rows, all 21 series on each day. `first_retrieved_at` is the snapshot's own collection time. No ENTSO-E request was made and no existing row changed. 18 and 19 December are still missing: Stockwatch published no snapshot on the weekend that would have held them.
+
 ## 22 December 2026 - World map: refineries and water plants worldwide (candidate)
 
 New layers on `map.html`, all off at the start: 728 oil refineries (Climate TRACE, CC BY 4.0), 40,679 drinking-water works, 82,161 wastewater plants and 183 desalination plants (OpenStreetMap, ODbL). A refinery without a capacity is drawn hollow, never as zero, and the map says that the source gives no open or closed status. Climate TRACE's emissions and output are model estimates and are left out. OpenStreetMap does not record how much water a plant treats, so nothing is shown for it. The 2017 North American refineries left the NACEI layer; its LNG terminals and gas plants stay, and the classic atlas is unchanged.
