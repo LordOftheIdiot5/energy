@@ -45,7 +45,26 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         const res = await r.fetch();
         await r.fulfill({response: res, headers: {...res.headers(), 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Length,Content-Range,ETag,Accept-Ranges'}});
       });
-      await p.goto(base + 'map.html');
+      // first visit: two layers, nothing else fetched, and names in one alphabet
+      const asked = []; p.on('request', r => asked.push(r.url()));
+      const mine = () => p.locator('.wm-row').evaluateAll(r => r.map(x => x.dataset.on));
+      const up = () => p.waitForFunction(() => window.__wm && window.__wm.getLayer('models3d') && document.querySelector('[data-reset]'), null, {timeout: 60000});
+      await p.goto(base + 'map.html'); await up(); await p.waitForTimeout(1500);
+      assert.deepEqual(await mine(), ['grid', 'plants']);
+      assert.deepEqual(asked.filter(u => /\/data\/(?!world-map\/tiles-v1)/.test(u)), [], 'no layer data before it is asked for');
+      assert.ok(asked.filter(u => /\/fonts\//.test(u)).length <= 5, 'fonts ' + asked.filter(u => /\/fonts\//.test(u)).length);
+      if (width < 760) await p.locator('.wm-panel-toggle').click();
+      // a ready-made view replaces the layers, one can be removed, and the device remembers it
+      await p.locator('[data-view=market]').click(); await p.waitForFunction(() => window.__wm.getLayer('price') && window.__wm.getLayer('flows'), null, {timeout: 30000});
+      assert.deepEqual((await mine()).sort(), ['flows', 'grid', 'price']); assert.equal(await p.locator('[data-view=market]').getAttribute('aria-pressed'), 'true');
+      await p.locator('[data-remove=flows]').click(); assert.deepEqual((await mine()).sort(), ['grid', 'price']);
+      await p.reload(); await up(); assert.deepEqual((await mine()).sort(), ['grid', 'price'], 'remembered');
+      // a shared link wins, unknown names are ignored, and it does not overwrite the visitor's own choice
+      await p.goto(base + 'map.html?layers=dams,nonsense'); await up(); assert.deepEqual(await mine(), ['dams']);
+      assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem('nordl-map-layers'))).sort(), ['grid', 'price']);
+      if (width < 760) await p.locator('.wm-panel-toggle').click();
+      await p.locator('[data-reset]').click(); assert.deepEqual(await mine(), ['grid', 'plants']); assert.equal(await p.evaluate(() => localStorage.getItem('nordl-map-layers')), null);
+      await p.goto(base + 'map.html?layers=grid,stations,plants,flows,price');
       await p.waitForFunction(() => window.__wm && window.__wm.isStyleLoaded() && window.__wm.getLayer('price'), null, {timeout: 60000});
       assert.equal((await p.evaluate(() => window.__wm.getProjection())).type, 'globe');
       const manifest = await p.request.get(base + 'data/world-map/tiles-v1.json');
@@ -71,8 +90,10 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         assert.ok(await p.locator('#wmPanel').isVisible()); assert.equal(await tog.getAttribute('aria-expanded'), 'true');
         await p.screenshot({path: 'world-map-phone-open.png'});
       }
-      assert.deepEqual(await p.locator('.wm-group h2').allInnerTexts(),
-        ['ELECTRICITY GRID', 'POWER PLANTS', 'OIL AND GAS', 'WATER', 'COUNTRY DETAIL', 'NORWAY IN DETAIL', 'DIGITAL AND INDUSTRY', 'LIVE MARKET (EUROPE)', 'WEATHER (NORWAY AND SWEDEN)']);
+      assert.deepEqual(await p.locator('.wm-group h2').allTextContents(),
+        ['Electricity grid', 'Power plants', 'Oil and gas', 'Water', 'Country detail', 'Norway in detail', 'Digital and industry', 'Live market (Europe)', 'Weather (Norway and Sweden)']);
+      assert.equal(await p.locator('.wm-group[open]').count(), 0, 'groups start folded');
+      await p.evaluate(() => document.querySelectorAll('.wm-group').forEach(d => { d.open = true; })); await p.waitForTimeout(200);
       // live power flows: on by default, each border once, real direction and time, one arrow per line
       await p.waitForFunction(() => window.__wm.getLayer('flows') && window.__wm.getLayer('flows-arrow'), null, {timeout: 30000});
       const flows = await p.evaluate(() => { const s = window.__wm.getStyle().sources; return {rows: s.flows.data.features.map(f => ({...f.properties, a: f.geometry.coordinates[0], b: f.geometry.coordinates.at(-1)})), mid: s['flows-mid'].data.features.length}; });
@@ -148,6 +169,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.waitForFunction(() => ['Official power grid: NVE', 'Kartverket', 'MET Norway', 'HydAPI'].every(t => document.querySelector('.maplibregl-ctrl-attrib-inner').textContent.includes(t)), null, {timeout: 30000});
       const order = await p.evaluate(() => window.__wm.getStyle().layers.map(l => l.id)), at = l => order.indexOf(l);
       assert.ok(at('topo') < at('catchments') && at('catchments') < at('magasin') && at('magasin') < at('nve-published-grid-overlay') && at('nve-published-grid-overlay') < at('nvestations') && at('nvestations') < at('weather') && at('weather') < at('price'), order.slice(-30).join());
+      await p.locator('[data-group=more-nvegrid] summary').click();
       await p.locator('[data-nve]').selectOption('regional');
       await p.waitForFunction(() => window.__wm.getStyle().sources['nve-published-grid'].tiles[0].includes('show:1&'), null, {timeout: 10000});
       if (width < 760) for (const [w, h] of [[320, 568], [390, 860]]) { await p.setViewportSize({width: w, height: h}); await p.waitForTimeout(400); await clear(p, `Norwegian layers ${w}x${h}`, ['attribution', 'panel']); }
@@ -176,8 +198,12 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.waitForFunction(() => NordlMap3D.shown.some(s => s.kind === 'dam' && s.name === 'Hoover'), null, {timeout: 30000});
       assert.ok(await p.locator('#wm3dNote').isVisible(), 'says the models are symbols');
       assert.equal(await p.locator('[data-tilt]').getAttribute('aria-pressed'), 'true');
-      const onDam = await p.evaluate(() => { const m = window.__wm, q = m.project([-114.73501, 36.01819]); return NordlMap3D.hit({x: q.x, y: q.y - 20})?.properties.name; });
-      assert.equal(onDam, 'Hoover');
+      // the tap needs the model drawn, which is a frame after it was chosen
+      await p.waitForFunction(() => { const q = window.__wm.project([-114.73501, 36.01819]); return NordlMap3D.hit({x: q.x, y: q.y - 20})?.properties.name === 'Hoover'; }, null, {timeout: 30000});
+      // substations and water towers wait for a closer look; a small substation keeps its dot
+      await p.evaluate(() => { window.__wm.jumpTo({center: [4.95, 52.31], zoom: 13}); }); await p.waitForTimeout(2500);
+      assert.ok(!(await p.evaluate(() => NordlMap3D.shown.some(s => s.kind === 'substation'))), 'no substations yet');
+      if (manifest.ok()) { await p.evaluate(() => { window.__wm.jumpTo({center: [4.95, 52.31], zoom: 14}); }); await p.waitForFunction(() => NordlMap3D.shown.some(s => s.kind === 'substation'), null, {timeout: 30000}); }
       await p.evaluate(v => { window.__wm.jumpTo({...v, pitch: 0}); }, was);
       await p.waitForFunction(() => NordlMap3D.shown.length === 0 && document.querySelector('#wm3dNote').hidden, null, {timeout: 30000});
       await p.waitForFunction(() => window.__wm.getLayer('dams'), null, {timeout: 30000});
