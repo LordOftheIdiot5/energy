@@ -265,7 +265,8 @@
   function setProj(p) {
     st.proj = p;
     document.querySelectorAll('[data-proj]').forEach(x => { const on = x.dataset.proj === p; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-    if (map.isStyleLoaded()) map.setProjection({ type: p });
+    // isStyleLoaded() is false while tiles still load, so a click then was ignored; apply now, or on the next style.load
+    try { map.setProjection({ type: p }); } catch { /* style not parsed yet: the style.load handler applies st.proj */ }
   }
   async function start() {
     if (!window.maplibregl) { status('The map library could not load.'); return; }
