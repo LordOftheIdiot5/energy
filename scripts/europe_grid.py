@@ -42,6 +42,8 @@ RATE_PER_MINUTE = 2      # Energy-Charts default per endpoint and IP
 BURST = 4
 KEEP_DAYS = 7            # entries not refreshed for a week are dropped, never shown as current
 HOURS = 24
+INSTALLED_EVERY_DAYS = 30   # installed capacity is published yearly; one country per run, each refreshed monthly
+INSTALLED_KEEP_DAYS = 400
 
 # ISO 3166 code -> (Energy-Charts country code, name). Great Britain is left out on purpose: Energy-Charts carries
 # only a few GB types since Brexit; GB comes from Elexon (gb_fuel_mix.py).
@@ -69,6 +71,21 @@ GROUPS = {
     "oil": ("fossil_oil",),
     "biomass": ("biomass",),
     "other": ("geothermal", "waste", "others", "other_renewables", "battery"),
+}
+# Energy-Charts installed_power series -> the same Nordl groups, so output / installed gives utilisation. Each group
+# lists alternative series sets; the first set whose FIRST series has a value that year is used (Germany reports one "hydro" series,
+# most countries split run-of-river, reservoir and pumped storage; Switzerland reports solar only as a DC rating).
+# Pumped storage counts with hydro because its generation is in the hydro group above; batteries and planned targets
+# are left out. Solar prefers the AC rating (what the generation series measures).
+INSTALLED_GROUPS = {
+    "nuclear": [("nuclear",)],
+    "hydro": [("hydro", "hydro_pumped_storage"), ("hydro_water_reservoir", "hydro_run_of_river", "hydro_pumped_storage"),
+              ("hydro_run_of_river", "hydro_pumped_storage"), ("hydro_pumped_storage",)],
+    "windOnshore": [("wind_onshore",)], "windOffshore": [("wind_offshore",)],
+    "solar": [("solar_ac",), ("solar",), ("solar_dc",)],
+    "gas": [("fossil_gas", "fossil_coal_derived_gas")],
+    "coal": [("fossil_brown_coal_lignite", "fossil_hard_coal")], "oil": [("fossil_oil",)], "biomass": [("biomass",)],
+    "other": [("other_non_renewable", "others")],
 }
 NOT_GENERATION = {"load", "residual_load", "cross_border_electricity_trading", "hydro_pumped_storage_consumption",
                   "battery_consumption", "renewable_share_of_load", "renewable_share_of_generation"}
@@ -126,7 +143,7 @@ def fetch(path: str) -> dict:
 def envelope(d: dict, endpoint: str, unit: str, country: str | None = None) -> list:
     if not isinstance(d, dict) or d.get("schema_version") != "2.0" or d.get("endpoint") != endpoint:
         raise ValueError("envelope")
-    if d.get("unit") != unit:
+    if d.get("unit") != unit:   # installed_power has none at the top: each series carries GW or GWh
         raise ValueError("unit")
     if country is not None and d.get("country") != country:
         raise ValueError("country")
@@ -329,6 +346,35 @@ def project_frequency(d: dict, now: datetime) -> dict:
             "minuteFields": ["meanHz", "minHz", "maxHz", "samples"], "minutes": out[-60:]}
 
 
+def project_installed(d: dict, ec: str, now: datetime) -> dict:
+    """Latest year (not after this one) for which Energy-Charts reports installed capacity, per Nordl group, in GW.
+    A group is null when none of its series has a value that year."""
+    rows = envelope(d, "installed_power", None, ec)
+    units = {s.get("id"): s.get("unit") for s in d.get("series") or []}
+    best = None
+    for row in rows:
+        # local calendar year as published ("2026-01-01T00:00:00+01:00" is the 2026 figure), not the UTC year
+        ts = str(row.get("timestamp") or "")
+        year = int(ts[:4]) if ts[:4].isdigit() else None
+        v = row.get("values") or {}
+        if year is None or year > now.year:
+            continue
+        gw = {}
+        for group, choices in INSTALLED_GROUPS.items():
+            gw[group] = None
+            for ids in choices:
+                vals = [num(v.get(i), 0, 2000) if units.get(i) == "GW" else None for i in ids]
+                if vals[0] is not None:
+                    vals = [x for x in vals if x is not None]
+                    gw[group] = round(sum(vals), 3)
+                    break
+        if sum(x is not None for x in gw.values()) >= 3 and (best is None or year > best[0]):
+            best = (year, gw)
+    if best is None:
+        raise ValueError("no installed capacity year")
+    return {"year": best[0], "gw": best[1]}
+
+
 class Bucket:
     """Local token bucket mirroring Energy-Charts' published limit, so we never knowingly exceed it."""
 
@@ -388,11 +434,16 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
         parallel = clock is time.monotonic
     opened = clock()
     deadline = opened + budget
-    buckets = {e: Bucket(clock) for e in ("public_power", "cbpf", "frequency")}
+    buckets = {e: Bucket(clock) for e in ("public_power", "cbpf", "frequency", "installed_power")}
     start = int((now - timedelta(hours=HOURS + 2)).timestamp())
     end = int(now.timestamp())
     power, flows = _age_order(previous, "countries", "public_power"), _age_order(previous, "flows", "cbpf")
-    fresh = {"countries": {}, "flows": {}, "frequency": None, "lastFailed": {}}
+    fresh = {"countries": {}, "flows": {}, "frequency": None, "installed": {}, "lastFailed": {}}
+    due = iso(now - timedelta(days=INSTALLED_EVERY_DAYS))
+    have = previous.get("installed") or {}
+    installed = [c for c in _age_order(previous, "installed", "installed_power")
+                 if str((have.get(c) or {}).get("fetchedAt") or "") < due]
+    installed = installed[:3 if any(c not in have for c in installed) else 1]   # faster first fill, then monthly
     report = {"ok": [], "failed": {}, "rateLimited": [], "notReached": 0}
     seconds: dict[str, list[float]] = {}
     lock = threading.Lock()
@@ -423,6 +474,8 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
             with lock:
                 if endpoint == "frequency":
                     fresh["frequency"] = result
+                elif endpoint == "installed_power":
+                    fresh["installed"][code] = result
                 else:
                     fresh["countries" if endpoint == "public_power" else "flows"][code] = result
                 report["ok"].append(label)
@@ -449,19 +502,23 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
             d = get(f"frequency?region=DE-Freiburg&start={end - 3600}&end={end}")
             return {**project_frequency(d, now), "fetchedAt": iso(now)}
         ec, name = COUNTRIES[code]
+        if endpoint == "installed_power":
+            d = get(f"installed_power?country={ec}&time_step=yearly&installation_decommission=false")
+            return {"name": name, "ecCode": ec, "fetchedAt": iso(now), **project_installed(d, ec, now)}
         d = get(f"{endpoint}?country={ec}&start={start}&end={end}")
         project = project_power if endpoint == "public_power" else project_flows
         return {"name": name, "ecCode": ec, "fetchedAt": iso(now), **project(d, ec, now)}
 
     if parallel:
-        queues = [[("frequency", None)], [("public_power", c) for c in power], [("cbpf", c) for c in flows]]
+        queues = [[("frequency", None)] + [("installed_power", c) for c in installed],
+                  [("public_power", c) for c in power], [("cbpf", c) for c in flows]]
         threads = [threading.Thread(target=drain, args=(q,), daemon=True) for q in queues]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
     else:
-        jobs = [("frequency", None)]
+        jobs = [("frequency", None)] + [("installed_power", c) for c in installed]
         for i in range(max(len(power), len(flows))):
             if i < len(power):
                 jobs.append(("public_power", power[i]))
@@ -487,23 +544,31 @@ def merge(previous: dict, fresh: dict, now: datetime) -> dict:
         return out
 
     failed = {k: v for k, v in {**(previous.get("lastFailed") or {}), **fresh["lastFailed"]}.items()
-              if isinstance(v, str) and v >= cutoff and k.split(":")[0] in ("public_power", "cbpf", "frequency")}
-    for section, endpoint in (("countries", "public_power"), ("flows", "cbpf")):
+              if isinstance(v, str) and v >= cutoff and k.split(":")[0] in ("public_power", "cbpf", "frequency",
+                                                                           "installed_power")}
+    for section, endpoint in (("countries", "public_power"), ("flows", "cbpf"), ("installed", "installed_power")):
         for code in fresh[section]:
             failed.pop(endpoint + ":" + code, None)
+    old = iso(now - timedelta(days=INSTALLED_KEEP_DAYS))
+    inst = {}
+    for code in COUNTRIES:
+        row = fresh["installed"].get(code) or (previous.get("installed") or {}).get(code)
+        if row and str(row.get("fetchedAt") or "") >= old:
+            inst[code] = row
     freq = fresh["frequency"] or previous.get("frequency")
     if freq and str(freq.get("fetchedAt") or "") < cutoff:
         freq = None
     return {
         "schemaVersion": 1, "provider": "Energy-Charts (Fraunhofer ISE)", "sourceUrl": SOURCE, "apiUrl": API,
         "license": LICENSE, "licenseUrl": LICENSE_URL, "attribution": ATTRIBUTION, "collectedAt": iso(now),
-        "units": {"power": "MW", "share": "%", "frequency": "Hz"},
+        "units": {"power": "MW", "share": "%", "frequency": "Hz", "installed": "GW"},
         "note": ("Per country. 'latest' is the newest complete point (all reported types present); hourly rows are "
                  "UTC hour-start means of complete hours only, gaps stay null. netImportMw: Energy-Charts sign, "
                  "positive = import. Countries are refreshed in rotation (Energy-Charts rate limit); each entry "
-                 "carries its own fetchedAt. Great Britain: see gb-fuel-mix-v1.json (Elexon)."),
+                 "carries its own fetchedAt. Great Britain: see gb-fuel-mix-v1.json (Elexon). 'installed': yearly "
+                 "installed capacity per group (GW), one country refreshed per run, each about monthly."),
         "groups": list(GROUPS), "hourlyFields": HOURLY_FIELDS,
-        "countries": keep("countries"), "flows": keep("flows"), "frequency": freq,
+        "countries": keep("countries"), "flows": keep("flows"), "frequency": freq, "installed": inst,
         "lastFailed": dict(sorted(failed.items())),
     }
 
@@ -541,6 +606,12 @@ def validate(d: dict, now: datetime | None = None) -> bool:
                 if any(v is not None and (type(v) not in (int, float) or not math.isfinite(v)) for v in r[1:]):
                     raise ValueError("europe grid value")
                 prev = r[0]
+    for code, row in (d.get("installed") or {}).items():
+        if code not in COUNTRIES or row.get("ecCode") != COUNTRIES[code][0] or utc(row["fetchedAt"]) > collected:
+            raise ValueError("europe grid installed")
+        if set(row.get("gw") or {}) != set(INSTALLED_GROUPS) or any(
+                v is not None and (type(v) not in (int, float) or not 0 <= v <= 2000) for v in row["gw"].values()):
+            raise ValueError("europe grid installed value")
     f = d.get("frequency")
     if f is not None and not (45 <= f["latest"]["hz"] <= 55 and len(f["minutes"]) <= 60):
         raise ValueError("europe grid frequency")
@@ -574,7 +645,7 @@ def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, b
     validate(doc, now)
     write(path, doc)
     print("EUROPE_GRID " + json.dumps({**report, "countries": len(doc["countries"]), "flows": len(doc["flows"]),
-                                       "frequency": bool(doc["frequency"])}))
+                                       "frequency": bool(doc["frequency"]), "installed": len(doc["installed"])}))
     return doc
 
 

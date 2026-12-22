@@ -97,6 +97,7 @@
     if (st.view === 'world') loadWorld();
     get('data/entsog-gas-flows-hourly-v1.json').then(g => { st.gas = gasModel(g); if (st.view === 'europe' && !st.timer) render(); });
     get('data/briefings/latest.json').then(bf => { st.brief = briefOk(bf) ? bf : null; if (st.brief && st.view === 'europe' && !st.timer) render(); });
+    get('data/europe-large-plants-v1.json').then(p => { st.plants = p && Array.isArray(p.rows) ? p : null; if (st.view === 'europe' && !st.timer) render(); });
     get('data/hydro-v1.json').then(h => { st.hydro = hydroModel(h, en && en.reservoirs); if (st.view === 'europe' && !st.timer) render(); });
     // Past hours: energy.json holds the current CET day only, so earlier hours come from our own day-ahead archive.
     const months = [...new Set([0, 30].map(hrs => new Date(Date.now() - hrs * 3600e3).toISOString().slice(0, 7)))];
@@ -397,7 +398,10 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
     priceBands(); gasBands(); oilBands();
     const T = europeNow(), Z = st.d.zones, isEU = st.view === 'europe', S = st.d.series;
     const cheap = Z[0], dear = Z[Z.length - 1];
-    const fresh = Object.values(st.d.C).filter(c => c.time).map(c => c.time).sort().pop();
+    const X = window.OvInsights, euCodes = Object.keys(st.geo.europe.anchors), times = {};
+    euCodes.forEach(k => { const c = st.d.C[k]; if (c && c.time) times[k] = c.time; });
+    const fr = X && isEU ? X.freshness(times, euCodes.length) : null, why = X && isEU ? X.explain(T, S) : '';
+    st.marks = X && isEU ? X.markers({ hours: st.d.hours, series: S, flows: st.eg && st.eg.flows, zh: st.d.zh, names: NAMES, zoneName: z => (st.d.zinfo[z] || {}).name || z }) : [];
     const title = isEU ? 'Europe\u2019s power, right now' : (st.label === 'World' || st.label === 'Europe' ? 'The world\u2019s power' : st.label + '\u2019s power');
     const head = isEU
       ? (T.ren != null ? `${Math.round(T.ren)} % of the electricity generated in ${T.n} reporting countries is renewable right now.` : 'Live generation data is still arriving.') +
@@ -415,9 +419,10 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
     const layers = isEU ? EU_LAYERS : WORLD_LAYERS;
     root.classList.toggle('ov2-static', !st.anim || reduceMotion());
     root.innerHTML = `
-<div class="ov2-head"><p class="ov2-eyebrow">${isEU ? '<span class="ov2-live" aria-hidden="true"></span>LIVE' : 'MONTHLY'} · ${isEU && fresh ? 'newest data ' + esc(new Date(fresh).toUTCString().slice(17, 22)) + ' UTC' : 'Ember monthly data'}</p>
-<h1 class="ov2-title">${title}</h1><p class="ov2-lede">${head}</p></div>
+<div class="ov2-head"><p class="ov2-eyebrow">${isEU ? '<span class="ov2-live" aria-hidden="true"></span>LIVE · Europe' : 'MONTHLY · Ember monthly data'}</p>
+<h1 class="ov2-title">${title}</h1>${isEU && fr ? `<p class="ov2-fresh">${esc(fr.text)}</p>` : ''}<p class="ov2-lede">${head}</p></div>
 ${kp.length ? `<div class="ov2-kpis">${kp.map(k => `<div class="ov2-card ov2-kpi"><div class="ov2-k">${k[0]}</div><div class="ov2-v">${k[1]}<span>${k[2]}</span></div><div class="ov2-s">${k[3]}</div>${spark(k[4], k[5], k[0] + ' over the last ' + k[4].length + ' hours')}</div>`).join('')}</div>` : ''}
+${isEU && why ? `<p class="ov2-why"><span class="ov2-why-k">Why it\u2019s like this</span> ${esc(why)} <span class="ov2-why-src">From Energy-Charts, Statnett and Elexon data</span></p>` : ''}
 ${isEU ? briefPanel() : ''}
 <section class="ov2-card ov2-mapcard" aria-label="Map">
   <div class="ov2-bar"><div role="group" aria-label="Map area">${[['europe', 'Europe'], ['world', 'World']].map(([v, n]) => `<button type="button" class="ov2-chip${st.view === v ? ' on' : ''}" data-view="${v}" aria-pressed="${st.view === v}">${n}</button>`).join('')}</div>
@@ -442,6 +447,8 @@ ${isEU ? charts(T) : ''}
     if (slider) slider.oninput = () => { stopPlay(); const v = +slider.value; st.hour = v >= st.d.hours.length - 1 ? null : v; render(); const s2 = root.querySelector('#ov2-hour'); if (s2) s2.focus(); };
     const play = root.querySelector('[data-play]');
     if (play) play.onclick = () => { if (st.timer) { stopPlay(); render(); } else startPlay(); };
+    root.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { stopPlay(); const i = +b.dataset.hour; st.hour = i >= st.d.hours.length - 1 ? null : i; render();
+      const again = root.querySelector('[data-hour="' + i + '"].ov2-mkchip'); if (again) again.focus(); });
     const live = root.querySelector('[data-live]');
     if (live) live.onclick = () => { stopPlay(); st.hour = null; render(); };
     // hover / tap cards
@@ -465,9 +472,12 @@ ${isEU ? charts(T) : ''}
   function playbar() {
     const H = st.d.hours; if (H.length < 2) return '';
     const i = st.hour == null ? H.length - 1 : st.hour, at = st.hour == null ? 'Now' : hl(H[i]) + ' UTC';
+    const marks = st.marks || [], chips = window.OvInsights ? OvInsights.pickChips(marks, 6) : [], sel = st.hour != null ? chips.find(m => m.i === st.hour) || marks.find(m => m.i === st.hour) : null;
     return `<div class="ov2-play"><button type="button" class="ov2-chip" data-play aria-label="${st.timer ? 'Pause' : 'Play the last ' + H.length + ' hours'}">${st.timer ? '❚❚ Pause' : '▶ Play ' + H.length + ' h'}</button>
-<label class="ov2-slide"><span class="ov2-sr">Hour shown on the map</span><input id="ov2-hour" type="range" min="0" max="${H.length - 1}" step="1" value="${i}" aria-valuetext="${esc(at)}"></label>
-<span class="ov2-at">${esc(at)}${st.hour != null ? ' · flow arcs show now only' : ''}</span>${st.hour != null ? '<button type="button" class="ov2-chip" data-live>Back to now</button>' : ''}</div>`;
+<label class="ov2-slide"><span class="ov2-sr">Hour shown on the map</span><input id="ov2-hour" type="range" min="0" max="${H.length - 1}" step="1" value="${i}" aria-valuetext="${esc(at)}">${marks.map(m => `<span class="ov2-mk ov2-mk-${m.kind}" style="left:calc(8px + (100% - 16px) * ${(m.i / (H.length - 1)).toFixed(4)})" aria-hidden="true"${tip(`<div class="ov2-tt">${esc(hl(m.h))} UTC</div><div class="ov2-tn">${esc(m.detail)}</div>`)}></span>`).join('')}</label>
+<span class="ov2-at">${esc(at)}${st.hour != null ? ' · flow arcs show now only' : ''}</span>${st.hour != null ? '<button type="button" class="ov2-chip" data-live>Back to now</button>' : ''}</div>
+${chips.length ? `<div class="ov2-mkchips" role="group" aria-label="Notable hours in the last ${H.length} hours">${chips.map(m => `<button type="button" class="ov2-mkchip ov2-mk-${m.kind}" data-hour="${m.i}" aria-pressed="${st.hour === m.i || (st.hour == null && m.i === H.length - 1)}" title="${esc(m.detail)}"><i aria-hidden="true"></i>${esc(m.chip)}</button>`).join('')}</div>` : ''}
+${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
   }
 
   function mapSvg() {
@@ -638,6 +648,10 @@ ${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${us}
 <section class="ov2-card" id="ov2-gas"><h2>Europe\u2019s gas supply</h2><p class="ov2-sub">Physical gas flows, GWh per hour (ENTSOG)</p>${gasCard()}</section>
 <section class="ov2-card"><h2>Norway\u2019s hydro reservoirs</h2><p class="ov2-sub">Fill by price zone${st.hydro ? ', week ' + st.hydro.week + ' of ' + st.hydro.year : ''}</p>${hydroCard()}</section>
 </div>
+<div class="ov2-grid2">
+<section class="ov2-card" id="ov2-freq"><h2>Grid frequency</h2><p class="ov2-sub">Continental Europe, measured in Freiburg (Germany) · the target is 50.000 Hz</p>${freqCard()}</section>
+<section class="ov2-card" id="ov2-plants"><h2>Plants running now</h2><p class="ov2-sub">How hard each fuel is running, and Europe\u2019s largest plants · <span class="ov2-est">estimate</span></p>${plantsCard()}</section>
+</div>
 <section class="ov2-card"><h2>Norway — price zones this hour</h2><p class="ov2-sub">NOK/kWh, excl. grid fees and taxes</p>${noTable()}</section>`;
   }
   function renChart() {
@@ -774,10 +788,47 @@ ${trend}<p class="ov2-note">Dashed line = normal for this week (median of earlie
       const ch = r.prevNok ? (r.nok - r.prevNok) / Math.abs(r.prevNok) * 100 : null;
       return `<tr><th scope="row">${esc(r.zone)} <span>${esc(r.label)}</span></th><td>${fmt(r.nok, 3)}</td><td class="ov2-dim">${r.prevNok != null ? fmt(r.prevNok, 3) : '–'}</td><td class="${ch == null ? '' : ch > 0 ? 'ov2-up' : 'ov2-down'}">${ch == null ? '–' : (ch > 0 ? '▲ +' : '▼ −') + fmt(Math.abs(ch)) + ' %'}</td></tr>`; }).join('')}</tbody></table>`;
   }
+  function freqCard() {
+    const F = window.OvInsights && OvInsights.frequency(st.eg && st.eg.frequency);
+    if (!F) return '<p class="ov2-empty">No frequency reading from the last 24 hours.</p>';
+    const R = 200, X = v => 20 + (Math.max(-R, Math.min(R, v)) + R) / (2 * R) * 560, col = { normal: '#3ddbb0', watch: '#f2c879', alert: '#f2a541', emergency: '#ff6b5a' }[F.level];
+    const band = (a, b, c) => `<rect x="${f1(X(a))}" y="34" width="${f1(X(b) - X(a))}" height="14" fill="${c}"/>`;
+    const gauge = `<svg viewBox="0 0 600 78" role="img" aria-label="Frequency deviation ${F.mhz} millihertz from 50 hertz, on a scale from minus 200 to plus 200" class="ov2-chart">
+${band(-200, -50, '#3a2422')}${band(50, 200, '#3a2422')}${band(-50, -20, '#3a3424')}${band(20, 50, '#3a3424')}${band(-20, 20, '#173a33')}
+${[-200, -100, -50, -20, 0, 20, 50, 100, 200].map(v => `<line x1="${f1(X(v))}" x2="${f1(X(v))}" y1="48" y2="54" stroke="#4a6578"/><text x="${f1(X(v))}" y="68" class="ov2-ax" text-anchor="middle">${v > 0 ? '+' + v : v}</text>`).join('')}
+<text x="20" y="26" class="ov2-ax">mHz from 50 Hz</text><text x="580" y="26" class="ov2-ax" text-anchor="end">green = normal band (±20 mHz)</text>
+<path d="M${f1(X(F.mhz))} 30 l-7 -12 h14 z" fill="${col}"/><line x1="${f1(X(F.mhz))}" x2="${f1(X(F.mhz))}" y1="30" y2="52" stroke="${col}" stroke-width="3"/></svg>`;
+    const v = F.spark; let line = '';
+    if (v.length > 2) {
+      const lo = Math.min(49.98, ...v), hi = Math.max(50.02, ...v), W = 560, Y = x => 70 - (x - lo) / (hi - lo) * 60, Xs = i => 20 + i * W / (v.length - 1);
+      line = `<svg viewBox="0 0 600 92" role="img" aria-label="Frequency over the last ${v.length} minutes, from ${fmt(Math.min(...v), 3)} to ${fmt(Math.max(...v), 3)} hertz" class="ov2-chart">
+<line x1="20" x2="580" y1="${f1(Y(50))}" y2="${f1(Y(50))}" stroke="#9fb3c2" stroke-dasharray="4 4"/><text x="580" y="${f1(Y(50) - 4)}" class="ov2-ax" text-anchor="end">50 Hz</text>
+<path class="ov2-draw" d="M${v.map((x, i) => f1(Xs(i)) + ' ' + f1(Y(x))).join(' L')}" fill="none" stroke="#9fd4ff" stroke-width="2" stroke-linejoin="round"/>
+<text x="20" y="88" class="ov2-ax">${v.length} min ago</text><text x="580" y="88" class="ov2-ax" text-anchor="end">${esc(F.time.slice(11, 16))} UTC</text></svg>`;
+    }
+    return `<div class="ov2-hydro-head"><div><div class="ov2-v">${fmt(F.hz, 3)}<span>Hz</span></div><div class="ov2-s">${F.mhz > 0 ? '+' : F.mhz < 0 ? '−' : '±'}${Math.abs(F.mhz)} mHz from 50 Hz · measured ${esc(F.time.slice(11, 16))} UTC${F.ageNote ? ' (' + esc(F.ageNote) + ')' : ''}</div></div></div>
+${gauge}<p class="ov2-meaning ov2-lv-${F.level}">${esc(F.meaning)}</p>${line}
+<p class="ov2-note">One-minute means of the measured frequency, refreshed about every 30 minutes. Source: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0.</p>`;
+  }
+  function plantsCard() {
+    const X = window.OvInsights, eg = st.eg; if (!X || !eg) return '<p class="ov2-empty">No data.</p>';
+    const now = Date.now(), mix = {};
+    Object.entries(eg.countries || {}).forEach(([k, c]) => { const L = c.latest; if (L && L.mixMw && now - Date.parse(L.timeUtc) <= 6 * 3600e3) mix[k] = L.mixMw; });
+    const U = X.utilisation(eg.installed, mix), nC = Object.keys(U.u).length;
+    if (!U.byFuel.length) return '<p class="ov2-empty">Installed capacity per country is still being collected; this card fills in as countries arrive.</p>';
+    const COL = { nuclear: '#a493ff', hydro: '#3ddbb0', windOnshore: '#5aa9e6', windOffshore: '#5aa9e6', solar: '#f2c879', gas: '#ff7d66', coal: '#9b8a78', biomass: '#7fbf6a', oil: '#6b7f90' };
+    const FN = Object.fromEntries(X.FUELS);
+    const fuels = U.byFuel.filter(f => f.installedGw >= 1).sort((a, b) => b.installedGw - a.installedGw);
+    const util = `<div class="ov2-util" role="list" aria-label="Output now as a share of installed capacity, by fuel">${fuels.map(f => `<div class="ov2-urow" role="listitem"${tip(`<div class="ov2-tt">${esc(f.name)}</div>${tipRows([['Running now', fmt(f.nowGw, 1) + ' GW'], ['Installed', fmt(f.installedGw, 1) + ' GW'], ['Countries', String(f.n)]])}`)}><span class="ov2-un">${esc(f.name)}</span><span class="ov2-ub"><i style="width:${f.pct.toFixed(1)}%;background:${COL[f.fuel]}"></i></span><b>${fmt(f.pct)} %</b><span class="ov2-uv">${fmt(f.nowGw)} of ${fmt(f.installedGw)} GW</span></div>`).join('')}</div>`;
+    const P = X.plantsNow(st.plants, U.u, 8);
+    const list = P.length ? `<h3 class="ov2-h3">Largest plants by estimated output now</h3><ol class="ov2-plants">${P.map(p => `<li${tip(`<div class="ov2-tt">${esc(p.name)}</div>${tipRows([['Estimated now', '≈ ' + fmt(p.est) + ' MW'], ['Installed', fmt(p.mw) + ' MW'], [FN[p.fuel] + ' in ' + (NAMES[p.country] || p.country) + ' now', fmt(p.util * 100) + ' % of installed']])}<div class="ov2-tn">Estimate, not a reading from the plant</div>`)}><span class="ov2-pn">${p.wiki ? `<a href="${esc(p.wiki)}" rel="noopener" target="_blank">${esc(p.name)}</a>` : esc(p.name)}</span><span class="ov2-pc">${esc(NAMES[p.country] || p.country)} · ${esc(FN[p.fuel])}</span><span class="ov2-ub"><i style="width:${(p.util * 100).toFixed(1)}%;background:${COL[p.fuel]}"></i></span><b>≈ ${fmt(p.est)} <span>of ${fmt(p.mw)} MW</span></b></li>`).join('')}</ol>` : '';
+    const yrs = [...new Set(Object.values(eg.installed || {}).map(r => r.year))].sort().join(', ');
+    return `${util}${list}<p class="ov2-note">${nC} countries with known installed capacity and output from the last 6 hours (each country's newest published quarter-hour) (${esc(yrs)}). Plant figures are estimates: plant size × the share of that fuel\u2019s capacity running in that country now, so plants under maintenance are not seen. Output and capacity: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0. Plant list: ${esc((st.plants && st.plants.attribution) || 'Global Energy Monitor, CC BY 4.0')}.</p>`;
+  }
   function sources() {
     const a = st.view === 'europe'
       ? ['Generation, demand and flows: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0, largely based on ENTSO-E data', 'Nordic and Baltic: Statnett driftsdata', 'Great Britain: Elexon BMRS',
-        'Prices: Energy-Charts / Bundesnetzagentur SMARD (CC BY 4.0) and Hva koster strømmen', 'Gas: ' + (st.gas && st.gas.attribution || 'ENTSOG TP https://transparency.entsog.eu/') + ' (Nordl is not sponsored or endorsed by ENTSOG)', 'Reservoirs: NVE (NLOD)']
+        'Prices: Energy-Charts / Bundesnetzagentur SMARD (CC BY 4.0) and Hva koster strømmen', 'Grid frequency and installed capacity: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0', 'Power plants: Global Energy Monitor, Global Integrated Power Tracker, CC BY 4.0', 'Gas: ' + (st.gas && st.gas.attribution || 'ENTSOG TP https://transparency.entsog.eu/') + ' (Nordl is not sponsored or endorsed by ENTSOG)', 'Reservoirs: NVE (NLOD)']
       : ['Ember, Monthly Electricity Data (CC BY 4.0), adapted by Nordl', 'US grid: EIA Form EIA-930 (public domain)', (st.oil && st.oil.attribution) || 'Source: JODI Oil World Database (jodidata.org), adapted by Nordl'];
     return a.map(esc).join(' · ') + (st.view === 'europe' ? ' · CO₂ is our estimate from the generation mix (IPCC lifecycle medians).' : '') + ' · Map: Natural Earth (public domain). Each country shows its own data time; countries without recent data are left grey.';
   }

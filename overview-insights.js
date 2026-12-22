@@ -1,0 +1,170 @@
+/* Nordl Energy overview: plain-language insights computed from the collected data only (no AI model).
+ * explain()     one or two sentences on why the renewable share is where it is now
+ * markers()     notable hours of the last 24 (solar and wind peaks, most and least renewable hour, flow reversals,
+ *               the largest single flow, price highs and lows, negative prices) for the playback bar
+ * freshness()   "Data 14:45 UTC · 27 of 31 countries up to date" (age shown only when older than 2 hours)
+ * frequency()   grid frequency summary (Hz, deviation in mHz, last 30 minutes, one-line meaning)
+ * utilisation() output now / installed capacity per fuel, for Europe and per country
+ * plantsNow()   large plants with an ESTIMATED output: installed MW x that fuel's utilisation in that country now
+ * Works in the browser (window.OvInsights) and in node (module.exports) so the templates are unit-tested. */
+(function (g) {
+  'use strict';
+  const AGE_NOTE_MS = 2 * 3600e3;
+  const hk = t => { const d = new Date(t); return isNaN(d) ? '' : d.toISOString().slice(0, 13); };
+  const hl = k => k.slice(11, 13) + ':00';
+  const num = v => v != null && isFinite(v);
+  const r0 = v => Math.round(v).toLocaleString('en-GB');
+  const gw = mw => { const v = mw / 1000; return (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en-GB'); };
+  const mean = a => { const v = a.filter(num); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const eur = v => (v < 0 ? '−€' : '€') + r0(Math.abs(v));
+
+  /* ---------- 1. Why it's like this ---------- */
+  // now: { ren (% of generation), groups: { wind, solar, ... } in MW }; series: hourly [{ h, ren, groups }]
+  function explain(now, series) {
+    if (!now || !num(now.ren) || !Array.isArray(series)) return '';
+    const S = series.filter(s => s && num(s.ren));
+    const avg = mean(S.map(s => s.ren));
+    const d = avg == null ? 0 : now.ren - avg, dir = avg == null || Math.abs(d) < 3 ? 0 : d > 0 ? 1 : -1;
+    let first = `Renewables supply ${r0(now.ren)} % of the power generated right now`;
+    if (avg != null && S.length >= 6) first += dir === 0 ? `, close to the ${S.length}-hour average of ${r0(avg)} %` : `, ${dir > 0 ? 'above' : 'below'} the ${S.length}-hour average of ${r0(avg)} %`;
+    first += '.';
+    const G = now.groups || {}, reasons = [];
+    // wind against its own average over the same hours
+    const wAvg = mean(S.map(s => (s.groups || {}).wind)), w = G.wind;
+    if (num(w) && wAvg > 1000) {
+      const q = w / wAvg;
+      if (q < 0.75 && dir <= 0) reasons.push({ k: Math.abs(1 - q), t: `wind is light at ${gw(w)} GW, against ${gw(wAvg)} GW on average over the period` });
+      if (q > 1.25 && dir >= 0) reasons.push({ k: Math.abs(1 - q), t: `wind is strong at ${gw(w)} GW, against ${gw(wAvg)} GW on average over the period` });
+    }
+    // solar against its peak in the same hours
+    let pk = null; S.forEach(s => { const v = (s.groups || {}).solar; if (num(v) && (!pk || v > pk.v)) pk = { v, h: s.h }; });
+    const so = G.solar;
+    if (num(so) && pk && pk.v >= 1000) {
+      if (so < pk.v * 0.1 && dir <= 0) reasons.push({ k: 1 - so / pk.v, t: `solar is down to ${gw(so)} GW after its ${gw(pk.v)} GW peak at ${hl(pk.h)} UTC` });
+      if (so >= pk.v * 0.8 && dir >= 0) reasons.push({ k: so / pk.v, t: `solar is near its daily high at ${gw(so)} GW` });
+    }
+    reasons.sort((a, b) => b.k - a.k);
+    const top = reasons.slice(0, 2).map(r => r.t);
+    return top.length ? first + ' ' + cap(top.join(', and ')) + '.' : first;
+  }
+
+  /* ---------- 2. Notable hours ---------- */
+  // inp: { hours: ['2026-12-22T05', ...], series, flows (europe-grid flows section), zh: { zone: { hourKey: eur } },
+  //        zoneName: zone -> label, names: code -> country name }
+  const RANK = { negative: 100, flowMax: 80, solarPeak: 70, windPeak: 65, renMax: 60, renMin: 55, reversal: 50, priceHigh: 45, priceLow: 40 };
+  function markers(inp) {
+    const H = (inp && inp.hours) || [], idx = {}; H.forEach((h, i) => { idx[h] = i; });
+    const S = inp.series || [], names = inp.names || {}, nm = c => names[c] || c, out = [];
+    // details name the day when the hour is not on the newest hour's day ("at 20:00 UTC yesterday")
+    const today = (H[H.length - 1] || '').slice(0, 10), at = h => `at ${hl(h)} UTC${h.slice(0, 10) < today ? ' yesterday' : ''}`;
+    const add = (kind, h, chip, detail) => { if (idx[h] == null) return; out.push({ kind, i: idx[h], h, chip, detail, rank: RANK[kind] }); };
+    const argmax = f => { let b = null; S.forEach(s => { const v = f(s); if (num(v) && (!b || v > b.v)) b = { v, h: s.h }; }); return b; };
+    const sp = argmax(s => (s.groups || {}).solar);
+    if (sp && sp.v >= 500) add('solarPeak', sp.h, `Solar peak ${hl(sp.h)}`, `Solar output peaked at ${gw(sp.v)} GW ${at(sp.h)}`);
+    const wp = argmax(s => (s.groups || {}).wind);
+    if (wp && wp.v >= 500) add('windPeak', wp.h, `Wind peak ${hl(wp.h)}`, `Wind output peaked at ${gw(wp.v)} GW ${at(wp.h)}`);
+    const rx = argmax(s => s.ren), rn = argmax(s => num(s.ren) ? -s.ren : null);
+    if (rx && rn && rx.v + rn.v >= 2) {
+      add('renMax', rx.h, `Most renewable ${hl(rx.h)}`, `The greenest hour: ${r0(rx.v)} % renewable ${at(rx.h)}`);
+      add('renMin', rn.h, `Least renewable ${hl(rn.h)}`, `The least renewable hour: ${r0(-rn.v)} % ${at(rn.h)}`);
+    }
+    // cross-border flows: Energy-Charts sign, positive = import into the reporting country
+    let big = null; const rev = {};
+    Object.entries(inp.flows || {}).forEach(([k, f]) => {
+      const N = (f && f.neighbours) || [], rows = ((f && f.hourly) || []).map(r => [hk(r[0]), r]).filter(x => idx[x[0]] != null);
+      N.forEach((n, j) => {
+        if (!n.code) return; let prev = null;
+        rows.forEach(([h, r]) => {
+          const v = r[j + 1]; if (!num(v)) { prev = null; return; }
+          if (!big || Math.abs(v) > big.mw) big = { mw: Math.abs(v), h, from: v > 0 ? n.code : k, to: v > 0 ? k : n.code };
+          if (prev && idx[h] === idx[prev.h] + 1 && Math.sign(v) !== Math.sign(prev.v) && Math.abs(v) >= 200 && Math.abs(prev.v) >= 200) {
+            const key = [k, n.code].sort().join('-'), swing = Math.abs(v) + Math.abs(prev.v);
+            if (!rev[key] || swing > rev[key].swing) rev[key] = { swing, h, from: v > 0 ? n.code : k, to: v > 0 ? k : n.code, mw: Math.abs(v) };
+          }
+          prev = { h, v };
+        });
+      });
+    });
+    if (big && big.mw >= 500) add('flowMax', big.h, `Largest flow ${hl(big.h)}`, `Largest single flow: ${gw(big.mw)} GW from ${nm(big.from)} to ${nm(big.to)} ${at(big.h)}`);
+    const rv = Object.values(rev).sort((a, b) => b.swing - a.swing)[0];
+    if (rv) add('reversal', rv.h, `Flow turned ${hl(rv.h)}`, `The flow between ${nm(rv.from)} and ${nm(rv.to)} reversed ${at(rv.h)}: ${nm(rv.from)} now sends ${gw(rv.mw)} GW to ${nm(rv.to)}`);
+    // prices: the lowest and highest zone-hour, and how many zones went below zero
+    let lo = null, hi = null; const neg = {};
+    Object.entries(inp.zh || {}).forEach(([z, byH]) => Object.entries(byH || {}).forEach(([h, v]) => {
+      if (idx[h] == null || !num(v)) return;
+      if (!lo || v < lo.v) lo = { v, h, z }; if (!hi || v > hi.v) hi = { v, h, z };
+      if (v < 0) (neg[h] = neg[h] || new Set()).add(z);
+    }));
+    const zn = z => (inp.zoneName && inp.zoneName(z)) || z;
+    if (lo && lo.v < 0) {
+      const zones = new Set(); Object.values(neg).forEach(s => s.forEach(z => zones.add(z)));
+      add('negative', lo.h, `Negative price ${hl(lo.h)}`, `Prices fell below zero in ${zones.size} zone${zones.size === 1 ? '' : 's'}; lowest ${eur(lo.v)}/MWh in ${zn(lo.z)} ${at(lo.h)}`);
+    } else if (lo) add('priceLow', lo.h, `Cheapest ${hl(lo.h)}`, `Cheapest hour: ${eur(lo.v)}/MWh in ${zn(lo.z)} ${at(lo.h)}`);
+    if (hi && (!lo || hi.v - lo.v >= 5)) add('priceHigh', hi.h, `Dearest ${hl(hi.h)}`, `Dearest hour: ${eur(hi.v)}/MWh in ${zn(hi.z)} ${at(hi.h)}`);
+    return out.sort((a, b) => a.i - b.i || b.rank - a.rank);
+  }
+  // the n most notable, shown in time order
+  function pickChips(list, n) {
+    return list.slice().sort((a, b) => b.rank - a.rank).slice(0, n || 6).sort((a, b) => a.i - b.i || b.rank - a.rank);
+  }
+
+  /* ---------- 5. Freshness ---------- */
+  // times: { code: iso time of that country's newest value }, of: countries in scope
+  function freshness(times, of, now) {
+    now = now == null ? Date.now() : now;
+    const t = Object.values(times || {}).map(x => Date.parse(x)).filter(isFinite);
+    if (!t.length) return null;
+    const newest = Math.max(...t), up = t.filter(x => now - x <= AGE_NOTE_MS).length, age = now - newest;
+    const hm = new Date(newest).toISOString().slice(11, 16);
+    const ago = age > AGE_NOTE_MS ? ` (${age < 48 * 3600e3 ? Math.round(age / 3600e3) + ' h' : Math.round(age / 864e5) + ' days'} ago)` : '';
+    return { newest, upToDate: up, of, text: `Data ${hm} UTC${ago} · ${up} of ${of} countries up to date` };
+  }
+
+  /* ---------- 3. Grid frequency ---------- */
+  function frequency(f, now) {
+    now = now == null ? Date.now() : now;
+    if (!f || !f.latest || !num(f.latest.hz)) return null;
+    const t = Date.parse(f.latest.timeUtc); if (!isFinite(t) || now - t > 24 * 3600e3) return null;
+    const hz = f.latest.hz, mhz = Math.round((hz - 50) * 1000), a = Math.abs(mhz);
+    const rows = (f.minutes || []).filter(r => Array.isArray(r) && num(r[1]) && t - Date.parse(r[0]) <= 30 * 60e3 + 30e3);
+    const level = a <= 20 ? 'normal' : a <= 50 ? 'watch' : a <= 200 ? 'alert' : 'emergency';
+    const side = mhz < 0 ? 'demand is running ahead of supply, so reserves are raising output' : 'supply is running ahead of demand, so reserves are cutting output';
+    const meaning = level === 'normal' ? 'Within 20 mHz of 50 Hz: supply and demand across Continental Europe are closely matched.'
+      : level === 'watch' ? `Slightly ${mhz < 0 ? 'below' : 'above'} 50 Hz: ${side}.`
+      : level === 'alert' ? `Clearly ${mhz < 0 ? 'below' : 'above'} 50 Hz: ${side} hard.`
+      : `More than 200 mHz off 50 Hz: a large imbalance; all primary reserves are in use.`;
+    const ms = now - t;
+    return { hz, mhz, level, meaning, time: f.latest.timeUtc, spark: rows.map(r => r[1]), lo: rows.length ? Math.min(...rows.map(r => r[2] != null ? r[2] : r[1])) : null,
+      hi: rows.length ? Math.max(...rows.map(r => r[3] != null ? r[3] : r[1])) : null, ageNote: ms > AGE_NOTE_MS ? Math.round(ms / 3600e3) + ' h ago' : '' };
+  }
+
+  /* ---------- 4. Utilisation and plants running now ---------- */
+  const FUELS = [['nuclear', 'Nuclear'], ['hydro', 'Hydro'], ['windOnshore', 'Wind onshore'], ['windOffshore', 'Wind offshore'], ['solar', 'Solar'],
+    ['gas', 'Gas'], ['coal', 'Coal & lignite'], ['biomass', 'Biomass'], ['oil', 'Oil']];
+  // installed: { code: { gw: { group: GW } } }; mix: { code: { group: MW now } } (Energy-Charts groups)
+  function utilisation(installed, mix) {
+    const u = {}, acc = {};
+    Object.entries(installed || {}).forEach(([k, row]) => {
+      const m = (mix || {})[k], G = row && row.gw; if (!m || !G) return;
+      FUELS.forEach(([f]) => {
+        const inst = G[f], out = m[f]; if (!num(inst) || inst <= 0 || !num(out) || out < 0) return;
+        (u[k] = u[k] || {})[f] = Math.min(1, out / (inst * 1000));
+        const a = acc[f] = acc[f] || { out: 0, inst: 0, n: 0 }; a.out += out; a.inst += inst * 1000; a.n++;
+      });
+    });
+    const byFuel = FUELS.filter(([f]) => acc[f]).map(([f, name]) => ({ fuel: f, name, nowGw: acc[f].out / 1000, installedGw: acc[f].inst / 1000, pct: Math.min(100, acc[f].out / acc[f].inst * 100), n: acc[f].n }));
+    return { u, byFuel };
+  }
+  function plantsNow(doc, u, n) {
+    if (!doc || !Array.isArray(doc.rows) || !Array.isArray(doc.fields)) return [];
+    const F = {}; doc.fields.forEach((f, i) => { F[f] = i; });
+    return doc.rows.map(r => {
+      const c = r[F.country], f = r[F.group], q = u && u[c] && u[c][f];
+      return num(q) ? { id: r[F.id], name: r[F.name], country: c, fuel: f, mw: r[F.mw], est: r[F.mw] * q, util: q, wiki: r[F.wiki] } : null;
+    }).filter(Boolean).sort((a, b) => b.est - a.est || b.mw - a.mw).slice(0, n || 8);
+  }
+
+  const api = { explain, markers, pickChips, freshness, frequency, utilisation, plantsNow, FUELS };
+  if (typeof module === 'object' && module.exports) module.exports = api; else g.OvInsights = api;
+})(typeof window !== 'undefined' ? window : this);
