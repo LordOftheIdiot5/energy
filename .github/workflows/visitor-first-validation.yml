@@ -16,6 +16,9 @@ on:
       - tests/test_global_overview_browser.cjs
       - tests/test_control_room_browser.cjs
       - overview-v2.js
+      - overview-insights.js
+      - tests/test_overview_insights.cjs
+      - data/europe-large-plants-v1.json
       - overview-v2.css
       - overview-world.js
       - data/geo-views-v1.json
@@ -47,6 +50,7 @@ jobs:
         run: |
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
           sleep 1
+          node tests/test_overview_insights.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_global_overview_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_control_room_browser.cjs

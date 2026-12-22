@@ -71,8 +71,28 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         await p.locator('#ov2 [data-live]').click();
         assert.equal(await p.locator('#ov2 .ov2-at').innerText(), 'Now');
       }
+      // freshness under the heading: age only when the newest data is over 2 hours old
+      assert.match(await p.locator('#ov2 .ov2-fresh').innerText(), /^Data \d\d:\d\d UTC( \(\d+ (h|days) ago\))? · \d+ of \d+ countries up to date$/);
+      // why it's like this: one or two plain sentences, from our data
+      const why = await p.locator('#ov2 .ov2-why').innerText();
+      assert.match(why, /Renewables supply \d+ % of the power generated right now/);
+      assert.ok(why.split(/\.\s/).length <= 3, 'one or two sentences: ' + why);
+      // notable hours: chips jump the map to that hour, and back to now
+      const chips = p.locator('#ov2 .ov2-mkchip');
+      const nChips = await chips.count();
+      assert.ok(nChips >= 4 && nChips <= 6, 'notable-hour chips: ' + nChips);
+      assert.ok(await p.locator('#ov2 .ov2-mk').count() >= nChips, 'markers on the bar');
+      const firstChip = chips.first(), label = await firstChip.innerText();
+      await firstChip.click();
+      assert.equal(await p.locator('#ov2 .ov2-at').innerText().then(t => t.slice(0, 5)), label.slice(-5), 'jumped to ' + label);
+      assert.equal(await p.locator('#ov2 .ov2-mkchip[aria-pressed=true]').count() >= 1, true);
+      assert.ok((await p.locator('#ov2 .ov2-mkdetail').innerText()).length > 10);
+      await p.locator('#ov2 [data-live]').click();
+      // grid frequency and plants running now
+      assert.match(await p.locator('#ov2-freq').innerText(), /\d{2}\.\d{3}\s*Hz[\s\S]*mHz from 50 Hz[\s\S]*Energy-Charts/);
+      assert.match(await p.locator('#ov2-plants').innerText(), /ESTIMATE[\s\S]*(Largest plants by estimated output now|still being collected)/i);
       // charts are all present; none of them is empty because of a script error
-      assert.equal(await p.locator('#ov2 section.ov2-card h2').count(), 8);   // 7 charts + Today in energy
+      assert.equal(await p.locator('#ov2 section.ov2-card h2').count(), 10);   // 9 charts + Today in energy
       // World view: monthly layers
       await p.locator('#ov2 [data-view=world]').click();
       await p.waitForFunction(() => /Highest/.test(document.querySelector('#ov2 .ov2-side')?.innerText || ''), null, {timeout: 30000});

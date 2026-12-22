@@ -53,7 +53,49 @@ def frequency(n=3600):
             "attributes": {"region": "DE-Freiburg"}, "data": data, "license": LIC, "deprecated": False}
 
 
+def installed(ec="de", lic=LIC):
+    series = [("nuclear", "GW"), ("fossil_hard_coal", "GW"), ("fossil_brown_coal_lignite", "GW"), ("fossil_gas", "GW"),
+              ("hydro", "GW"), ("hydro_pumped_storage", "GW"), ("solar_ac", "GW"), ("solar_dc", "GW"),
+              ("battery_storage_capacity", "GWh"), ("wind_onshore", "GW")]
+    def year(y, v):
+        return {"timestamp": f"{y}-01-01T00:00:00+01:00", "values": v}
+    data = [year(2025, {"nuclear": 1.0, "fossil_hard_coal": 15.2, "fossil_brown_coal_lignite": 14.8, "fossil_gas": 35.3,
+                        "hydro": 5.4, "hydro_pumped_storage": 9.9, "solar_ac": 108.0, "solar_dc": 118.0, "wind_onshore": 68.0}),
+            year(2026, {"nuclear": 0.0, "fossil_hard_coal": 15.0, "fossil_brown_coal_lignite": 14.7, "fossil_gas": 35.3,
+                        "hydro": 5.3, "hydro_pumped_storage": 9.9, "solar_ac": 123.6, "solar_dc": 136.0, "wind_onshore": 73.1,
+                        "battery_storage_capacity": 38.0}),
+            year(2027, {"solar_ac": None, "wind_onshore": None}),
+            year(2030, {"wind_onshore": 115.0})]
+    return {"schema_version": "2.0", "endpoint": "installed_power", "country": ec, "timezone": "Europe/Berlin",
+            "unit": None, "series": [{"id": i, "unit": u} for i, u in series], "data": data, "license": lic,
+            "deprecated": False}
+
+
 class Projection(unittest.TestCase):
+    def test_installed_latest_year_by_group(self):
+        p = g.project_installed(installed(), "de", NOW)
+        self.assertEqual(p["year"], 2026)                    # local year, not the UTC year of the timestamp
+        self.assertEqual(p["gw"]["coal"], 29.7)
+        self.assertEqual(p["gw"]["hydro"], 15.2)             # pumped storage counts with hydro, as in generation
+        self.assertEqual(p["gw"]["solar"], 123.6)            # AC rating
+        self.assertEqual(p["gw"]["nuclear"], 0.0)            # a real zero stays zero
+        self.assertIsNone(p["gw"]["windOffshore"])           # not reported: null, never zero
+        with self.assertRaises(ValueError):
+            g.project_installed(installed(lic="restricted"), "de", NOW)
+
+    def test_installed_split_hydro_and_dc_solar(self):
+        # Norway-style split hydro series and a Swiss-style DC-only solar rating
+        d = installed(ec="no")
+        d["series"] = [{"id": i, "unit": "GW"} for i in ("hydro_run_of_river", "hydro_water_reservoir",
+                                                        "hydro_pumped_storage", "solar_dc", "wind_onshore")]
+        d["data"] = [{"timestamp": "2026-01-01T00:00:00+01:00", "values": {
+            "hydro_run_of_river": 7.44, "hydro_water_reservoir": 26.68, "hydro_pumped_storage": 1.09,
+            "solar_dc": 0.9, "wind_onshore": 5.14}}]
+        p = g.project_installed(d, "no", NOW)
+        self.assertEqual(p["gw"]["hydro"], 35.21)
+        self.assertEqual(p["gw"]["solar"], 0.9)
+
+
     def test_power_latest_and_hourly(self):
         p = g.project_power(power(), "de", NOW)
         self.assertEqual(p["latest"]["timeUtc"], "2026-12-21T06:45:00Z")
@@ -137,6 +179,8 @@ class Run(unittest.TestCase):
             if endpoint == "frequency":
                 return frequency(600)
             ec = q.split("country=")[1].split("&")[0]
+            if endpoint == "installed_power":
+                return installed(ec)
             return power(ec) if endpoint == "public_power" else flows(ec)
         return get
 
@@ -232,6 +276,22 @@ class Run(unittest.TestCase):
                       sleep=lambda s: None, budget=0.5)
             first = [c for c in calls if c.startswith("public_power")][0]
             self.assertNotIn("country=de", first)
+
+    def test_installed_one_country_per_run_then_monthly(self):
+        clock, calls = FakeClock(), []
+        with tempfile.TemporaryDirectory() as tmp:
+            d = g.refresh(tmp, get=self.fake_get(calls), now=NOW, clock=clock, sleep=clock.sleep, budget=60)
+            self.assertEqual(len([c for c in calls if c.startswith("installed_power")]), 3)   # first fill: 3 a run
+            self.assertEqual(list(d["installed"]), ["DE", "FR", "ES"])
+            self.assertEqual(d["installed"]["DE"]["gw"]["gas"], 35.3)
+            calls.clear()
+            d = g.refresh(tmp, get=self.fake_get(calls), now=NOW + timedelta(minutes=30), clock=FakeClock(),
+                          sleep=lambda s: None, budget=60)
+            asked = [c for c in calls if c.startswith("installed_power")]
+            self.assertEqual(len(asked), 3)
+            self.assertFalse(any("country=de&" in a for a in asked))   # Germany is not due again for a month
+            self.assertEqual(len(d["installed"]), 6)
+            g.validate(d, NOW + timedelta(minutes=30))
 
     def test_old_entries_are_dropped(self):
         clock = FakeClock()
