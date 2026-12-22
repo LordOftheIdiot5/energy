@@ -84,12 +84,13 @@ test('pickChips: the most notable six, in time order', () => {
 
 const NOW = Date.parse('2026-12-22T15:00:00Z');
 test('freshness: no age text when the newest data is within 2 hours', () => {
-  const f = I.freshness({ DE: '2026-12-22T14:45:00Z', FR: '2026-12-22T14:30:00Z', PL: '2026-12-22T10:00:00Z' }, 31, NOW);
-  assert.strictEqual(f.text, 'Data 14:45 UTC · 2 of 31 countries up to date');
+  const f = I.freshness({ DE: '2026-12-22T14:45:00Z', FR: '2026-12-22T14:30:00Z', PL: '2026-12-22T10:00:00Z', RO: '2026-12-22T07:30:00Z' }, 31, NOW);
+  assert.strictEqual(f.text, 'Data 14:45 UTC · 3 of 31 countries up to date');   // PL 5 h old counts, RO 7.5 h does not
+  assert.strictEqual(f.upToDate, 3);
 });
 test('freshness: age shown when everything is older than 2 hours', () => {
   const f = I.freshness({ DE: '2026-12-22T11:00:00Z' }, 31, NOW);
-  assert.strictEqual(f.text, 'Data 11:00 UTC (4 h ago) · 0 of 31 countries up to date');
+  assert.strictEqual(f.text, 'Data 11:00 UTC (4 h ago) · 1 of 31 countries up to date');
   assert.strictEqual(I.freshness({}, 31, NOW), null);
 });
 

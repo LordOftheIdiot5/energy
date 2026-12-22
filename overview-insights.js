@@ -2,14 +2,14 @@
  * explain()     one or two sentences on why the renewable share is where it is now
  * markers()     notable hours of the last 24 (solar and wind peaks, most and least renewable hour, flow reversals,
  *               the largest single flow, price highs and lows, negative prices) for the playback bar
- * freshness()   "Data 14:45 UTC · 27 of 31 countries up to date" (age shown only when older than 2 hours)
+ * freshness()   "Data 14:45 UTC · 27 of 31 countries up to date" (age shown only when older than 2 hours; "up to date" = newest value at most 7 hours old)
  * frequency()   grid frequency summary (Hz, deviation in mHz, last 30 minutes, one-line meaning)
  * utilisation() output now / installed capacity per fuel, for Europe and per country
  * plantsNow()   large plants with an ESTIMATED output: installed MW x that fuel's utilisation in that country now
  * Works in the browser (window.OvInsights) and in node (module.exports) so the templates are unit-tested. */
 (function (g) {
   'use strict';
-  const AGE_NOTE_MS = 2 * 3600e3;
+  const AGE_NOTE_MS = 2 * 3600e3, UP_TO_DATE_MS = 7 * 3600e3;   // age note after 2 h; a country counts as up to date for 7 h (ENTSO-E data arrives 2-6 h late)
   const hk = t => { const d = new Date(t); return isNaN(d) ? '' : d.toISOString().slice(0, 13); };
   const hl = k => k.slice(11, 13) + ':00';
   const num = v => v != null && isFinite(v);
@@ -115,7 +115,7 @@
     now = now == null ? Date.now() : now;
     const t = Object.values(times || {}).map(x => Date.parse(x)).filter(isFinite);
     if (!t.length) return null;
-    const newest = Math.max(...t), up = t.filter(x => now - x <= AGE_NOTE_MS).length, age = now - newest;
+    const newest = Math.max(...t), up = t.filter(x => now - x <= UP_TO_DATE_MS).length, age = now - newest;
     const hm = new Date(newest).toISOString().slice(11, 16);
     const ago = age > AGE_NOTE_MS ? ` (${age < 48 * 3600e3 ? Math.round(age / 3600e3) + ' h' : Math.round(age / 864e5) + ' days'} ago)` : '';
     return { newest, upToDate: up, of, text: `Data ${hm} UTC${ago} · ${up} of ${of} countries up to date` };
