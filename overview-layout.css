@@ -98,3 +98,6 @@ body[data-workspace="overview"] #roomPriceNow .price-now-bars span{font-size:cla
  .price-periods button{padding:8px 6px}
  body[data-workspace="overview"] #roomPriceNow .price-now-bars b{font-size:13px}
 }
+/* Phones: the headline cards and the map come first; the detailed price and GB boxes follow the map
+   (they used to push the map below the first screen whenever the current hour had Norwegian prices). */
+@media (max-width:760px){body[data-workspace="overview"] #energyMap.en-map-panel:not([hidden]){display:flex;flex-direction:column}body[data-workspace="overview"] #energyMap>#roomPriceNow,body[data-workspace="overview"] #energyMap>#roomGbSystem{order:1}body[data-workspace="overview"] #energyMap>.en-map-layout~*{order:2}}
