@@ -198,8 +198,8 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.waitForFunction(() => NordlMap3D.shown.some(s => s.kind === 'dam' && s.name === 'Hoover'), null, {timeout: 30000});
       assert.ok(await p.locator('#wm3dNote').isVisible(), 'says the models are symbols');
       assert.equal(await p.locator('[data-tilt]').getAttribute('aria-pressed'), 'true');
-      const onDam = await p.evaluate(() => { const m = window.__wm, q = m.project([-114.73501, 36.01819]); return NordlMap3D.hit({x: q.x, y: q.y - 20})?.properties.name; });
-      assert.equal(onDam, 'Hoover');
+      // the tap needs the model drawn, which is a frame after it was chosen
+      await p.waitForFunction(() => { const q = window.__wm.project([-114.73501, 36.01819]); return NordlMap3D.hit({x: q.x, y: q.y - 20})?.properties.name === 'Hoover'; }, null, {timeout: 30000});
       // substations and water towers wait for a closer look; a small substation keeps its dot
       await p.evaluate(() => { window.__wm.jumpTo({center: [4.95, 52.31], zoom: 13}); }); await p.waitForTimeout(2500);
       assert.ok(!(await p.evaluate(() => NordlMap3D.shown.some(s => s.kind === 'substation'))), 'no substations yet');
