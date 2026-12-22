@@ -13,3 +13,22 @@
 
 /* N90: bounded, readable research hierarchy; keep all dated indicators. */
 .exp-page{max-width:1540px!important;margin-inline:auto;padding-top:18px}.exp-header{max-width:95ch}.exp-header h1{font-size:clamp(27px,2.4vw,36px);letter-spacing:-.025em}.exp-header .exp-purpose{font-size:16px;line-height:1.5;color:var(--ink);margin:7px 0}.exp-header .exp-scope{font-size:12px;line-height:1.5;margin:5px 0;color:var(--muted)}.exp-workspace-view .exp-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.exp-workspace-view .exp-kpis article{padding:14px}.exp-workspace-view .exp-kpis strong{font-size:clamp(22px,2.4vw,32px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.exp-workspace-view .exp-kpis small{font-size:12px;line-height:1.45}.exp-insight{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,auto);align-items:center;gap:14px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--panel);padding:13px 15px;margin:12px 0}.exp-insight p{font-size:13px;line-height:1.55;max-width:90ch;margin:5px 0 0}.exp-insight-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.exp-insight-actions a{font-size:13px;font-weight:650}.exp-workspace-view .exp-company-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.exp-workspace-nav{flex-wrap:wrap;overflow-x:visible}.exp-workspace-nav a{white-space:normal}.exp-page #summary{scroll-margin-top:70px}@media(max-width:1050px){.exp-workspace-view .exp-kpis,.exp-workspace-view .exp-company-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.exp-header .exp-purpose{font-size:14px}.exp-workspace-view .exp-kpis article{padding:9px}.exp-workspace-view .exp-kpis small{font-size:11px}.exp-workspace-view .exp-kpis strong{font-size:22px}.exp-insight{grid-template-columns:minmax(0,1fr);padding:11px}.exp-insight-actions{flex-direction:row;flex-wrap:wrap}.exp-workspace-view .exp-company-grid{grid-template-columns:minmax(0,1fr)}.exp-workspace-nav a{font-size:12px;padding:7px 9px}}
+/* Data centres page */
+#dcLive{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#dcLive h3{margin:0 0 8px}
+.dc-map{position:relative;display:block;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#07131d}
+.dc-map svg{display:block;width:100%;height:auto}
+.dc-map span{position:absolute;right:12px;bottom:10px;background:#0f1d29;color:#e7f0f6;border:1px solid #2f566e;border-radius:8px;padding:6px 10px;font-size:13px}
+.dc-land{fill:#1a3346;stroke:#3a6782;stroke-width:.5}
+.dc-glow,.dc-dots{fill:none;stroke:#ff5fa8;stroke-linecap:round}
+.dc-glow{stroke-width:7;stroke-opacity:.1}
+.dc-dots{stroke-width:2.4;stroke-opacity:.85}
+.dc-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px}
+.dc-cols .exp-barline{grid-template-columns:minmax(0,120px) minmax(0,1fr) 48px}
+.dc-find{display:flex;flex-wrap:wrap;gap:12px}
+.dc-find label{display:grid;gap:4px;font-size:13px;flex:1 1 220px;min-width:0}
+.dc-find select,.dc-find input{width:100%;min-height:40px;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;font:inherit}
+.dc-cols .exp-track i{background:#ff5fa8}
+.dc-scroll{overflow-x:auto}
+.dc-scroll table{width:100%;border-collapse:collapse;font-size:14px}
+.dc-scroll th,.dc-scroll td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}

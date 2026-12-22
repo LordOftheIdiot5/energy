@@ -91,13 +91,13 @@
   const get = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
   root.innerHTML = '<p class="ov2-loading">Loading the live overview…</p>';
   Promise.all(['data/geo-views-v1.json', 'data/europe-grid-v1.json', 'data/energy.json', 'data/gb-fuel-mix-v1.json'].map(get)).then(([geo, eg, en, gb]) => {
-    if (!geo) { root.innerHTML = '<p class="ov2-loading">The map could not load. The panels below still work.</p>'; return; }
+    if (!geo) { root.innerHTML = '<p class="ov2-loading">The map could not load. The panels below still work.</p>'; dispatchEvent(new Event('energy:overview-v2-failed')); return; }
     Object.assign(st, { geo, eg, en, gb });
     ['world', 'europe'].forEach(v => { const g = geo[v] || {}; Object.entries(g.names || {}).forEach(([k, n]) => { if (!NAMES[k] && n) NAMES[k] = n; });
       Object.entries(g.iso3 || {}).forEach(([k, c]) => { if (!ISO3[k] && c && c.length === 3) ISO3[k] = c; }); });
     st.d = model(eg, en, gb);
     st.layer = st.view === 'europe' ? 'ren' : 'ws';
-    document.body.classList.add('ov2-ready');
+    document.body.classList.add('ov2-ready'); document.body.classList.remove('ov2-wait');
     render();
     if (st.view === 'world') loadWorld();
     get('data/entsog-gas-flows-hourly-v1.json').then(g => { st.gas = gasModel(g); if (st.view === 'europe' && !st.timer) render(); });

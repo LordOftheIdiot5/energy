@@ -116,5 +116,5 @@
       .then(d => { if (d?.europe?.items?.length) { data = d; render(); } })
       .catch(() => {});
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
+  window.NordlData.when(['pump'], load);   // only when the panel is opened
 })();

@@ -185,11 +185,12 @@
     } else if (first) companyPanel(company || first);
   }
 
-  fetch('data/economics-v1.json', {cache: 'no-cache'})
+  // only when the panel is opened
+  window.NordlData.when(['market'], () => fetch('data/economics-v1.json', {cache: 'no-cache'})
     .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
     .then(d => {
       if (d?.schema !== 'nordl.economics.export.v1' || !d.overview?.models?.length) throw new Error('shape');
       data = d; render();
     })
-    .catch(() => { host.innerHTML = '<p class="sub">The automatic economics overview is not available right now. The scenario calculator below still works with the latest published inputs.</p>'; });
+    .catch(() => { host.innerHTML = '<p class="sub">The automatic economics overview is not available right now. The scenario calculator below still works with the latest published inputs.</p>'; }));
 })();
