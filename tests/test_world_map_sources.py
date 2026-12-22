@@ -1,0 +1,71 @@
+"""World infrastructure map: voltage parsing, zoom rules and the plant grouping."""
+import csv
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import world_grid_extract as g  # noqa: E402
+import gem_power_plants as gem  # noqa: E402
+
+
+class Voltage(unittest.TestCase):
+    def test_osm_voltage_tags(self):
+        self.assertEqual(g.kv_of("400000"), 400)
+        self.assertEqual(g.kv_of("400000;220000"), 400)
+        self.assertEqual(g.kv_of("132 kV"), 132)
+        self.assertEqual(g.kv_of("515000"), 515)
+        self.assertEqual(g.kv_of("20000/400"), 20)
+        self.assertIsNone(g.kv_of("medium"))
+        self.assertIsNone(g.kv_of(None))
+        self.assertIsNone(g.kv_of("9999999"))
+
+    def test_bands_and_zooms(self):
+        self.assertEqual(g.band(765), "500+")
+        self.assertEqual(g.band(400), "300-499")
+        self.assertEqual(g.band(132), "100-199")
+        self.assertEqual(g.band(None), "unknown")
+        self.assertEqual(g.line_minzoom(400, "power_line"), 0)
+        self.assertEqual(g.line_minzoom(132, "power_line"), 5)
+        self.assertEqual(g.line_minzoom(None, "cable"), 8)
+        self.assertLess(g.station_minzoom(380), g.station_minzoom(66))
+
+
+ROWS = [
+    {"project-id": "P1", "unit-id": "U1", "name": "Alpha", "country-area1": "Norway", "asset-type": "hydropower", "capacity": "300",
+     "status": "operating", "start-year": "1970", "Latitude": "60.1", "Longitude": "7.2", "location-accuracy": "exact", "url": "https://www.gem.wiki/Alpha"},
+    {"project-id": "P1", "unit-id": "U2", "name": "Alpha", "country-area1": "Norway", "asset-type": "hydropower", "capacity": "200",
+     "status": "construction", "start-year": "2027", "Latitude": "60.1", "Longitude": "7.2", "location-accuracy": "exact", "url": ""},
+    {"project-id": "P2", "unit-id": "U3", "name": "Beta", "country-area1": "Chile", "asset-type": "utility-scale solar", "capacity": "50",
+     "status": "pre-construction", "start-year": "", "Latitude": "-23.5", "Longitude": "-70.1", "location-accuracy": "approximate", "url": ""},
+    {"project-id": "P3", "unit-id": "U4", "name": "Nowhere", "country-area1": "X", "asset-type": "wind", "capacity": "5",
+     "status": "operating", "Latitude": "", "Longitude": "", "url": ""},
+]
+
+
+class Plants(unittest.TestCase):
+    def test_units_group_into_plants(self):
+        ps = {p["id"]: p for p in gem.plants(ROWS)}
+        self.assertEqual(set(ps), {"P1", "P2"})          # no coordinates, no plant
+        a = ps["P1"]
+        self.assertEqual((a["mw"], a["mw_operating"], a["units"], a["status"], a["type"], a["start"]), (500.0, 300.0, 2, "operating", "hydro", 1970))
+        self.assertEqual(ps["P2"]["status"], "planned")
+        self.assertEqual(ps["P2"]["type"], "solar")
+
+    def test_outputs(self):
+        with tempfile.TemporaryDirectory() as d:
+            idx = gem.write(gem.plants(ROWS), Path(d), "2026-09")
+            lines = [json.loads(l) for l in open(Path(d) / "plants.geojsonl", encoding="utf-8")]
+            search = json.loads((Path(d) / "search-v1.json").read_text(encoding="utf-8"))
+        self.assertEqual(idx["plants"], 2)
+        self.assertIn("CC BY 4.0", idx["attribution"])
+        self.assertEqual(lines[0]["tippecanoe"]["minzoom"], 2)   # 500 MW
+        self.assertEqual(lines[0]["geometry"]["coordinates"], [7.2, 60.1])
+        self.assertEqual(search["fields"][:2], ["id", "name"])
+
+
+if __name__ == "__main__":
+    unittest.main()
