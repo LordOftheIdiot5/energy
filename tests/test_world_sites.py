@@ -71,6 +71,13 @@ class Water(unittest.TestCase):
         self.assertEqual((d["objects"], d["sites"], d["named"]), (4, 3, 2))
         self.assertIn([2.0, 2.0], d["rows"])
 
+    def test_only_water_and_sewage_pumps(self):
+        sub = lambda i, v: {**osm(f"node/{i}", i, i), "sub": {"value": v}}
+        o = W.pumping(W.objects_of([sub(1, "gas"), sub(2, "Sewage"), sub(3, "oil;water"), sub(4, "brine"), osm("node/5", 5, 5, "P", "City"), osm("node/6", 5.0001, 5)])[0])
+        self.assertEqual({k: v["pumps"] for k, v in o.items()}, {"node/2": "sewage", "node/3": "water", "node/5": None, "node/6": None})
+        d = W.document(o, 0, NOW, join=False)
+        self.assertEqual(d["rows"], [[2.0, 2.0, 0, None, None, "sewage"], [3.0, 3.0, 0, None, None, "water"], [5.0, 5.0, 0, "P", "City"], [5.0001, 5.0]])
+
     def test_a_small_answer_keeps_every_published_file(self):
         with tempfile.TemporaryDirectory() as t:
             raw, out = Path(t, "raw"), Path(t, "out")
@@ -116,7 +123,7 @@ class HydroWaste(unittest.TestCase):
 
 class Published(unittest.TestCase):
     def test_files(self):
-        for name, least in (("refineries", 700), ("waterworks", 30000), ("wastewater", 60000), ("desalination", 100)):
+        for name, least in (("refineries", 700), ("waterworks", 30000), ("wastewater", 60000), ("desalination", 100), ("pumping", 25000)):
             d = json.loads((ROOT / f"data/world-map/{name}-v1.json").read_text(encoding="utf-8"))
             self.assertGreaterEqual(len(d["rows"]), least, name)
             self.assertEqual(len(d["rows"]), d.get("sites", d.get("refineries")), name)

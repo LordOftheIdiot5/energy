@@ -15,6 +15,7 @@ on:
       - 'data/world-map/wastewater-v1.json'
       - 'data/world-map/desalination-v1.json'
       - 'data/world-map/hydrowaste-v1.json'
+      - 'data/world-map/pumping-v1.json'
       - '.github/workflows/world-map-sites.yml'
 permissions:
   contents: read
@@ -53,7 +54,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/world-map/refineries-v1.json data/world-map/waterworks-v1.json data/world-map/wastewater-v1.json data/world-map/desalination-v1.json
+          git add data/world-map/refineries-v1.json data/world-map/waterworks-v1.json data/world-map/wastewater-v1.json data/world-map/desalination-v1.json data/world-map/pumping-v1.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "World map refineries and water plants: $(date -u +%Y-%m-%d)"
           for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 10; done
