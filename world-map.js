@@ -31,6 +31,7 @@
   // ------------------------------------------------------------------ colours
   const KV = [['500+', '#ff4d6d', '500 kV and up'], ['300-499', '#ff8a3d', '300–499 kV'], ['200-299', '#ffd23f', '200–299 kV'],
     ['100-199', '#7bd88f', '100–199 kV'], ['50-99', '#4cc9f0', '50–99 kV'], ['<50', '#9aa8ba', 'under 50 kV'], ['unknown', '#6b7a8c', 'voltage not tagged']];
+  const NVE_KV = [['#ff3131', '400–525 kV'], ['#1e6fdc', '200–399 kV'], ['#00a884', '100–199 kV'], ['#a87000', '32–99 kV']];   // the colours in NVE's own legend
   const KVCOL = ['match', ['get', 'band'], ...KV.flatMap(([k, c]) => [k, c]), '#6b7a8c'];
   const KVW = ['match', ['get', 'band'], '500+', 2.6, '300-499', 2.1, '200-299', 1.6, '100-199', 1.2, '50-99', 0.9, 0.7];
   const TYPES = [['solar', '#ffd166', 'Solar'], ['wind', '#4cc9f0', 'Wind'], ['hydro', '#3a86ff', 'Hydro'], ['gas', '#ff8a3d', 'Oil and gas'],
@@ -55,14 +56,25 @@
       { id: 'reservoirs', name: 'Reservoir levels, Norway', kind: 'json', url: 'data/energy.json', color: '#3ddbb0', live: true, note: 'Percent full by price zone, weekly. Orange = below normal, green = above' }] },
     { group: 'Country detail', items: [
       { id: 'us', name: 'United States: generators (EIA-860M)', kind: 'json', url: 'data/eia860m/operating-v1.json', color: '#90e0ef' },
-      { id: 'uk', name: 'Great Britain: renewable projects (REPD)', kind: 'json', url: 'data/uk-repd-projects-v1.json', color: '#b5e48c' },
-      { id: 'nve', name: 'Norway: hydro licensing records (NVE)', kind: 'json', url: 'data/energy-projects-v1.json', color: '#a0c4ff' }] },
+      { id: 'uk', name: 'Great Britain: renewable projects (REPD)', kind: 'json', url: 'data/uk-repd-projects-v1.json', color: '#b5e48c' }] },
+    { group: 'Norway in detail', items: [
+      { id: 'nvestations', name: 'Hydro power stations (NVE)', kind: 'json', url: 'data/nve-stations-v1.json', color: '#5b9dff', note: 'Size = maximum output' },
+      { id: 'magasin', name: 'Reservoir outlines', kind: 'json', url: 'data/nve-reservoirs-v1.json', color: '#58b9ff', geom: 'fill', opacity: 0.55, note: 'Simplified outlines; zoom in' },
+      { id: 'catchments', name: 'Regulated catchments', kind: 'json', url: 'data/nve-catchments-v1.json', color: '#64c1a4', geom: 'fill', opacity: 0.14, note: 'Land that drains to regulated hydro power; simplified outlines' },
+      { id: 'transfers', name: 'Water transfers', kind: 'json', url: 'data/hydro-transfer-network-v1.json', color: '#caa1f2', geom: 'line', dash: [2, 2], note: 'Which catchment feeds which; not tunnel routes' },
+      { id: 'hydrology', name: 'River and lake stations', kind: 'json', url: 'data/hydapi-stations-v1.json', color: '#7fe0ff', live: true, note: 'Flow, level and water temperature. Bright = daily value published in the last week' },
+      { id: 'nve', name: 'Hydro licensing records (NVE)', kind: 'json', url: 'data/energy-projects-v1.json', color: '#a0c4ff' },
+      { id: 'nvegrid', name: 'Official power grid (NVE)', kind: 'raster', color: '#ff5a5a', note: 'A picture from NVE: more detail as you zoom in, no details on tap' },
+      { id: 'topo', name: 'Topographic map (Kartverket)', kind: 'raster', color: '#cfe38a' }] },
     { group: 'Digital and industry', items: [
       { id: 'dc', name: 'Data centres', kind: 'json', url: 'data/world-map/data-centres-v1.json', color: '#ff5fa8', note: 'Sites mapped in OpenStreetMap; size = mapped area' },
       { id: 'mfg', name: 'Grid equipment factories', kind: 'json', url: 'data/grid-manufacturing-projects-v1.json', color: '#fee440' }] },
     { group: 'Live market (Europe)', items: [
       { id: 'flows', name: 'Power flows between areas', on: true, kind: 'json', url: 'data/europe-grid-v1.json', color: '#ffffff', live: true, note: 'Latest measured. Arrows show direction, thicker = more power; not cable routes' },
-      { id: 'price', name: 'Day-ahead price by zone', on: true, kind: 'json', url: 'data/energy.json', color: '#f2a541', live: true }] }
+      { id: 'price', name: 'Day-ahead price by zone', on: true, kind: 'json', url: 'data/energy.json', color: '#f2a541', live: true }] },
+    { group: 'Weather (Norway and Sweden)', items: [
+      { id: 'weather', name: 'Temperature and wind', kind: 'json', url: 'data/energy.json', color: '#ffd166', live: true, note: 'Forecast for this hour in nine cities. The pointer shows where the wind blows to' },
+      { id: 'snow', name: 'Snow water, five mountain points', kind: 'json', url: 'data/weather-geography-v1.json', color: '#ffffff', live: true, note: 'Modelled mm of water in the snow at single points' }] }
   ];
   const ITEMS = Object.fromEntries(CAT.flatMap(g => g.items).map(i => [i.id, i]));
   const ZONES = { NO1: [10.75, 59.91], NO2: [8.0, 58.15], NO3: [10.4, 63.43], NO4: [18.96, 69.65], NO5: [5.32, 60.39], SE1: [22.15, 65.58], SE2: [17.31, 62.39],
@@ -137,17 +149,49 @@
       return { data: fc(Object.entries(R.zones || {}).map(([z, r]) => HYDRO_AT[z] && r.fill != null ? pt(HYDRO_AT[z], { name: z + ' reservoirs', zone: z, fill: r.fill * 100, vs: r.vsNormal != null ? r.vsNormal * 100 : null,
           normal: r.normal != null ? r.normal * 100 : null, change: r.change != null ? r.change * 100 : null, twh: r.twh, cap: r.capacityTwh, week: R.week, year: R.year, label: Math.round(r.fill * 100) + '%' }) : null)),
         attribution: 'Reservoir levels: NVE (NLOD)' }; },
+    nvestations: async d => ({ data: fc((d.rows || []).map(r => pt(r.geometry, { name: r.vannkraftStasjonNavn || 'NVE station ' + r.id, mw: r.maksYtelse_MW, head: r.bruttoFallhoyde_m, energy: r.energiEkvivalent_kWh_m3, owner: r.vannkraftverkEier, year: r.idriftsattAar || null }))),
+      attribution: 'Hydro power: NVE (NLOD)' }),
+    magasin: async d => ({ data: await nveAreas(d, 'reservoirs'), attribution: 'Hydro power: NVE (NLOD)' }),
+    catchments: async d => ({ data: await nveAreas(d, 'catchments'), attribution: 'Hydro power: NVE (NLOD)' }),
+    // the atlas joins each transfer to its two catchments by exact id; one that does not match is left out
+    transfers: async d => { const c = await get('data/nve-catchments-v1.json'); if (!c) throw Error('catchments');
+      const data = NordlHydroShapes.links(d, NordlHydroShapes.areas(c, 'catchments'));
+      data.features.forEach(f => { f.properties.name = f.properties.fromName + ' → ' + f.properties.toName; });
+      return { data, attribution: 'Hydro power: NVE (NLOD)' }; },
+    hydrology: async d => { const o = await get('data/hydapi-v1.json'), last = {}, now = Date.now();
+      ((o && o.rows) || []).forEach(r => { if (r.value == null) return; const s = last[r.stationId] = last[r.stationId] || {}, k = HYDRO_PARAM[r.parameter]; if (k && (!s[k] || s[k].time < r.time)) s[k] = r; });
+      return { data: fc((d.rows || []).map(r => { const s = last[r.stationId] || {}, ok = [], p = { name: r.name, station: r.stationId, river: r.river, place: [r.council, r.county].filter(Boolean).join(', ') };
+        Object.entries(s).forEach(([k, v]) => { const R = HYDRO_RANGE[k]; if (!(v.value >= R[0] && v.value <= R[1])) { p[k] = 'the gauge sent an impossible value'; return; } ok.push(v); p[k] = fmt(Math.abs(v.value) < 0.005 ? 0 : v.value, k === 'stage' ? 2 : 1) + ' ' + v.unit + ' (' + new Date(v.time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) + ')'; });
+        p.fresh = ok.some(v => now - Date.parse(v.time) < 7 * 864e5) ? 1 : 0; return pt(r.geometry, p); })), partial: !o,
+        attribution: 'River and lake stations: NVE HydAPI (NLOD)' }; },
+    // atlas-wind-vectors.js checks every wind point (source, licence, range, times); the temperature is from the same forecast
+    weather: async d => ({ data: fc(NordlWindVectors.normalize(d).map(w => { const t = d.weather[w.zone], old = w.stale || Math.abs(Date.now() - Date.parse(w.valid)) > 3 * 3600e3;
+        const temp = typeof t.tempNow === 'number' ? t.tempNow : null, deg = temp == null ? '' : String(Math.round(temp)).replace('-', '−').replace(/^−0$/, '0') + '° · ';
+        return pt(w.point, { name: w.place, zone: w.zone, temp, min: t.tempMin, max: t.tempMax, speed: w.speed, from: w.from, turn: w.to, time: when(w.valid), updated: when(w.updated), rain: t.precipMm, old: old ? 1 : 0, label: deg + Math.round(w.speed) + ' m/s' }); })),
+      attribution: 'Weather: MET Norway (CC BY 4.0)' }),
+    snow: async d => ({ data: fc((d.snow || []).filter(r => isFinite(r.value_mm) && r.value_mm >= 0 && r.date).map(r => pt(r.geometry, { name: r.id === 'Sjusjoen' ? 'Sjusjøen' : r.id, mm: r.value_mm, date: r.date, alt: r.altitude_m, stale: r.stale ? 1 : 0, label: Math.round(r.value_mm) + ' mm' }))),
+      attribution: 'Snow model: NVE (NLOD)' }),
     price: async d => { const rows = [];
       (d.europe || []).forEach(z => { if (!z.stale && z.startsUtc && ZONES[z.zone]) { const i = nowIndex(z.startsUtc); if (i >= 0 && z.cents[i] != null) rows.push([z.zone, z.name, z.cents[i] * 10, z.priceSource]); } });
       (d.zones || []).forEach(z => { const t = z.today; if (!z.stale && t && t.hourStartsUtc && ZONES[z.zone]) { const i = nowIndex(t.hourStartsUtc); if (i >= 0 && t.eur[i] != null) rows.push([z.zone, z.label, t.eur[i] * 1000, z.displaySource]); } });
       return { data: fc(rows.map(([zone, name, eur, src]) => pt(ZONES[zone], { name: zone + (name ? ' · ' + name : ''), zone, eur: Math.round(eur), label: '€' + Math.round(eur), src }))),
         attribution: 'Day-ahead prices: Energy-Charts / SMARD.de, Nord Pool via Hva koster strømmen and Elpriset just nu' }; }
   };
+  const HYDRO_PARAM = { 1000: 'stage', 1001: 'discharge', 1003: 'watertemp' };
+  // A broken gauge can send values no river can have (water at -1310 °C, 3.8 million m³/s). They are named as faulty, not shown as readings.
+  const HYDRO_RANGE = { stage: [-100, 3000], discharge: [-1000, 10000], watertemp: [-2, 40] };
+  async function nveAreas(d, kind) {   // hydro-atlas.js validates the outlines; the volumes are added by record id
+    const by = new Map(d.rows.map(r => [r.id, r])), st = await get('data/nve-stations-v1.json'), plants = {};
+    ((st && st.rows) || []).forEach(r => { (plants[r.vannkraftverkNr] = plants[r.vannkraftverkNr] || new Set()).add(r.vannkraftStasjonNavn); });
+    const data = NordlHydroShapes.areas(d, kind);
+    data.features.forEach(f => { const p = f.properties, r = by.get(p.id); p.volume = r.regulertOppdemt_Mm3; p.inflow = r.QNormalDelfelt9120_Mm3Aar; p.plant = plants[p.plantId] ? [...plants[p.plantId]].join(', ') : null; });
+    return data;
+  }
   function nowIndex(starts) { const now = Date.now(); let k = -1; starts.forEach((s, i) => { if (Date.parse(s) <= now) k = i; }); return k; }
 
   // ------------------------------------------------------------------ state
   const st = { base: 'dark', proj: 'globe', on: new Set(CAT.flatMap(g => g.items).filter(i => i.on).map(i => i.id)), json: {}, tiles: null,
-    minKv: 0, types: new Set(TYPES.map(t => t[0])), statuses: new Set(['operating', 'construction']), minMw: 0, search: null };
+    minKv: 0, types: new Set(TYPES.map(t => t[0])), statuses: new Set(['operating', 'construction']), minMw: 0, search: null, nveGrid: 'all' };
   let map;
 
   // ------------------------------------------------------------------ map layers
@@ -183,6 +227,7 @@
           'circle-stroke-color': TYPECOL, 'circle-stroke-width': ['match', ['get', 'status'], 'operating', 0, 1.2], 'circle-stroke-opacity': 0.9 } });
     }
     Object.keys(st.json).forEach(addJsonLayer);
+    RASTERS.forEach(id => { if (st.on.has(id)) addRaster(id); });
     applyVisibility();
   }
   function gridFilter(cls) {
@@ -198,8 +243,11 @@
   function addJsonLayer(id) {
     const it = ITEMS[id], j = st.json[id]; if (!j || map.getLayer(id)) return;
     if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: j.data, attribution: j.attribution });
-    if (it.geom === 'line') {
-      map.addLayer({ id, type: 'line', source: id, paint: { 'line-color': it.color, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.8, 8, 2.2], 'line-opacity': 0.85 } });
+    if (it.geom === 'fill') {
+      map.addLayer({ id, type: 'fill', source: id, paint: { 'fill-color': it.color, 'fill-opacity': it.opacity } });
+      map.addLayer({ id: id + '-edge', type: 'line', source: id, paint: { 'line-color': it.color, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.3, 9, 1.1], 'line-opacity': 0.85 } });
+    } else if (it.geom === 'line') {
+      map.addLayer({ id, type: 'line', source: id, paint: { ...(it.dash ? { 'line-dasharray': it.dash } : {}), 'line-color': it.color, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.8, 8, 2.2], 'line-opacity': 0.85 } });
     } else if (id === 'flows') {
       if (!map.hasImage('flow-arrow')) map.addImage('flow-arrow', arrowImage(), { pixelRatio: 2 });
       const w = ['interpolate', ['linear'], ['get', 'flow'], 0, 0.8, 500, 1.8, 2000, 3.6, 8000, 7], order = ['get', 'flow'];
@@ -219,6 +267,27 @@
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3.5, 3.5, 9, 6, 15], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.92 } });
       map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-allow-overlap': true },
         paint: { 'text-color': '#06101a' } });
+    } else if (id === 'nvestations') {
+      const r = ['sqrt', ['max', ['coalesce', ['get', 'mw'], 0], 1]];
+      map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': it.color, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, ['+', 0.8, ['*', r, 0.12]], 8, ['+', 2.5, ['*', r, 0.45]], 13, ['+', 5, ['*', r, 0.7]]],
+        'circle-stroke-color': '#eaf3ff', 'circle-stroke-width': 0.8, 'circle-opacity': 0.85 } });
+    } else if (id === 'hydrology') {
+      map.addLayer({ id, type: 'circle', source: id, layout: { 'circle-sort-key': ['get', 'fresh'] }, paint: { 'circle-color': ['case', ['==', ['get', 'fresh'], 1], it.color, '#5d7385'],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, ['case', ['==', ['get', 'fresh'], 1], 2, 1.2], 9, 5, 13, 7], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 0.8, 'circle-opacity': 0.92 } });
+    } else if (id === 'weather') {
+      if (!map.hasImage('wind-pointer')) map.addImage('wind-pointer', windImage(), { pixelRatio: 2 });
+      if (!map.hasImage('wx-plate')) map.addImage('wx-plate', plateImage(), { pixelRatio: 2, stretchX: [[14, 26]], stretchY: [[14, 26]], content: [4, 4, 36, 36] });
+      const size = ['interpolate', ['linear'], ['zoom'], 1, 0.45, 3.5, 0.9, 6, 1.35];
+      // sits around the price dot of the same city: a temperature ring, a pointer outside it, and the numbers below
+      map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': ['case', ['==', ['get', 'old'], 1], '#7d8b99', ['==', ['get', 'temp'], null], '#7d8b99', ['interpolate', ['linear'], ['get', 'temp'], -20, '#4f7dff', -5, '#8fc7ff', 5, '#eef2d8', 15, '#ffc857', 28, '#ff6b4a']],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 5.5, 3.5, 14.5, 6, 23], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1 } });
+      map.addLayer({ id: 'weather-arrow', type: 'symbol', source: id, filter: ['>', ['get', 'speed'], 0], layout: { 'icon-image': 'wind-pointer', 'icon-size': size, 'icon-rotate': ['get', 'turn'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
+      map.addLayer({ id: 'weather-label', type: 'symbol', source: id, minzoom: 3.2, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': ['interpolate', ['linear'], ['zoom'], 3.5, ['literal', [0, 2.1]], 6, ['literal', [0, 3]]], 'text-allow-overlap': true,
+        'icon-image': 'wx-plate', 'icon-text-fit': 'both', 'icon-text-fit-padding': [2, 6, 2, 6], 'icon-allow-overlap': true },
+        paint: { 'text-color': '#ffffff', 'text-halo-color': '#04101a', 'text-halo-width': 1.8 } });
+    } else if (id === 'snow') {
+      map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': '#ffffff', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3, 6, 9], 'circle-stroke-color': '#5b9dff', 'circle-stroke-width': 2 } });
+      map.addLayer({ id: 'snow-label', type: 'symbol', source: id, minzoom: 3.2, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-anchor': 'left', 'text-offset': [1, 0], 'text-allow-overlap': true }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#04101a', 'text-halo-width': 1.8 } });
     } else if (id === 'dc') {
       const big = ['interpolate', ['linear'], ['sqrt', ['coalesce', ['get', 'area'], 0]], 0, 1, 1000, 2.4];   // side length in metres of a square of that area
       map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': it.color, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['*', big, 1.8], 6, ['*', big, 3.6], 13, ['*', big, 7]],
@@ -227,8 +296,41 @@
       map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': it.color, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 2, 8, 4, 13, 7],
         'circle-stroke-color': '#06101a', 'circle-stroke-width': 0.8, 'circle-opacity': 0.9 } });
     }
-    // live layers stay on top, whatever order the files arrive in: flows, then reservoirs, then prices
-    ['flows', 'reservoirs', 'price'].flatMap(k => LAYER_IDS[k]).forEach(l => { if (map.getLayer(l)) map.moveLayer(l); });
+    orderLayers();
+  }
+  // Whatever order the files arrive in: pictures and areas lie under the lines and dots, live layers on top.
+  const RASTERS = ['topo', 'nvegrid'], BELOW = ['topo', 'catchments', 'magasin', 'nvegrid'], ABOVE = ['flows', 'snow', 'reservoirs', 'weather', 'price'];
+  function orderLayers() {
+    const ids = k => LAYER_IDS[k] || [k], live = l => map.getLayer(l);
+    ABOVE.flatMap(ids).filter(live).forEach(l => map.moveLayer(l));
+    const below = BELOW.flatMap(ids).filter(live), own = new Set(CAT.flatMap(g => g.items).flatMap(i => ids(i.id)));
+    const first = map.getStyle().layers.map(l => l.id).find(l => own.has(l) && !below.includes(l));
+    if (first) below.forEach(l => map.moveLayer(l, first));
+  }
+  function addRaster(id) {
+    if (id === 'nvegrid') {
+      window.NordlPublicGrid.setGrid(map, st.nveGrid);   // the atlas's own module: same service, same zoom limits
+      // zoomed out it shows one national picture, and MapLibre pictures carry no credit: this empty layer does
+      if (!map.getSource('nvegrid-credit')) map.addSource('nvegrid-credit', { type: 'geojson', data: fc([]), attribution: 'Official power grid: NVE (NLOD)' });
+      if (!map.getLayer('nvegrid-credit')) map.addLayer({ id: 'nvegrid-credit', type: 'circle', source: 'nvegrid-credit' });
+    }
+    else if (!map.getLayer(id)) {
+      if (!map.getSource(id)) map.addSource(id, { type: 'raster', tileSize: 256, minzoom: 3, maxzoom: 16, bounds: [3, 57, 32, 72], attribution: '© <a href="https://www.kartverket.no/">Kartverket</a>',
+        tiles: ['https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png'] });
+      map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0.92 } });
+    }
+    orderLayers();
+  }
+  function plateImage() {   // dark rounded plate behind the weather numbers, so flow lines do not cross them out
+    const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d');
+    x.beginPath(); x.roundRect(1, 1, 38, 38, 12); x.fillStyle = 'rgba(6,16,26,.88)'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = 'rgba(200,220,240,.35)'; x.stroke();
+    return x.getImageData(0, 0, 40, 40);
+  }
+  function windImage() {   // a pointer on an invisible ring, so it turns around the city's dot
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    x.beginPath(); x.moveTo(64, 3); x.lineTo(79, 27); x.lineTo(64, 21); x.lineTo(49, 27); x.closePath();
+    x.lineJoin = 'round'; x.lineWidth = 5; x.strokeStyle = '#04101a'; x.stroke(); x.fillStyle = '#ffffff'; x.fill();
+    return x.getImageData(0, 0, 128, 128);
   }
   function arrowImage() {   // a small arrowhead pointing along the line, drawn here so no icon file is needed
     const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d');
@@ -245,11 +347,13 @@
     }
     renderPanel();
   }
-  const LAYER_IDS = { flows: ['flows-case', 'flows', 'flows-arrow', 'flows-label'], reservoirs: ['reservoirs', 'reservoirs-label'], grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'] };
+  const LAYER_IDS = { flows: ['flows-case', 'flows', 'flows-arrow', 'flows-label'], reservoirs: ['reservoirs', 'reservoirs-label'], grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'],
+    weather: ['weather', 'weather-arrow', 'weather-label'], snow: ['snow', 'snow-label'], catchments: ['catchments', 'catchments-edge'], magasin: ['magasin', 'magasin-edge'], nvegrid: ['nvegrid-credit', 'nve-grid-national-image', 'nve-published-grid-overlay'] };
   function applyVisibility() {
     CAT.flatMap(g => g.items).forEach(it => (LAYER_IDS[it.id] || [it.id]).forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', st.on.has(it.id) ? 'visible' : 'none'); }));
   }
   async function ensureJson(id) {
+    if (ITEMS[id].kind === 'raster') { try { addRaster(id); } catch { /* style not parsed yet: addOverlays adds it on style.load */ } return; }
     if (st.json[id] || ITEMS[id].kind !== 'json') return;
     status('Loading ' + ITEMS[id].name.toLowerCase() + '…');
     const d = await get(ITEMS[id].url);
@@ -271,6 +375,8 @@
         ${it.note ? `<small>${esc(tileOk(it) ? it.note : 'Worldwide tiles are being published; back shortly')}</small>` : ''}</span></label>
       ${it.id === 'grid' && tileOk(it) && st.on.has('grid') ? `<div class="wm-sub"><label>Voltage <select data-kv>${[[0, 'All'], [50, '50 kV+'], [110, '110 kV+'], [220, '220 kV+'], [380, '380 kV+']].map(([v, n]) => `<option value="${v}"${st.minKv === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <ul class="wm-legend">${KV.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[2])}</li>`).join('')}<li><i class="dash"></i>cable</li></ul></div>` : ''}
+      ${it.id === 'nvegrid' && st.on.has('nvegrid') ? `<div class="wm-sub"><label>Show <select data-nve>${[['all', 'Everything'], ['transmission', 'Transmission'], ['regional', 'Regional'], ['cables', 'Sea cables'], ['stations', 'Transformer stations']].map(([v, n]) => `<option value="${v}"${st.nveGrid === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <ul class="wm-legend">${NVE_KV.map(k => `<li><i style="background:${k[0]}"></i>${esc(k[1])}</li>`).join('')}</ul></div>` : ''}
       ${it.id === 'plants' && tileOk(it) && st.on.has('plants') ? `<div class="wm-sub"><div class="wm-chips">${TYPES.map(t => `<button type="button" class="wm-tchip${st.types.has(t[0]) ? ' on' : ''}" data-type="${t[0]}" aria-pressed="${st.types.has(t[0])}"><i style="background:${t[1]}"></i>${esc(t[2])}</button>`).join('')}</div>
         <div class="wm-chips">${STATUSES.map(s => `<button type="button" class="wm-tchip${st.statuses.has(s[0]) ? ' on' : ''}" data-status="${s[0]}" aria-pressed="${st.statuses.has(s[0])}">${esc(s[1])}</button>`).join('')}</div>
         <label>Size <select data-mw>${[[0, 'Any size'], [10, '10 MW+'], [100, '100 MW+'], [500, '500 MW+'], [1000, '1 GW+']].map(([v, n]) => `<option value="${v}"${st.minMw === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>` : ''}`).join('')}</section>`).join('')
@@ -280,6 +386,7 @@
       if (c.checked) await ensureJson(id); applyVisibility(); renderPanel();
     });
     const kv = $('#wmLayers [data-kv]'); if (kv) kv.onchange = () => { st.minKv = +kv.value; [['grid', 'line'], ['grid-cable', 'cable'], ['grid-glow'], ['stations']].forEach(([l, c]) => map.getLayer(l) && map.setFilter(l, gridFilter(c))); };
+    const nve = $('#wmLayers [data-nve]'); if (nve) nve.onchange = () => { st.nveGrid = nve.value; addRaster('nvegrid'); };
     const mw = $('#wmLayers [data-mw]'); if (mw) mw.onchange = () => { st.minMw = +mw.value; if (map.getLayer('plants')) map.setFilter('plants', plantFilter()); };
     $('#wmLayers').querySelectorAll('[data-type],[data-status]').forEach(b => b.onclick = () => {
       const set = b.dataset.type ? st.types : st.statuses, k = b.dataset.type || b.dataset.status; set.has(k) ? set.delete(k) : set.add(k);
@@ -298,10 +405,19 @@
     reservoirs: p => [['Filling', fmt(p.fill, 1) + ' %'], ['Normal for the week', p.normal != null ? fmt(p.normal, 1) + ' %' : null],
       ['Against normal', p.vs != null ? fmt(Math.abs(p.vs), 1) + ' points ' + (p.vs < 0 ? 'below' : 'above') : null], ['Change in a week', p.change != null ? (p.change > 0 ? '+' : p.change < 0 ? '−' : '') + fmt(Math.abs(p.change), 1) + ' points' : null],
       ['Stored', p.twh != null ? fmt(p.twh, 1) + ' of ' + fmt(p.cap, 1) + ' TWh' : null], ['Week', p.week + ', ' + p.year], ['Position', 'zone reference, not one reservoir']],
+    nvestations: p => [['Maximum output', p.mw != null ? fmt(p.mw, 1) + ' MW' : null], ['Head', p.head != null ? fmt(p.head) + ' m' : null], ['Energy in the water', p.energy != null ? fmt(p.energy, 2) + ' kWh per m³' : null], ['In service since', p.year], ['Owner', p.owner]],
+    magasin: p => [['Area when full', p.area != null ? fmt(p.area, 2) + ' km²' : null], ['Regulated volume', p.volume != null ? fmt(p.volume, 1) + ' million m³' : null], ['Power station', p.plant], ['NVE reservoir', p.reservoirId], ['Outline', 'simplified']],
+    catchments: p => [['Area', p.area != null ? fmt(p.area, 1) + ' km²' : null], ['Normal inflow', p.inflow != null ? fmt(p.inflow, 1) + ' million m³ a year (1991–2020)' : null], ['Power station', p.plant], ['NVE catchment', p.catchmentId], ['Outline', 'simplified']],
+    transfers: p => [['From', p.fromName], ['To', p.toName], ['Line', 'joins catchment centres; not a tunnel route or a measured flow']],
+    hydrology: p => [['River flow', p.discharge], ['Water level', p.stage], ['Water temperature', p.watertemp], ['Values', p.discharge || p.stage || p.watertemp ? 'daily means, may be revised' : 'none published here'], ['River', p.river], ['Place', p.place], ['NVE station', p.station]],
+    weather: p => [['Temperature', p.temp != null ? fmt(p.temp, 1) + ' °C' : null], ['Wind', fmt(p.speed, 1) + ' m/s from ' + compass(p.from)], ['Next 48 hours', p.min != null && p.max != null ? fmt(p.min, 1) + ' to ' + fmt(p.max, 1) + ' °C' : null], ['Rain and snow, 7 days', p.rain != null ? fmt(p.rain, 1) + ' mm' : null],
+      ['Forecast for', p.time + (p.old ? ' (older forecast)' : '')], ['Model run', p.updated], ['Kind', 'forecast, not a measurement']],
+    snow: p => [['Water in the snow', fmt(p.mm, 1) + ' mm'], ['Date', p.date + (p.stale ? ' (last known)' : '')], ['Altitude', p.alt != null ? fmt(p.alt) + ' m' : null], ['Kind', 'modelled for this one point, not an area average']],
     price: p => [['Day-ahead price', fmt(p.eur) + ' €/MWh, this hour'], ['Source', p.src]],
     _: p => [['Type', p.kind], ['Capacity', p.mw != null ? fmt(p.mw, 1) + ' MW' : p.cap], ['Status', p.status], ['Owner', p.owner || p.operator], ['River', p.river],
       ['Reservoir', p.reservoir], ['Mapped area', p.area ? fmt(p.area) + ' m²' : null], ['Place', p.place || p.region || p.state || p.country], ['Target', p.target]]
   };
+  const compass = d => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(d / 45) % 8];
   const SRC = { grid: () => st.tiles.grid.attribution, stations: () => st.tiles.grid.attribution, plants: () => st.tiles.plants.attribution };
   function showInfo(f) {
     const id = f.layer.id.replace(/-(label|cable|arrow|case)$/, ''), p = f.properties || {}, rows = (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
@@ -385,8 +501,9 @@
     // desktop starts with the credits folded; a phone shows them until the map is first moved
     if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
+    map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     setInterval(refreshLive, 600000);
-    const clickable = () => ['plants', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', ...Object.keys(st.json)].filter(l => map.getLayer(l));
+    const clickable = () => ['plants', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', 'weather-label', 'snow-label', ...Object.keys(st.json)].filter(l => map.getLayer(l));
     map.on('click', e => { const f = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable() })[0]; if (f) showInfo(f); });
     map.on('mousemove', e => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length ? 'pointer' : ''; });
     document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));

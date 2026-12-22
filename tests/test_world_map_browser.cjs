@@ -72,7 +72,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         await p.screenshot({path: 'world-map-phone-open.png'});
       }
       assert.deepEqual(await p.locator('.wm-group h2').allInnerTexts(),
-        ['ELECTRICITY GRID', 'POWER PLANTS', 'OIL AND GAS', 'WATER', 'COUNTRY DETAIL', 'DIGITAL AND INDUSTRY', 'LIVE MARKET (EUROPE)']);
+        ['ELECTRICITY GRID', 'POWER PLANTS', 'OIL AND GAS', 'WATER', 'COUNTRY DETAIL', 'NORWAY IN DETAIL', 'DIGITAL AND INDUSTRY', 'LIVE MARKET (EUROPE)', 'WEATHER (NORWAY AND SWEDEN)']);
       // live power flows: on by default, each border once, real direction and time, one arrow per line
       await p.waitForFunction(() => window.__wm.getLayer('flows') && window.__wm.getLayer('flows-arrow'), null, {timeout: 30000});
       const flows = await p.evaluate(() => { const s = window.__wm.getStyle().sources; return {rows: s.flows.data.features.map(f => ({...f.properties, a: f.geometry.coordinates[0], b: f.geometry.coordinates.at(-1)})), mid: s['flows-mid'].data.features.length}; });
@@ -90,6 +90,34 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.equal(res.length, Object.keys(en.reservoirs.zones).length);
       for (const r of res) assert.ok(Math.abs(r.fill - en.reservoirs.zones[r.zone].fill * 100) < 1e-6 && r.week === en.reservoirs.week);
       await p.locator('[data-layer=reservoirs]').uncheck();
+      // weather: the published forecast for each city; snow: the published model points
+      const on = async (l, layer = l) => { await p.locator(`[data-layer=${l}]`).check(); await p.waitForFunction(id => window.__wm.getLayer(id), layer, {timeout: 30000}); };
+      const props = l => p.evaluate(id => window.__wm.getStyle().sources[id].data.features.map(f => f.properties), l);
+      const file = async n => (await p.request.get(base + 'data/' + n)).json();
+      await on('weather'); const wx = await props('weather');
+      assert.equal(wx.length, Object.values(en.weather).filter(w => w.windPoint).length);
+      for (const w of wx) { const d = en.weather[w.zone]; assert.ok(w.temp === d.tempNow && w.speed === d.windNow && w.turn === (d.windFromDegrees + 180) % 360 && w.time.endsWith('UTC'), w.zone); }
+      await on('snow'); assert.equal((await props('snow')).length, (await file('weather-geography-v1.json')).snow.length);
+      // the Norwegian register: every published station and outline, and transfers joined to real catchments
+      await on('nvestations'); assert.equal((await props('nvestations')).length, (await file('nve-stations-v1.json')).rows.length);
+      await on('magasin'); assert.ok((await props('magasin')).length > 1500);
+      await on('catchments'); const areas = await props('catchments'); assert.ok(areas.length > 3000);
+      await on('transfers'); const moves = await props('transfers'), known = new Set(areas.map(a => a.catchmentId));
+      assert.ok(moves.length > 100 && moves.every(m => known.has(m.from) && known.has(m.to)), 'transfers ' + moves.length);
+      await on('hydrology'); const gauges = await props('hydrology');
+      assert.ok(gauges.length > 1800 && gauges.filter(g => g.discharge || g.stage || g.watertemp).length > 100);
+      for (const g of gauges) {   // a faulty gauge's number is never shown as a reading
+        const t = parseFloat(g.watertemp), q = parseFloat(String(g.discharge).replace(/,/g, '')); assert.ok(!(t < -2 || t > 40) && !(q > 10000), g.station);
+      }
+      await on('nvegrid', 'nve-published-grid-overlay'); await on('topo');
+      await p.waitForFunction(() => ['Official power grid: NVE', 'Kartverket', 'MET Norway', 'HydAPI'].every(t => document.querySelector('.maplibregl-ctrl-attrib-inner').textContent.includes(t)), null, {timeout: 30000});
+      const order = await p.evaluate(() => window.__wm.getStyle().layers.map(l => l.id)), at = l => order.indexOf(l);
+      assert.ok(at('topo') < at('catchments') && at('catchments') < at('magasin') && at('magasin') < at('nve-published-grid-overlay') && at('nve-published-grid-overlay') < at('nvestations') && at('nvestations') < at('weather') && at('weather') < at('price'), order.slice(-30).join());
+      await p.locator('[data-nve]').selectOption('regional');
+      await p.waitForFunction(() => window.__wm.getStyle().sources['nve-published-grid'].tiles[0].includes('show:1&'), null, {timeout: 10000});
+      if (width < 760) for (const [w, h] of [[320, 568], [390, 860]]) { await p.setViewportSize({width: w, height: h}); await p.waitForTimeout(400); await clear(p, `Norwegian layers ${w}x${h}`, ['attribution', 'panel']); }
+      for (const l of ['snow', 'nvestations', 'magasin', 'catchments', 'transfers', 'hydrology', 'nvegrid']) await p.locator(`[data-layer=${l}]`).uncheck();
+      assert.equal(await p.evaluate(() => window.__wm.getLayoutProperty('nve-published-grid-overlay', 'visibility')), 'none');
       await p.locator('[data-layer=dams]').check();
       await p.waitForFunction(() => window.__wm.getLayer('dams'), null, {timeout: 30000});
       const dams = Number((await p.locator('[data-layer=dams] ~ span .wm-n').innerText()).replace(/,/g, ''));
@@ -115,7 +143,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         await p.locator('#wmInfo .wm-x').click();
       }
       await p.locator('[data-base=satellite]').click();
-      await p.waitForFunction(() => window.__wm.isStyleLoaded() && window.__wm.getLayer('sat') && window.__wm.getLayer('dams') && window.__wm.getLayer('price') && window.__wm.getLayer('flows-arrow') && window.__wm.hasImage('flow-arrow'), null, {timeout: 30000});
+      await p.waitForFunction(() => window.__wm.isStyleLoaded() && window.__wm.getLayer('sat') && window.__wm.getLayer('dams') && window.__wm.getLayer('price') && window.__wm.getLayer('flows-arrow') && window.__wm.hasImage('flow-arrow') && window.__wm.getLayer('topo') && window.__wm.getLayer('weather-arrow') && window.__wm.hasImage('wind-pointer'), null, {timeout: 30000});
       await p.locator('[data-proj=mercator]').click();
       assert.equal((await p.evaluate(() => window.__wm.getProjection())).type, 'mercator');
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -124,6 +152,6 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.unrouteAll({behavior: 'ignoreErrors'});   // tiles still loading are dropped
       await p.close();
     }
-    console.log('World map: globe, 7 layer groups, dams layer, search fly-to, satellite + flat switch, phone panel; no page errors');
+    console.log('World map: globe, 9 layer groups, dams, weather and Norwegian layers, search fly-to, satellite + flat switch, phone panel; no page errors');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
