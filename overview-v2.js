@@ -456,7 +456,12 @@ ${isEU ? charts(T) : ''}
       const isBig = big.has(c.k); if (!isBig && narrow) return;
       const text = isBig ? `${c.it.code} ${val(st.layer, c.v)}` : c.it.code, fs = isBig ? fsBig : fsSmall, wHalf = text.length * fs * .33 + 4;
       const top = c.y - c.h - W * .32, side = wHalf + W + 6;
-      const tries = [[c.x, top - 6], [c.x, top - 6 - fs - 2], [c.x, top - 6 - 2 * (fs + 2)], [c.x + side, top + fs * .9], [c.x - side + W * .3, top + fs * .9], [c.x + side, top - fs], [c.x - side + W * .3, top - fs]];
+      // candidate spots, nearest first: straight above (up to 4 lines higher), then beside the column at several
+      // distances and heights (left and right). Far spots get a leader line back to the column.
+      const tries = [[c.x, top - 6]];
+      for (let k = 1; k <= 4; k++) tries.push([c.x, top - 6 - k * (fs + 2)]);
+      [1, 1.7, 2.5].forEach(m => [fs * .9, -fs, fs * 2, -fs * 2.2, fs * 3.2].forEach(dy => { tries.push([c.x + side * m, top + dy]); tries.push([c.x - side * m + W * .3, top + dy]); }));
+      tries.sort((p1, p2) => Math.hypot(p1[0] - c.x, p1[1] - top) - Math.hypot(p2[0] - c.x, p2[1] - top));
       let spot = null;
       for (const [x, y] of tries) { const b = [x - wHalf, y - fs * .95, x + wHalf, y + fs * .32];
         if (b[1] < -pad + 2 || b[0] < vx + 2 || b[2] > vx + vw - 2) continue;
