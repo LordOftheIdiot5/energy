@@ -9,7 +9,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
   // On a phone no control may cover another: header, style bar, scale, zoom buttons, attribution and the open sheet.
   const overlaps = p => p.evaluate(() => {
     const seen = [['header', '.wm-top'], ['style bar', '.wm-base'], ['scale', '.maplibregl-ctrl-scale'], ['zoom', '.maplibregl-ctrl-group'],
-      ['attribution', '.maplibregl-ctrl-attrib'], ['panel', '#wmPanel'], ['details', '#wmInfo']].map(([n, q]) => {
+      ['attribution', '.maplibregl-ctrl-attrib'], ['panel', '#wmPanel'], ['details', '#wmInfo'], ...(innerWidth > 760 ? [['time bar', '#wmTime']] : [])].map(([n, q]) => {
       const e = document.querySelector(q); if (!e || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') return null;
       const r = e.getBoundingClientRect(); return {n, l: r.left, t: r.top, r: r.right, b: r.bottom};
     }).filter(Boolean), bad = [];
@@ -82,6 +82,41 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       const en = await (await p.request.get(base + 'data/energy.json')).json();
       const nordic = en.grid.flows.filter(f => f.from !== 'EN' && f.to !== 'EN' && f.mw > 0);
       if (Date.now() - Date.parse(en.grid.checkedAt) < 71 * 3600e3) for (const f of nordic) assert.ok(flows.rows.some(r => r.from === f.from && r.to === f.to && r.flow === Math.round(f.mw)), f.from + ' to ' + f.to);
+      // flow history: every offered hour equals the published hourly means, prices follow, and "Latest" returns to the live view
+      const eg = await (await p.request.get(base + 'data/europe-grid-v1.json')).json(), bar = p.locator('#wmTime'), slide = bar.locator('input');
+      const shown = () => p.evaluate(() => { const s = window.__wm.getStyle().sources; return {flows: s.flows.data.features.map(f => f.properties), mid: s['flows-mid'].data.features.length, prices: s.price.data.features.map(f => f.properties)}; });
+      const setHour = v => slide.evaluate((e, x) => { e.value = x; e.dispatchEvent(new Event('input', {bubbles: true})); }, String(v));
+      await bar.waitFor(); const n = Number(await slide.getAttribute('max')); assert.ok(n >= 12 && n <= 24, 'hours ' + n);
+      if (width >= 760) await clear(p, 'time bar', ['time bar', 'zoom', 'panel']);
+      else assert.ok(await p.evaluate(() => document.querySelector('#wmPanel').contains(document.querySelector('#wmTime'))), 'on a phone the time bar is in the sheet');
+      const live = await shown();
+      for (const v of [0, n - 1]) {
+        await setHour(v); const now = await shown(), text = await bar.locator('b').innerText();
+        assert.ok(now.flows.length > 30 && now.mid === now.flows.length, 'hour ' + v + ': ' + now.flows.length);
+        assert.ok(now.flows.every(f => f.time === text + ', hourly average' && f.src === 'Energy-Charts'));
+        assert.equal(new Set(now.flows.map(f => [f.from, f.to].sort().join('-'))).size, now.flows.length, 'a border is drawn once');
+        assert.ok(now.prices.every(q => q.time === text), 'prices belong to the same hour');
+        const key = text.match(/, (\d\d:\d\d)/)[1];
+        for (const f of now.flows) {   // the value is in the file, with the sign that gives this direction
+          const val = (a, b) => (eg.flows[a]?.hourly || []).filter(r => r[0].slice(11, 16) === key).map(r => r[1 + eg.flows[a].neighbours.findIndex(x => x.code === b)]);
+          assert.ok([...val(f.to, f.from), ...val(f.from, f.to).map(x => x == null ? x : -x)].some(x => x != null && Math.abs(x - f.flow) <= 0.5), f.name + ' ' + text);
+        }
+      }
+      if (width < 760) {   // sheet closed: the map itself says that it shows a past hour
+        await p.locator('.wm-panel-toggle').click();
+        assert.ok((await p.locator('#wmStatus').evaluate(e => getComputedStyle(e, '::after').content)).includes('Flows and prices'));
+        await p.locator('.wm-panel-toggle').click(); await p.waitForTimeout(400);
+      }
+      await bar.locator('[data-latest]').click();
+      assert.deepEqual((await shown()).flows, live.flows); assert.equal(await bar.locator('b').innerText(), 'Latest measured');
+      await bar.locator('[data-play]').click(); const first = await bar.locator('b').innerText();
+      await p.waitForFunction(t => document.querySelector('#wmTime b').textContent !== t, first, {timeout: 5000});
+      await bar.locator('[data-play]').click(); const paused = await bar.locator('b').innerText();
+      await p.waitForTimeout(1500); assert.equal(await bar.locator('b').innerText(), paused, 'pause holds the hour');
+      await p.locator('[data-layer=flows]').uncheck(); assert.ok(await bar.isHidden());
+      assert.ok((await shown()).prices.every(q => q.time === 'this hour'), 'without flows the prices are live again');
+      await p.locator('[data-layer=flows]').check(); await bar.waitFor(); await setHour(n - 2);   // stays selected through the base map change below
+      const kept = await bar.locator('b').innerText();
       // reservoir levels: the published percentages, off until switched on
       assert.ok(!(await p.locator('[data-layer=reservoirs]').isChecked()));
       await p.locator('[data-layer=reservoirs]').check();
@@ -144,6 +179,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       }
       await p.locator('[data-base=satellite]').click();
       await p.waitForFunction(() => window.__wm.isStyleLoaded() && window.__wm.getLayer('sat') && window.__wm.getLayer('dams') && window.__wm.getLayer('price') && window.__wm.getLayer('flows-arrow') && window.__wm.hasImage('flow-arrow') && window.__wm.getLayer('topo') && window.__wm.getLayer('weather-arrow') && window.__wm.hasImage('wind-pointer'), null, {timeout: 30000});
+      assert.ok((await shown()).flows.every(f => f.time.startsWith(kept)), 'a base map change keeps the chosen hour');
       await p.locator('[data-proj=mercator]').click();
       assert.equal((await p.evaluate(() => window.__wm.getProjection())).type, 'mercator');
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -152,6 +188,6 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.unrouteAll({behavior: 'ignoreErrors'});   // tiles still loading are dropped
       await p.close();
     }
-    console.log('World map: globe, 9 layer groups, dams, weather and Norwegian layers, search fly-to, satellite + flat switch, phone panel; no page errors');
+    console.log('World map: globe, 9 layer groups, dams, weather and Norwegian layers, 24-hour flow history, search fly-to, satellite + flat switch, phone panel; no page errors');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

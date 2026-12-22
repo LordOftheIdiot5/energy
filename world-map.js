@@ -70,7 +70,7 @@
       { id: 'dc', name: 'Data centres', kind: 'json', url: 'data/world-map/data-centres-v1.json', color: '#ff5fa8', note: 'Sites mapped in OpenStreetMap; size = mapped area' },
       { id: 'mfg', name: 'Grid equipment factories', kind: 'json', url: 'data/grid-manufacturing-projects-v1.json', color: '#fee440' }] },
     { group: 'Live market (Europe)', items: [
-      { id: 'flows', name: 'Power flows between areas', on: true, kind: 'json', url: 'data/europe-grid-v1.json', color: '#ffffff', live: true, note: 'Latest measured. Arrows show direction, thicker = more power; not cable routes' },
+      { id: 'flows', name: 'Power flows between areas', on: true, kind: 'json', url: 'data/europe-grid-v1.json', color: '#ffffff', live: true, note: 'Latest measured, or any of the last 24 hours. Arrows show direction, thicker = more power; not cable routes' },
       { id: 'price', name: 'Day-ahead price by zone', on: true, kind: 'json', url: 'data/energy.json', color: '#f2a541', live: true }] },
     { group: 'Weather (Norway and Sweden)', items: [
       { id: 'weather', name: 'Temperature and wind', kind: 'json', url: 'data/energy.json', color: '#ffd166', live: true, note: 'Forecast for this hour in nine cities. The pointer shows where the wind blows to' },
@@ -136,14 +136,7 @@
         (f.neighbours || []).forEach(n => { const mw = L.byNeighbourMw[n.id]; if (!n.code || mw == null) return;
           const key = pair(k, n.code); if (covered.has(key) || seen.has(key)) return; seen.add(key);
           rows.push(mw > 0 ? [n.code, k, mw, L.timeUtc, 'Energy-Charts'] : [k, n.code, -mw, L.timeUtc, 'Energy-Charts']); }); });
-      const lines = rows.filter(r => areaAt(r[0]) && areaAt(r[1])).sort((a, b) => a[2] - b[2]).map(([a, b, v, t, src]) => { const mw = Math.round(Math.abs(v));
-        return { type: 'Feature', geometry: { type: 'LineString', coordinates: arc(areaAt(a), areaAt(b)) },
-          properties: { name: areaName(a) + (mw ? ' → ' : ' – ') + areaName(b), from: a, to: b, flow: mw, label: fmt(mw) + ' MW', time: when(t), src } }; });
-      // arrow and label sit on one midpoint: placed along the line, MapLibre repeats them in every tile the line crosses
-      const north = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI;
-      const mid = lines.map(f => { const c = f.geometry.coordinates, i = c.length >> 1, p = c[i - 1], q = c[i + 1];
-        return pt(c[i], { ...f.properties, turn: -Math.atan2(north(q[1]) - north(p[1]), q[0] - p[0]) * 180 / Math.PI }); });
-      return { data: fc(lines), mid: fc(mid), partial: !g,
+      return { ...flowShapes(rows), hist: flowHistory(d), partial: !g,
         attribution: 'Power flows: Statnett; Energy-Charts.info (Fraunhofer ISE), CC BY 4.0' }; },
     reservoirs: async d => { const R = d.reservoirs || {};
       return { data: fc(Object.entries(R.zones || {}).map(([z, r]) => HYDRO_AT[z] && r.fill != null ? pt(HYDRO_AT[z], { name: z + ' reservoirs', zone: z, fill: r.fill * 100, vs: r.vsNormal != null ? r.vsNormal * 100 : null,
@@ -171,11 +164,8 @@
       attribution: 'Weather: MET Norway (CC BY 4.0)' }),
     snow: async d => ({ data: fc((d.snow || []).filter(r => isFinite(r.value_mm) && r.value_mm >= 0 && r.date).map(r => pt(r.geometry, { name: r.id === 'Sjusjoen' ? 'Sjusjøen' : r.id, mm: r.value_mm, date: r.date, alt: r.altitude_m, stale: r.stale ? 1 : 0, label: Math.round(r.value_mm) + ' mm' }))),
       attribution: 'Snow model: NVE (NLOD)' }),
-    price: async d => { const rows = [];
-      (d.europe || []).forEach(z => { if (!z.stale && z.startsUtc && ZONES[z.zone]) { const i = nowIndex(z.startsUtc); if (i >= 0 && z.cents[i] != null) rows.push([z.zone, z.name, z.cents[i] * 10, z.priceSource]); } });
-      (d.zones || []).forEach(z => { const t = z.today; if (!z.stale && t && t.hourStartsUtc && ZONES[z.zone]) { const i = nowIndex(t.hourStartsUtc); if (i >= 0 && t.eur[i] != null) rows.push([z.zone, z.label, t.eur[i] * 1000, z.displaySource]); } });
-      return { data: fc(rows.map(([zone, name, eur, src]) => pt(ZONES[zone], { name: zone + (name ? ' · ' + name : ''), zone, eur: Math.round(eur), label: '€' + Math.round(eur), src }))),
-        attribution: 'Day-ahead prices: Energy-Charts / SMARD.de, Nord Pool via Hva koster strømmen and Elpriset just nu' }; }
+    price: async d => ({ data: priceShapes(d, null), raw: d,
+      attribution: 'Day-ahead prices: Energy-Charts / SMARD.de, Nord Pool via Hva koster strømmen and Elpriset just nu' })
   };
   const HYDRO_PARAM = { 1000: 'stage', 1001: 'discharge', 1003: 'watertemp' };
   // A broken gauge can send values no river can have (water at -1310 °C, 3.8 million m³/s). They are named as faulty, not shown as readings.
@@ -187,11 +177,51 @@
     data.features.forEach(f => { const p = f.properties, r = by.get(p.id); p.volume = r.regulertOppdemt_Mm3; p.inflow = r.QNormalDelfelt9120_Mm3Aar; p.plant = plants[p.plantId] ? [...plants[p.plantId]].join(', ') : null; });
     return data;
   }
-  function nowIndex(starts) { const now = Date.now(); let k = -1; starts.forEach((s, i) => { if (Date.parse(s) <= now) k = i; }); return k; }
+  function nowIndex(starts, now = Date.now()) { let k = -1; starts.forEach((s, i) => { if (Date.parse(s) <= now) k = i; }); return k; }
+  // rows: [from, to, MW, time, source, true for an hourly mean]
+  function flowShapes(rows) {
+    const lines = rows.filter(r => areaAt(r[0]) && areaAt(r[1])).sort((a, b) => a[2] - b[2]).map(([a, b, v, t, src, hour]) => { const mw = Math.round(Math.abs(v));
+      return { type: 'Feature', geometry: { type: 'LineString', coordinates: arc(areaAt(a), areaAt(b)) },
+        properties: { name: areaName(a) + (mw ? ' → ' : ' – ') + areaName(b), from: a, to: b, flow: mw, label: fmt(mw) + ' MW', time: hour ? hourText(Date.parse(t)) + ', hourly average' : when(t), src } }; });
+    // arrow and label sit on one midpoint: placed along the line, MapLibre repeats them in every tile the line crosses
+    const north = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI;
+    const mid = lines.map(f => { const c = f.geometry.coordinates, i = c.length >> 1, p = c[i - 1], q = c[i + 1];
+      return pt(c[i], { ...f.properties, turn: -Math.atan2(north(q[1]) - north(p[1]), q[0] - p[0]) * 180 / Math.PI }); });
+    return { data: fc(lines), mid: fc(mid) };
+  }
+  // The last 24 hours, country to country, from the hourly means in the same Energy-Charts file. A border without a value in
+  // an hour is left out of that hour, and an hour that fewer than half of the borders reported is not offered at all.
+  function flowHistory(d) {
+    const at = {};
+    Object.entries(d.flows || {}).forEach(([k, f]) => (f.hourly || []).forEach(row => { const t = Date.parse(row[0]), P = at[t] = at[t] || {};
+      (f.neighbours || []).forEach((n, i) => { const mw = row[i + 1]; if (!n.code || mw == null) return; const key = [k, n.code].sort().join('-');
+        if (!P[key]) P[key] = mw > 0 ? [n.code, k, mw, row[0], 'Energy-Charts', true] : [k, n.code, -mw, row[0], 'Energy-Charts', true]; }); }));
+    const most = Math.max(0, ...Object.values(at).map(P => Object.keys(P).length));
+    const hours = Object.keys(at).map(Number).filter(t => t > Date.now() - 27 * 3600e3 && Object.keys(at[t]).length >= most / 2).sort((a, b) => a - b).slice(-24);
+    return { hours, at: Object.fromEntries(hours.map(t => [t, Object.values(at[t])])) };
+  }
+  // t = null: the price now. A past hour is drawn only where that very hour is in the file (yesterday's day is kept next to today's).
+  function priceShapes(d, t) {
+    const rows = [], pick = (starts, vals) => { if (!Array.isArray(starts) || !vals) return null; const i = nowIndex(starts, t == null ? Date.now() : t);
+      return i >= 0 && vals[i] != null && (t == null || t - Date.parse(starts[i]) < 3600e3) ? vals[i] : null; };
+    (d.europe || []).forEach(z => { if (z.stale || !ZONES[z.zone]) return; const y = z.previousDay, c = pick(z.startsUtc, z.cents) ?? (t != null && y ? pick(y.startsUtc, y.cents) : null);
+      if (c != null) rows.push([z.zone, z.name, c * 10, z.priceSource]); });
+    (d.zones || []).forEach(z => { if (z.stale || !ZONES[z.zone]) return; const n = z.today, y = z.yesterday, c = (n ? pick(n.hourStartsUtc, n.eur) : null) ?? (t != null && y ? pick(y.hourStartsUtc, y.eur) : null);
+      if (c != null) rows.push([z.zone, z.label, c * 1000, z.displaySource]); });
+    return fc(rows.map(([zone, name, eur, src]) => pt(ZONES[zone], { name: zone + (name ? ' · ' + name : ''), zone, eur: Math.round(eur), label: '€' + Math.round(eur), src, time: t == null ? 'this hour' : hourText(t) })));
+  }
+  const hourText = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + ', ' + new Date(t).toISOString().slice(11, 16) + '–' + new Date(t + 3600e3).toISOString().slice(11, 16) + ' UTC';
+  // what a layer shows at the selected time (st.at = null: the latest)
+  function view(id) {
+    const j = st.json[id]; if (st.at == null || !TIMED.includes(id)) return j;
+    if (id === 'price') return { data: priceShapes(j.raw, st.at) };
+    return flowShapes((j.hist && j.hist.at[st.at]) || []);
+  }
+  const TIMED = ['flows', 'price'];
 
   // ------------------------------------------------------------------ state
   const st = { base: 'dark', proj: 'globe', on: new Set(CAT.flatMap(g => g.items).filter(i => i.on).map(i => i.id)), json: {}, tiles: null,
-    minKv: 0, types: new Set(TYPES.map(t => t[0])), statuses: new Set(['operating', 'construction']), minMw: 0, search: null, nveGrid: 'all' };
+    minKv: 0, types: new Set(TYPES.map(t => t[0])), statuses: new Set(['operating', 'construction']), minMw: 0, search: null, nveGrid: 'all', at: null, info: null };
   let map;
 
   // ------------------------------------------------------------------ map layers
@@ -242,7 +272,7 @@
   }
   function addJsonLayer(id) {
     const it = ITEMS[id], j = st.json[id]; if (!j || map.getLayer(id)) return;
-    if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: j.data, attribution: j.attribution });
+    const v = view(id); if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: v.data, attribution: j.attribution });
     if (it.geom === 'fill') {
       map.addLayer({ id, type: 'fill', source: id, paint: { 'fill-color': it.color, 'fill-opacity': it.opacity } });
       map.addLayer({ id: id + '-edge', type: 'line', source: id, paint: { 'line-color': it.color, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.3, 9, 1.1], 'line-opacity': 0.85 } });
@@ -253,7 +283,7 @@
       const w = ['interpolate', ['linear'], ['get', 'flow'], 0, 0.8, 500, 1.8, 2000, 3.6, 8000, 7], order = ['get', 'flow'];
       map.addLayer({ id: 'flows-case', type: 'line', source: id, layout: { 'line-cap': 'round', 'line-sort-key': order }, paint: { 'line-color': '#04101a', 'line-width': ['+', w, 2.4], 'line-opacity': 0.75 } });
       map.addLayer({ id, type: 'line', source: id, layout: { 'line-cap': 'round', 'line-sort-key': order }, paint: { 'line-color': '#f4fbff', 'line-width': w, 'line-opacity': ['interpolate', ['linear'], ['get', 'flow'], 0, 0.45, 800, 0.95] } });
-      if (!map.getSource('flows-mid')) map.addSource('flows-mid', { type: 'geojson', data: j.mid });
+      if (!map.getSource('flows-mid')) map.addSource('flows-mid', { type: 'geojson', data: v.mid });
       map.addLayer({ id: 'flows-arrow', type: 'symbol', source: 'flows-mid', minzoom: 2.6, filter: ['>', ['get', 'flow'], 0], layout: { 'icon-rotate': ['get', 'turn'], 'icon-image': 'flow-arrow', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
         'icon-rotation-alignment': 'map', 'icon-size': ['interpolate', ['linear'], ['get', 'flow'], 0, 0.55, 2000, 0.95, 8000, 1.35] } });
       map.addLayer({ id: 'flows-label', type: 'symbol', source: 'flows-mid', minzoom: 4.2, layout: { 'symbol-sort-key': ['-', 0, order], 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-variable-anchor': ['left', 'right', 'bottom', 'top'], 'text-radial-offset': 1.1, 'text-justify': 'auto' },
@@ -343,9 +373,48 @@
     if (document.hidden) return;
     for (const id of Object.keys(st.json).filter(k => ITEMS[k].live)) {
       const d = await get(ITEMS[id].url); if (!d) continue;   // keep what is shown if a read fails
-      try { const j = await ADAPT[id](d); if (!j.data.features.length || (j.partial && !st.json[id].partial)) continue; st.json[id] = j; const s = map.getSource(id); if (s) s.setData(j.data); const m = map.getSource(id + '-mid'); if (m) m.setData(j.mid); } catch { /* keep the last good data */ }
+      try { const j = await ADAPT[id](d); if (!j.data.features.length || (j.partial && !st.json[id].partial)) continue; st.json[id] = j; if (st.at != null && !hours().includes(st.at)) setTime(null); showData(id); } catch { /* keep the last good data */ }
     }
     renderPanel();
+  }
+  function showData(id) { const v = view(id), s = map.getSource(id), m = map.getSource(id + '-mid'); if (s) s.setData(v.data); if (m) m.setData(v.mid); }
+
+  // ------------------------------------------------------------------ time bar: flows and prices over the last 24 hours
+  const hours = () => (st.json.flows && st.json.flows.hist ? st.json.flows.hist.hours : []);
+  let timer = null;
+  function setTime(t) {
+    st.at = t; TIMED.filter(id => st.json[id]).forEach(showData);
+    if (TIMED.includes(st.info)) closeInfo();   // its numbers belong to the hour before
+    timeBar();
+  }
+  function stopPlay() { clearInterval(timer); timer = null; timeBar(); }
+  function timeBar() {
+    const bar = $('#wmTime'), H = hours(), on = H.length > 1 && st.on.has('flows');
+    if (!on && timer) { clearInterval(timer); timer = null; }
+    if (!on && st.at != null) { setTime(null); return; }
+    bar.hidden = !on; document.body.classList.toggle('wm-timed', on); if (!on) { $('#wmStatus').dataset.time = ''; return; }
+    const r = bar.querySelector('input'), i = st.at == null ? H.length : H.indexOf(st.at), n = st.at == null ? st.json.flows.data.features.length : view('flows').data.features.length;
+    const p = st.at != null && st.json.price && st.on.has('price') ? priceShapes(st.json.price.raw, st.at).features.length : null;
+    r.max = H.length; r.value = i; const text = st.at == null ? 'Latest measured' : hourText(st.at); r.setAttribute('aria-valuetext', text);
+    bar.querySelector('b').textContent = text;
+    bar.querySelector('small').textContent = st.at == null ? `Slide back for the last ${H.length} hours` : `${n} borders, country to country` + (p == null ? '' : p ? ` · ${p} prices` : ' · no prices held for this hour');
+    const b = bar.querySelector('[data-play]'); b.textContent = timer ? '❚❚' : '▶'; b.setAttribute('aria-label', timer ? 'Pause' : `Play the last ${H.length} hours`);
+    bar.querySelector('[data-latest]').disabled = st.at == null && !timer;
+    // with the sheet closed a phone does not show the bar, so the map itself says that it is not showing now
+    $('#wmStatus').dataset.time = st.at == null ? '' : 'Flows and prices: ' + text;
+  }
+  function bindTime() {
+    const bar = $('#wmTime'), r = bar.querySelector('input');
+    r.oninput = () => { if (timer) { clearInterval(timer); timer = null; } const H = hours(); setTime(+r.value >= H.length ? null : H[+r.value]); };
+    bar.querySelector('[data-latest]').onclick = () => { clearInterval(timer); timer = null; setTime(null); r.focus(); };
+    bar.querySelector('[data-play]').onclick = () => {
+      if (timer) { stopPlay(); return; }
+      const step = () => { const H = hours(), i = H.indexOf(st.at) + 1; if (st.at != null && i >= H.length) { clearInterval(timer); timer = null; setTime(null); } else setTime(H[i]); };
+      timer = setInterval(step, 1100); step();
+    };
+    // desktop: over the map; phone: in the Layers sheet, above the list
+    const place = () => phone.matches ? $('#wmPanel').insertBefore(bar, $('#wmLayers')) : document.body.append(bar);
+    phone.addEventListener('change', place); place();
   }
   const LAYER_IDS = { flows: ['flows-case', 'flows', 'flows-arrow', 'flows-label'], reservoirs: ['reservoirs', 'reservoirs-label'], grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'],
     weather: ['weather', 'weather-arrow', 'weather-label'], snow: ['snow', 'snow-label'], catchments: ['catchments', 'catchments-edge'], magasin: ['magasin', 'magasin-edge'], nvegrid: ['nvegrid-credit', 'nve-grid-national-image', 'nve-published-grid-overlay'] };
@@ -381,6 +450,7 @@
         <div class="wm-chips">${STATUSES.map(s => `<button type="button" class="wm-tchip${st.statuses.has(s[0]) ? ' on' : ''}" data-status="${s[0]}" aria-pressed="${st.statuses.has(s[0])}">${esc(s[1])}</button>`).join('')}</div>
         <label>Size <select data-mw>${[[0, 'Any size'], [10, '10 MW+'], [100, '100 MW+'], [500, '500 MW+'], [1000, '1 GW+']].map(([v, n]) => `<option value="${v}"${st.minMw === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>` : ''}`).join('')}</section>`).join('')
       + (st.tiles ? `<p class="wm-note">Grid: OpenStreetMap via Overture ${esc(st.tiles.grid.release)} · Plants: GEM ${esc(st.tiles.plants.release)} (${fmt(st.tiles.plants.plants)} plants)</p>` : '');
+    timeBar();
     $('#wmLayers').querySelectorAll('[data-layer]').forEach(c => c.onchange = async () => {
       const id = c.dataset.layer; if (c.checked) st.on.add(id); else st.on.delete(id);
       if (c.checked) await ensureJson(id); applyVisibility(); renderPanel();
@@ -413,7 +483,7 @@
     weather: p => [['Temperature', p.temp != null ? fmt(p.temp, 1) + ' °C' : null], ['Wind', fmt(p.speed, 1) + ' m/s from ' + compass(p.from)], ['Next 48 hours', p.min != null && p.max != null ? fmt(p.min, 1) + ' to ' + fmt(p.max, 1) + ' °C' : null], ['Rain and snow, 7 days', p.rain != null ? fmt(p.rain, 1) + ' mm' : null],
       ['Forecast for', p.time + (p.old ? ' (older forecast)' : '')], ['Model run', p.updated], ['Kind', 'forecast, not a measurement']],
     snow: p => [['Water in the snow', fmt(p.mm, 1) + ' mm'], ['Date', p.date + (p.stale ? ' (last known)' : '')], ['Altitude', p.alt != null ? fmt(p.alt) + ' m' : null], ['Kind', 'modelled for this one point, not an area average']],
-    price: p => [['Day-ahead price', fmt(p.eur) + ' €/MWh, this hour'], ['Source', p.src]],
+    price: p => [['Day-ahead price', fmt(p.eur) + ' €/MWh'], ['Hour', p.time], ['Source', p.src]],
     _: p => [['Type', p.kind], ['Capacity', p.mw != null ? fmt(p.mw, 1) + ' MW' : p.cap], ['Status', p.status], ['Owner', p.owner || p.operator], ['River', p.river],
       ['Reservoir', p.reservoir], ['Mapped area', p.area ? fmt(p.area) + ' m²' : null], ['Place', p.place || p.region || p.state || p.country], ['Target', p.target]]
   };
@@ -422,7 +492,7 @@
   function showInfo(f) {
     const id = f.layer.id.replace(/-(label|cable|arrow|case)$/, ''), p = f.properties || {}, rows = (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
     const name = p.name || (id === 'grid' ? (p.kv ? fmt(p.kv) + ' kV ' : '') + (p.cls === 'cable' ? 'cable' : 'power line') : id === 'stations' ? 'Substation' : ITEMS[id] ? ITEMS[id].name : 'Feature');
-    const src = SRC[id] ? SRC[id]() : st.json[id] ? st.json[id].attribution : '';
+    st.info = id; const src = SRC[id] ? SRC[id]() : st.json[id] ? st.json[id].attribution : '';
     $('#wmInfo').innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker">${esc(ITEMS[id] ? ITEMS[id].name : '')}</p><h2>${esc(name)}</h2>
       <dl>${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>
       ${p.wiki && /^https:\/\/www\.gem\.wiki\//.test(p.wiki) ? `<p><a href="${esc(p.wiki)}" target="_blank" rel="noopener">GEM wiki page</a></p>` : ''}
@@ -475,7 +545,7 @@
     const b = document.body.classList, open = phone.matches ? b.contains('wm-open') : !b.contains('wm-closed');
     $('.wm-panel-toggle').setAttribute('aria-expanded', open);
   }
-  function closeInfo() { $('#wmInfo').hidden = true; document.body.classList.remove('wm-detail'); }
+  function closeInfo() { st.info = null; $('#wmInfo').hidden = true; document.body.classList.remove('wm-detail'); }
   function bindPanel() {
     $('.wm-panel-toggle').onclick = () => {
       if (phone.matches) { closeInfo(); document.body.classList.toggle('wm-open'); } else document.body.classList.toggle('wm-closed');
@@ -508,7 +578,7 @@
     map.on('mousemove', e => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length ? 'pointer' : ''; });
     document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));
     document.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => setProj(b.dataset.proj));
-    renderPanel(); bindSearch();
+    bindTime(); renderPanel(); bindSearch();
     for (const id of st.on) await ensureJson(id);
     if (!st.tiles) status('Worldwide grid and plant tiles are being published; the other layers work now.');
   }
