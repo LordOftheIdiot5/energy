@@ -59,11 +59,29 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       // World view: monthly layers
       await p.locator('#ov2 [data-view=world]').click();
       await p.locator('#ov2 .ov2-side .ov2-row').first().waitFor({timeout: 30000});
-      assert.deepEqual(await p.locator('#ov2 [data-layer]').allInnerTexts(), ['Wind + solar', 'Wind', 'Solar']);
+      assert.deepEqual(await p.locator('#ov2 [data-layer]').allInnerTexts(), ['Wind + solar', 'Wind', 'Solar', 'Crude oil output', 'Refining']);
       await p.locator('#ov2 [data-layer=solar]').click();
       assert.match(await p.locator('#ov2 .ov2-side').innerText(), /HIGHEST SOLAR SHARE/);
       await p.locator('#ov2 [data-view=europe]').click();
       await p.locator('#ov2 .ov2-kpi').first().waitFor();
+      // the old Norway panel is replaced by "Europe and the world"
+      assert.equal(await p.locator('#energyMap').isVisible(), false);
+      assert.equal(await p.locator('#enKpis').isVisible(), false);
+      await p.locator('#ov2w').scrollIntoViewIfNeeded();
+      await p.locator('#ov2w section.ov2-card h2').first().waitFor({timeout: 60000});
+      assert.deepEqual(await p.locator('#ov2w section.ov2-card h2').allInnerTexts(), ['Prices across Europe today', 'Renewable share, country by country', 'A month of gas',
+        'Wind and solar, worldwide', 'Crude oil prices', 'Tankers through the chokepoints', 'Largest crude oil producers', 'The US grid by region']);
+      assert.ok(await p.locator('#ov2w .ov2-heat').count() === 2, 'two heatmaps');
+      // World view: oil layers
+      await p.locator('#ov2 [data-view=world]').click();
+      await p.locator('#ov2 [data-layer=crude]').click();
+      assert.match(await p.locator('#ov2 .ov2-side').innerText(), /LARGEST CRUDE OIL OUTPUT/);
+      await p.locator('#ov2 [data-view=europe]').click();
+      // other workspaces do not show the overview
+      await p.goto(base + '#hydro', {waitUntil: 'domcontentloaded'});
+      await p.waitForFunction(() => document.body.dataset.workspace === 'hydro');
+      assert.equal(await p.locator('#ov2').isVisible(), false);
+      assert.equal(await p.locator('#ov2w').isVisible(), false);
       // sidebar scope links still work by URL
       await p.goto(base + '?scope=region%3AWorld', {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 [data-view=world][aria-pressed=true]').waitFor({timeout: 60000});

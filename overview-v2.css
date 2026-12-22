@@ -6,6 +6,12 @@
 body.ov2-ready #overview.lede,body.ov2-ready .global-overview,body.ov2-ready .overview-operational{display:none}
 /* If overview-v2.js cannot load, the empty section takes no space and the old overview shows as before. */
 .ov2:empty{display:none}
+/* The new overview belongs to the Overview workspace only (it was showing above every workspace). */
+body[data-workspace]:not([data-workspace="overview"]) .ov2{display:none}
+/* With the new overview ready, the old Norway panel and its price cards are replaced by "Europe and the world".
+   They stay on the Infrastructure atlas workspace and in the fallback page. */
+body.ov2-ready[data-workspace="overview"] #energyMap.en-map-panel,body.ov2-ready[data-workspace="overview"] #enKpis.en-kpis,
+body.ov2-ready[data-workspace="overview"] p.en-disclaimer{display:none}
 .ov2-hydro-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:4px}
 .ov2 .ov2-loading,.ov2 .ov2-empty{color:var(--ov2-dim);font-size:14px;margin:16px 0}
 .ov2-eyebrow{margin:0;font:600 11px Inter,sans-serif;letter-spacing:.12em;color:#8ea5b5;display:flex;align-items:center;gap:8px}
@@ -101,3 +107,19 @@ body.reduced .ov2-col,body.reduced .ov2-flow,body.reduced .ov2-draw,body.reduced
 .ov2-static .ov2-col,.ov2-static .ov2-draw,.ov2-static .ov2-dot,.ov2-static .ov2-barh{animation:none}
 @media (prefers-reduced-motion:reduce){.ov2-dot,.ov2-barh{animation:none}}
 body.reduced .ov2-dot,body.reduced .ov2-barh{animation:none}
+/* Europe and the world (overview-world.js) */
+.ov2w{margin-top:8px}
+.ov2-title-2{font-size:clamp(26px,3.2vw,36px)}
+.ov2-heat rect{shape-rendering:crispEdges}
+.ov2-scrollx{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ov2-scrollx>.ov2-heat{min-width:720px}
+.ov2-now{fill:#f3fbff;font-weight:600}
+.ov2-val-l{text-anchor:start;font-size:12px}
+.ov2-dash{width:14px!important;height:0!important;border-top:2px dashed #f3fbff;border-radius:0!important}
+.ov2-mini{width:72px;height:20px;display:block}
+.ov2-t-s td,.ov2-t-s th{padding:6px 8px}
+.ov2-smgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ov2-sm{background:#0b1621;border:1px solid var(--ov2-line);border-radius:10px;padding:8px 10px}
+.ov2-sm-h{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#c6d6e2}
+.ov2-sm-h b{font:600 14px 'Space Grotesk',Inter,sans-serif;color:var(--ov2-ink);font-variant-numeric:tabular-nums}
+.ov2-sm-h b.ov2-up{color:var(--ov2-amber)}
