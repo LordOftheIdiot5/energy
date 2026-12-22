@@ -59,12 +59,13 @@ jobs:
       - name: Tippecanoe variants (diagnosis, pull requests only)
         if: github.event_name == 'pull_request'
         run: |
+          set +e
           python -m pip install --disable-pip-version-check -q 'pmtiles>=3.4,<4' 'mapbox-vector-tile>=2.1,<3'
           P="$RUNNER_TEMP/src/plants/plants.geojsonl"; D="$RUNNER_TEMP/diag"; mkdir -p "$D"
           head -c 600 "$P"; echo
           python -c "import json,sys;[print(json.dumps({k:v for k,v in json.loads(l).items() if k!='tippecanoe'})) for l in open(sys.argv[1])]" "$P" > "$D/plain.geojsonl"
           /usr/bin/tippecanoe -q --force -o "$D/a-apt.pmtiles" -z8 -L plants:"$P"
-          /usr/local/bin/tippecanoe -q --force -o "$D/b-src.pmtiles" -z8 -L plants:"$P"
+          /usr/local/bin/tippecanoe -q --force -o "$D/b-src.pmtiles" -z8 -r1 --no-tile-size-limit -L plants:"$P"
           /usr/local/bin/tippecanoe -q --force -o "$D/c-src-plain.pmtiles" -z8 -r1 -L plants:"$D/plain.geojsonl"
           /usr/local/bin/tippecanoe -q --force -P -o "$D/d-src-P-r1.pmtiles" -z8 -r1 -L plants:"$P"
           /usr/local/bin/tippecanoe -q --force -o "$D/e-src.mbtiles" -z8 -r1 -L plants:"$P"
