@@ -178,7 +178,10 @@
     const d = await get(ITEMS[id].url);
     if (!d) { status(ITEMS[id].name + ' could not load.'); st.on.delete(id); renderPanel(); return; }
     try { st.json[id] = await ADAPT[id](d); } catch (e) { status(ITEMS[id].name + ' could not be read.'); st.on.delete(id); renderPanel(); return; }
-    status(''); if (map.isStyleLoaded()) { addJsonLayer(id); applyVisibility(); } renderPanel();
+    status('');
+    // not isStyleLoaded(): it is false while tiles stream in, and the layer (live prices, for one) was then never added
+    try { addJsonLayer(id); applyVisibility(); } catch { /* style not parsed yet: addOverlays adds it on style.load */ }
+    renderPanel();
   }
 
   // ------------------------------------------------------------------ panel
