@@ -58,7 +58,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.equal(await p.locator('#ov2 section.ov2-card h2').count(), 7);
       // World view: monthly layers
       await p.locator('#ov2 [data-view=world]').click();
-      await p.locator('#ov2 .ov2-side .ov2-row').first().waitFor({timeout: 30000});
+      await p.waitForFunction(() => /Highest/.test(document.querySelector('#ov2 .ov2-side')?.innerText || ''), null, {timeout: 30000});
       assert.deepEqual(await p.locator('#ov2 [data-layer]').allInnerTexts(), ['Wind + solar', 'Wind', 'Solar', 'Crude oil output', 'Refining']);
       await p.locator('#ov2 [data-layer=solar]').click();
       assert.match(await p.locator('#ov2 .ov2-side').innerText(), /WORLD · SOLAR[\s\S]*Highest/);
