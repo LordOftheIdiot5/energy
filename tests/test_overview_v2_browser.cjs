@@ -63,6 +63,24 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       // every measured link is drawn: one arc per link in the headline "N measured links"
       const links = +((await p.locator('#ov2').innerText()).match(/(\d+) measured links/) || [0, 0])[1];
       assert.equal(await p.locator('#ov2 .ov2-svg .ov2-arc').count(), links, 'arcs = measured links (' + links + ')');
+      // flows are coloured by size, and the legend explains the steps
+      if (links > 10) assert.ok(await p.locator('#ov2 .ov2-flow').evaluateAll(a => new Set(a.map(x => x.getAttribute('stroke'))).size) >= 3, 'flow colours by size');
+      assert.match(await p.locator('#ov2 .ov2-legend').innerText(), /Power flow between countries, GW/);
+      // the headline's cheapest and dearest zone agree with the price map (Norway and Sweden included)
+      const said = (await p.locator('#ov2').innerText()).match(/cheapest in [^(]*\(€(-?[\d,]+)\/MWh\)(?: and dearest in [^(]*\(€(-?[\d,]+))?/);
+      await p.locator('#ov2 [data-layer=price]').click();
+      const values = () => p.locator('#ov2 .ov2-svg .ov2-col').evaluateAll(a => a.map(x => +x.getAttribute('aria-label').replace(/^[^:]*: /, '').replace(/[^\d.-]/g, '')));
+      const eur = await values();
+      if (said && eur.length) {
+        assert.equal(+said[1].replace(',', ''), Math.min(...eur), 'cheapest zone in the headline');
+        if (said[2]) assert.equal(+said[2].replace(',', ''), Math.max(...eur), 'dearest zone in the headline');
+      }
+      // gas: hours not reported yet arrive as zeros and must never show as a measured zero
+      if (!await p.locator('#ov2 [data-layer=gas]').isDisabled()) {
+        await p.locator('#ov2 [data-layer=gas]').click();
+        assert.ok(!(await p.locator('#ov2 .ov2-svg .ov2-col').evaluateAll(a => a.map(x => x.getAttribute('aria-label')))).some(t => / 0\.0 GWh/.test(t)), 'no placeholder zeros on the gas layer');
+      }
+      await p.locator('#ov2 [data-layer=ren]').click();
       // 24 h playback: slider to the first hour, then back to now
       if (await p.locator('#ov2-hour').count()) {
         if (links) {   // a played-back hour draws that hour's flows from the hourly rows
@@ -110,7 +128,8 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.locator('#ov2 .ov2-kpi').first().waitFor();
       // the old Norway panel is replaced by "Europe and the world"
       // one map standard: five numbered legend steps + no data, and price columns per bidding zone
-      assert.equal(await p.locator('#ov2 .ov2-legend .ov2-lg').count(), 6);
+      assert.equal(await p.locator('#ov2 .ov2-legend > .ov2-lg').count(), 6);
+      assert.equal(await p.locator('#ov2 .ov2-legend-f .ov2-lg').count(), 5);   // flow sizes
       await p.locator('#ov2 [data-layer=price]').click();
       assert.match(await p.locator('#ov2 .ov2-legend').innerText(), /one column per bidding zone/);
       assert.match(await p.locator('#ov2 .ov2-side').innerText(), /EUROPE · LATEST · PRICE[\s\S]*average of \d+ bidding zones/);
