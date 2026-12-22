@@ -27,7 +27,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
     await p.waitForFunction(() => window.__wm && window.__wm.getLayer && window.__wm.getLayer('dc'), null, { timeout: 60000 });
     assert.equal(await p.locator('[data-layer=dc]').isChecked(), true);
     assert.equal(await p.locator('[data-layer=plants]').isChecked(), false);
-    assert.ok(Number((await p.locator('[data-layer=dc] ~ span .wm-n').innerText()).replace(/,/g, '')) > 3000);
+    assert.ok(Number((await p.locator('[data-on=dc] .wm-n').innerText()).replace(/,/g, '')) > 3000);
     assert.deepEqual(p.errs, []); await p.close();
     console.log('PASS data centres map layer');
   };

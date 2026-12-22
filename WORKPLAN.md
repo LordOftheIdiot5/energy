@@ -1,5 +1,13 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - World map: a simpler start and four more 3D symbols (candidate)
+
+- The map opens with two layers, power lines and power plants. Five ready-made views (`VIEWS` in `world-map.js`) and folded groups under "Add a layer" bring in the rest; "On your map" lists what is on, with a remove button. Heavy layers show their download size (`mb`, compressed; update it when a file grows a lot).
+- The choice is kept in the browser (`nordl-map-layers`), on that device only. `?layers=a,b` opens a shared view and `?show=` still works; neither overwrites the kept choice.
+- Countries, states, cities and seas are labelled in Latin letters only. The background style wrote them twice, which fetched fonts for many alphabets at the first view.
+- New 3D symbols: solar park, nuclear plant, water tower and substation (100 kV and up). Towers and substations wait until the map is closer and are at most 14 at a time. Each model is its own file (`data/world-map/model-*-v1.json`, 3 to 27 kB compressed) and loads when first needed.
+- Found, not fixed here: `scripts/gem_power_plants.py` gives a plant the status that holds most capacity, so a running plant with a larger planned extension (Borssele nuclear) counts as planned and is hidden at the start.
+
 ## 22 December 2026 - World map: three 3D symbols, a test (candidate)
 
 Zoomed in past 12.2, a wind turbine, a dam or a refinery stands on the dot of a wind farm, a dam or a refinery, when that layer is on. A "3D" button leans the view over. The models are made by `scripts/blender_map_models.py` (headless Blender) into `data/world-map/models-v1.json` (35 kB compressed), which loads only when the first model is needed. `world-map-3d.js` draws them itself; no 3D library was added.
