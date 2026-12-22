@@ -122,10 +122,12 @@
     if (grid) {
       map.addLayer({ id: 'grid-glow', type: 'line', source: 'grid', 'source-layer': 'lines', filter: gridFilter(),
         paint: { 'line-color': KVCOL, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, ['*', KVW, 2.2], 10, ['*', KVW, 5]], 'line-blur': 4, 'line-opacity': st.base === 'dark' ? 0.28 : 0.12 } });
-      map.addLayer({ id: 'grid', type: 'line', source: 'grid', 'source-layer': 'lines', filter: gridFilter(),
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': KVCOL, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, ['*', KVW, 0.45], 8, KVW, 14, ['*', KVW, 2.2]],
-          'line-dasharray': ['case', ['==', ['get', 'cls'], 'cable'], ['literal', [2, 1.5]], ['literal', [1, 0]]], 'line-opacity': 0.92 } });
+      const lw = ['interpolate', ['linear'], ['zoom'], 2, ['*', KVW, 0.45], 8, KVW, 14, ['*', KVW, 2.2]];
+      map.addLayer({ id: 'grid', type: 'line', source: 'grid', 'source-layer': 'lines', filter: gridFilter('line'),
+        layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': KVCOL, 'line-width': lw, 'line-opacity': 0.92 } });
+      // underground and submarine cables: dashed (MapLibre cannot vary a dash pattern per feature, hence a layer of their own)
+      map.addLayer({ id: 'grid-cable', type: 'line', source: 'grid', 'source-layer': 'lines', filter: gridFilter('cable'),
+        paint: { 'line-color': KVCOL, 'line-width': lw, 'line-dasharray': [2, 1.5], 'line-opacity': 0.92 } });
       map.addLayer({ id: 'stations', type: 'circle', source: 'grid', 'source-layer': 'substations', minzoom: 4, filter: gridFilter(),
         paint: { 'circle-color': KVCOL, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 1.4, 9, 3, 14, 6], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 0.8 } });
     }
@@ -140,9 +142,11 @@
     Object.keys(st.json).forEach(addJsonLayer);
     applyVisibility();
   }
-  function gridFilter() {
-    if (!st.minKv) return ['all'];
-    return ['>=', ['coalesce', ['get', 'kv'], 0], st.minKv];
+  function gridFilter(cls) {
+    const f = ['all'];
+    if (cls) f.push(cls === 'cable' ? ['==', ['get', 'cls'], 'cable'] : ['!=', ['get', 'cls'], 'cable']);
+    if (st.minKv) f.push(['>=', ['coalesce', ['get', 'kv'], 0], st.minKv]);
+    return f;
   }
   function plantFilter() {
     const s = ['match', ['get', 'status'], 'operating', 'operating', 'construction', 'construction', 'planned', 'planned', 'retired', 'retired', 'other'];
@@ -164,7 +168,7 @@
     }
     ['price', 'price-label'].forEach(l => { if (l !== id && map.getLayer(l)) map.moveLayer(l); });   // live prices stay on top
   }
-  const LAYER_IDS = { grid: ['grid', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'] };
+  const LAYER_IDS = { grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'] };
   function applyVisibility() {
     CAT.flatMap(g => g.items).forEach(it => (LAYER_IDS[it.id] || [it.id]).forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', st.on.has(it.id) ? 'visible' : 'none'); }));
   }
@@ -195,7 +199,7 @@
       const id = c.dataset.layer; if (c.checked) st.on.add(id); else st.on.delete(id);
       if (c.checked) await ensureJson(id); applyVisibility(); renderPanel();
     });
-    const kv = $('#wmLayers [data-kv]'); if (kv) kv.onchange = () => { st.minKv = +kv.value; ['grid', 'grid-glow', 'stations'].forEach(l => map.getLayer(l) && map.setFilter(l, gridFilter())); };
+    const kv = $('#wmLayers [data-kv]'); if (kv) kv.onchange = () => { st.minKv = +kv.value; [['grid', 'line'], ['grid-cable', 'cable'], ['grid-glow'], ['stations']].forEach(([l, c]) => map.getLayer(l) && map.setFilter(l, gridFilter(c))); };
     const mw = $('#wmLayers [data-mw]'); if (mw) mw.onchange = () => { st.minMw = +mw.value; if (map.getLayer('plants')) map.setFilter('plants', plantFilter()); };
     $('#wmLayers').querySelectorAll('[data-type],[data-status]').forEach(b => b.onclick = () => {
       const set = b.dataset.type ? st.types : st.statuses, k = b.dataset.type || b.dataset.status; set.has(k) ? set.delete(k) : set.add(k);
@@ -208,14 +212,15 @@
     grid: p => [['Voltage', p.kv != null ? fmt(p.kv, p.kv < 10 ? 1 : 0) + ' kV' : 'not tagged'], ['Type', p.cls === 'cable' ? 'Cable (underground or submarine)' : 'Overhead line'], ['Operator', p.op]],
     stations: p => [['Voltage', p.kv != null ? fmt(p.kv, p.kv < 10 ? 1 : 0) + ' kV' : 'not tagged'], ['Kind', p.kind], ['Operator', p.op]],
     plants: p => [['Type', (TYPES.find(t => t[0] === p.type) || [0, 0, p.type])[2] + (p.tech ? ' · ' + p.tech : '')], ['Capacity', fmt(p.mw) + ' MW' + (p.mw_operating && p.mw_operating !== p.mw ? ` (${fmt(p.mw_operating)} MW operating)` : '')],
-      ['Status', p.status], ['Units', p.units], ['First unit', p.start], ['Owner', p.owner], ['Country', p.country], ['Location', p.accuracy === 'approximate' ? 'approximate' : null]],
+      ['Status', p.status], ['Units', p.units], ['First unit', p.start], ['Owner', p.owner], ['Country', p.country], ['Location', p.accuracy === 'approximate' ? 'approximate' : null],
+      ['More', p.units == null ? 'Zoom in for owner, units and the GEM wiki page' : null]],
     price: p => [['Day-ahead price', fmt(p.eur) + ' €/MWh, this hour'], ['Source', p.src]],
     _: p => [['Type', p.kind], ['Capacity', p.mw != null ? fmt(p.mw, 1) + ' MW' : p.cap], ['Status', p.status], ['Owner', p.owner || p.operator], ['River', p.river],
       ['Reservoir', p.reservoir], ['Place', p.place || p.region || p.state || p.country], ['Target', p.target]]
   };
   const SRC = { grid: () => st.tiles.grid.attribution, stations: () => st.tiles.grid.attribution, plants: () => st.tiles.plants.attribution };
   function showInfo(f) {
-    const id = f.layer.id.replace(/-label$/, ''), p = f.properties || {}, rows = (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
+    const id = f.layer.id.replace(/-(label|cable)$/, ''), p = f.properties || {}, rows = (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
     const name = p.name || (id === 'grid' ? (p.kv ? fmt(p.kv) + ' kV ' : '') + (p.cls === 'cable' ? 'cable' : 'power line') : id === 'stations' ? 'Substation' : ITEMS[id] ? ITEMS[id].name : 'Feature');
     const src = SRC[id] ? SRC[id]() : st.json[id] ? st.json[id].attribution : '';
     $('#wmInfo').innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker">${esc(ITEMS[id] ? ITEMS[id].name : '')}</p><h2>${esc(name)}</h2>
@@ -276,7 +281,7 @@
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
-    const clickable = () => ['plants', 'stations', 'grid', 'price', ...Object.keys(st.json)].filter(l => map.getLayer(l));
+    const clickable = () => ['plants', 'stations', 'grid', 'grid-cable', 'price', ...Object.keys(st.json)].filter(l => map.getLayer(l));
     map.on('click', e => { const f = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable() })[0]; if (f) showInfo(f); });
     map.on('mousemove', e => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length ? 'pointer' : ''; });
     document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));
