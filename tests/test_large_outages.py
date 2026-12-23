@@ -24,11 +24,23 @@ LINE = {"id": "entsoe:l", "source": "entsoe-lines", "what": "line", "from": "FR"
         "mwAvailable": 1200.0, "assets": [{"eic": "10T-1", "name": "Line A"}, {"eic": "10T-2", "name": ""}]}
 
 
-def shared(*rows, generated="2026-12-23T16:00:00Z"):
+def query(what, key, status="ok", **k):
+    return {"what": what, "key": key, "status": status, **({"fetchedAt": "2026-12-23T16:00:00Z"} if status == "ok" else {}), **k}
+
+
+QUERIES = [query("plant", z) for z in ("FR", "BE", "DE-LU", "NO2")] + [query("line", "FR>ES"), query("line", "ES>FR")]
+
+
+def shared(*rows, generated="2026-12-23T16:00:00Z", queries=QUERIES):
     src = [{"id": "entsoe-" + w, "name": w, "url": "https://transparency.entsoe.eu/", "licence": "x", "credit": "ENTSO-E",
             "asOf": generated, "openLicence": w == "lines", "termsUrl": "y"} for w in ("lines", "plants")]
     return {"schemaVersion": 1, "source": "ENTSO-E Transparency Platform", "generated": generated, "sources": src,
-            "outages": list(rows)}
+            "outages": list(rows), "queries": queries}
+
+
+def covered(*queries):
+    c = m.project(shared(queries=list(queries)), PLANTS)["coverage"]
+    return {p["zone"]: (p["status"], p["readAt"]) for p in c["plants"]}, {(b["from"], b["to"]): b["status"] for b in c["lines"]}
 
 
 def ref(*a, **k):
@@ -55,6 +67,44 @@ class LargeOutageTest(unittest.TestCase):
     def test_line(self):
         r = m.project(shared(LINE), PLANTS)["outages"][0]
         self.assertEqual((r["name"], r["zone"], r["country"], r["mwOut"]), ("Line A; 10T-2", "FR>ES", None, None))
+
+    def test_failed_zone_is_not_read_never_no_outages(self):
+        for status in ("unavailable", "skipped_time_budget", "skipped_provider_limit", "awaiting_token"):
+            d = m.project(shared(queries=[query("plant", "FR"), query("plant", "SE1", status)]), PLANTS)
+            self.assertEqual(d["outages"], [])
+            got = {p["zone"]: p for p in d["coverage"]["plants"]}
+            self.assertEqual((got["SE1"]["status"], got["SE1"]["readAt"]), ("not read", None))
+            self.assertEqual(got["FR"]["status"], "ok")
+
+    def test_kept_rows_are_old_with_their_time(self):
+        zones, _ = covered(query("plant", "FR", carried=True, lastAttempt="unavailable", fetchedAt="2026-12-23T12:00:00Z"),
+                           query("plant", "BE", carried=True, lastAttempt="fresh", fetchedAt="2026-12-23T15:00:00Z"))
+        self.assertEqual(zones["FR"], ("old", "2026-12-23T12:00:00Z"))
+        self.assertEqual(zones["BE"], ("ok", "2026-12-23T15:00:00Z"))
+
+    def test_never_asked_is_no_source(self):
+        zones, _ = covered(query("line", "FR>ES"), query("line", "ES>FR"))  # plants switched off
+        for z in ("GB", "MD", "TR", "FR", "ES"):
+            self.assertEqual(zones[z], ("no source", None))
+
+    def test_border_is_as_good_as_its_worse_direction(self):
+        _, lines = covered(query("line", "FR>ES"), query("line", "ES>FR", "unavailable"), query("line", "FR>BE"),
+                           query("line", "BE>FR", carried=True, lastAttempt="unavailable"), query("line", "FR>IT"))
+        self.assertEqual(lines, {("ES", "FR"): "not read", ("BE", "FR"): "old", ("FR", "IT"): "not read"})
+
+    def test_units_without_a_place_are_counted_once(self):
+        d = m.project(shared(plant("GRAVELINES 1", i="1"), {**plant("Lost", i="2"), "unitEic": "a"},
+                             {**plant("Lost", i="3"), "unitEic": "a"}, {**plant("Lost 2", i="4"), "unitEic": "b"},
+                             {**plant("Closed", i="6"), "unitEic": "d", "end": "2099-12-31T00:00:00Z"},
+                             {**plant("Lost", zone="DE-LU", i="5"), "unitEic": "c"}), PLANTS)
+        self.assertEqual(d["unplaced"], [{"country": None, "zone": "DE-LU", "units": 1},
+                                         {"country": "FR", "zone": None, "units": 2}])
+
+    def test_closed_units_are_not_a_normal_stop(self):
+        def kind(end):
+            return m.project(shared({**plant("DOEL 2", zone="BE"), "kind": "planned", "end": end}), PLANTS)["outages"][0]["kind"]
+        self.assertEqual(kind("2099-12-31T00:00:00Z"), "closed or long-term")
+        self.assertEqual(kind("2031-06-01T00:00:00Z"), "planned")
 
     def test_validate_refuses_unknown_source_and_bad_rows(self):
         good = m.project(shared(plant("A")), PLANTS)

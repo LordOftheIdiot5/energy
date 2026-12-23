@@ -4,12 +4,19 @@ No key and no request to ENTSO-E here: Stockwatch's hourly job collects data/ent
 into data/outages-large-v1.json. Plant units are matched to our own plant file (Global Energy Monitor, 250 MW or
 more) only when the match is certain; otherwise plantRef, lon and lat stay null. A zone that covers two countries
 (DE-LU, IE-SEM) gives no country unless the plant itself is matched.
+
+"coverage" says what could be read, so an empty area is never taken for one without outages:
+  ok         read in the last collection round
+  old        the last request failed; rows from readAt are kept
+  not read   no answer yet: nothing is known, whether or not a row is listed
+  no source  never requested
+"unplaced" counts the units out of service that have no certain match and so no place on a map, closed ones left out.
 """
 import json
 import math
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 URL = "https://stocks.nordl.dev/data/entsoe-outages-v1.json"
@@ -18,6 +25,12 @@ PLANTS = "europe-large-plants-v1.json"
 FIELDS = ("id", "source", "what", "name", "fuel", "country", "zone", "mwOut", "mwTotal", "kind", "start", "end",
           "updated", "plantRef", "lon", "lat")
 SOURCES = {"entsoe-lines", "entsoe-plants"}
+KINDS = ("fault", "planned", "closed or long-term")
+# Closed units are reported as outages without a real end (2099); a stop this long is not a normal one.
+LONG_TERM = timedelta(days=5 * 365.25)
+STATUS = ("ok", "old", "not read", "no source")
+# European countries the shared collector never asks for. Great Britain, Moldova and Turkey: outside ENTSO-E's list.
+NOT_ASKED = ("BY", "CY", "GB", "IS", "MD", "MT", "TR", "UA", "XK")
 # ENTSO-E production type -> the fuel group of our plant file. A type without a group is never matched.
 GROUP = {"Nuclear": "nuclear", "Gas": "gas", "Coal-derived gas": "gas", "Hard coal": "coal", "Lignite": "coal",
          "Oil": "oil", "Biomass": "biomass", "Solar": "solar", "Hydro pumped storage": "hydro",
@@ -68,6 +81,48 @@ def match(row, plants):
     return next(iter(hits.values())) if len(hits) == 1 else None
 
 
+def when(v):
+    return datetime.fromisoformat(v.replace("Z", "+00:00"))
+
+
+def state(query):
+    """(status, readAt) of one ENTSO-E query as Stockwatch reports it."""
+    if query.get("status") != "ok" or not query.get("fetchedAt"):
+        return "not read", None
+    kept = query.get("carried") and query.get("lastAttempt") != "fresh"
+    return "old" if kept else "ok", query["fetchedAt"]
+
+
+def coverage(queries):
+    zones = {q["key"]: state(q) for q in queries if q["what"] == "plant"}
+    borders = {}
+    for q in queries:
+        if q["what"] == "line":
+            borders.setdefault(tuple(sorted(q["key"].split(">"))), []).append(state(q))
+    known = {z for b in borders for z in b} | set(zones)
+    plants = [{"zone": z, "status": s, "readAt": t}
+              for z, (s, t) in sorted({**{z: ("no source", None) for z in known | set(NOT_ASKED)}, **zones}.items())]
+    lines = []
+    for (a, b), found in sorted(borders.items()):
+        # Both directions are asked and a message can sit under either: the border is as good as the worse one.
+        status = max((s for s, _ in found), key=STATUS.index) if len(found) == 2 else "not read"
+        lines.append({"from": a, "to": b, "status": status,
+                      "readAt": None if status == "not read" else min(t for _, t in found)})
+    return {"plants": plants, "lines": lines,
+            "linesNoSource": "Lines inside a country, borders with countries marked no source, and every border not "
+                             "listed here are never requested."}
+
+
+def unplaced(pairs):
+    """Units without a place per country; per zone where the zone covers two countries."""
+    units = {}
+    for reported, row in pairs:
+        if row["what"] == "plant" and row["plantRef"] is None and row["kind"] != KINDS[2]:
+            key = (row["country"], None if row["country"] else row["zone"])
+            units.setdefault(key, set()).add(reported["unitEic"] or reported["unit"] or reported["plant"] or row["id"])
+    return [{"country": c, "zone": z, "units": len(u)} for (c, z), u in sorted(units.items(), key=lambda x: x[0][0] or x[0][1])]
+
+
 def project(shared, plants):
     if shared.get("schemaVersion") != 1 or shared.get("source") != "ENTSO-E Transparency Platform":
         raise ValueError("Unexpected outage file")
@@ -84,27 +139,38 @@ def project(shared, plants):
                 row.update(plantRef=p["id"], lon=p["lon"], lat=p["lat"])
         else:
             row.update(name="; ".join(a["name"] or a["eic"] for a in r["assets"]) or None, zone=r["from"] + ">" + r["to"])
+        if row["end"] and when(row["end"]) - when(row["start"]) > LONG_TERM:
+            row["kind"] = "closed or long-term"
         out.append(row)
     keep = ("id", "name", "url", "licence", "credit", "asOf", "openLicence")
     return validate({"schemaVersion": 1, "generatedAt": shared["generated"],
-                     "sources": [{k: s[k] for k in keep} for s in shared["sources"]], "outages": out})
+                     "sources": [{k: s[k] for k in keep} for s in shared["sources"]],
+                     "coverage": coverage(shared["queries"]), "unplaced": unplaced(zip(shared["outages"], out)),
+                     "outages": out})
 
 
 def validate(d):
-    def when(v):
-        return datetime.fromisoformat(v.replace("Z", "+00:00"))
     if d.get("schemaVersion") != 1 or when(d["generatedAt"]).tzinfo is None:
         raise ValueError("Outage file shape")
     ids = {s["id"] for s in d["sources"]}
     if not ids or not ids <= SOURCES or any(not s["credit"] or not s["licence"] or
                                             s["url"] != "https://transparency.entsoe.eu/" for s in d["sources"]):
         raise ValueError("Outage source or attribution")
+    read = {}
+    for r in d["coverage"]["plants"] + d["coverage"]["lines"]:
+        if r["status"] not in STATUS or (r["readAt"] is None) != (r["status"] in ("not read", "no source")):
+            raise ValueError("Outage coverage")
+        read[r.get("zone") or tuple(sorted((r["from"], r["to"])))] = r["status"]
+    if any(u["units"] < 1 or not (u["country"] or u["zone"]) for u in d["unplaced"]):
+        raise ValueError("Outage unplaced count")
     seen = set()
     for r in d["outages"]:
         if set(r) != set(FIELDS) or r["id"] in seen or r["source"] not in ids or r["source"] != f"entsoe-{r['what']}s":
             raise ValueError("Outage row")
         seen.add(r["id"])
-        if r["kind"] not in ("fault", "planned") or (r["end"] and when(r["start"]) >= when(r["end"])):
+        if (r["zone"] if r["what"] == "plant" else tuple(sorted(r["zone"].split(">")))) not in read:
+            raise ValueError("Outage outside the coverage list")
+        if r["kind"] not in KINDS or (r["end"] and when(r["start"]) >= when(r["end"])):
             raise ValueError("Outage kind or time")
         for k in ("mwOut", "mwTotal", "lon", "lat"):
             v = r[k]
