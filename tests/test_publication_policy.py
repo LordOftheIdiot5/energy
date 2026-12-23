@@ -51,6 +51,9 @@ class PublicationPolicy(unittest.TestCase):
         self.assertEqual(p["flows"],[{"from":"NO2","to":"DE_LU","mw":1400}])
         self.assertNotIn("raw",p)
         self.assertNotIn("stale",p)
+        self.assertNotIn("flowsUnconfirmed",p)
+        doubt={"areas":["DK2","SE4"],"mw":900,"comparedWith":"Energinet"}
+        self.assertEqual(project_grid({**g,"flowsUnconfirmed":[{**doubt,"raw":1},{**doubt,"areas":["<b>","SE4"]},{**doubt,"mw":-1}]})["flowsUnconfirmed"],[doubt])
         self.assertTrue(project_grid({**g,"stale":True})["stale"])
         for bad in ({**g,"sourceUrl":"https://example.com/"},{**g,"generation":0},{**g,"checkedAt":None},None,[]):
             self.assertEqual(project_grid(bad),{})

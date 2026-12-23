@@ -22,6 +22,7 @@ import statistics
 import time
 import urllib.parse
 import urllib.request
+from flow_direction import FLOW_SIGN_TURNED, watch
 from price_rights import OPEN_ZONES, EDS_ZONES, ATTRIBUTED_ZONES, ATTRIBUTED_SOURCE, RIGHTS_BASIS, permitted, attributed, eds_permitted, eur_mwh
 from datetime import date, datetime, timedelta, timezone
 from delivery_prices import nordic_day, european_day, bounds, LOCAL, number
@@ -486,7 +487,16 @@ def collect_market(zones: list[dict]) -> dict:
 # (GIE_API_documentation_v013, section 7.1)
 GAS_AREAS = [("type", "eu", "Europe"), ("country", "de", "Germany"),
              ("country", "nl", "Netherlands"), ("country", "fr", "France"),
-             ("country", "it", "Italy"), ("country", "at", "Austria")]
+             ("country", "it", "Italy"), ("country", "at", "Austria"),
+             # The other countries with a storage site in operation in AGSI's public
+             # listing (/api/about?show=listing, read 23 Dec 2026). Britain is left out:
+             # AGSI lists it under a separate post-Brexit code.
+             ("country", "be", "Belgium"), ("country", "bg", "Bulgaria"),
+             ("country", "cz", "Czechia"), ("country", "es", "Spain"),
+             ("country", "hr", "Croatia"), ("country", "hu", "Hungary"),
+             ("country", "lv", "Latvia"), ("country", "pl", "Poland"),
+             ("country", "pt", "Portugal"), ("country", "ro", "Romania"),
+             ("country", "se", "Sweden"), ("country", "sk", "Slovakia")]
 
 
 def _gas_rows(key: str, param: str, value: str) -> tuple[list, str]:
@@ -747,13 +757,6 @@ def _mw(raw) -> float | None:
         return None
 
 
-# Statnett signs these four links the opposite way to all its others: a positive
-# value means power INTO the area it calls "out". Checked over two weeks against
-# Energinet's own measurements and each area's settled production minus use; see
-# docs/FLOW-DIRECTION-CHECK.md. The names are matched in Statnett's own order.
-FLOW_SIGN_TURNED = {("SE4", "DK2"), ("DK1", "SE3"), ("DE", "SE4"), ("LT", "SE4")}
-
-
 def flow_links(rows):
     """Statnett's flow rows as {from, to, mw}: real direction, mw above zero."""
     links = []
@@ -828,6 +831,10 @@ def collect_grid() -> dict:
         flows = []
 
     links = flow_links(flows)
+    if links:
+        links, hidden = watch(flows, links, OUT.parent, get_json)
+        if hidden:  # size known, direction not: no arrow is drawn for these
+            out["flowsUnconfirmed"] = hidden
     out["flows"] = links
     print(f"  flows: {len(links)} links carrying power, "
           f"largest {links[0]['from']}->{links[0]['to']} {links[0]['mw']:,} MW"

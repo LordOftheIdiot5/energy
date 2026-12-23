@@ -70,7 +70,12 @@ jobs:
     outputs:
       mode: ${{ steps.guard.outputs.mode }}
     steps:
+      # The newest main, not this run's own SHA. Runs wait in line here, and the
+      # run before this one has saved new data by the time this one starts. From
+      # the old SHA the save always clashed, and everything was collected twice.
       - uses: actions/checkout@v7
+        with:
+          ref: main
 
       - uses: actions/setup-python@v7
         with:

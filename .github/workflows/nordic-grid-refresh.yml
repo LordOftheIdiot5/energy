@@ -1,0 +1,145 @@
+name: Nordic grid refresh (room on the grid)
+# Reads the grid companies' published free capacity again and opens a pull request with the new file. It never pushes to main; a person merges.
+# Started once a month by the Nordl scheduler (nordl.dev, ops/scheduler/jobs.json), so there is no cron here.
+# In January, April, July and October the file with substations, lines and plants is rebuilt first, because the figures are tied to its substations.
+# A source that fails or suddenly looks very different keeps its last good figures. The run then ends red, after the pull request is made.
+on:
+  workflow_dispatch:
+    inputs:
+      power:
+        description: Rebuild the grid file too (auto = first month of each quarter)
+        type: choice
+        options: [auto, 'yes', 'no']
+        default: auto
+      accept:
+        description: Take a large change after you have looked at it. Source names with spaces (wattapp vattenfall kapacitetskort elenia epv jse kss svk), or power
+        type: string
+        default: ''
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/nordic-grid-refresh.yml
+      - scripts/nordic_power.py
+      - scripts/nordic_grid_capacity.py
+      - scripts/gem_power_plants.py
+      - tests/test_nordic_power.py
+      - tests/test_nordic_grid_capacity.py
+      - data/world-map/nordic-power-v1.json
+      - data/world-map/nordic-grid-capacity-v1.json
+permissions:
+  contents: read
+concurrency:
+  group: nordic-grid-refresh-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  POWER: data/world-map/nordic-power-v1.json
+  CAPACITY: data/world-map/nordic-grid-capacity-v1.json
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check 'shapely>=2,<3'
+      - name: Tests on the scripts and the published files
+        run: |
+          python -m unittest discover -s tests -p test_nordic_power.py
+          python -m unittest discover -s tests -p test_nordic_grid_capacity.py
+          node tests/test_world_find.cjs
+          node tests/test_world_result.cjs
+          node tests/test_world_where.cjs
+
+  refresh:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      ACCEPT: ${{ inputs.accept }}
+      BRANCH: automation/nordic-grid-refresh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check 'duckdb==1.4.2' 'shapely>=2,<3'
+      - name: Substations, lines and plants
+        id: power
+        env:
+          WANTED: ${{ inputs.power }}
+        run: |
+          case "$WANTED:$(date -u +%m)" in
+            yes:*|auto:01|auto:04|auto:07|auto:10|:01|:04|:07|:10) ;;
+            *) echo "Not this month."; exit 0 ;;
+          esac
+          accept=(); case " $ACCEPT " in *" power "*) accept=(--accept) ;; esac
+          if ! timeout 25m python scripts/nordic_power.py --latest "$RUNNER_TEMP/power" --out "$POWER" --report "$RUNNER_TEMP/power.md" "${accept[@]}"; then
+            git checkout -- "$POWER"
+            echo "failed=1" >> "$GITHUB_OUTPUT"
+            printf '**The grid file could not be rebuilt.** The last good one stays. The reason is in the log of the run.\n' > "$RUNNER_TEMP/power.md"
+          fi
+      - name: Room on the grid
+        id: capacity
+        run: |
+          accept=(); for s in $ACCEPT; do [ "$s" = power ] || accept+=("$s"); done
+          code=0
+          python scripts/nordic_grid_capacity.py --out "$CAPACITY" --report "$RUNNER_TEMP/capacity.md" ${accept[@]:+--accept "${accept[@]}"} || code=$?
+          case "$code" in
+            0) ;;
+            3) echo "kept=1" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+      - name: Tests on the new files
+        run: |
+          python -m unittest discover -s tests -p test_nordic_power.py
+          python -m unittest discover -s tests -p test_nordic_grid_capacity.py
+          node tests/test_world_find.cjs
+          node tests/test_world_result.cjs
+          node tests/test_world_where.cjs
+      - name: Pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cat "$RUNNER_TEMP/capacity.md" >> "$GITHUB_STEP_SUMMARY"
+          [ ! -f "$RUNNER_TEMP/power.md" ] || cat "$RUNNER_TEMP/power.md" >> "$GITHUB_STEP_SUMMARY"
+          if git diff --quiet -- "$POWER" "$CAPACITY"; then echo "Nothing changed, so no pull request."; exit 0; fi
+          title="Nordic grid: new figures $(date -u +%F)"
+          {
+            echo "Made by [a scheduled run]($RUN). Nothing is live until this is merged."
+            echo
+            cat "$RUNNER_TEMP/capacity.md"
+            if [ -f "$RUNNER_TEMP/power.md" ]; then echo; cat "$RUNNER_TEMP/power.md"; fi
+            echo
+            echo "The tests for these files passed in the run. The browser tests do not start by themselves on a pull request made by a workflow: close and reopen it to start them."
+          } > "$RUNNER_TEMP/body.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add -- "$POWER" "$CAPACITY"
+          git commit -m "$title"
+          # only this branch, which belongs to this workflow; each run starts again from main
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+          open=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          elif ! gh pr create --draft --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"; then
+            # the repository can forbid workflows to open pull requests; then say where the branch is
+            echo "::warning::GitHub did not let the workflow open a pull request. An issue has the link instead."
+            { echo "**[Open the pull request](${{ github.server_url }}/${{ github.repository }}/compare/main...$BRANCH?expand=1)**"; echo; cat "$RUNNER_TEMP/body.md"; } > "$RUNNER_TEMP/issue.md"
+            name="Nordic grid: new figures are ready for a pull request"
+            issue=$(gh issue list --state open --limit 200 --json number,title --jq "[.[] | select(.title == \"$name\")][0].number // empty")
+            if [ -n "$issue" ]; then gh issue edit "$issue" --body-file "$RUNNER_TEMP/issue.md"; else gh issue create --title "$name" --body-file "$RUNNER_TEMP/issue.md"; fi
+          fi
+      - name: Say so when something was not refreshed
+        if: steps.power.outputs.failed || steps.capacity.outputs.kept
+        run: |
+          echo "::error::Part of the files kept their last good content. See the summary of this run."
+          exit 1
