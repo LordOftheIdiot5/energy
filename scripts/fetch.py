@@ -747,6 +747,37 @@ def _mw(raw) -> float | None:
         return None
 
 
+# Statnett signs these four links the opposite way to all its others: a positive
+# value means power INTO the area it calls "out". Checked over two weeks against
+# Energinet's own measurements and each area's settled production minus use; see
+# docs/FLOW-DIRECTION-CHECK.md. The names are matched in Statnett's own order.
+FLOW_SIGN_TURNED = {("SE4", "DK2"), ("DK1", "SE3"), ("DE", "SE4"), ("LT", "SE4")}
+
+
+def flow_links(rows):
+    """Statnett's flow rows as {from, to, mw}: real direction, mw above zero."""
+    links = []
+    for row in rows or []:
+        value = row.get("Value")
+        if value is None:
+            continue
+        mw = round(float(value))
+        a, b = row.get("OutAreaElspotId"), row.get("InAreaElspotId")
+        if (a, b) in FLOW_SIGN_TURNED:
+            mw = -mw
+        # Statnett names each link with a fixed orientation and signs the
+        # value, so a negative reading means the power is going the other way.
+        # "NO1 -> NO5, -1985 MW" is true but reads as nonsense; the direction
+        # belongs in the arrow, not in a minus sign.
+        if mw < 0:
+            a, b, mw = b, a, -mw
+        # A link sitting at zero says nothing.
+        if mw:
+            links.append({"from": a, "to": b, "mw": mw})
+    # Biggest movers first.
+    return sorted(links, key=lambda l: -l["mw"])
+
+
 def collect_grid() -> dict:
     """What is generating right now, and which way it is flowing.
 
@@ -796,23 +827,7 @@ def collect_grid() -> dict:
         print(f"  ! Statnett flows unavailable: {e}")
         flows = []
 
-    links = []
-    for row in flows or []:
-        value = row.get("Value")
-        if value is None:
-            continue
-        mw = round(float(value))
-        a, b = row.get("OutAreaElspotId"), row.get("InAreaElspotId")
-        # Statnett names each link with a fixed orientation and signs the
-        # value, so a negative reading means the power is going the other way.
-        # "NO1 -> NO5, -1985 MW" is true but reads as nonsense; the direction
-        # belongs in the arrow, not in a minus sign.
-        if mw < 0:
-            a, b, mw = b, a, -mw
-        links.append({"from": a, "to": b, "mw": mw})
-    # Biggest movers first; a link sitting at zero says nothing.
-    links = [l for l in links if abs(l["mw"]) > 0]
-    links.sort(key=lambda l: -abs(l["mw"]))
+    links = flow_links(flows)
     out["flows"] = links
     print(f"  flows: {len(links)} links carrying power, "
           f"largest {links[0]['from']}->{links[0]['to']} {links[0]['mw']:,} MW"

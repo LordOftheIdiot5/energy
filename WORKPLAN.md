@@ -1,5 +1,11 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - Power flows: four borders were drawn backwards (candidate)
+
+- SE4-DK2, SE3-DK1, SE4-DE and SE4-LT had the wrong direction on every page that uses `data/energy.json`. Statnett signs these four the opposite way; `flow_links` in `scripts/fetch.py` now turns them.
+- Two weeks of our own published flows were compared with Energinet, Energy-Charts, ENTSO-E and eSett: `docs/FLOW-DIRECTION-CHECK.md`. The Baltic links EE-LV, LT-LV and LT-PL are not checked.
+- The site shows it after the next normal data fetch. Older saved snapshots keep the wrong direction.
+
 ## 23 December 2026 - Simulated map: "Where can it go?" (draft)
 
 - Pick a data centre, factory, hydrogen plant, battery park, wind farm or solar park, and a size. Every square of about 1 km in Norway, Sweden, Finland and Denmark gets a mark: fits all the limits, one thing to look at, two or more, or no colour. Tap a place for the reasons; "Put it here" places it in the build. The five best places lie at least 40 km apart.

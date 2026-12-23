@@ -39,6 +39,8 @@ on:
       - scripts/nordic_power.py
       - data/world-map/nordic-power-v1.json
       - tests/test_nordic_power.py
+      - scripts/fetch.py
+      - tests/test_flow_direction.py
       - tests/test_world_find.cjs
       - tests/test_world_simulated_browser.cjs
       - overview-v2.js
@@ -93,6 +95,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_world_models.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_models_browser.cjs
           python3 -m unittest discover -s tests -p test_nordic_power.py
+          python3 -m unittest discover -s tests -p test_flow_direction.py
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
