@@ -10,7 +10,7 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
 (async () => {
   const browser = await chromium.launch({args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
   try {
-    for (const width of [1440, 390]) {
+    for (const width of [1200, 390]) {
       const p = await browser.newPage({viewport: {width, height: 900}, reducedMotion: 'reduce'}), errors = [];
       p.on('pageerror', e => errors.push(String(e)));
       let answer = () => dated(5 * 60e3);
@@ -19,21 +19,31 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
         await r.fulfill({response: res, headers: {...res.headers(), 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Length,Content-Range,ETag,Accept-Ranges'}}); });
 
       // ---- overview: on from the start, on Great Britain, with words for what is not known
-      const dots = p.locator('#ov2 .ov2-cut'), line = p.locator('#ov2 .ov2-cuts'), chip = p.locator('#ov2 [data-cuts]');
-      const open = async () => { await p.goto(base, {waitUntil: 'domcontentloaded'}); await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000}); await line.locator('a').waitFor({timeout: 30000}); };
+      const dots = p.locator('#ov2 .ov2-cutdots .ov2-cut'), line = p.locator('#ov2 .ov2-cuts'), chip = p.locator('#ov2 [data-cuts]');
+      const open = async () => { await p.goto(base, {waitUntil: 'domcontentloaded'}); await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000}); await p.evaluate(() => document.querySelector('#ov2 .ov2-mapcard').scrollIntoView()); await line.locator('a').waitFor({timeout: 30000}); };
       await open();
       assert.equal(await dots.count(), drawn);
       assert.equal(await chip.getAttribute('aria-pressed'), 'true');
-      assert.match(await line.innerText(), /power cuts now in the parts of the UK we can read[\s\S]*Not known: [\s\S]*Northern Ireland[\s\S]*Northern Powergrid Open Data/);
-      const inside = await p.evaluate(() => { const gb = document.querySelector('#ov2 .ov2-shape[data-sel=GB]').getBBox(); return [...document.querySelectorAll('#ov2 .ov2-cut')].filter(c => { const x = +c.getAttribute('cx'), y = +c.getAttribute('cy');
+      assert.match(await line.innerText(), /power cuts in the areas we can read[\s\S]*No live source here: [\s\S]*Northern Ireland/); assert.match(await line.innerText(), /^\d+ power cuts[^\n]*as of \d\d:\d\d UTC/, 'the main number and its time come first');
+      await line.locator('summary').click(); assert.match(await line.innerText(), /Northern Powergrid Open Data/); await line.locator('summary').click();
+      assert.equal(await p.locator('#ov2 .ov2-cutdots .ov2-cutarea[data-state=live]').count(), 11); assert.equal(await p.locator('#ov2 .ov2-cutdots .ov2-cutarea[data-state=none]').count(), 4);
+      assert.ok(await p.locator('#ov2 .ov2-cutdots .ov2-cut[data-kind=planned]').count() < drawn);
+      const inside = await p.evaluate(() => { const gb = document.querySelector('#ov2 .ov2-shape[data-sel=GB]').getBBox(); return [...document.querySelectorAll('#ov2 .ov2-cutdots .ov2-cut')].filter(c => { const b = c.getBBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
         return x > gb.x - 8 && x < gb.x + gb.width + 8 && y > gb.y - 45 && y < gb.y + gb.height + 8; }).length; });
       assert.equal(inside, drawn, 'every dot lies on Great Britain, or north of it: the outline leaves out Orkney and Shetland');
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scroll');
       if (shots) await p.locator('#ov2 .ov2-mapcard').screenshot({path: `${shots}/overview-${width}.png`});
+      if (shots) { await p.evaluate(() => { document.body.dataset.theme = 'light'; document.documentElement.dataset.theme = 'light'; }); await p.locator('#ov2 .ov2-mapcard').screenshot({path: `${shots}/overview-light-${width}.png`}); }
+      assert.equal(await p.locator('#ov2 .ov2-cutzoom .ov2-cut').count(), width < 640 ? drawn : 0);
+      if (width < 640) {   // a phone: the larger map of the UK, where a finger can hit one power cut
+        const mark = p.locator('#ov2 .ov2-cutzoom .ov2-cut').last(), b = await mark.boundingBox(); assert.ok(b.width >= 8, `a mark of ${b.width} px`);
+        assert.ok(await p.evaluate(() => { const z = document.querySelector('#ov2 .ov2-cutsvg').getBoundingClientRect(); return [...document.querySelectorAll('#ov2 .ov2-cutsvg .ov2-cut')].every(c => { const r = c.getBoundingClientRect(); return r.left >= z.left && r.right <= z.right && r.top >= z.top && r.bottom <= z.bottom; }); }), 'every mark is inside the larger map');
+        await mark.dispatchEvent('pointerdown', {pointerType: 'touch', clientX: b.x, clientY: b.y, bubbles: true}); assert.match(await p.locator('#ov2 .ov2-tip:not([hidden])').innerText(), /Customers without power/);
+      }
       if (width > 900) {
         const at = await p.evaluate(() => { const hit = [...document.querySelectorAll('#ov2 .ov2-cut')].map(c => { c.scrollIntoView({block: 'center'}); const r = c.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return document.elementFromPoint(x, y) === c ? [x, y] : null; }).filter(Boolean); return hit[hit.length - 1]; });
         await p.mouse.move(...at); await p.locator('#ov2 .ov2-tip:not([hidden])').waitFor();
-        assert.match(await p.locator('#ov2 .ov2-tip').innerText(), /Power cut: (fault|planned work)[\s\S]*Without power[\s\S]*Postcode[\s\S]*Rough position/);
+        assert.match(await p.locator('#ov2 .ov2-tip').innerText(), /Power cut: (fault|planned work)[\s\S]*Customers without power[\s\S]*Postcode[\s\S]*Grid company[\s\S]*Rough place/);
       }
       await chip.click(); assert.equal(await dots.count(), 0); assert.equal(await line.innerText(), ''); assert.equal(await chip.getAttribute('aria-pressed'), 'false');
       await chip.click(); assert.equal(await dots.count(), drawn);
@@ -44,7 +54,13 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
       await p.locator('#ov2 [data-view=world]').click(); assert.equal(await chip.count(), 0); assert.equal(await dots.count(), 0);
       for (const [why, a] of [['too old', () => dated(24 * 3600e3)], ['no answer', () => null]]) {
         answer = a; await open(); assert.equal(await dots.count(), 0, why); assert.match(await line.innerText(), /don’t know right now/, why); assert.doesNotMatch(await line.innerText(), /No power cuts/, why);
+        assert.equal(await p.locator('#ov2 .ov2-cutarea[data-state=live]').count(), 0, why);
       }
+
+      // one company fails: its area is not known, and its power cuts are gone
+      answer = () => { const d = dated(5 * 60e3); return {...d, sources: d.sources.map(s => s.id === 'npg' ? {...s, status: 'failed'} : s)}; }; await open();
+      assert.match(await line.innerText(), /Not known right now: /); assert.equal(await p.locator('#ov2 .ov2-cutdots .ov2-cutarea[data-state=unknown]').count(), 2);
+      assert.equal(await dots.count(), sample.outages.filter(o => o.lon != null && o.source !== 'npg').length);
 
       // ---- infrastructure map: a layer that is off until asked for
       answer = () => dated(5 * 60e3);
@@ -54,20 +70,34 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
       await p.locator('[data-view=outages]').click();
       await p.waitForFunction(() => window.__wm.getLayer('outages') && window.__wm.queryRenderedFeatures({layers: ['outages']}).length > 0, null, {timeout: 60000});
       const row = p.locator('.wm-row[data-on=outages]');
-      assert.match(await row.innerText(), new RegExp(`Power cuts now \\(UK\\) ${sample.outages.length}[\\s\\S]*Not known: [\\s\\S]*Northern Ireland`));
+      assert.match(await row.innerText(), new RegExp(`Power outages now ${sample.outages.length}[\\s\\S]*No live source here: [\\s\\S]*Northern Ireland`));
       assert.equal(await p.locator('[data-view=outages]').getAttribute('aria-pressed'), 'true');
       if (shots) await p.screenshot({path: `${shots}/map-${width}.png`});
       if (width < 760) await p.locator('.wm-panel-toggle').click();
+      // the list of layers is closed on a phone: the key on the map still says that grey is not known, in full view
+      const key = p.locator('.cut-onmap'), seen = () => key.evaluate(k => { const r = k.getBoundingClientRect(); k.style.pointerEvents = 'auto'; const free = [4, r.height / 2, r.height - 4].every(y => k.contains(document.elementFromPoint(r.left + 14, r.top + y))); k.style.pointerEvents = '';
+        return free && r.width > 50 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; });
+      assert.match(await key.innerText(), /\d+ power cuts, \d\d:\d\d UTC[\s\S]*grey = not known/); assert.ok(await seen());
+      if (shots) await p.screenshot({path: `${shots}/map-closed-${width}.png`});
       const spot = await p.evaluate(() => { const m = window.__wm, box = m.getCanvas().getBoundingClientRect();
         for (const f of m.queryRenderedFeatures({layers: ['outages']})) { const q = m.project(f.geometry.coordinates), x = q.x + box.x, y = q.y + box.y; if (document.elementFromPoint(x, y) === m.getCanvas()) return [x, y]; } return null; });
       assert.ok(spot, 'a power cut that can be pressed'); await p.mouse.click(...spot); await p.locator('#wmInfo:not([hidden])').waitFor();
       const told = await p.locator('#wmInfo').innerText();
-      assert.match(told, /Customers without power[\s\S]*Postcode[\s\S]*Since[\s\S]*xpected back[\s\S]*Grid company[\s\S]*Position[\s\S]*Source: Power cuts: UK Power Networks/);
+      assert.match(told, /Customers without power[\s\S]*Postcode[\s\S]*Since[\s\S]*xpected back[\s\S]*Grid company[\s\S]*Credit[\s\S]*Position[\s\S]*Source: Power outages: UK Power Networks/);
       if (shots) await p.screenshot({path: `${shots}/map-detail-${width}.png`});
-      for (const [why, a, says] of [['too old', () => dated(24 * 3600e3), /don’t know right now/], ['no answer', () => null, null]]) {
+      // a press on an area without a live source says so; close up, a rough area takes the place of the mark
+      const press = async (lon, lat) => { const q = await p.evaluate(ll => { const m = window.__wm, b = m.getCanvas().getBoundingClientRect(); m.jumpTo({center: ll, zoom: 7}); const c = m.project(ll); return [c.x + b.x, c.y + b.y]; }, [lon, lat]);
+        await p.waitForFunction(ll => window.__wm.queryRenderedFeatures(window.__wm.project(ll), {layers: ['outages-cover', 'outages-gap']}).length, [lon, lat], {timeout: 60000}); await p.mouse.click(...q); return p.locator('#wmInfo').innerText(); };
+      assert.match(await press(-6.9, 54.65), /NIE Networks[\s\S]*No live source here/);
+      const one = sample.outages.find(o => o.lon != null && o.precision !== 'region');
+      await p.evaluate(ll => window.__wm.jumpTo({center: ll, zoom: 12}), [one.lon, one.lat]);
+      await p.waitForFunction(() => window.__wm.queryRenderedFeatures({layers: ['outages-area']}).length > 0, null, {timeout: 60000});
+      assert.equal(await p.evaluate(() => window.__wm.queryRenderedFeatures({layers: ['outages']}).length), 0, 'no exact mark close up');
+      if (shots) await p.screenshot({path: `${shots}/map-close-${width}.png`});
+      for (const [why, a] of [['too old', () => dated(24 * 3600e3)], ['no answer', () => null]]) {
         answer = a; await p.goto(base + 'map.html?layers=outages&x=' + why.length); await p.waitForFunction(() => window.__wm && document.querySelector('[data-reset]'), null, {timeout: 60000});
-        if (says) { await p.waitForFunction(() => document.querySelector('.wm-cuts'), null, {timeout: 30000}); assert.match(await row.innerHTML(), says); assert.equal(await row.locator('.wm-n').count(), 0, 'no "0" for not known'); }
-        else { await p.waitForFunction(() => /could not load/.test(document.querySelector('#wmStatus').textContent), null, {timeout: 30000}); assert.equal(await row.count(), 0); }
+        await p.waitForFunction(() => document.querySelector('.wm-cuts'), null, {timeout: 30000}); assert.match(await row.innerHTML(), /don’t know right now/, why); assert.equal(await row.locator('.wm-n').count(), 0, 'no "0" for not known');
+        assert.match(await key.innerText(), /don’t know right now[\s\S]*grey = not known/, why); assert.ok(await seen()); assert.doesNotMatch(await p.locator('#wmStatus').innerText(), /could not load/, why);
       }
       assert.deepEqual(errors, []);
       await p.close();
