@@ -74,13 +74,15 @@
     if (!map.getLayer('sim-dot')) return null;
     const d = map.queryRenderedFeatures([[point.x - 8, point.y - 8], [point.x + 8, point.y + 8]], { layers: ['sim-dot'] })[0]; return d ? d.properties.id : null;
   }
-  const goTo = i => map.flyTo({ center: [i.lon, i.lat], zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 });
+  // the details opening on a phone change the size of the map, and that stops any movement: move once the new size is in place
+  let soon = 0; const settled = fn => { clearTimeout(soon); soon = setTimeout(() => { if (on && !drag) fn(); }, 180); };
+  const goTo = i => settled(() => map.flyTo({ center: [i.lon, i.lat], zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 }));
 
   // on a phone the details cover the lower half: slide the map if the thing would be hidden there or behind the panels
-  function reveal(i) {
-    map.resize(); const q = map.project([i.lon, i.lat]), { clientWidth: w, clientHeight: h } = map.getCanvas(), side = w > 760 ? 390 : 60;
+  const reveal = i => settled(() => {
+    const q = map.project([i.lon, i.lat]), { clientWidth: w, clientHeight: h } = map.getCanvas(), side = w > 760 ? 390 : 60;
     if (q.x < side || q.x > w - (w > 760 ? 350 : 60) || q.y < 170 || q.y > h - 100) map.easeTo({ center: [i.lon, i.lat], duration: 500 });
-  }
+  });
 
   // ------------------------------------------------------------------ placing, moving, removing
   function startPlacing(kind, id) {
