@@ -72,6 +72,7 @@ class Companies(unittest.TestCase):
 
 
 class California(unittest.TestCase):
+    """The rows are made up in the shape of the feed; nothing of the real feed is kept here."""
     def read(self, change=lambda d: None):
         raw = saved("caloes")
         doc = json.loads(raw["rows"])
@@ -80,36 +81,44 @@ class California(unittest.TestCase):
 
     def test_rows(self):
         d = self.read()
-        self.assertEqual(set(d), {"SCE-137155306", "SCE-137082744", "SCE-137155810", "PGE-435509", "PGE-433205", "SMUD-1"}, "nothing that is restored")
-        self.assertEqual((d["SCE-137082744"]["kind"], d["SCE-137082744"]["place"], d["SCE-137082744"]["precision"], d["SCE-137082744"]["customers"]), ("planned", "San Bernardino County", "point", 336))
-        self.assertEqual((d["SCE-137155810"]["precision"], d["SCE-137155810"]["lon"]), ("region", -117.8))
-        self.assertIsNone(d["PGE-433205"]["customers"], "zero on an open outage")
+        self.assertEqual(set(d), {"SCE-1", "SCE-2", "SCE-3", "PGE-4", "PGE-5", "SMUD-6"}, "nothing that is restored")
+        self.assertEqual((d["SCE-2"]["kind"], d["SCE-2"]["place"], d["SCE-2"]["precision"], d["SCE-2"]["customers"]), ("planned", "San Bernardino County", "point", 300))
+        self.assertEqual((d["SCE-3"]["precision"], d["SCE-3"]["lon"]), ("region", -117.8))
+        self.assertIsNone(d["PGE-5"]["customers"], "zero on an open outage")
 
     def test_each_company_has_its_own_clock(self):
         d = self.read()
-        self.assertEqual(d["PGE-435509"]["start"], "2026-12-23T10:50:00Z")
-        self.assertEqual(d["SCE-137155306"]["start"], "2026-12-23T09:25:03Z", "01:25 in California")
-        self.assertEqual((d["SMUD-1"]["start"], d["SMUD-1"]["expectedEnd"]), (None, None), "clock not known")
+        self.assertEqual(d["PGE-4"]["start"], "2026-12-23T11:00:00Z")
+        self.assertEqual(d["SCE-1"]["start"], "2026-12-23T09:00:00Z", "01:00 in California")
+        self.assertEqual((d["SMUD-6"]["start"], d["SMUD-6"]["expectedEnd"]), (None, None), "clock not known")
 
     def test_times_that_cannot_be_right_are_left_out(self):
         def later(doc):
             doc["features"][0]["attributes"]["StartDate"] += 9 * 3600_000
         d = self.read(later)
         self.assertEqual({d[k]["start"] for k in d if k.startswith("SCE")}, {None})
-        self.assertIsNotNone(d["PGE-435509"]["start"])
+        self.assertIsNotNone(d["PGE-4"]["start"])
 
     def test_a_cut_off_answer_is_refused(self):
         with self.assertRaises(ValueError):
             self.read(lambda doc: doc.update(exceededTransferLimit=True))
 
-    def test_it_can_be_switched_off_alone(self):
+    def test_it_is_off_and_not_even_asked(self):
+        asked = []
+        doc = po.collect(lambda ident: asked.append(ident) or saved(ident), NOW)
+        self.assertEqual(asked, ["ukpn", "npg", "nged", "ssen"])
+        for d in (doc, json.loads(FILE.read_text(encoding="utf-8"))):
+            self.assertEqual({s["country"] for s in d["sources"]}, {"GB"})
+            self.assertFalse([o for o in d["outages"] if o["source"] == "caloes"])
+            self.assertEqual([x["why"] for x in d["notRead"] if "PG&E" in x["area"]], ["Not used: the feed states no permission to reuse it."])
+
+    def test_it_can_be_switched_on_alone(self):
         s = po.SOURCES["caloes"]
-        s["on"] = False
-        self.addCleanup(s.update, on=True)
+        s["on"] = True
+        self.addCleanup(s.update, on=False)
         doc = po.collect(saved, NOW)
-        self.assertNotIn("caloes", {x["id"] for x in doc["sources"]} | {o["source"] for o in doc["outages"]})
-        self.assertIn("Switched off.", {x["why"] for x in doc["notRead"]})
-        self.assertEqual(len(doc["sources"]), 4)
+        po.validate(doc)
+        self.assertEqual(len([o for o in doc["outages"] if o["source"] == "caloes"]), 6)
 
 
 class File(unittest.TestCase):
@@ -132,8 +141,8 @@ class File(unittest.TestCase):
             return {**raw, "rows": raw["rows"].replace("isaffected", "affected")} if ident == "npg" else raw
         doc = self.collect(silent)
         po.validate(doc)
-        self.assertEqual(self.status(doc), {"ukpn": "ok", "npg": "failed", "nged": "failed", "ssen": "ok", "caloes": "ok"})
-        self.assertEqual({o["source"] for o in doc["outages"]}, {"ukpn", "ssen", "caloes"})
+        self.assertEqual(self.status(doc), {"ukpn": "ok", "npg": "failed", "nged": "failed", "ssen": "ok"})
+        self.assertEqual({o["source"] for o in doc["outages"]}, {"ukpn", "ssen"})
 
     def test_a_feed_that_stands_still_is_stopped(self):
         doc = self.collect(now=NOW + dt.timedelta(hours=4))
@@ -161,6 +170,30 @@ class File(unittest.TestCase):
         doc = json.loads(FILE.read_text(encoding="utf-8"))
         po.validate(doc)
         self.assertTrue(doc["notRead"], "areas we cannot read are named")
+
+    def test_a_file_left_behind_by_failed_runs_runs_out(self):
+        """When later runs fail before they write, the last file stays on the branch. Its own goodUntil must end it within the hour, whatever is in it."""
+        doc = self.collect()
+        made, until = (dt.datetime.fromisoformat(doc[k].replace("Z", "+00:00")) for k in ("generatedAt", "goodUntil"))
+        self.assertEqual((made, until - made), (NOW, dt.timedelta(hours=1)))
+        for far in ("2026-12-23T17:30:01Z", "2027-12-23T16:30:00Z", doc["generatedAt"]):
+            with self.assertRaises(ValueError, msg=far):
+                po.validate({**doc, "goodUntil": far})
+
+    def test_when_nothing_answers_the_new_file_has_no_outages(self):
+        def silent(ident, raw):
+            raise OSError("no answer")
+        doc = self.collect(silent)
+        po.validate(doc)
+        self.assertEqual((set(self.status(doc).values()), doc["outages"], doc["generatedAt"]), ({"failed"}, [], "2026-12-23T16:30:00Z"))
+
+    def test_the_job_writes_only_to_its_own_branch(self):
+        text = (ROOT / ".github/workflows/power-outages.yml").read_text(encoding="utf-8")
+        code = "\n".join(line for line in text.splitlines() if not line.strip().startswith("#"))
+        self.assertEqual([line.strip() for line in code.splitlines() if "git push" in line], ['git push --force origin "$commit:refs/heads/live-outages"'])
+        self.assertEqual(code.count("contents: write"), 1)
+        self.assertNotRegex(code, "git (commit |merge|checkout|switch)|gh (pr|api|release)|schedule:")
+        self.assertLess(code.index("test -s"), code.index("git push"), "no file, no push")
 
     def test_the_site_build_checks_it(self):
         text = (ROOT / "scripts/build_public_site.py").read_text(encoding="utf-8")

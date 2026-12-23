@@ -1,4 +1,4 @@
-"""Power cuts happening now, as the grid companies publish them. United Kingdom, and parts of California.
+"""Power cuts happening now, as the grid companies publish them. United Kingdom only for now.
 
   python scripts/power_outages.py --out data/outages-live-v1.json [--save folder] [--from folder]
 
@@ -47,7 +47,8 @@ SOURCES = {
              "licence": "NGED Open Data Licence", "credit": "Supported by NGED Open Data", "ask": {"rows": NGED}},
     "ssen": {"name": "SSEN Distribution", "area": "Central southern England and the north of Scotland", "url": "https://data-api.ssen.co.uk/dataset/realtime_outage_dataset",
              "licence": CC, "credit": "SSEN Distribution, Real Time Outage Dataset, CC BY 4.0", "ask": {"rows": SSEN}},
-    "caloes": {"name": "California Governor's Office of Emergency Services", "country": "US", "area": "The parts of California served by PG&E, SCE, SDG&E and SMUD", "on": True,
+    # off: the owner chose "UK only for now" (23 December 2026), because the feed states no permission to reuse it
+    "caloes": {"name": "California Governor's Office of Emergency Services", "country": "US", "area": "The parts of California served by PG&E, SCE, SDG&E and SMUD", "on": False, "why": "Not used: the feed states no permission to reuse it.",
                "url": "https://gis.data.ca.gov/datasets/439afad071eb4754903906aff1946719_0", "licence": "None stated. Marked 'Public Use', and written for the office's own staff and partners",
                "credit": "Cal OES, Statewide Power Outages (Public View)", "ask": {"about": CALOES + "?f=json", "rows": CALOES + "/query?where=1%3D1&outFields=*&outSR=4326&f=json"}},
 }
@@ -55,7 +56,7 @@ NOT_READ = [
     {"name": "SP Energy Networks", "country": "GB", "area": "Central and southern Scotland, Merseyside, Cheshire and North Wales", "why": "The rows are only given to people with an account."},
     {"name": "SP Electricity North West", "country": "GB", "area": "The North West of England", "why": "The rows are only given to people with an account."},
     {"name": "NIE Networks", "country": "GB", "area": "Northern Ireland", "why": "The rows are only given to people with an account."},
-    {"name": "The rest of the United States", "country": "US", "area": "Everywhere outside those four companies in California", "why": "No live open source here."},
+    {"name": "The rest of the United States", "country": "US", "area": "Everywhere else in the United States", "why": "No live open source here."},
 ]
 
 
@@ -214,7 +215,7 @@ def collect(answers, now):
     sources, outages, seen, off = [], [], now.strftime("%Y-%m-%dT%H:%M:%SZ"), []
     for ident, s in SOURCES.items():
         if not s.get("on", True):
-            off.append({"name": s["name"], "country": s.get("country", "GB"), "area": s["area"], "why": "Switched off."})
+            off.append({"name": s["name"], "country": s.get("country", "GB"), "area": s["area"], "why": s.get("why", "Switched off.")})
             continue
         status, as_of, found = "ok", None, []
         try:
@@ -244,6 +245,8 @@ def validate(doc):
         if not ok:
             raise ValueError(f"Outages: {what}")
     need(doc["schemaVersion"] == 1 and TIME.fullmatch(doc["generatedAt"]) and TIME.fullmatch(doc["goodUntil"]), "header")
+    made, until = (dt.datetime.fromisoformat(doc[k].replace("Z", "+00:00")) for k in ("generatedAt", "goodUntil"))
+    need(made < until <= made + GOOD, "goodUntil is what makes an old file worthless, so it is never more than an hour away")
     status = {s["id"]: s["status"] for s in doc["sources"]}
     need(len(status) == len(doc["sources"]) and set(status.values()) <= {"ok", "failed", "stopped"}, "sources")
     need(all(s["name"] and s["area"] and s["credit"] and s["licence"] and s["url"].startswith("https://") for s in doc["sources"]), "a source without a credit")
