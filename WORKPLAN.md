@@ -1,5 +1,13 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - Simulated map: published room on the grid (draft)
+
+- "Room on the grid" now shows what the grid company has published for the substation: MW for use or production against what the site needs, MW already reserved, the date and links. It is always an estimate and never green. No figure still means "not known".
+- File: `data/world-map/nordic-grid-capacity-v1.json`, made by hand with `scripts/nordic_grid_capacity.py`. No scheduled refresh yet; run it again to renew (Denmark every quarter, the Swedish national grid every month).
+- 1,548 of our 3,917 substations have a figure: Norway 739 of 1,329 (WattApp), Denmark 659 of 785 (Kapacitetskortet), Sweden 88 of 1,029 (Vattenfall Eldistribution), Finland 62 of 774 (Elenia). In Sweden, the national grid's figure per county is shown too. Doubtful matches are left out and counted in the file.
+- Terms: WattApp is CC BY-NC-SA 4.0 (not for commercial use). The other four state no licence and are shown with credit.
+- Not used: Statnett's reservations (only in a viewer), Fingrid and Caruna (interactive maps, no open file found), Ellevio and E.ON (no figure per substation found).
+
 ## 23 December 2026 - World map: quick views add up (candidate)
 
 - Power grid, Prices and flows, Water, Oil and gas and Nordic weather now add to what is on the map. Pressed again, a view takes its own layers off, except those another pressed view shows. "Clear all" empties the map; "Start over" still brings back the first two layers.

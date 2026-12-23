@@ -162,6 +162,63 @@
     return { areas: a && b && c && d ? [...areas.values()] : null, land: here && { words: here[1], group: here[2] }, landKnown: !!e, cover: f ? [...cover.values()].sort((p, q) => q[2] - p[2]) : null, long };
   }
 
+  // ------------------------------------------------------------------ room on the grid, as the grid companies publish it
+  const WIND = new Set(['turbine', 'offshore']), MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const lowest = (a, b) => !a || !b ? a || b || null : [Math.min(a[0], b[0]), a[1] === null ? b[1] : b[1] === null ? a[1] : Math.min(a[1], b[1])];
+  // the published span that fits the site, [at least, at most]; some sources split it by type of plant. Without that split the lowest is used
+  function published(e, kind, role) {
+    if (role === 'use') return e.use || null;
+    const make = e.make || (WIND.has(kind) ? e.wind : kind === 'solar' ? e.solar : lowest(e.wind, e.solar)) || null;
+    return role === 'make' ? make : e.store || (e.use && make ? lowest(e.use, make) : null);
+  }
+  /* The row: the substation the site is connected to, or the nearest strong enough one. Never green: a published figure is an estimate, and only the grid company
+     can promise room. No figure is said as such. c.room: NordlFind.room, c.now: the time */
+  function roomRow(c, g) {
+    const { item: i, role, fmt, far } = c, strong = (c.found && c.found.strong) || [], ask = c.room || (() => null), num = v => fmt(v, v % 1 ? 1 : 0);
+    const amount = s => s[1] === null ? `${num(s[0])} MW or more` : s[0] === s[1] ? `${num(s[0])} MW` : `${num(s[0])} to ${num(s[1])} MW`;
+    const month = d => `${MONTH[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`, more = { use: 'more use', make: 'more production', store: 'a battery' }[role];
+    const row = { id: 'room', title: 'Room on the grid', dot: 'unknown', more: [], facts: [], links: [] };
+    const ends = new Map(); if (g) for (const l of g.links) for (const e of [l.a, l.b]) if (e.at) ends.set(e.at.join(), { lon: e.at[0], lat: e.at[1], name: e.name });
+    const all = (ends.size ? [...ends.values()] : strong).map(s => { const near = strong.find(x => Math.abs(x.lon - s.lon) < 1e-4 && Math.abs(x.lat - s.lat) < 1e-4), r = ask(s.lon, s.lat), e = r && r.e, mw = e && published(e, i.kind, role);
+      return { ...s, name: (s.name !== 'Real substation' && s.name) || (e && e.name) || 'the nearest substation', km: near && near.km, operator: ((near && near.operator) || '').split(';')[0], e: mw ? e : null, mw, county: r && r.county, sources: r && r.sources }; });
+    // everything of the same sort on the same connection needs the room together
+    const need = Math.max(i.size, ends.size ? { use: g.uses, make: g.makes, store: g.stores }[role] || 0 : 0), first = all[0], hit = (ends.size ? all.find(s => s.e) : first && first.e ? first : null);
+    if (need > i.size) row.more.push(`Together with what else is on this connection, it needs ${num(need)} MW.`);
+    const who = s => s.e.by === 'the local grid company' && s.operator && !/^energinet/i.test(s.operator) ? s.operator : s.e.by, src = s => s.sources[s.e.source];
+    const from = s => `${src(s).name.startsWith(who(s)) ? '' : `${who(s)}, in `}${src(s).name}, figure from ${month(s.e.date)}. Licence: ${src(s).licence}`;
+    const tell = s => { const w = from(s); row.facts.push([`Published for ${more} at ${s.name}`, `${amount(s.mw)}`, E, w]);
+      for (const [k, t] of role === 'make' ? [['reservedMake', 'Already reserved for production'], ['askedMake', 'Asked for, not reserved']] : [['reservedUse', 'Already reserved for use'], ['askedUse', 'Asked for, not reserved']]) if (s.e[k]) row.facts.push([`${t} at ${s.name}`, `${num(s.e[k])} MW`, E, w]); };
+    const area = s => { const k = s && s.county; if (!k) return null; const v = role === 'store' ? lowest(k.use, k.make) : k[role], w = `${s.sources[k.source].name}, figure from ${month(k.date)}. Licence: ${s.sources[k.source].licence}`;
+      row.facts.push([`National grid, all of ${k.name}`, amount(v), E, w]); const a = role === 'make' ? k.askedMake : k.askedUse; if (a) row.facts.push([`Asked for there, not yet studied`, `${num(a)} MW`, E, w]); return { v, name: k.name, link: ['Map of the national grid', s.sources[k.source].url] }; };
+    if (hit) {
+      const { e, mw } = hit, s = src(hit), queue = role !== 'make' && e.queue && need >= e.queue, shut = s.above && (s.above.kinds || []).includes(i.kind), old = c.now && (c.now - Date.parse(e.date)) / 864e5 > 365, when = `(${month(e.date)})`, at = `at ${hit.name}`;
+      const enough = need <= mw[0], none = mw[1] === 0, open = mw[1] === null;
+      row.line = enough ? `Published as having room: ${amount(mw)} for ${more} ${at} ${when}. ${queue ? `But there is a queue in the national grid from ${num(e.queue)} MW` : shut ? 'But the national grid is closed to new ones for now' : `Only ${who(hit)} can promise it`}`
+        : none ? `Published as full for ${more} ${at} ${when}` : open ? `Published as having ${amount(mw)} ${at} ${when}. The map stops there, and this needs ${num(need)} MW`
+          : need <= mw[1] ? `May be too little: ${amount(mw)} published for ${more} ${at} ${when}, and this needs ${num(need)} MW` : `Too little published: ${amount(mw)} for ${more} ${at} ${when}, and this needs ${num(need)} MW`;
+      row.dot = enough && !queue && !shut ? '' : 'look';
+      tell(hit); row.more.push(`This is an estimate, not a promise. Only ${who(hit)} can say for sure, and the grid above may still be full.`, s.says);
+      if (old) row.more.push(`The figure is from ${month(e.date)}. Much can have changed since.`);
+      if (queue) row.more.push(`${who(hit)} writes that the national grid has known limits, with a queue for customers of ${num(e.queue)} MW or more.`);
+      const wait = enough && e.years && (e.years[{ use: 'use', store: 'store' }[role] || (WIND.has(i.kind) ? 'wind' : i.kind === 'solar' ? 'solar' : '')] || []).find(y => y[1] >= need);
+      if (wait) row.more.push(`${who(hit)} counts on ${wait[0].replace('-', ' to ')} years before a connection of that size is ready.`);
+      if (e.part) row.more.push(`The figure is for ${who(hit)}’s part of the substation. ${e.part} runs the national grid there.`);
+      if (!enough) row.more.push('More room can come with new lines or transformers. Ask what is planned.');
+      const land = area(hit); if (land && land.v[1] !== null && need > land.v[1]) { row.dot = 'look'; row.more.push(`The national grid in ${land.name} is published with only ${amount(land.v)}.`); }
+      if (s.above && role !== 'make') row.more.push(s.above.text);
+      row.links.push([e.url === s.url ? 'Open the capacity map' : `Ask ${who(hit)}`, e.url]); if (e.url !== s.url) row.links.push(['Open the capacity map', s.url]); if (land) row.links.push(land.link); if (s.above && role !== 'make') row.links.push([s.above.name, s.above.url]);
+    } else {
+      const company = first && first.operator, land = area(first), short = land && land.v[1] !== null && need > land.v[1];
+      row.line = land ? `Not known ${first.name === 'the nearest substation' ? 'for the nearest substation' : `for ${first.name}`}. The national grid in ${land.name} is published with ${amount(land.v)}` : `Not known. Only the grid company can say${company ? `: ask ${company}` : ''}`;
+      if (short) row.dot = 'look';
+      row.more.push(ask(0, 0) ? 'Many grid companies publish estimates, but we have none for this substation.' : 'The published figures are not loaded.');
+      if (land) { row.more.push('One figure for a whole county says little about one place. Only the grid company can say.'); row.links.push(land.link); }
+    }
+    // the other strong substations near a site that is not connected yet
+    if (!ends.size) for (const s of all.filter(s => s.e && s !== hit)) { tell(s); if (!hit) row.more.push(`${s.name}, ${far(s.km)} away, is published with ${amount(s.mw)} for ${more} (${month(s.e.date)}).`); }
+    return row;
+  }
+
   // ------------------------------------------------------------------ the answer for one site
   const RUN = { datacentre: 100, factory: 70, charging: 15, hydrogen: 60, turbine: 33, offshore: 45, solar: 11, hydro: 45, nuclear: 90, smr: 90, gas: 50, coal: 50, bio: 60, geothermal: 85, tidal: 30 };
   const FLEET = { turbine: 'wind', solar: 'solar', hydro: 'hydro' }, FUEL = { turbine: 'wind', offshore: 'wind', solar: 'solar', hydro: 'hydro', nuclear: 'nuclear', smr: 'nuclear', gas: 'gas', coal: 'coal', bio: 'bioenergy' };
@@ -171,8 +228,8 @@
     return real ? { share: real, year: c.year } : RUN[i.kind] ? { share: RUN[i.kind], example: true } : null;
   }
   const M = 'measured', C = 'calculated', E = 'estimated';
-  /* c: { item, role, build, flows, faults, found (NordlFind.near), area, price, supply, climate, nature, fmt, far, sources, operator }
-     -> { verdict, dot, rows: [{ id, title, dot, line, more: [..], facts: [[what, value, kind, from]] }], open: [..] }
+  /* c: { item, role, build, flows, faults, found (NordlFind.near), area, price, supply, climate, nature, room (NordlFind.room), now, fmt, far }
+     -> { verdict, dot, rows: [{ id, title, dot, line, more: [..], facts: [[what, value, kind, from]], links: [[words, address]] }], open: [..] }
      dot: good, look, bad, unknown, or '' for a plain fact that is neither good nor bad */
   function answer(c) {
     const { item: i, role, area, climate, fmt, far } = c, n = (v, d) => fmt(v, d === undefined ? (v < 10 ? 1 : 0) : d), rows = [], three = v => +v.toPrecision(3), big = v => v >= 1e6 ? n(v / 1e6, 1) + ' million' : n(three(v), v < 10 ? 1 : 0), country = area && area.country;
@@ -192,8 +249,7 @@
       if (top) grid.facts.push(['Lost on the way at full power', `${n(loss, loss < 1 ? 2 : 1)} MW, ${n(loss / top * 100, 1)}%`, C, 'Resistance of the wires; transformers are not counted']);
     }
     rows.push(grid);
-    const who = c.found && c.found.strong[0] && c.found.strong[0].operator;
-    if (country) rows.push({ id: 'room', title: 'Room on the grid', dot: 'unknown', line: `Not known. Only the grid company can say${who ? `: ask ${who.split(';')[0]}` : ''}`, more: ['No open source we use shows how much more a substation can take, or how long the queue is.'], facts: [] });
+    if (country) rows.push(roomRow(c, g));
 
     const run = running(i, climate, country), gwh = run && role !== 'store' ? i.size * 8.76 * run.share / 100 : null, k = climate && climate.countries[country];
     if (gwh != null) {
