@@ -37,3 +37,10 @@ Error = average size of the miss over all test hours (mean absolute error).
 - **Price has a stricter rule**, agreed with the owner: if it does not pass in general, no price effect is shown.
 - Borders inside Norway and from Norway to Sweden and Finland have measured hourly flows only from 6 December 2026. They are
   tested on 15 to 21 December 2026 alone, and a pass there covers winter only.
+
+## Change made before the test was run (23 December 2026)
+- The use and production of the latest days are not settled yet: the source runs about two weeks behind. The week of 15 to 21
+  December 2026 therefore cannot be tested. That leaves 12 weeks, 84 days, from December 2025 to November 2026.
+- With that week goes the only week with measured flows on the borders inside Norway. Those borders cannot be tested now.
+  Two borders can be worked out from the measured balance of the Swedish areas and the other measured flows (NO1-SE3 and
+  NO4-SE1). They are tested as "calculated", with the same marks.
