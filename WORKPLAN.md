@@ -1,5 +1,12 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - World map: 26 more 3D symbols (candidate)
+
+- Every type of power plant, battery parks, data centres, LNG and gas plants, water sites and river stations now have a symbol; before, seven kinds had one. Offshore wind farms stand in the sea.
+- Nine more are made but not shown yet, for the planned Simulated map: factory, small reactors, HVDC converter, pylon, charging station, offshore substation, oil and gas platform, CO2 capture and town. Grid equipment factories keep their dots, because that list only knows the town.
+- British projects that were refused, withdrawn, abandoned or expired get no symbol; those not running yet are see-through.
+- Source: `scripts/blender_map_models_more.py`, run through `scripts/blender_map_models.py`. One file per kind, loaded when first needed.
+
 ## 23 December 2026 - World map: running plants are no longer hidden by their own plans (candidate)
 
 `scripts/gem_power_plants.py` gave a plant the status holding most capacity, so Borssele nuclear (running, with a larger planned extension) counted as planned and was hidden at the start. Now any running unit makes a plant operating, and any unit being built makes it under construction. A plant's size is the capacity in that status only; it used to add planned and retired parts too. The details panel lists those parts as "Also here". Needs one run of the tile job after the merge; old tiles keep working until then.

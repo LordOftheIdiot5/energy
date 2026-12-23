@@ -1,16 +1,18 @@
-/* 3D symbols on the World map: wind turbine, solar park, nuclear plant, dam, refinery, water tower and substation
-   (modelled in Blender, scripts/blender_map_models.py).
+/* 3D symbols on the World map: power plants of every type, dams, refineries, gas and LNG plants, water sites, data centres,
+   substations and more (modelled in Blender, scripts/blender_map_models.py and blender_map_models_more.py).
    They stand on a site's own dot once the map is close enough, and say what kind of site it is. They are not copies of the
    real site and are drawn larger than life until the map is very close. Each model file loads only when a site of that kind first comes close.
    Drawn with plain WebGL in a MapLibre custom layer, so the map needs no extra 3D library. */
 (function () {
   'use strict';
   const MIN_ZOOM = 12.2, MAX_MODELS = 40;
-  const SIZE = { turbine: 125, dam: 165, refinery: 170, solar: 135, nuclear: 175, tower: 72, substation: 105 };   // smallest size on screen, px
+  const SIZE = { turbine: 125, dam: 165, refinery: 170, solar: 135, nuclear: 175, tower: 72, substation: 105,
+    offshore: 125, hydro: 150, gas: 160, coal: 175, bio: 145, geothermal: 150, lng: 175, gasplant: 145, waterworks: 135, wastewater: 145, desalination: 145,
+    pumping: 85, datacentre: 160, gauge: 80, battery: 120, hydrogen: 140, tidal: 110 };   // smallest size on screen, px
   const apart = (a, b) => Math.max(80, (wide(a) + wide(b)) * .6), wide = s => TALL.has(s.kind) ? 80 : SIZE[s.kind];   // px between two models, so they never pile up
-  const TALL = new Set(['turbine', 'tower']);               // SIZE is their height; for the others it is the width
-  // towers and substations are everywhere: they wait until the map is closer, give way to the larger sites and stay few
-  const MINOR = { tower: 14, substation: 13.6 }, MAX_MINOR = 14, SUBSTATION_KV = 100;
+  const TALL = new Set(['turbine', 'offshore', 'tower']);               // SIZE is their height; for the others it is the width
+  // these are everywhere: they wait until the map is closer, give way to the larger sites and stay few
+  const MINOR = { tower: 14, substation: 13.6, pumping: 14, gauge: 13.6 }, MAX_MINOR = 14, SUBSTATION_KV = 100;
   const PLANNED = 0.42;                                     // opacity of a power plant that is not operating
   const VS = `attribute vec3 p; attribute vec3 n; attribute vec3 c; uniform mat4 m; uniform vec2 spin; varying vec3 v; uniform vec3 at;
     vec3 turn(vec3 q) { return vec3(q.x * spin.x + q.z * spin.y, q.y, q.z * spin.x - q.x * spin.y); }
@@ -92,11 +94,25 @@
     return Math.max(1, want / real) * Math.min(1, .35 + (z - (MINOR[s.kind] || MIN_ZOOM)) * 1.3);
   }
 
-  const PLANT = { wind: 'turbine', solar: 'solar', nuclear: 'nuclear' };
+  const PLANT = { wind: 'turbine', solar: 'solar', nuclear: 'nuclear', hydro: 'hydro', gas: 'gas', coal: 'coal', bioenergy: 'bio', geothermal: 'geothermal' };
+  // the technology names of the British and American project lists; one that fits none of these keeps its dot
+  const TECH = [[/offshore/i, 'offshore'], [/wind/i, 'turbine'], [/photovoltaic|solar/i, 'solar'], [/batter/i, 'battery'], [/nuclear/i, 'nuclear'], [/tidal stream/i, 'tidal'],
+    [/^hydrogen$/i, 'hydrogen'], [/hydro/i, 'hydro'], [/geothermal|hot dry rock/i, 'geothermal'], [/coal/i, 'coal'], [/biomass|digestion/i, 'bio'], [/natural gas|petroleum/i, 'gas']];
+  const DROPPED = /refused|withdrawn|abandoned|expired|decommissioned/i;   // British projects that will not be there
+  const LAYERS = ['plants', 'refineries', 'nacei', 'dams', 'nvestations', 'dc', 'waterworks', 'wastewater', 'hydrowaste', 'desalination', 'us', 'uk', 'towers', 'stations', 'pumping', 'hydrology'];
+  const standing = f => { const s = f.properties.status; return f.layer.id === 'plants' ? s === 'operating' : f.layer.id === 'uk' ? /^operational/i.test(s || '') : f.layer.id === 'hydrowaste' ? !NOT_RUNNING.test(s || '') : true; };
+  const NOT_RUNNING = /closed|decommissioned|non-operational|under construction|projected|proposed/i;
   function kindOf(f) {
     const p = f.properties;
     switch (f.layer.id) {
-      case 'plants': return PLANT[p.type] || null;
+      case 'plants': return p.type === 'wind' && /offshore/i.test(p.tech || '') ? 'offshore' : PLANT[p.type] || null;
+      case 'us': case 'uk': { if (DROPPED.test(p.status || '')) return null; const t = TECH.find(x => x[0].test(p.kind || '')); return t ? t[1] : null; }
+      case 'nacei': return /import|export|lng/i.test(p.kind || '') ? 'lng' : 'gasplant';
+      case 'nvestations': return 'hydro';
+      case 'dc': return 'datacentre';
+      case 'waterworks': case 'desalination': case 'pumping': return f.layer.id;
+      case 'wastewater': case 'hydrowaste': return 'wastewater';
+      case 'hydrology': return 'gauge';
       case 'refineries': return 'refinery';
       case 'dams': return p.kind === 'Dam' ? 'dam' : null;
       case 'towers': return 'tower';
@@ -109,13 +125,13 @@
     timer = 0;
     if (!map.getLayer(layer.id)) return;
     let next = [];
-    const zoom = map.getZoom(), layers = ['plants', 'refineries', 'dams', 'towers', 'stations'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
+    const zoom = map.getZoom(), layers = LAYERS.filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
     if (zoom >= MIN_ZOOM && layers.length) {
       const seen = new Set(chosen.map(s => s.key)), found = new Map();
       for (const f of map.queryRenderedFeatures({ layers })) {
         const kind = kindOf(f); if (!kind || f.geometry.type !== 'Point' || zoom < (MINOR[kind] || 0)) continue;
         const [lon, lat] = f.geometry.coordinates, key = kind + lon.toFixed(4) + ',' + lat.toFixed(4);
-        if (!found.has(key)) found.set(key, { key, kind, lon, lat, feature: f, minor: kind in MINOR, faded: f.layer.id === 'plants' && f.properties.status !== 'operating', size: +(f.properties.mw || f.properties.bpd || f.properties.kv || 0) });
+        if (!found.has(key)) found.set(key, { key, kind, lon, lat, feature: f, minor: kind in MINOR, faded: !standing(f), size: +(f.properties.mw || f.properties.bpd || f.properties.kv || 0) });
       }
       // those already standing stay; then the larger sites first
       const list = [...found.values()].sort((a, b) => a.minor - b.minor || seen.has(b.key) - seen.has(a.key) || b.size - a.size || (a.key < b.key ? -1 : 1));
@@ -143,7 +159,7 @@
     const on = (m, x, y, z) => { const d = m[3] * x + m[7] * y + m[11] * z + m[15]; return [((m[0] * x + m[4] * y + m[8] * z + m[12]) / d + 1) / 2 * w, (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / d) / 2 * h, d]; };
     let best = null;
     for (const { s, m } of last) {
-      const { height, width } = files[s.kind], r = s.kind === 'turbine' ? 14 : width / 2.4, pts = [];
+      const { height, width } = files[s.kind], r = s.kind === 'turbine' || s.kind === 'offshore' ? 14 : width / 2.4, pts = [];
       for (const x of [-r, r]) for (const y of [-r * .7, r * .7]) for (const z of [0, height]) pts.push(on(m, x, y, z));
       if (pts.some(p => p[2] <= 0)) continue;
       const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
