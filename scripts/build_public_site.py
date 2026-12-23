@@ -65,6 +65,9 @@ def stage(root,out):
     if (root/"data/entsog-gas-flows-hourly-v1.json").exists():
         from entsog_flows import validate as validate_entsog
         validate_entsog(load(root/"data/entsog-gas-flows-hourly-v1.json"),"hour");copy(root,out,"data/entsog-gas-flows-hourly-v1.json")
+    if (root/"data/outages-large-v1.json").exists():  # ENTSO-E outages, optional until the first collection
+        from large_outages import validate as validate_outages
+        validate_outages(load(root/"data/outages-large-v1.json"));copy(root,out,"data/outages-large-v1.json")
     write_projection(root/"data",out/"data")
     geo=load(root/"data/weather-geography-v1.json")
     radar=geo.get("radar")
