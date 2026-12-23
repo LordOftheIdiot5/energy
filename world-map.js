@@ -499,7 +499,16 @@
   }
 
   // ------------------------------------------------------------------ panel
+  // The list is rebuilt as each layer arrives. Never between press and release: the button under the finger would be gone and the press lost.
+  let pressed = 0, owed = false;
+  const release = () => { clearTimeout(pressed); pressed = 0; if (owed) renderPanel(); };
+  $('#wmLayers').addEventListener('pointerdown', () => { clearTimeout(pressed); pressed = setTimeout(release, 2000); });
+  window.addEventListener('pointerup', () => { if (pressed) { clearTimeout(pressed); pressed = setTimeout(release, 300); } });   // a tap's click follows a little later
+  window.addEventListener('pointercancel', release);
+  window.addEventListener('click', () => { clearTimeout(pressed); pressed = 0; if (owed) setTimeout(() => { if (owed) renderPanel(); }); }, true);
   function renderPanel() {
+    if (pressed) { owed = true; return; }
+    owed = false;
     const counts = id => st.json[id] ? ` <span class="wm-n">${fmt(st.json[id].data.features.length)}</span>` : '';
     const tileOk = it => it.kind !== 'tiles' || tileUrl(it.file);
     const wait = 'Worldwide tiles are being published; back shortly', sw = it => `<span class="wm-sw" style="--c:${esc(it.color || (it.id === 'plants' ? '#ffd166' : '#ff8a3d'))}"></span>`;
