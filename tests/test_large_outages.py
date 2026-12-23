@@ -112,6 +112,18 @@ class LargeOutageTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 m.validate({**good, "outages": [{**good["outages"][0], **change}]})
 
+    def test_published_file_never_holds_plant_outages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / m.PLANTS).write_text(json.dumps(PLANTS), encoding="utf-8")
+            m.refresh(tmp, lambda url, timeout: shared(plant("GRAVELINES 1"), LINE))
+            text = (Path(tmp) / m.NAME).read_text(encoding="utf-8")
+        d = json.loads(text)
+        self.assertEqual([r["what"] for r in d["outages"]], ["line"])
+        self.assertEqual([s["id"] for s in d["sources"]], ["entsoe-lines"])
+        self.assertEqual({p["status"] for p in d["coverage"]["plants"]}, {"no source"})
+        self.assertEqual(d["unplaced"], [])
+        self.assertNotIn("GRAVELINES", text)
+
     def test_refresh_keeps_the_newer_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / m.PLANTS).write_text(json.dumps(PLANTS), encoding="utf-8")
