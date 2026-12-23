@@ -65,9 +65,29 @@ Reviewed 23 December 2026. File: `data/outage-history-v1.json`, built by `script
 
 The owner's rule of 19 December is that collected data may be used with attribution. Each source in the file has a credit line and `licenceClear`, so a page can leave out the unclear ones.
 
-## Joining to a map
+## Outlines and colours for a map
 
-`geo` is set only for countries, with the two-letter code used in `data/geo-views-v1.json`. We have no outlines for counties, municipalities, grid companies or states, so theirs is `null`. The ids carry the official codes for a later join: `NO-50` (county), `SE-0188` (municipality), `US-TX` (state). Norwegian codes are those in force in the year of the row.
+`geo` in the history file is the same code as `id` in the outline files. Load an outline file only when the layer is on.
+
+| File in `data/world-map/` | Areas | Compressed | Source and licence |
+|---|---|---|---|
+| `outage-areas-se-v1.json` | 290 municipalities | 42 kB | Statistics Sweden (SCB), CC0 |
+| `outage-areas-us-v1.json` | 50 states and DC | 71 kB | U.S. Census Bureau, public domain |
+| `outage-areas-no-v1.json` | 44 counties: 18 for 2019, 11 for 2020-2023, 15 from 2024 | 252 kB | Kartverket, CC BY 4.0, credit "© Kartverket"; coast from Natural Earth, public domain |
+
+- Built by `scripts/outage_areas.py`. The outlines are simplified, for an overview only.
+- **Norway:** borders changed, so show only the counties where `from` <= year <= `to` (`to` is empty for today's). Do not take a middle value across the changes. The coast leaves out small islands, Tromsøya among them, so a click there needs the nearest county.
+- **Finland, not included:** Energiavirasto has an official open file of the grid companies' areas (CC BY 4.0, WFS at verkkotietopiste.fi). The server did not answer from this PC on 23 December, on either address type. The rows have no `geo` until it does.
+- **Countries** use the codes in `data/geo-views-v1.json`. Malta has no outline there.
+- An outline with clear terms does not make the outage figures clear: Norway's outlines are open, its outage figures are still marked `licenceClear: false`.
+
+**Colours** are in `scales` in the history file, one per definition: a short label, five colours and the four values between them, for minutes and for times.
+
+- One hue per group: Norway violet, Sweden blue, Finland teal, Europe magenta, US ochre. No red or green. Brighter means more outages, not a worse country.
+- Unknown is grey (`unknownColour`).
+- Show the label beside the map whenever a scale is in use. Never show Europe with and without extreme events, or the US with and without storms, at the same time.
+- Denmark, and Norway for 2009-2018, have no scale. Each is one country figure, to be shown as a number.
+- For a "typical year" use the middle value of the years. The five steps were chosen so each holds 5 to 40% of the yearly figures. The colour steps pass a contrast check on the dark map.
 
 ## Yearly update
 

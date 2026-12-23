@@ -52,6 +52,20 @@ DEFINITIONS = {
     "us-all": "United States: cuts that are not momentary (over 5 minutes under the IEEE method), major event days included, per customer. State average calculated here from the utilities' reported figures, weighted by customers.",
     "us-normal": "United States: cuts that are not momentary (over 5 minutes under the IEEE method), major event days left out, per customer. State average calculated here from the utilities' reported figures, weighted by customers.",
 }
+# One scale per definition: five steps, dark to bright on the dark map. "breaks" are the four values between the steps.
+# One hue per group and no red or green, because more outages is a fact about an area, not a verdict on it.
+VIOLET, BLUE, TEAL, MAGENTA, OCHRE = (["#572e9d", "#7550c2", "#9875ea", "#baa3fe", "#ddd4ff"], ["#014f8a", "#006ebe", "#3a93e6", "#75baff", "#c0deff"],
+    ["#05585f", "#037a84", "#2ca0ac", "#5ac7d2", "#a3e9f1"], ["#7d1c6f", "#a14090", "#c865b5", "#f18adc", "#ffc6f1"], ["#654702", "#8c6306", "#b88513", "#dfaa47", "#fbd595"])
+SCALES = {
+    "no-long-all": dict(label="Norway: cuts over 3 min, planned work and storms counted", colours=VIOLET, minutes=[75, 100, 150, 250], times=[1, 1.5, 2, 3]),
+    "se-long-unplanned": dict(label="Sweden: unplanned cuts over 3 min, storms counted", colours=BLUE, minutes=[30, 60, 120, 240], times=[.5, 1, 2, 4]),
+    "fi-mv-unplanned": dict(label="Finland: unplanned cuts, medium-voltage grid only", colours=TEAL, minutes=[10, 30, 60, 120], times=[.25, 1, 2, 4]),
+    "ceer-unplanned-all": dict(label="Europe: unplanned cuts, extreme events counted", colours=MAGENTA, minutes=[30, 60, 120, 300], times=[.5, 1, 2, 5]),
+    "ceer-unplanned-normal": dict(label="Europe: unplanned cuts, extreme events left out", colours=MAGENTA, minutes=[25, 50, 100, 400], times=[.4, 1, 1.5, 5]),
+    "us-all": dict(label="US: cuts over about 5 min, major storms counted", colours=OCHRE, minutes=[120, 200, 300, 500], times=[1, 1.25, 1.5, 2]),
+    "us-normal": dict(label="US: cuts over about 5 min, major storms left out", colours=OCHRE, minutes=[75, 100, 150, 200], times=[.75, 1, 1.25, 1.75]),
+}
+UNKNOWN = "#5b6673"
 CEER_NAMES = dict(zip("AL AT BA BE BG CH CY CZ DE DK EE EL ES FI FR GB GE HR HU IE IS IT KS LT LU LV MD ME MK MT NL NO PL PT RO RS SE SI UA".split(),
     "Albania|Austria|Bosnia and Herzegovina|Belgium|Bulgaria|Switzerland|Cyprus|Czechia|Germany|Denmark|Estonia|Greece|Spain|Finland|France|Great Britain|Georgia|Croatia|Hungary|Ireland|Iceland|Italy|Kosovo|Lithuania|Luxembourg|Latvia|Moldova|Montenegro|North Macedonia|Malta|Netherlands|Norway|Poland|Portugal|Romania|Serbia|Sweden|Slovenia|Ukraine".split("|")))
 ISO = {"EL": "GR", "KS": "XK"}
@@ -180,21 +194,31 @@ def american(year, table):
 
 
 def outlines():
+    """Codes that have an outline: countries in geo-views-v1.json, smaller areas in data/world-map/outage-areas-*-v1.json."""
     views = json.loads((ROOT / "data/geo-views-v1.json").read_text(encoding="utf-8"))
-    return set(views["world"]["countries"]) | set(views["europe"]["countries"])
+    known = set(views["world"]["countries"]) | set(views["europe"]["countries"])
+    for path in sorted((ROOT / "data/world-map").glob("outage-areas-*-v1.json")):
+        known |= {f["properties"]["id"] for f in json.loads(path.read_text(encoding="utf-8"))["features"]}
+    return known
+
+
+def geo(r):
+    """The outline code of a row. Norwegian county borders changed in 2020 and 2024, so their code names the border year."""
+    if r["level"] == "county":
+        return f"NO-{2019 if r['year'] < 2020 else 2020 if r['year'] < 2024 else 2024}-{r['id'][3:]}"
+    return r["id"]
 
 
 def build(rows):
     known = outlines()
     for r in rows:
-        if r["level"] == "country" and r["id"] in known:
-            r["geo"] = r["id"]
+        r["geo"] = geo(r) if geo(r) in known else None
     rows = [r for r in rows if r["minutes"] is not None or r["times"] is not None]
     rows.sort(key=lambda r: (r["country"], r["level"], r["id"], r["definition"], r["year"]))
     return dict(schemaVersion=1, reviewed=REVIEWED, kind="reported yearly averages; US states calculated from reported figures",
                 units=dict(minutes="minutes per customer in the year", times="cuts per customer in the year", energyNotSupplied="MWh in the year"),
                 notice="Areas only. Rows with different definitions must not be compared. An average for an area says nothing about a single address, station or line.",
-                definitions=DEFINITIONS, sources=SOURCES, areas=rows)
+                definitions=DEFINITIONS, scales=SCALES, unknownColour=UNKNOWN, sources=SOURCES, areas=rows)
 
 
 def validate(d):

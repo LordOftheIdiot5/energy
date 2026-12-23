@@ -1,4 +1,6 @@
 import copy
+import functools
+import gzip
 import json
 import sys
 import unittest
@@ -15,6 +17,11 @@ class OutageHistory(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.d = json.loads((ROOT / "data/outage-history-v1.json").read_text(encoding="utf-8"))
+
+    @staticmethod
+    @functools.lru_cache(None)
+    def outlines(country):
+        return json.loads((ROOT / f"data/world-map/outage-areas-{country}-v1.json").read_text(encoding="utf-8"))
 
     def pick(self, ident, year, definition):
         return next(r for r in self.d["areas"] if (r["id"], r["year"], r["definition"]) == (ident, year, definition))
@@ -33,12 +40,60 @@ class OutageHistory(unittest.TestCase):
     def test_areas_only(self):
         self.assertEqual({r["level"] for r in self.d["areas"]}, {"country", "county", "municipality", "grid company", "state"})
 
-    def test_join_codes_exist_in_our_outlines(self):
-        known = O.outlines()
+    def test_every_code_has_an_outline_and_every_outline_is_used(self):
+        used = {r["geo"] for r in self.d["areas"] if r["geo"]}
+        self.assertEqual(used - O.outlines(), set())
+        drawn = [f["properties"]["id"] for c in ("se", "us", "no") for f in self.outlines(c)["features"]]
+        self.assertEqual(len(drawn), len(set(drawn)))
+        self.assertEqual({r["geo"] for r in self.d["areas"] if r["geo"] and r["level"] != "country"}, set(drawn))
+        self.assertEqual({r["level"] for r in self.d["areas"] if r["geo"] is None}, {"grid company", "country"})
+        self.assertEqual({r["id"] for r in self.d["areas"] if r["geo"] is None and r["level"] == "country"}, {"MT"})
+
+    def test_outline_and_row_are_the_same_place(self):
+        names = {f["properties"]["id"]: f["properties"] for c in ("se", "us", "no") for f in self.outlines(c)["features"]}
         for r in self.d["areas"]:
-            if r["geo"] is not None:
-                self.assertIn(r["geo"], known)
-                self.assertEqual(r["level"], "country")
+            if r["geo"] in names:
+                p = names[r["geo"]]
+                self.assertEqual(p["name"], r["name"])
+                if r["level"] == "county":
+                    self.assertEqual(p["code"], r["id"])
+                    self.assertTrue(p["from"] <= r["year"] <= (p["to"] or 9999))
+
+    def test_outlines_are_light_valid_and_credited(self):
+        for country, x0, y0, x1, y1 in (("se", 10, 55, 25, 70), ("us", -180, 18, 180, 72), ("no", 4, 57, 32, 72)):
+            path = ROOT / f"data/world-map/outage-areas-{country}-v1.json"
+            self.assertLess(len(gzip.compress(path.read_bytes())), 500_000)
+            d = self.outlines(country)
+            self.assertTrue(all(s[k] for s in d["sources"] for k in ("name", "url", "licence", "credit")))
+            for f in d["features"]:
+                self.assertTrue(f["geometry"]["coordinates"])
+                for ring in (r for p in f["geometry"]["coordinates"] for r in p):
+                    self.assertGreater(len(ring), 3)
+                    self.assertEqual(ring[0], ring[-1])
+                    self.assertTrue(all(x0 <= x <= x1 and y0 <= y <= y1 for x, y in ring))
+
+    def test_known_places_fall_in_the_right_area(self):
+        def at(country, x, y):
+            def inside(ring):
+                return sum((a[1] > y) != (b[1] > y) and x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0] for a, b in zip(ring, ring[1:])) % 2
+            return {f["properties"]["id"] for f in self.outlines(country)["features"] if any(sum(map(inside, p)) % 2 for p in f["geometry"]["coordinates"])}
+        self.assertEqual(at("no", 10.40, 63.40), {"NO-2019-50", "NO-2020-50", "NO-2024-50"})
+        self.assertEqual(at("no", 10.75, 59.95), {"NO-2019-03", "NO-2020-03", "NO-2024-03"})
+        self.assertEqual(at("se", 17.5, 65.53), {"SE-2422"})
+        self.assertEqual(at("us", -97.74, 30.27), {"US-TX"})
+
+    def test_scales(self):
+        for definition, scale in self.d["scales"].items():
+            self.assertIn(definition, self.d["definitions"])
+            self.assertEqual(len(scale["colours"]), 5)
+            self.assertLess(len(scale["label"]), 60)
+            for unit in ("minutes", "times"):
+                self.assertEqual(scale[unit], sorted(set(scale[unit])))
+                self.assertEqual(len(scale[unit]), 4)
+        drawn = {r["definition"] for r in self.d["areas"] if r["geo"] and r["level"] != "country"}
+        self.assertLessEqual(drawn, set(self.d["scales"]))
+        both = [json.dumps([s["colours"], s["minutes"]]) for s in self.d["scales"].values()]
+        self.assertEqual(len(both), len(set(both)))        # no two definitions share a scale
 
     def test_one_definition_belongs_to_one_kind_of_area(self):
         for definition in self.d["definitions"]:
