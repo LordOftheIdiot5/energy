@@ -50,7 +50,8 @@
   const CAT = [
     { group: 'Electricity grid', items: [
       { id: 'grid', name: 'Power lines', on: true, kind: 'tiles', file: 'grid.pmtiles', note: 'Overhead lines and cables, coloured by voltage', legend: KV.map(k => [k[1], k[2]]) },
-      { id: 'stations', name: 'Substations', kind: 'tiles', file: 'grid.pmtiles', note: 'Shown from zoom 4 (largest first)' }] },
+      { id: 'stations', name: 'Substations', kind: 'tiles', file: 'grid.pmtiles', note: 'Shown from zoom 4 (largest first)' },
+      { id: 'outages', name: 'Power cuts now (UK)', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'From four UK grid companies, read every 15 minutes. Other areas are not known' }] },
     { group: 'Power plants', items: [
       { id: 'plants', name: 'Every power plant', on: true, kind: 'tiles', file: 'plants.pmtiles', note: 'Size = capacity; faded = not operating', legend: TYPES.map(t => [t[1], t[2]]) }] },
     { group: 'Oil and gas', items: [
@@ -96,6 +97,7 @@
     { id: 'market', name: 'Prices and flows', layers: ['grid', 'flows', 'price'], area: [-11, 35, 32, 71], at: [11, 53], z: 3.3 },
     { id: 'water', name: 'Water', layers: ['dams', 'canals', 'waterworks'] },
     { id: 'oil', name: 'Oil and gas', layers: ['pipes', 'refineries', 'nacei'] },
+    { id: 'outages', name: 'Power cuts (UK)', layers: ['grid', 'outages'], area: [-9, 49, 3, 61.5], at: [-2.6, 54.2], z: 4.9 },
     { id: 'weather', name: 'Nordic weather', layers: ['weather', 'snow', 'price'], area: [4, 54, 31, 72], at: [15, 63], z: 3.9 }];
   const ITEMS = Object.fromEntries(CAT.flatMap(g => g.items).map(i => [i.id, i]));
   const ZONES = { NO1: [10.75, 59.91], NO2: [8.0, 58.15], NO3: [10.4, 63.43], NO4: [18.96, 69.65], NO5: [5.32, 60.39], SE1: [22.15, 65.58], SE2: [17.31, 62.39],
@@ -137,7 +139,7 @@
   async function readLayer(id) {
     if (ADAPT[id]) {
       const d = await get(ITEMS[id].url); if (!d) return { error: 'load' };
-      try { const j = await ADAPT[id](d); return { ...j, count: j.data.features.length }; } catch { return { error: 'read' }; }
+      try { const j = await ADAPT[id](d); return { count: j.data.features.length, ...j }; } catch { return { error: 'read' }; }
     }
     if (!reader.inMap) reader.inMap = maplibregl.importScriptInWorkers(DATA_JS);
     try { await reader.inMap; } catch { reader.inMap = null; return { error: 'load' }; }
@@ -179,9 +181,16 @@
       attribution: 'Weather: MET Norway (CC BY 4.0)' }),
     snow: async d => ({ data: fc((d.snow || []).filter(r => isFinite(r.value_mm) && r.value_mm >= 0 && r.date).map(r => pt(r.geometry, { name: r.id === 'Sjusjoen' ? 'Sjusjøen' : r.id, mm: r.value_mm, date: r.date, alt: r.altitude_m, stale: r.stale ? 1 : 0, label: Math.round(r.value_mm) + ' mm' }))),
       attribution: 'Snow model: NVE (NLOD)' }),
+    outages: async d => cuts(d),
     price: async d => ({ data: priceShapes(d, null), raw: d,
       attribution: 'Day-ahead prices: Energy-Charts / SMARD.de, Nord Pool via Hva koster strømmen and Elpriset just nu' })
   };
+  // Power cuts: once the file is too old nothing is drawn, and the panel says that we don't know
+  function cuts(d) {
+    const iso = t => Number.isFinite(Date.parse(t)) ? when(t) : null;
+    const rows = NordlOutages.rows(d), data = fc(rows.map(o => o.at && pt(o.at, { name: o.name, cut: o.kind, customers: o.customers, place: o.place, start: iso(o.start), end: iso(o.end), late: Date.parse(o.end) < Date.now() ? 1 : 0, rough: o.rough ? 1 : 0, company: o.company, asOf: iso(o.asOf) })));
+    return { data, count: rows.length, cuts: d, attribution: NordlOutages.credit(d) };
+  }
   function nowIndex(starts, now = Date.now()) { let k = -1; starts.forEach((s, i) => { if (Date.parse(s) <= now) k = i; }); return k; }
   // rows: [from, to, MW, time, source, true for an hourly mean]
   function flowShapes(rows) {
@@ -315,6 +324,11 @@
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3.5, 3.5, 9, 6, 15], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.92 } });
       map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-allow-overlap': true },
         paint: { 'text-color': '#06101a' } });
+    } else if (id === 'outages') {
+      const r = ['sqrt', ['coalesce', ['get', 'customers'], 1]];   // 100 customers = 10, 5,000 = 71
+      map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': ['match', ['get', 'cut'], 'planned', NordlOutages.COLORS.planned, NordlOutages.COLORS.fault],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['min', 7, ['+', 1.6, ['*', r, 0.06]]], 5, ['min', 18, ['+', 4, ['*', r, 0.16]]], 10, ['min', 30, ['+', 7, ['*', r, 0.3]]]],
+        'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 5, 1.4], 'circle-opacity': 0.9 } });
     } else if (id === 'nvestations') {
       const r = ['sqrt', ['max', ['coalesce', ['get', 'mw'], 0], 1]];
       map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': it.color, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, ['+', 0.8, ['*', r, 0.12]], 8, ['+', 2.5, ['*', r, 0.45]], 13, ['+', 5, ['*', r, 0.7]]],
@@ -363,7 +377,7 @@
     orderLayers();
   }
   // Whatever order the files arrive in: pictures and areas lie under the lines and dots, live layers on top.
-  const RASTERS = ['topo', 'nvegrid'], BELOW = ['topo', 'catchments', 'magasin', 'nvegrid'], ABOVE = ['flows', 'snow', 'reservoirs', 'weather', 'price'];
+  const RASTERS = ['topo', 'nvegrid'], BELOW = ['topo', 'catchments', 'magasin', 'nvegrid'], ABOVE = ['flows', 'outages', 'snow', 'reservoirs', 'weather', 'price'];
   function orderLayers() {
     const ids = k => LAYER_IDS[k] || [k], live = l => map.getLayer(l);
     ABOVE.flatMap(ids).filter(live).forEach(l => map.moveLayer(l));
@@ -406,11 +420,16 @@
   async function refreshLive() {
     if (document.hidden) return;
     for (const id of Object.keys(st.json).filter(k => ITEMS[k].live)) {
-      const j = await readLayer(id); if (j.error || !j.count || (j.partial && !st.json[id].partial)) continue;   // keep what is shown if a read fails
+      let j = await readLayer(id);
+      if (id === 'outages') { if (j.error) j = cuts(st.json[id].cuts); if (!j.count && st.info === id) closeInfo(); }   // an old file runs out, even when no new one can be read
+      else if (j.error || !j.count || (j.partial && !st.json[id].partial)) continue;   // keep what is shown if a read fails
       try { st.json[id] = j; if (st.at != null && !hours().includes(st.at)) setTime(null); showData(id); } catch { /* the map is changing its base: addOverlays draws the new data */ }
     }
     renderPanel();
   }
+  // a page that was in the background for long must not show old power cuts when it comes back
+  document.addEventListener('visibilitychange', () => { const j = st.json.outages; if (document.hidden || !j || NordlOutages.usable(j.cuts)) return;
+    st.json.outages = cuts(j.cuts); showData('outages'); renderPanel(); refreshLive(); });
   function showData(id) { const v = view(id), s = map.getSource(id), m = map.getSource(id + '-mid'); if (s) s.setData(v.data); if (m) m.setData(v.mid); }
 
   // ------------------------------------------------------------------ time bar: flows and prices over the last 24 hours
@@ -489,7 +508,8 @@
   function renderPanel() {
     if (pressed) { owed = true; return; }
     owed = false;
-    const counts = id => st.json[id] ? ` <span class="wm-n">${fmt(st.json[id].count)}</span>` : '';
+    const said = st.json.outages ? NordlOutages.summary(st.json.outages.cuts) : null;
+    const counts = id => id === 'outages' && said && !said.known ? '' : st.json[id] ? ` <span class="wm-n">${fmt(st.json[id].count)}</span>` : '';
     const tileOk = it => it.kind !== 'tiles' || tileUrl(it.file);
     const wait = 'Worldwide tiles are being published; back shortly', sw = it => `<span class="wm-sw" style="--c:${esc(it.color || (it.id === 'plants' ? '#ffd166' : '#ff8a3d'))}"></span>`;
     const chosen = CAT.flatMap(g => g.items).filter(it => st.on.has(it.id)), held = document.activeElement && document.activeElement.closest('#wmLayers') ? document.activeElement : null;
@@ -499,15 +519,16 @@
         <ul class="wm-legend">${KV.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[2])}</li>`).join('')}<li><i class="dash"></i>cable</li></ul></div>` : ''}
       ${it.id === 'nvegrid' && st.on.has('nvegrid') ? `<div class="wm-sub"><label>Show <select data-nve>${[['all', 'Everything'], ['transmission', 'Transmission'], ['regional', 'Regional'], ['cables', 'Sea cables'], ['stations', 'Transformer stations']].map(([v, n]) => `<option value="${v}"${st.nveGrid === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <ul class="wm-legend">${NVE_KV.map(k => `<li><i style="background:${k[0]}"></i>${esc(k[1])}</li>`).join('')}</ul></div>` : ''}
+      ${it.id === 'outages' && st.on.has(it.id) ? `<div class="wm-sub"><ul class="wm-legend">${Object.keys(NordlOutages.KINDS).map(k => `<li><i style="background:${NordlOutages.COLORS[k]}"></i>${esc(NordlOutages.KINDS[k])}</li>`).join('')}</ul></div>` : ''}
       ${it.id === 'canals' && tileOk(it) && st.on.has(it.id) ? `<div class="wm-sub"><ul class="wm-legend">${CANALS.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[2])}</li>`).join('')}</ul></div>` : ''}
       ${it.id === 'hydrowaste' && st.on.has(it.id) ? `<div class="wm-sub"><ul class="wm-legend">${LEVELS.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[0])}</li>`).join('')}</ul></div>` : ''}
       ${it.id === 'plants' && tileOk(it) && st.on.has('plants') ? `<div class="wm-sub"><div class="wm-chips">${TYPES.map(t => `<button type="button" class="wm-tchip${st.types.has(t[0]) ? ' on' : ''}" data-type="${t[0]}" aria-pressed="${st.types.has(t[0])}"><i style="background:${t[1]}"></i>${esc(t[2])}</button>`).join('')}</div>
         <div class="wm-chips">${STATUSES.map(s => `<button type="button" class="wm-tchip${st.statuses.has(s[0]) ? ' on' : ''}" data-status="${s[0]}" aria-pressed="${st.statuses.has(s[0])}">${esc(s[1])}</button>`).join('')}</div>
         <label>Size <select data-mw>${[[0, 'Any size'], [10, '10 MW+'], [100, '100 MW+'], [500, '500 MW+'], [1000, '1 GW+']].map(([v, n]) => `<option value="${v}"${st.minMw === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>` : ''}`;
     // colours and filters stay folded until asked for, so that the list of layers is short
-    const more = it => { const x = extra(it).trim(); return x ? `<details class="wm-more" data-group="more-${it.id}"${st.open.has('more-' + it.id) ? ' open' : ''}><summary>${it.id === 'canals' || it.id === 'hydrowaste' ? 'Colours' : 'Colours and filters'}</summary>${x}</details>` : ''; };
+    const more = it => { const x = extra(it).trim(); return x ? `<details class="wm-more" data-group="more-${it.id}"${st.open.has('more-' + it.id) ? ' open' : ''}><summary>${['canals', 'hydrowaste', 'outages'].includes(it.id) ? 'Colours' : 'Colours and filters'}</summary>${x}</details>` : ''; };
     $('#wmLayers').innerHTML = `<div class="wm-views" role="group" aria-label="Ready-made views">${VIEWS.map(v => { const on = viewOn(v); return `<button type="button" class="wm-tchip${on ? ' on' : ''}" data-view="${v.id}" aria-pressed="${on}">${esc(v.name)}</button>`; }).join('')}</div>
-      <section class="wm-on"><div class="wm-head"><h2>On your map</h2>${chosen.length ? '<button type="button" class="wm-btn" data-clear>Clear all</button>' : ''}</div>${chosen.length ? chosen.map(it => `<div class="wm-row" data-on="${it.id}">${sw(it)}<span>${esc(it.name)}${counts(it.id)}${tileOk(it) ? '' : `<small>${wait}</small>`}</span><button type="button" class="wm-rm" data-remove="${it.id}" aria-label="Remove ${esc(it.name)}" title="Remove">×</button></div>${more(it)}`).join('') : '<p class="wm-note">Nothing yet. Pick a view above or a layer below.</p>'}</section>
+      <section class="wm-on"><div class="wm-head"><h2>On your map</h2>${chosen.length ? '<button type="button" class="wm-btn" data-clear>Clear all</button>' : ''}</div>${chosen.length ? chosen.map(it => `<div class="wm-row" data-on="${it.id}">${sw(it)}<span>${esc(it.name)}${counts(it.id)}${tileOk(it) ? '' : `<small>${wait}</small>`}${it.id === 'outages' && said ? `<small class="wm-cuts">${esc(said.line)} ${esc(said.gaps)}</small>` : ''}</span><button type="button" class="wm-rm" data-remove="${it.id}" aria-label="Remove ${esc(it.name)}" title="Remove">×</button></div>${more(it)}`).join('') : '<p class="wm-note">Nothing yet. Pick a view above or a layer below.</p>'}</section>
       <h2 class="wm-add">Add a layer</h2>`
       + CAT.map(g => { const n = g.items.filter(it => st.on.has(it.id)).length; return `<details class="wm-group" data-group="${esc(g.group)}"${st.open.has(g.group) ? ' open' : ''}><summary><h2>${esc(g.group)}</h2><span class="wm-n">${n ? n + ' of ' : ''}${g.items.length}</span></summary>${g.items.map(it => `
       <label class="wm-layer${tileOk(it) ? '' : ' off'}"><input type="checkbox" data-layer="${it.id}"${st.on.has(it.id) && tileOk(it) ? ' checked' : ''}${tileOk(it) ? '' : ' disabled'}>
@@ -577,6 +598,8 @@
     towers: p => [['Height', p.height != null ? fmt(p.height, 1) + ' m' : null], ['Built', p.built], ['Operator', p.op], ['In use', 'not stated; many old towers are kept as landmarks'], ['More', map.getZoom() < 8 ? 'Zoom in for height and operator' : null]],
     pumping: p => [['Pumps', p.pumps || 'not stated'], ['Operator', p.operator], ['Mapped area', p.area ? fmt(p.area) + ' m²' : 'mapped as a point']],
     waterworks: waterRows, wastewater: waterRows, desalination: waterRows,
+    outages: p => [['Customers without power', p.customers != null ? fmt(p.customers) : 'not given'], ['Postcode', p.place], ['Since', p.start], [p.late ? 'Was expected back' : 'Expected back', p.end || 'not given'],
+      ['Grid company', p.company], ['Company data from', p.asOf], ['Position', p.rough ? 'very rough (about 10 km), to protect the few homes affected' : 'rough (about 1 km)']],
     price: p => [['Day-ahead price', fmt(p.eur) + ' €/MWh'], ['Hour', p.time], ['Source', p.src]],
     _: p => [['Type', p.kind], ['Capacity', p.mw != null ? fmt(p.mw, 1) + ' MW' : p.cap], ['Status', p.status], ['Owner', p.owner || p.operator], ['River', p.river],
       ['Reservoir', p.reservoir], ['Mapped area', p.area ? fmt(p.area) + ' m²' : null], ['Place', p.place || p.region || p.state || p.country], ['Target', p.target]]

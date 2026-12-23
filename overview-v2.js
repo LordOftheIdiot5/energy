@@ -77,6 +77,12 @@
     refining: ['', ' kb/d', ' kb/d', 'thousand barrels a day', 'JODI Oil World Database']
   };
   const val = (l, v, long) => v == null || !isFinite(v) ? '–' : FMT[l][0] + fmt(v, LAYERS[l].d) + (long ? FMT[l][2] : FMT[l][1]);
+  // Power cuts on the Europe map: the same Equal Earth fit as build_geo_views.py uses for the shapes and anchors
+  function europeXY([lon, lat]) {
+    const M = Math.sqrt(3) / 2, th = Math.asin(M * Math.sin(lat * Math.PI / 180)), t2 = th * th, t6 = t2 ** 3, s = 1726.95341;
+    const x = lon * Math.PI / 180 * Math.cos(th) / (M * (1.340264 - 3 * 0.081106 * t2 + t6 * (7 * 0.000893 + 9 * 0.003796 * t2))), y = th * (1.340264 - 0.081106 * t2 + t6 * (0.000893 + 0.003796 * t2));
+    return [(x + 0.12795079) * s, (1.21931534 - y) * s * 0.66];
+  }
   const NODATA = 'url(#ov2hatch)', OUTSIDE = '#101d28';
 
   function scopeFromUrl() {
@@ -85,7 +91,7 @@
     if (s.startsWith('country:')) { const c3 = s.slice(8); const c2 = Object.keys(ISO3).find(k => ISO3[k] === c3); return { view: 'world', label: NAMES[c2] || 'World', sel: c2 || null }; }
     return { view: 'world', label: s.replace('region:', ''), sel: null };
   }
-  const st = Object.assign({ layer: null, hour: null, timer: null, anim: true }, scopeFromUrl());
+  const st = Object.assign({ cuts: null, showCuts: true, layer: null, hour: null, timer: null, anim: true }, scopeFromUrl());
   const reduceMotion = () => document.body.classList.contains('reduced') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const get = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -100,6 +106,8 @@
     document.body.classList.add('ov2-ready'); document.body.classList.remove('ov2-wait');
     render();
     if (st.view === 'world') loadWorld();
+    loadCuts(); setInterval(() => { if (!document.hidden) loadCuts(); }, 600000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && st.cuts && !NordlOutages.usable(st.cuts)) loadCuts(); });
     get('data/entsog-gas-flows-hourly-v1.json').then(g => { st.gas = gasModel(g); if (st.view === 'europe' && !st.timer) render(); });
     get('data/briefings/latest.json').then(bf => { st.brief = briefOk(bf) ? bf : null; if (st.brief && st.view === 'europe' && !st.timer) render(); });
     get('data/europe-large-plants-v1.json').then(p => { st.plants = p && Array.isArray(p.rows) ? p : null; if (st.view === 'europe' && !st.timer) render(); });
@@ -430,8 +438,9 @@ ${isEU && why ? `<p class="ov2-why"><span class="ov2-why-k">Why it\u2019s like t
 ${isEU ? briefPanel() : ''}
 <section class="ov2-card ov2-mapcard" aria-label="Map">
   <div class="ov2-bar"><div role="group" aria-label="Map area">${[['europe', 'Europe'], ['world', 'World']].map(([v, n]) => `<button type="button" class="ov2-chip${st.view === v ? ' on' : ''}" data-view="${v}" aria-pressed="${st.view === v}">${n}</button>`).join('')}</div>
-  <div role="group" aria-label="Map layer">${layers.map(l => `<button type="button" class="ov2-chip${st.layer === l ? ' on' : ''}" data-layer="${l}" aria-pressed="${st.layer === l}"${l === 'gas' && !st.gas ? ' disabled' : ''}>${LAYERS[l].name}</button>`).join('')}</div></div>
-  <div class="ov2-mapwrap"><div class="ov2-map">${mapSvg()}${legend()}${isEU ? playbar() : ''}</div><aside class="ov2-side" aria-live="polite">${sidePanel(T)}</aside></div>
+  <div role="group" aria-label="Map layer">${layers.map(l => `<button type="button" class="ov2-chip${st.layer === l ? ' on' : ''}" data-layer="${l}" aria-pressed="${st.layer === l}"${l === 'gas' && !st.gas ? ' disabled' : ''}>${LAYERS[l].name}</button>`).join('')}</div>
+  ${isEU && window.NordlOutages ? `<div role="group" aria-label="Also on the map"><button type="button" class="ov2-chip${st.showCuts ? ' on' : ''}" data-cuts aria-pressed="${st.showCuts}">Power cuts (UK)</button></div>` : ''}</div>
+  <div class="ov2-mapwrap"><div class="ov2-map">${mapSvg()}${legend()}${isEU ? `<p class="ov2-cuts">${cutLine()}</p>` + playbar() : ''}</div><aside class="ov2-side" aria-live="polite">${sidePanel(T)}</aside></div>
 </section>
 ${isEU ? charts(T) : ''}
 <p class="ov2-src">${sources()}</p>
@@ -440,7 +449,30 @@ ${isEU ? charts(T) : ''}
     st.anim = false;
   }
 
+  // Power cuts now (outages-now.js). The file runs out by itself: when no new one can be read, the dots go and the line says so.
+  function loadCuts() {
+    if (!window.NordlOutages) return;
+    return NordlOutages.load(get).then(d => { st.cuts = d || st.cuts || {}; if (st.view === 'europe' && !st.timer && !root.contains(document.activeElement)) render(); else cutsRefresh(); });
+  }
+  function cutsRefresh() {   // the visitor is using the map: change only the dots and the line, and keep the keyboard's place
+    const g = root.querySelector('.ov2-cutdots'), p = root.querySelector('.ov2-cuts'); if (g) g.innerHTML = cutDots(); if (p) p.innerHTML = cutLine();
+  }
+  const cutsOn = () => st.view === 'europe' && st.hour == null && st.showCuts;
+  function cutDots() {
+    if (!cutsOn() || !st.cuts) return '';
+    const k = root.clientWidth < 640 ? 1.7 : 1, t = x => Number.isFinite(Date.parse(x)) ? new Date(x).toUTCString().slice(5, 11) + ' ' + new Date(x).toUTCString().slice(17, 22) + ' UTC' : null;
+    return NordlOutages.rows(st.cuts).filter(o => o.at).sort((a, b) => (b.customers || 0) - (a.customers || 0)).map(o => { const [x, y] = europeXY(o.at);
+      return `<circle class="ov2-cut" cx="${f1(x)}" cy="${f1(y)}" r="${f1(Math.min(7, 2.1 + Math.sqrt(o.customers || 1) * .07) * k)}" fill="${NordlOutages.COLORS[o.kind]}" stroke="#fff" stroke-width="${.7 * k}"${tip(`<div class="ov2-tt">Power cut: ${esc(o.name.toLowerCase())}</div>${tipRows([['Without power', o.customers != null ? fmt(o.customers) + ' customers' : 'number not given'], ['Postcode', o.place], ['Since', t(o.start)], [Date.parse(o.end) < Date.now() ? 'Was expected back' : 'Expected back', t(o.end) || 'not given']])}<div class="ov2-tn">${esc(o.company)}. Rough position.</div>`)}/>`; }).join('');
+  }
+  function cutLine() {
+    if (!cutsOn() || !st.cuts) return '';
+    const s = NordlOutages.summary(st.cuts), C = NordlOutages.COLORS;
+    return `${s.known ? `<span class="ov2-cutkey"><i style="background:${C.fault}"></i>fault</span><span class="ov2-cutkey"><i style="background:${C.planned}"></i>planned work</span> ` : ''}${esc(s.line)} ${esc(s.gaps)} <a href="map.html?layers=grid,outages#map=5/54.2/-2.6">See them on the full map</a>${s.known ? `<span class="ov2-cutsrc">${esc(NordlOutages.credit(st.cuts))}.</span>` : ''}`;
+  }
+
   function wire() {
+    const cuts = root.querySelector('[data-cuts]');
+    if (cuts) cuts.onclick = () => { st.showCuts = !st.showCuts; render(); root.querySelector('[data-cuts]').focus(); };
     const restart = () => { st.anim = true; };
     root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { stopPlay(); st.view = b.dataset.view; st.label = st.view === 'europe' ? 'Europe' : 'World'; st.sel = null; st.hour = null; st.layer = st.view === 'europe' ? 'ren' : 'ws'; restart(); if (st.view === 'world') loadWorld(); else render(); });
     root.querySelectorAll('[data-layer]').forEach(b => b.onclick = () => { st.layer = b.dataset.layer; render(); });
@@ -582,7 +614,7 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
 <linearGradient id="ov2land" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a3346"/><stop offset="1" stop-color="#122535"/></linearGradient></defs>
 <rect x="-40" y="${-pad - 40}" width="1080" height="${V.h + pad + 80}" fill="url(#ov2sea)"/>
 <path d="${V.land}" fill="#0a1824" stroke="#1d3a4e" stroke-width=".8" transform="translate(0 5)"/><path d="${V.land}" fill="url(#ov2land)" stroke="#3a6782" stroke-width=".7"/>
-${shapes}<path d="${V.borders}" fill="none" stroke="#2f566e" stroke-width=".7" pointer-events="none"/>${arcs}${cols.map(c => c.svg).join('')}${sel}<g pointer-events="none">${labels}</g></svg>`;
+${shapes}<path d="${V.borders}" fill="none" stroke="#2f566e" stroke-width=".7" pointer-events="none"/>${arcs}<g class="ov2-cutdots">${cutDots()}</g>${cols.map(c => c.svg).join('')}${sel}<g pointer-events="none">${labels}</g></svg>`;
   }
   function legend() {
     const l = st.layer, L = LAYERS[l], F = FMT[l], b = L.bins, dd = b.some(x => x % 1) ? 1 : 0, n = x => F[0] + fmt(x, dd);

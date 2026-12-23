@@ -42,6 +42,12 @@ body:is(.ov2-ready,.ov2-wait)[data-workspace="overview"] p.en-disclaimer{display
 .ov2-legend i{width:28px;height:10px;border-radius:3px;display:inline-block}
 .ov2-legend i.ov2-nodata{background:repeating-linear-gradient(45deg,#0f1b25 0 3px,#2a4356 3px 5px);border:1px solid #2f566e}
 .ov2-legend-r{margin-left:auto}
+.ov2-cuts{margin:8px 0 0;font-size:12px;line-height:1.5;color:var(--ov2-mut)}
+.ov2-cuts:empty{display:none}
+.ov2-cuts a{color:#7ee0c6}
+.ov2-cutkey{margin-right:10px;white-space:nowrap}
+.ov2-cutkey i{display:inline-block;width:9px;height:9px;border-radius:50%;border:1px solid #fff;margin-right:5px}
+.ov2-cutsrc{display:block;opacity:.85}
 .ov2-side{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:10px}
 .ov2-selname{font:700 28px/1 'Space Grotesk',Inter,sans-serif;color:#7ee8c8}
 .ov2-why{margin:0;font-size:14px;line-height:1.5;color:#dbe7ef;background:#112a3b;border:1px solid #27506d;border-radius:12px;padding:12px 14px}

@@ -19,6 +19,9 @@ on:
       - world-map.js
       - world-map-3d.js
       - world-map-data.js
+      - outages-now.js
+      - tests/test_outages_now.cjs
+      - tests/test_outages_maps_browser.cjs
       - world-map.css
       - tests/test_world_map_browser.cjs
       - 'data/world-map/model-*.json'
@@ -104,6 +107,8 @@ jobs:
           python3 -m unittest discover -s tests -p test_flow_direction.py
           python3 -m unittest discover -s tests -p test_publication_policy.py
           python3 -m unittest discover -s tests -p test_nordic_grid_capacity.py
+          node tests/test_outages_now.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_maps_browser.cjs
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
