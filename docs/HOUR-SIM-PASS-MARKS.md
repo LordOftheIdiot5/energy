@@ -49,5 +49,6 @@ Error = average size of the miss over all test hours (mean absolute error).
 - **Settings, frozen on the working days** (`RULES` in `world-map-hours.js`): four weeks of learning, water level from the last
   three days, 70% of the published border limits in the shared grid, a border full at a 15 euro price difference.
 - **What is judged is the change form:** the real hour yesterday plus the change the engine works out from yesterday to today.
-  A what-if is a change too, and on the working days this form did better than the engine's own level. Both are reported.
+  A what-if is a change too, and on the working days this form did better for flows, a little better for production and equally
+  well for price. Both are reported.
 - On the working days no output passed in general. The test is run once, as it stands.
