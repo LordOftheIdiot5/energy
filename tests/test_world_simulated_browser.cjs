@@ -207,7 +207,7 @@ async function storage() {
     assert.ok(!await p.evaluate(() => NordlSim.on), 'the real map is always the start');
     assert.deepEqual(await items(p), [{ id: 7, kind: 'gas', name: 'Gas plant', lon: 5, lat: 50, size: 400, turn: 10 }, { id: 8, kind: 'dam', name: 'Dam', lon: 6, lat: 50, size: null, turn: 0 }]);
     await p.locator('[data-mode="sim"]').click(); await look(p, { center: [5, 55], zoom: 4, pitch: 0 }); await pick(p, 'turbine'); await p.locator('[data-middle]').click();
-    await p.waitForFunction(() => window.__wm.getZoom() > 14, null, { timeout: 10000 }); await shown(p, ['turbine']);
+    await p.waitForFunction(() => window.__wm.getZoom() > 14, null, { timeout: 10000 }).catch(async e => { throw Error('the map did not go to the placed turbine: ' + JSON.stringify(await p.evaluate(() => ({ zoom: window.__wm.getZoom(), moving: window.__wm.isMoving(), simulated: NordlSim.on, items: NordlSim.items.length }))), { cause: e }); }); await shown(p, ['turbine']);
     for (const w of [761, 900, 1000]) {
       await p.setViewportSize({ width: w, height: 640 }); await p.waitForTimeout(250); assert.deepEqual(await outside(p, '.wm-top, .wm-top *, .wm-base'), []);
       const r = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); return [r('.wm-top').right, r('.wm-base').left, r('.wm-panel-toggle').right]; });
@@ -221,7 +221,8 @@ async function storage() {
   const all = { desktop: [desktop, () => phone(390, 844), () => phone(320, 568), storage], power: [() => power(1200, 760), () => power(390, 844)], report: [badMoment], last: [() => power(320, 568)] }, only = process.env.ONLY;
   const first = only === 'report' ? [] : only === 'power' ? all.power : [...all.desktop, ...all.power], after = only === 'report' ? all.report : only === 'power' ? all.last : [...all.report, ...all.last], r = [];
   const oneByOne = async l => { for (const f of l) r.push(...await Promise.allSettled([f()])); };
-  if (process.env.ONE) await oneByOne(first); else r.push(...await Promise.allSettled(first.map(f => f())));
-  await oneByOne(after);        // after the others: seven browsers drawing at once is too much for a small machine
+  if (process.env.ONE) await oneByOne(first);
+  else for (let i = 0; i < first.length; i += 3) r.push(...await Promise.allSettled(first.slice(i, i + 3).map(f => f())));      // three browsers at a time: with six, a step of one second took over ten on a small machine
+  await oneByOne(after);        // alone, after the others
   const bad = r.filter(x => x.status === 'rejected'); bad.forEach(x => console.error(x.reason)); if (bad.length) process.exit(1);
 })();
