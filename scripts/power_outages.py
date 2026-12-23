@@ -1,4 +1,4 @@
-"""Power cuts happening now, as the grid companies publish them. United Kingdom first.
+"""Power cuts happening now, as the grid companies publish them. United Kingdom, and parts of California.
 
   python scripts/power_outages.py --out data/outages-live-v1.json [--save folder] [--from folder]
 
@@ -9,7 +9,8 @@ The rules:
     Areas in notRead are "we don't know" as well. Only where a source is "ok" may a map say that no outage is published.
   - The whole file is worth nothing after goodUntil. A page that finds it older than that shows "we don't know" everywhere.
   - customers is null when the company gives no number. A zero for an outage that is still going on means "not counted yet", so it becomes null.
-  - No full postcodes and no exact spots: the place is a postcode district, and the point is rounded to about 1 km. With fewer than five customers it is rounded
+  - A source can be switched off alone: set "on" to False in SOURCES. Its area is then listed in notRead.
+  - No full postcodes and no exact spots: the place is a postcode district or a county, and the point is rounded to about 1 km. With fewer than five customers it is rounded
     to about 10 km, because a few homes could point to people.
 """
 import argparse
@@ -24,14 +25,16 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 AGENT = "Mozilla/5.0 (compatible; open-data-reader/1.0)"
-UTC, UK = dt.timezone.utc, ZoneInfo("Europe/London")
+UTC, UK, PACIFIC = dt.timezone.utc, ZoneInfo("Europe/London"), ZoneInfo("America/Los_Angeles")
 STALE = dt.timedelta(hours=3)          # the companies renew every 5 to 10 minutes; older than this and the feed has stopped
 GOOD = dt.timedelta(hours=1)           # the file is made every 15 minutes
 FEW = 5
 ODS = "https://{}.opendatasoft.com/api/explore/v2.1/catalog/datasets/{}"
 NGED = "https://connecteddata.nationalgrid.co.uk/dataset/d6672e1e-c684-4cea-bb78-c7e5248b62a2/resource/292f788f-4339-455b-8cc0-153e14509d4d/download/power_outage_ext.csv"
 SSEN = "https://external.distribution.prd.ssen.co.uk/opendataportal-prd/v4/api/getallfaults"
+CALOES = "https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/Power_Outages_(View)/FeatureServer/0"
 CC = "CC BY 4.0"
+BOX = {"GB": (-9, 49, 3, 61.5), "US": (-125, 32, -114, 42.1)}         # a point outside is a mistake; for the US it is California
 
 SOURCES = {
     "ukpn": {"name": "UK Power Networks", "area": "London, the East and the South East of England", "url": "https://ukpowernetworks.opendatasoft.com/explore/dataset/ukpn-live-faults/",
@@ -44,11 +47,15 @@ SOURCES = {
              "licence": "NGED Open Data Licence", "credit": "Supported by NGED Open Data", "ask": {"rows": NGED}},
     "ssen": {"name": "SSEN Distribution", "area": "Central southern England and the north of Scotland", "url": "https://data-api.ssen.co.uk/dataset/realtime_outage_dataset",
              "licence": CC, "credit": "SSEN Distribution, Real Time Outage Dataset, CC BY 4.0", "ask": {"rows": SSEN}},
+    "caloes": {"name": "California Governor's Office of Emergency Services", "country": "US", "area": "The parts of California served by PG&E, SCE, SDG&E and SMUD", "on": True,
+               "url": "https://gis.data.ca.gov/datasets/439afad071eb4754903906aff1946719_0", "licence": "None stated. Marked 'Public Use', and written for the office's own staff and partners",
+               "credit": "Cal OES, Statewide Power Outages (Public View)", "ask": {"about": CALOES + "?f=json", "rows": CALOES + "/query?where=1%3D1&outFields=*&outSR=4326&f=json"}},
 }
 NOT_READ = [
     {"name": "SP Energy Networks", "country": "GB", "area": "Central and southern Scotland, Merseyside, Cheshire and North Wales", "why": "The rows are only given to people with an account."},
     {"name": "SP Electricity North West", "country": "GB", "area": "The North West of England", "why": "The rows are only given to people with an account."},
     {"name": "NIE Networks", "country": "GB", "area": "Northern Ireland", "why": "The rows are only given to people with an account."},
+    {"name": "The rest of the United States", "country": "US", "area": "Everywhere outside those four companies in California", "why": "No live open source here."},
 ]
 
 
@@ -80,12 +87,14 @@ def number(*values):
 
 
 def outage(source, ident, planned, postcodes, lon, lat, customers, start, end):
+    """postcodes: a list of them, or the name of the place as text."""
     few = customers is not None and customers < FEW
     spot = None if lon in (None, "") or lat in (None, "") else [round(float(v), 1 if few else 2) for v in (lon, lat)]
-    if spot and not (-9 <= spot[0] <= 3 and 49 <= spot[1] <= 61.5):
-        raise ValueError(f"{ident} is not in the United Kingdom: {spot}")
-    return {"id": f"{source}:{ident}", "source": source, "kind": "planned" if planned else "fault", "place": districts(postcodes), "lon": spot and spot[0], "lat": spot and spot[1],
-            "precision": "region" if few else "postcode district", "customers": customers, "start": start, "expectedEnd": end}
+    west, south, east, north = BOX[SOURCES[source].get("country", "GB")]
+    if spot and not (west <= spot[0] <= east and south <= spot[1] <= north):
+        raise ValueError(f"{ident} is not where it should be: {spot}")
+    return {"id": f"{source}:{ident}", "source": source, "kind": "planned" if planned else "fault", "place": postcodes if isinstance(postcodes, str) else districts(postcodes), "lon": spot and spot[0], "lat": spot and spot[1],
+            "precision": "region" if few else "point" if isinstance(postcodes, str) else "postcode district", "customers": customers, "start": start, "expectedEnd": end}
 
 
 # ---------------------------------------------------------------------------------------------------------------- one reader per company
@@ -153,7 +162,38 @@ def ssen(raw):
     return when(doc["timestampUtc"]), out
 
 
-READ = {"ukpn": ukpn, "npg": npg, "nged": nged, "ssen": ssen}
+def caloes(raw):
+    """Cal OES copies the companies' own maps. The county layer is not used: a zero there can also mean that no company is covered."""
+    doc = json.loads(raw["rows"])
+    if doc.get("exceededTransferLimit"):
+        raise ValueError("more outages than one answer holds")
+    as_of, out = stamp(json.loads(raw["about"])["editingInfo"]["dataLastEditDate"]), []
+    # a fault cannot start after the data was made; if one seems to, SCE has changed its clock and its times are left out until someone has looked
+    sure = all(clock("SCE", f["attributes"]["StartDate"]) <= as_of for f in doc["features"] if f["attributes"]["UtilityCompany"] == "SCE" and f["attributes"]["OutageType"] == "Not Planned" and f["attributes"]["StartDate"])
+    for f in doc["features"]:
+        a, spot = f["attributes"], f.get("geometry") or {}
+        if a["OutageStatus"] != "Active":
+            continue
+        if a["OutageType"] not in ("Planned", "Not Planned"):
+            raise ValueError(f"unknown kind {a['OutageType']}")
+        start, end = (clock(a["UtilityCompany"], a[k]) if sure or a["UtilityCompany"] != "SCE" else None for k in ("StartDate", "EstimatedRestoreDate"))
+        number_of = a["IncidentId"].removeprefix(a["UtilityCompany"]).strip()
+        out.append(outage("caloes", f"{a['UtilityCompany']}-{number_of}", a["OutageType"] == "Planned", (a["County"] or "").title() + " County", spot.get("x"), spot.get("y"), number(a["ImpactedCustomers"]), start, end))
+    return as_of, out
+
+
+def stamp(ms):
+    return dt.datetime.fromtimestamp(ms / 1000, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def clock(company, ms):
+    """PG&E's times are real UTC. SCE's are the clock in California written as if it were UTC. The others have not been seen, so their times are left out."""
+    if ms is None or company not in ("PGE", "SCE"):
+        return None
+    return stamp(ms) if company == "PGE" else when(stamp(ms)[:-1], PACIFIC)
+
+
+READ = {"ukpn": ukpn, "npg": npg, "nged": nged, "ssen": ssen, "caloes": caloes}
 
 
 # ---------------------------------------------------------------------------------------------------------------- the file
@@ -171,24 +211,27 @@ def fetch(url):
 
 def collect(answers, now):
     """answers(source id) -> {name: text}. Returns the file."""
-    sources, outages, seen = [], [], now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    sources, outages, seen, off = [], [], now.strftime("%Y-%m-%dT%H:%M:%SZ"), []
     for ident, s in SOURCES.items():
+        if not s.get("on", True):
+            off.append({"name": s["name"], "country": s.get("country", "GB"), "area": s["area"], "why": "Switched off."})
+            continue
         status, as_of, found = "ok", None, []
         try:
             as_of, found = READ[ident](answers(ident))
             age = now - dt.datetime.fromisoformat(as_of.replace("Z", "+00:00"))
             if age > STALE:
                 status, found = "stopped", []
-            if len({o["id"] for o in found}) != len(found) or any(not o["start"] for o in found):
+            if len({o["id"] for o in found}) != len(found) or any(not o["start"] for o in found if s.get("country", "GB") == "GB"):
                 raise ValueError("the same outage twice, or one without a start")
         except Exception as e:          # one company's fault must not cost the others their outages
             print(f"{s['name']}: {type(e).__name__}: {e}"[:300])
             status, found = "failed", []
-        sources.append({"id": ident, "name": s["name"], "country": "GB", "area": s["area"], "url": s["url"], "licence": s["licence"], "credit": s["credit"], "status": status, "asOf": as_of})
-        outages += [o for o in found if not (o["kind"] == "planned" and o["start"] > seen)]       # announced, but not off yet
+        sources.append({"id": ident, "name": s["name"], "country": s.get("country", "GB"), "area": s["area"], "url": s["url"], "licence": s["licence"], "credit": s["credit"], "status": status, "asOf": as_of})
+        outages += [o for o in found if not (o["kind"] == "planned" and o["start"] and o["start"] > seen)]       # announced, but not off yet
     return {"schemaVersion": 1, "generatedAt": seen, "goodUntil": (now + GOOD).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "note": "Outages the grid companies publish. An area whose source is not ok, or that is in notRead, is not known; it does not mean that there are no outages. Nothing here is true after goodUntil.",
-            "sources": sources, "notRead": NOT_READ, "outages": sorted(outages, key=lambda o: o["id"])}
+            "sources": sources, "notRead": NOT_READ + off, "outages": sorted(outages, key=lambda o: o["id"])}
 
 
 FULL = re.compile("[A-Z]{1,2}[0-9][0-9A-Z]? *[0-9][A-Z]{2}")
@@ -209,7 +252,7 @@ def validate(doc):
         need(status.get(o["source"]) == "ok", f"{o['id']} from a source that is not ok")
         need(o["kind"] in ("fault", "planned") and o["precision"] in ("point", "postcode district", "region"), f"{o['id']}: kind or precision")
         need(o["customers"] is None or o["customers"] > 0, f"{o['id']}: zero customers")
-        need(TIME.fullmatch(o["start"]) and (o["expectedEnd"] is None or TIME.fullmatch(o["expectedEnd"])), f"{o['id']}: times")
+        need((o["start"] is None or TIME.fullmatch(o["start"])) and (o["expectedEnd"] is None or TIME.fullmatch(o["expectedEnd"])), f"{o['id']}: times")
         need(not FULL.search(o["place"]), f"{o['id']}: a full postcode")
         need((o["lon"] is None) == (o["lat"] is None), f"{o['id']}: half a place")
         need(o["lon"] is None or all(round(o[k], 1 if (o["customers"] or FEW) < FEW else 2) == o[k] for k in ("lon", "lat")), f"{o['id']}: too exact a place")

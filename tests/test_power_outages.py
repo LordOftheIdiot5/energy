@@ -35,11 +35,11 @@ class Helpers(unittest.TestCase):
         self.assertEqual([po.number("0", "18"), po.number(0, None), po.number("", "0"), po.number(4, 9)], [18, None, None, 4])
 
     def test_few_homes_get_a_rough_place(self):
-        few, many = (po.outage("x", "1", False, ["SP11 1AA"], -1.50797, 51.25007, n, "s", None) for n in (1, 50))
+        few, many = (po.outage("ssen", "1", False, ["SP11 1AA"], -1.50797, 51.25007, n, "s", None) for n in (1, 50))
         self.assertEqual((few["lon"], few["lat"], few["precision"]), (-1.5, 51.3, "region"))
         self.assertEqual((many["lon"], many["lat"], many["precision"]), (-1.51, 51.25, "postcode district"))
         with self.assertRaises(ValueError):
-            po.outage("x", "1", False, [], 51.2, -1.5, 50, "s", None)
+            po.outage("ssen", "1", False, [], 51.2, -1.5, 50, "s", None)
 
 
 class Companies(unittest.TestCase):
@@ -71,6 +71,47 @@ class Companies(unittest.TestCase):
         self.assertEqual({k: (o["kind"], o["customers"]) for k, o in d.items()}, {"UR1463": ("fault", 358), "UR1435": ("fault", 3), "255910": ("planned", 1)})
 
 
+class California(unittest.TestCase):
+    def read(self, change=lambda d: None):
+        raw = saved("caloes")
+        doc = json.loads(raw["rows"])
+        change(doc)
+        return {o["id"].split(":")[1]: o for o in po.caloes({**raw, "rows": json.dumps(doc)})[1]}
+
+    def test_rows(self):
+        d = self.read()
+        self.assertEqual(set(d), {"SCE-137155306", "SCE-137082744", "SCE-137155810", "PGE-435509", "PGE-433205", "SMUD-1"}, "nothing that is restored")
+        self.assertEqual((d["SCE-137082744"]["kind"], d["SCE-137082744"]["place"], d["SCE-137082744"]["precision"], d["SCE-137082744"]["customers"]), ("planned", "San Bernardino County", "point", 336))
+        self.assertEqual((d["SCE-137155810"]["precision"], d["SCE-137155810"]["lon"]), ("region", -117.8))
+        self.assertIsNone(d["PGE-433205"]["customers"], "zero on an open outage")
+
+    def test_each_company_has_its_own_clock(self):
+        d = self.read()
+        self.assertEqual(d["PGE-435509"]["start"], "2026-12-23T10:50:00Z")
+        self.assertEqual(d["SCE-137155306"]["start"], "2026-12-23T09:25:03Z", "01:25 in California")
+        self.assertEqual((d["SMUD-1"]["start"], d["SMUD-1"]["expectedEnd"]), (None, None), "clock not known")
+
+    def test_times_that_cannot_be_right_are_left_out(self):
+        def later(doc):
+            doc["features"][0]["attributes"]["StartDate"] += 9 * 3600_000
+        d = self.read(later)
+        self.assertEqual({d[k]["start"] for k in d if k.startswith("SCE")}, {None})
+        self.assertIsNotNone(d["PGE-435509"]["start"])
+
+    def test_a_cut_off_answer_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.read(lambda doc: doc.update(exceededTransferLimit=True))
+
+    def test_it_can_be_switched_off_alone(self):
+        s = po.SOURCES["caloes"]
+        s["on"] = False
+        self.addCleanup(s.update, on=True)
+        doc = po.collect(saved, NOW)
+        self.assertNotIn("caloes", {x["id"] for x in doc["sources"]} | {o["source"] for o in doc["outages"]})
+        self.assertIn("Switched off.", {x["why"] for x in doc["notRead"]})
+        self.assertEqual(len(doc["sources"]), 4)
+
+
 class File(unittest.TestCase):
     def collect(self, change=lambda ident, raw: raw, now=NOW):
         return po.collect(lambda ident: change(ident, saved(ident)), now)
@@ -91,8 +132,8 @@ class File(unittest.TestCase):
             return {**raw, "rows": raw["rows"].replace("isaffected", "affected")} if ident == "npg" else raw
         doc = self.collect(silent)
         po.validate(doc)
-        self.assertEqual(self.status(doc), {"ukpn": "ok", "npg": "failed", "nged": "failed", "ssen": "ok"})
-        self.assertEqual({o["source"] for o in doc["outages"]}, {"ukpn", "ssen"})
+        self.assertEqual(self.status(doc), {"ukpn": "ok", "npg": "failed", "nged": "failed", "ssen": "ok", "caloes": "ok"})
+        self.assertEqual({o["source"] for o in doc["outages"]}, {"ukpn", "ssen", "caloes"})
 
     def test_a_feed_that_stands_still_is_stopped(self):
         doc = self.collect(now=NOW + dt.timedelta(hours=4))
@@ -110,7 +151,7 @@ class File(unittest.TestCase):
 
     def test_the_build_refuses_a_bad_file(self):
         good = self.collect()
-        for change in ({"place": "TN17 9ZZ"}, {"customers": 0}, {"lon": -1.23456}, {"kind": "x"}, {"start": None}, {"source": "gone"}):
+        for change in ({"place": "TN17 9ZZ"}, {"customers": 0}, {"lon": -1.23456}, {"kind": "x"}, {"start": "today"}, {"source": "gone"}):
             bad = copy.deepcopy(good)
             bad["outages"][0].update(change)
             with self.assertRaises((ValueError, TypeError), msg=change):
