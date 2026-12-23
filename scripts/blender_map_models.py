@@ -1,12 +1,12 @@
 """The 3D symbols of the World map, modelled in Blender: a wind turbine, a dam, a refinery,
-a solar park, a nuclear plant, a water tower and a substation.
+a solar park, a nuclear plant, a water tower and a substation. The other kinds are in blender_map_models_more.py.
 
 They are symbols of a type of site, not copies of any real one: we have no shapes, sizes or directions of the real sites.
 Written as small JSON meshes (points, triangles, one colour per triangle) that world-map-3d.js draws itself.
 
 One file per model, so that the map loads only the kinds it shows.
 
-  blender -b --factory-startup -P scripts/blender_map_models.py -- --out data/world-map [--preview folder]
+  blender -b --factory-startup -P scripts/blender_map_models.py -- --out data/world-map [--preview folder] [--only gas,coal]
 """
 import json
 import math
@@ -17,11 +17,15 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import blender_map_models_more as more  # noqa: E402
+
 COLORS = {
     "white": "#eef3f7", "grey": "#b9c4cd", "dark": "#5c6975", "red": "#e4573d", "concrete": "#cfc9bd", "concrete2": "#aaa497",
     "rock": "#6f675c", "grass": "#5f7a54", "water": "#3d8fd1", "foam": "#d9eefc", "pad": "#7d8288", "steel": "#d5dbe0",
     "tank": "#f1ead9", "rust": "#c97a4a", "flame": "#ffb347", "yellow": "#f3c84b",
     "cell": "#2b5fa8", "cell2": "#3f7fce", "glass": "#8fb7d9", "copper": "#b87e4b",
+    "black": "#30353b", "wood": "#9a6b43", "leaf": "#3f8f5f", "murk": "#7f8f5c", "brick": "#b4664c", "sand": "#d8c79a",
 }
 NAMES = list(COLORS)
 
@@ -81,9 +85,14 @@ class Mesh:
         return ob
 
 
-def turbine():
+def turbine(at_sea=False):
     b = Mesh()
-    b.tube(9, 8, (0, 0, 0), (0, 0, 1.2), "concrete", 16)
+    if at_sea:                                                    # stands on a yellow pile in the water
+        more.sea(b, 26)
+        b.tube(4, 4, (0, 0, 0), (0, 0, 15), "yellow", 16)
+        b.tube(6.4, 6.4, (0, 0, 14), (0, 0, 15.2), "dark", 16)
+    else:
+        b.tube(9, 8, (0, 0, 0), (0, 0, 1.2), "concrete", 16)
     b.tube(3.0, 1.9, (0, 0, 1), (0, 0, 98), "white", 16)
     rings = []
     for y, w, h in ((-5.5, 1.5, 1.6), (-4.5, 2.1, 2.2), (4.5, 2.1, 2.3), (8.5, 1.5, 1.7)):      # nacelle, rounded box
@@ -347,8 +356,13 @@ def main():
         bsdf.inputs["Base Color"].default_value = (*lin, 1)
         bsdf.inputs["Roughness"].default_value = .7
         mat.diffuse_color = (*lin, 1)
-    for name, make, size in (("turbine", turbine, 155), ("dam", dam, 150), ("refinery", refinery, 130),
-                             ("solar", solar, 105), ("nuclear", nuclear, 140), ("tower", watertower, 44), ("substation", substation, 70)):
+    only = args[args.index("--only") + 1].split(",") if "--only" in args else None
+    kinds = [("turbine", turbine, 155), ("dam", dam, 150), ("refinery", refinery, 130),
+                             ("solar", solar, 105), ("nuclear", nuclear, 140), ("tower", watertower, 44), ("substation", substation, 70), ("offshore", lambda: turbine(True), 155)]
+    kinds += [(n, lambda f=f: f(Mesh), size) for n, f, size in more.SITES + more.LIBRARY]
+    for name, make, size in kinds:
+        if only and name not in only:
+            continue
         obs = make()
         bpy.context.view_layer.update()
         parts = [mesh_json(o) for o in obs]
