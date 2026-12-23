@@ -1,5 +1,12 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - "Where can it go?": room on the grid (draft)
+
+- Every square now knows which strong enough substation it would use, and what is published for it. Not enough, full or closed is one thing to look at; no figure is said as "not known" and changes nothing; enough room puts a place first among equals. A tick shows only places where enough room is published, measured to the nearest such substation.
+- The judgement and the words come from the same code as the Simulated map's own row (`NordlResult.roomRow`), so the two cannot disagree. A figure over a year old is called old.
+- For a 100 MW data centre no place has enough published room: Danish ones are closed to the national grid for now, and Vattenfall's map stops at 50 MW.
+- WattApp's figures (Norway) are CC BY-NC-SA 4.0, shown with credit by the owner's decision.
+
 ## 23 December 2026 - Power flows: four borders were drawn backwards (candidate)
 
 - SE4-DK2, SE3-DK1, SE4-DE and SE4-LT had the wrong direction on every page that uses `data/energy.json`. Statnett signs these four the opposite way; `flow_links` in `scripts/fetch.py` now turns them.
@@ -20,7 +27,7 @@
 - Data: `data/world-map/nordic-where-v1.bin` (3.5 MB, loaded only when a kind is picked), made by `scripts/nordic_where.py`: Corine 2018, protected areas and Natura 2000, height tiles, census grid 2021, Global Wind Atlas 4 and NASA POWER. All sums run in the visitor's browser (`world-map-where.js`, as a worker); the search is not sent anywhere.
 - The limits are our own rules of thumb and can be changed in the menu. The wind limit was set after looking at where today's wind farms stand, so the wind check below is not independent of it.
 - Check in `tests/test_world_where.cjs`: 85% of 391 wind farms on land stand where the map says possible, against 47% of all land; 90% of 39 solar parks, against 43%. No such check for the other four kinds.
-- Not in it, and said so in the menu: what already stands there, room on the grid (own branch `feat/grid-capacity`), land owners, zoning, reindeer, rare species, water, fibre. Offshore wind is not covered.
+- Not in it, and said so in the menu: what already stands there, land owners, zoning, reindeer, rare species, water, fibre. Offshore wind is not covered.
 
 ## 23 December 2026 - World map: quick views add up (candidate)
 
