@@ -1,5 +1,12 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - Technology pages: Transformers (draft)
+
+- New page `transformers.html`: a try-it example of line loss, key figures, prices, US imports, six new kinds with how far they have come, makers and rules. Facts sit in `data/transformers-v1.json`, each with its source; prices and imports use the files already published. The next technology page can copy this shape.
+- Not in the other pages' menus yet: that is added at release, because other work is changing those pages now.
+- The facts file is kept by hand. IEA blocks automated reading, so its figures are not used. Claims that solid-state transformers are already sold are left as "could not confirm".
+- `SIMULATOR-AI-PLAN.md`: plan for the simulator, new technology and AI agents.
+
 ## 23 December 2026 - "Where can it go?": room on the grid (draft)
 
 - Every square now knows which strong enough substation it would use, and what is published for it. Not enough, full or closed is one thing to look at; no figure is said as "not known" and changes nothing; enough room puts a place first among equals. A tick shows only places where enough room is published, measured to the nearest such substation.
