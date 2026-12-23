@@ -1,6 +1,7 @@
 // World energy infrastructure map (map.html): one worldwide MapLibre globe with every layer we hold.
 // Big layers (grid, power plants) come as PMTiles from data/world-map/tiles-v1.json; the rest are our published
 // JSON files, loaded only when switched on. Every feature's details name its source.
+// The files are read and prepared in the background (world-map-data.js); only the small live ones and the factories are read here.
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -119,32 +120,34 @@
     return out;
   }
 
-  // ------------------------------------------------------------------ JSON adapters: file -> {features, attribution}
+  // ------------------------------------------------------------------ the background reader (world-map-data.js)
+  // A layer it prepares is held here as { count, attribution, data: an address }, never as a list of sites: MapLibre copies such a
+  // list each time any layer or source is added, and that made the page stand still.
+  const reader = { worker: null, inMap: null, asked: 0, open: new Map() };
+  const DATA_JS = new URL('world-map-data.js?v=1', document.baseURI).href;
+  function ask(what) {
+    if (!reader.worker) {
+      try { reader.worker = new Worker(DATA_JS); } catch { return Promise.resolve({ error: 'load' }); }
+      reader.worker.onmessage = e => { const done = reader.open.get(e.data.n); reader.open.delete(e.data.n); if (done) done(e.data.answer); };
+      reader.worker.onerror = () => { reader.worker = null; reader.open.forEach(done => done({ error: 'load' })); reader.open.clear(); };   // the next request starts it again
+    }
+    return new Promise(done => { reader.open.set(++reader.asked, done); reader.worker.postMessage({ n: reader.asked, ...what }); });
+  }
+  // one layer's data: { data, count, attribution, ... } or { error: 'load' | 'read' }
+  async function readLayer(id) {
+    if (ADAPT[id]) {
+      const d = await get(ITEMS[id].url); if (!d) return { error: 'load' };
+      try { const j = await ADAPT[id](d); return { ...j, count: j.data.features.length }; } catch { return { error: 'read' }; }
+    }
+    if (!reader.inMap) reader.inMap = maplibregl.importScriptInWorkers(DATA_JS);
+    try { await reader.inMap; } catch { reader.inMap = null; return { error: 'load' }; }
+    return ask({ ask: 'load', id, url: ITEMS[id].url, keep: st.json[id] && st.json[id].data });
+  }
+
+  // ------------------------------------------------------------------ JSON adapters: file -> {data, attribution}
   const pt = (c, p) => Array.isArray(c) && c.length === 2 && c.every(isFinite) && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90 ? { type: 'Feature', properties: p, geometry: { type: 'Point', coordinates: c } } : null;
   const fc = fs => ({ type: 'FeatureCollection', features: fs.filter(Boolean) });
-  const waterSites = async d => ({ data: fc((d.rows || []).map(r => pt([r[0], r[1]], { name: r[3] || null, operator: r[4] || null, area: r[2] || 0 }))), attribution: d.attribution || '\u00a9 OpenStreetMap contributors (ODbL)' });
   const ADAPT = {
-    pipes: async d => ({ data: { type: 'FeatureCollection', features: (d.features || []).map(f => ({ ...f, properties: { name: (f.properties || {}).pipeline_id, id: (f.properties || {}).pipeline_id } })) },
-      attribution: d.attribution || 'Global Energy Monitor, Global Gas Infrastructure Tracker (CC BY 4.0)' }),
-    refineries: async d => ({ data: fc((d.rows || []).map(r => pt([r[0], r[1]], { name: r[2], kind: r[3], owner: r[4], country: r[5], bpd: r[6] }))), attribution: d.attribution || 'Climate TRACE (CC BY 4.0)' }),
-    hydrowaste: async d => ({ data: fc((d.rows || []).map(r => pt([r[0], r[1]], { name: r[2], country: d.countries[r[3]], people: r[4], peopleQ: r[5], flow: r[6], flowQ: r[7],
-      level: d.levels[r[8]], levelQ: r[9], status: d.statuses[r[10]], posQ: r[11] }))), attribution: d.attribution }),
-    pumping: async d => ({ data: fc((d.rows || []).map(r => pt([r[0], r[1]], { name: r[3] || null, operator: r[4] || null, area: r[2] || 0, pumps: r[5] || null }))), attribution: d.attribution }),
-    waterworks: waterSites, wastewater: waterSites, desalination: waterSites,
-    // its 2017 refineries are left out: the worldwide layer above covers them with newer data
-    nacei: async d => ({ data: fc(Object.entries(d.rows || {}).filter(e => e[0] !== 'refineries').flatMap(e => e[1]).map(r => pt(r.geometry, { name: r.facility, kind: r.type || r.kind, owner: r.owner, country: r.country,
-      cap: r.reported_capacity != null ? r.reported_capacity + ' ' + (r.capacity_unit || '') : null }))), attribution: d.attribution || 'NACEI 2017' }),
-    dams: async d => ({ data: fc((d.rows || []).map(r => pt(r.geometry, { name: r.dam_name || r.reservoir_name || 'Barrier', kind: r.barrier_type, river: r.river, country: r.country, reservoir: r.reservoir_name }))),
-      attribution: d.attribution || 'Global Dam Watch v1.0 (CC BY 4.0)' }),
-    us: async d => ({ data: fc((d.rows || []).map(r => pt(r.coordinates, { name: r.plant, kind: r.technology, mw: r.nameplate_mw, owner: r.entity, state: r.state }))),
-      attribution: 'U.S. EIA, Preliminary Monthly Electric Generator Inventory (EIA-860M)' }),
-    uk: async d => ({ data: fc((d.rows || []).map(r => pt(r.geometry, { name: r.name, kind: r.technology, mw: r.reported_mw, status: r.status_short || r.status, region: r.region }))),
-      attribution: d.attribution || 'DESNZ REPD (Open Government Licence)' }),
-    nve: async d => ({ data: fc((d.rows || []).flatMap(r => (r.points || []).slice(0, 1).map(p => pt(p, { name: r.name, kind: r.type, status: r.status, place: r.location })))),
-      attribution: d.attribution || 'NVE (NLOD)' }),
-    dc: async d => { const names = Object.fromEntries((d.countries || []).map(c => [c[0], c[1]]));
-      return { data: fc((d.rows || []).map(r => pt([r[0], r[1]], { name: r[2] || (r[3] ? r[3] + ' data centre' : 'Unnamed data centre'), operator: r[3], kind: 'Data centre', country: names[r[4]], area: r[5] }))),
-        attribution: d.attribution || '\u00a9 OpenStreetMap contributors (ODbL)' }; },
     // town or region references reviewed in atlas-manufacturing.js (one table, joined on id + place + country), not factory sites
     mfg: async d => { let places = {};
       try { const t = await fetch('atlas-manufacturing.js').then(r => r.text()); const a = t.indexOf('const PLACES={'), b = t.indexOf('\n};', a);
@@ -169,21 +172,6 @@
       return { data: fc(Object.entries(R.zones || {}).map(([z, r]) => HYDRO_AT[z] && r.fill != null ? pt(HYDRO_AT[z], { name: z + ' reservoirs', zone: z, fill: r.fill * 100, vs: r.vsNormal != null ? r.vsNormal * 100 : null,
           normal: r.normal != null ? r.normal * 100 : null, change: r.change != null ? r.change * 100 : null, twh: r.twh, cap: r.capacityTwh, week: R.week, year: R.year, label: Math.round(r.fill * 100) + '%' }) : null)),
         attribution: 'Reservoir levels: NVE (NLOD)' }; },
-    nvestations: async d => ({ data: fc((d.rows || []).map(r => pt(r.geometry, { name: r.vannkraftStasjonNavn || 'NVE station ' + r.id, mw: r.maksYtelse_MW, head: r.bruttoFallhoyde_m, energy: r.energiEkvivalent_kWh_m3, owner: r.vannkraftverkEier, year: r.idriftsattAar || null }))),
-      attribution: 'Hydro power: NVE (NLOD)' }),
-    magasin: async d => ({ data: await nveAreas(d, 'reservoirs'), attribution: 'Hydro power: NVE (NLOD)' }),
-    catchments: async d => ({ data: await nveAreas(d, 'catchments'), attribution: 'Hydro power: NVE (NLOD)' }),
-    // the atlas joins each transfer to its two catchments by exact id; one that does not match is left out
-    transfers: async d => { const c = await get('data/nve-catchments-v1.json'); if (!c) throw Error('catchments');
-      const data = NordlHydroShapes.links(d, NordlHydroShapes.areas(c, 'catchments'));
-      data.features.forEach(f => { f.properties.name = f.properties.fromName + ' → ' + f.properties.toName; });
-      return { data, attribution: 'Hydro power: NVE (NLOD)' }; },
-    hydrology: async d => { const o = await get('data/hydapi-v1.json'), last = {}, now = Date.now();
-      ((o && o.rows) || []).forEach(r => { if (r.value == null) return; const s = last[r.stationId] = last[r.stationId] || {}, k = HYDRO_PARAM[r.parameter]; if (k && (!s[k] || s[k].time < r.time)) s[k] = r; });
-      return { data: fc((d.rows || []).map(r => { const s = last[r.stationId] || {}, ok = [], p = { name: r.name, station: r.stationId, river: r.river, place: [r.council, r.county].filter(Boolean).join(', ') };
-        Object.entries(s).forEach(([k, v]) => { const R = HYDRO_RANGE[k]; if (!(v.value >= R[0] && v.value <= R[1])) { p[k] = 'the gauge sent an impossible value'; return; } ok.push(v); p[k] = fmt(Math.abs(v.value) < 0.005 ? 0 : v.value, k === 'stage' ? 2 : 1) + ' ' + v.unit + ' (' + new Date(v.time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) + ')'; });
-        p.fresh = ok.some(v => now - Date.parse(v.time) < 7 * 864e5) ? 1 : 0; return pt(r.geometry, p); })), partial: !o,
-        attribution: 'River and lake stations: NVE HydAPI (NLOD)' }; },
     // atlas-wind-vectors.js checks every wind point (source, licence, range, times); the temperature is from the same forecast
     weather: async d => ({ data: fc(NordlWindVectors.normalize(d).map(w => { const t = d.weather[w.zone], old = w.stale || Math.abs(Date.now() - Date.parse(w.valid)) > 3 * 3600e3;
         const temp = typeof t.tempNow === 'number' ? t.tempNow : null, deg = temp == null ? '' : String(Math.round(temp)).replace('-', '−').replace(/^−0$/, '0') + '° · ';
@@ -194,16 +182,6 @@
     price: async d => ({ data: priceShapes(d, null), raw: d,
       attribution: 'Day-ahead prices: Energy-Charts / SMARD.de, Nord Pool via Hva koster strømmen and Elpriset just nu' })
   };
-  const HYDRO_PARAM = { 1000: 'stage', 1001: 'discharge', 1003: 'watertemp' };
-  // A broken gauge can send values no river can have (water at -1310 °C, 3.8 million m³/s). They are named as faulty, not shown as readings.
-  const HYDRO_RANGE = { stage: [-100, 3000], discharge: [-1000, 10000], watertemp: [-2, 40] };
-  async function nveAreas(d, kind) {   // hydro-atlas.js validates the outlines; the volumes are added by record id
-    const by = new Map(d.rows.map(r => [r.id, r])), st = await get('data/nve-stations-v1.json'), plants = {};
-    ((st && st.rows) || []).forEach(r => { (plants[r.vannkraftverkNr] = plants[r.vannkraftverkNr] || new Set()).add(r.vannkraftStasjonNavn); });
-    const data = NordlHydroShapes.areas(d, kind);
-    data.features.forEach(f => { const p = f.properties, r = by.get(p.id); p.volume = r.regulertOppdemt_Mm3; p.inflow = r.QNormalDelfelt9120_Mm3Aar; p.plant = plants[p.plantId] ? [...plants[p.plantId]].join(', ') : null; });
-    return data;
-  }
   function nowIndex(starts, now = Date.now()) { let k = -1; starts.forEach((s, i) => { if (Date.parse(s) <= now) k = i; }); return k; }
   // rows: [from, to, MW, time, source, true for an hourly mean]
   function flowShapes(rows) {
@@ -249,7 +227,7 @@
   // ------------------------------------------------------------------ state
   const START = CAT.flatMap(g => g.items).filter(i => i.on).map(i => i.id), KEEP = 'nordl-map-layers';
   const st = { open: new Set(), base: 'dark', proj: 'globe', on: new Set(START), json: {}, tiles: null,
-    minKv: 0, types: new Set(TYPES.map(t => t[0])), statuses: new Set(['operating', 'construction']), minMw: 0, search: null, nveGrid: 'all', at: null, info: null };
+    minKv: 0, types: new Set(TYPES.map(t => t[0])), statuses: new Set(['operating', 'construction']), minMw: 0, nveGrid: 'all', at: null, info: null };
   let map;
 
   // ------------------------------------------------------------------ map layers
@@ -310,6 +288,8 @@
   }
   function addJsonLayer(id) {
     const it = ITEMS[id], j = st.json[id]; if (!j || map.getLayer(id)) return;
+    // no circle-sort-key with many different values: MapLibre then draws every site in a call of its own, 60,000 for one frame.
+    // world-map-data.js puts the sites in drawing order instead.
     const v = view(id); if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: v.data, attribution: j.attribution });
     if (it.geom === 'fill') {
       map.addLayer({ id, type: 'fill', source: id, paint: { 'fill-color': it.color, 'fill-opacity': it.opacity } });
@@ -358,18 +338,18 @@
       map.addLayer({ id: 'snow-label', type: 'symbol', source: id, minzoom: 3.2, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-anchor': 'left', 'text-offset': [1, 0], 'text-allow-overlap': true }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#04101a', 'text-halo-width': 1.8 } });
     } else if (id === 'refineries') {
       const none = ['==', ['get', 'bpd'], null], r = ['sqrt', ['/', ['coalesce', ['get', 'bpd'], 0], 1000]];   // 100,000 barrels a day = 10, the largest = 37
-      map.addLayer({ id, type: 'circle', source: id, layout: { 'circle-sort-key': ['-', 0, ['coalesce', ['get', 'bpd'], 0]] }, paint: { 'circle-color': ['case', none, 'rgba(0,0,0,0)', it.color],
+      map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': ['case', none, 'rgba(0,0,0,0)', it.color],
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['+', 1.4, ['*', r, 0.13]], 5, ['+', 2.6, ['*', r, 0.32]], 11, ['+', 5, ['*', r, 0.6]]],
         'circle-stroke-color': ['case', none, it.color, '#2b0f06'], 'circle-stroke-width': ['case', none, 1.4, 0.8], 'circle-opacity': 0.88 } });
     } else if (id === 'hydrowaste') {
       const r = ['sqrt', ['/', ['coalesce', ['get', 'people'], 0], 1000]];   // 100,000 people = 10, 5 million = 71
-      map.addLayer({ id, type: 'circle', source: id, layout: { 'circle-sort-key': ['-', 0, ['coalesce', ['get', 'people'], 0]] }, paint: { 'circle-color': ['match', ['get', 'level'], ...LEVELS.slice(0, 2).flat(), LEVELS[2][1]],
+      map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': ['match', ['get', 'level'], ...LEVELS.slice(0, 2).flat(), LEVELS[2][1]],
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['+', 0.5, ['*', r, 0.06]], 5, ['+', 1.1, ['*', r, 0.2]], 10, ['+', 3.5, ['*', r, 0.45]]],
         'circle-stroke-color': '#06101a', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 0, 6, 0.7],
         'circle-opacity': ['match', ['get', 'status'], ['Operational', 'Not Reported', 'Construction Completed'], 0.88, 0.35] } });
     } else if (id === 'waterworks' || id === 'wastewater' || id === 'desalination' || id === 'pumping') {
       const few = id === 'desalination', big = ['interpolate', ['linear'], ['sqrt', ['get', 'area']], 0, 1, 700, 2.6];   // side length in metres of a square of that area
-      map.addLayer({ id, type: 'circle', source: id, layout: { 'circle-sort-key': ['get', 'area'] }, paint: { 'circle-color': it.color,
+      map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': it.color,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['*', big, few ? 2 : 0.55], 5, ['*', big, few ? 3.2 : 1.3], 9, ['*', big, few ? 4.5 : 3], 14, ['*', big, 6]],
         'circle-stroke-color': '#06101a', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 5, few ? 0.8 : 0, 8, 0.8], 'circle-opacity': 0.88 } });
     } else if (id === 'dc') {
@@ -426,8 +406,8 @@
   async function refreshLive() {
     if (document.hidden) return;
     for (const id of Object.keys(st.json).filter(k => ITEMS[k].live)) {
-      const d = await get(ITEMS[id].url); if (!d) continue;   // keep what is shown if a read fails
-      try { const j = await ADAPT[id](d); if (!j.data.features.length || (j.partial && !st.json[id].partial)) continue; st.json[id] = j; if (st.at != null && !hours().includes(st.at)) setTime(null); showData(id); } catch { /* keep the last good data */ }
+      const j = await readLayer(id); if (j.error || !j.count || (j.partial && !st.json[id].partial)) continue;   // keep what is shown if a read fails
+      try { st.json[id] = j; if (st.at != null && !hours().includes(st.at)) setTime(null); showData(id); } catch { /* the map is changing its base: addOverlays draws the new data */ }
     }
     renderPanel();
   }
@@ -466,8 +446,8 @@
       const step = () => { const H = hours(), i = H.indexOf(st.at) + 1; if (st.at != null && i >= H.length) { clearInterval(timer); timer = null; setTime(null); } else setTime(H[i]); };
       timer = setInterval(step, 1100); step();
     };
-    // desktop: over the map; phone: in the Layers sheet, above the list
-    const place = () => phone.matches ? $('#wmPanel').insertBefore(bar, $('#wmLayers')) : document.body.append(bar);
+    // desktop: over the map; phone: held at the bottom of the Layers sheet. Above the list it pushed every button down as it appeared, under the finger
+    const place = () => (phone.matches ? $('#wmPanel') : document.body).append(bar);
     phone.addEventListener('change', place); place();
   }
   const viewOn = v => v.layers.every(id => st.on.has(id));
@@ -489,9 +469,9 @@
     if (ITEMS[id].kind === 'raster') { try { addRaster(id); } catch { /* style not parsed yet: addOverlays adds it on style.load */ } return; }
     if (st.json[id] || ITEMS[id].kind !== 'json') return;
     status('Loading ' + ITEMS[id].name.toLowerCase() + '…');
-    const d = await get(ITEMS[id].url);
-    if (!d) { status(ITEMS[id].name + ' could not load.'); st.on.delete(id); renderPanel(); return; }
-    try { st.json[id] = await ADAPT[id](d); } catch (e) { status(ITEMS[id].name + ' could not be read.'); st.on.delete(id); renderPanel(); return; }
+    const j = await readLayer(id);
+    if (j.error) { status(ITEMS[id].name + (j.error === 'load' ? ' could not load.' : ' could not be read.')); st.on.delete(id); renderPanel(); return; }
+    st.json[id] = j;
     status('');
     // not isStyleLoaded(): it is false while tiles stream in, and the layer (live prices, for one) was then never added
     try { addJsonLayer(id); applyVisibility(); } catch { /* style not parsed yet: addOverlays adds it on style.load */ }
@@ -509,7 +489,7 @@
   function renderPanel() {
     if (pressed) { owed = true; return; }
     owed = false;
-    const counts = id => st.json[id] ? ` <span class="wm-n">${fmt(st.json[id].data.features.length)}</span>` : '';
+    const counts = id => st.json[id] ? ` <span class="wm-n">${fmt(st.json[id].count)}</span>` : '';
     const tileOk = it => it.kind !== 'tiles' || tileUrl(it.file);
     const wait = 'Worldwide tiles are being published; back shortly', sw = it => `<span class="wm-sw" style="--c:${esc(it.color || (it.id === 'plants' ? '#ffd166' : '#ff8a3d'))}"></span>`;
     const chosen = CAT.flatMap(g => g.items).filter(it => st.on.has(it.id)), held = document.activeElement && document.activeElement.closest('#wmLayers') ? document.activeElement : null;
@@ -615,26 +595,21 @@
     document.body.classList.add('wm-detail'); document.body.classList.remove('wm-open'); panelState();   // one sheet at a time on a phone
   }
 
-  // ------------------------------------------------------------------ search (plants list loaded on first use, plus loaded layers)
-  async function searchIndex() {
-    if (st.search) return st.search;
-    const f = st.tiles && st.tiles.files && st.tiles.files['plants-search-v1.json'];
-    const d = f && f.url ? await get(f.url) : null;
-    st.search = d && d.rows ? d.rows.map(r => ({ name: r[1], sub: `${r[3]} · ${fmt(r[5])} MW · ${r[2]}`, ll: [r[6], r[7]], z: 10, key: (r[1] + ' ' + r[2]).toLowerCase() })) : [];
-    return st.search;
-  }
-  function jsonHits(q) {
-    const out = [];
-    Object.entries(st.json).forEach(([id, j]) => j.data.features.forEach(f => { const n = f.properties && f.properties.name;
-      if (n && f.geometry.type === 'Point' && String(n).toLowerCase().includes(q)) out.push({ name: n, sub: ITEMS[id].name, ll: f.geometry.coordinates, z: 10 }); }));
-    return out;
+  // ------------------------------------------------------------------ search (plants list loaded on first use, plus loaded layers), in the background reader
+  async function search(q) {
+    const f = st.tiles && st.tiles.files && st.tiles.files['plants-search-v1.json'], ids = Object.keys(st.json);
+    const r = await ask({ ask: 'find', q, url: f && f.url, ids: ids.filter(id => !ADAPT[id]) });
+    const here = id => st.json[id].data.features.filter(x => x.geometry.type === 'Point' && String(x.properties.name || '').toLowerCase().includes(q)).map(x => ({ name: x.properties.name, ll: x.geometry.coordinates }));
+    return (r.plants || []).map(p => ({ name: p[1], sub: `${p[3]} · ${fmt(p[5])} MW · ${p[2]}`, ll: [p[6], p[7]], z: 10 }))
+      .concat(ids.flatMap(id => (ADAPT[id] ? here(id) : (r.sites || {})[id] || []).map(h => ({ ...h, sub: ITEMS[id].name, z: 10 }))).slice(0, 4));
   }
   function bindSearch() {
     const box = $('#wmFind'), list = $('#wmHits'); let hits = [], t;
     const go = h => { map.flyTo({ center: h.ll, zoom: h.z, essential: true }); list.hidden = true; };
     box.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
       const q = box.value.trim().toLowerCase(); if (q.length < 3) { list.hidden = true; return; }
-      const idx = await searchIndex(); hits = idx.filter(h => h.key.includes(q)).slice(0, 8).concat(jsonHits(q).slice(0, 4));
+      const found = await search(q); if (q !== box.value.trim().toLowerCase()) return;   // typed on meanwhile
+      hits = found;
       list.innerHTML = hits.length ? hits.map((h, i) => `<li role="option" data-i="${i}" tabindex="-1"><b>${esc(h.name)}</b><small>${esc(h.sub)}</small></li>`).join('') : '<li class="none">No match in the loaded layers</li>';
       list.hidden = false; list.querySelectorAll('[data-i]').forEach(li => li.onclick = () => go(hits[+li.dataset.i]));
     }, 180); };
