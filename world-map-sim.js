@@ -76,6 +76,12 @@
   }
   const goTo = i => map.flyTo({ center: [i.lon, i.lat], zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 });
 
+  // on a phone the details cover the lower half: slide the map if the thing would be hidden there or behind the panels
+  function reveal(i) {
+    map.resize(); const q = map.project([i.lon, i.lat]), { clientWidth: w, clientHeight: h } = map.getCanvas(), side = w > 760 ? 390 : 60;
+    if (q.x < side || q.x > w - (w > 760 ? 350 : 60) || q.y < 170 || q.y > h - 100) map.easeTo({ center: [i.lon, i.lat], duration: 500 });
+  }
+
   // ------------------------------------------------------------------ placing, moving, removing
   function startPlacing(kind, id) {
     if (!id && items.length >= MAX) { api.status(`A build can hold ${MAX} things.`); return; }
@@ -90,7 +96,7 @@
     let i;
     if (id) change(() => { i = item(id); i.lon = lon; i.lat = lat; });
     else change(() => { i = { id: Math.max(0, ...items.map(x => x.id)) + 1, kind, name: free(BY[kind].name), lon, lat, size: BY[kind].size, turn: 0 }; items.push(i); });
-    select(i.id); if (map.getZoom() < 13) goTo(i);
+    select(i.id); if (map.getZoom() < 13) goTo(i); else reveal(i);
   }
   function free(name) { const used = new Set(items.map(i => i.name)); let n = name, c = 2; while (used.has(n)) n = `${name} ${c++}`; return n; }
   function remove(id) { change(() => { items = items.filter(i => i.id !== id); if (chosen === id) chosen = null; }); info(); }
@@ -98,7 +104,7 @@
     if (items.length >= MAX) { api.status(`A build can hold ${MAX} things.`); return; }
     const o = item(id), c = { ...o, id: Math.max(...items.map(x => x.id)) + 1, name: free(BY[o.kind].name), lon: +(o.lon + 260 / (111320 * Math.cos(o.lat * Math.PI / 180))).toFixed(6) };
     if (c.lon > 180) c.lon -= 360;
-    change(() => items.push(c)); select(c.id);
+    change(() => items.push(c)); select(c.id); reveal(c);
   }
   function select(id) { chosen = id; draw(); panel(); info(); }
 
@@ -146,6 +152,7 @@
       <div class="wm-form"><label>Name<input data-f="name" maxlength="60" value="${e(i.name)}" autocomplete="off"></label>
       ${k.unit ? `<label>Size, ${k.unit}<input data-f="size" type="number" min="0" step="any" inputmode="decimal" value="${i.size}"></label>` : ''}</div>
       <p class="wm-src">${k.unit && i.size === k.size ? 'This size is an example. Set your own.' : ''}</p>
+      <div class="wm-done"><button type="button" class="wm-btn" data-do="done">Done</button><span>${kept ? 'Placed and saved. Changes save by themselves.' : 'Placed, but this browser is not saving it.'}</span></div>
       <div class="wm-acts"><button type="button" class="wm-btn" data-do="move">Move</button><button type="button" class="wm-btn" data-do="left" aria-label="Turn left">⟲ Turn</button><button type="button" class="wm-btn" data-do="right" aria-label="Turn right">Turn ⟳</button><button type="button" class="wm-btn" data-do="copy">Copy</button><button type="button" class="wm-btn" data-do="remove">Remove</button></div>
       <p class="wm-src">${Math.abs(i.lat).toFixed(4)}° ${i.lat < 0 ? 'S' : 'N'}, ${Math.abs(i.lon).toFixed(4)}° ${i.lon < 0 ? 'W' : 'E'} · you placed this; it is not a real site</p>`;
     box.hidden = false; document.body.classList.add('wm-detail'); document.body.classList.remove('wm-open'); api.panelState();
@@ -153,7 +160,7 @@
     box.querySelector('[data-f="name"]').onchange = ev => { const v = ev.target.value.trim().slice(0, 60) || k.name; if (v !== i.name) change(() => { item(i.id).name = v; }); info(); };
     const size = box.querySelector('[data-f="size"]');
     if (size) size.onchange = () => { const v = parseFloat(size.value); if (v > 0 && v <= 1e9) { api.status(''); if (v !== i.size) change(() => { item(i.id).size = v; }); } else api.status('A size must be more than 0.'); info(); };
-    const DO = { move: () => startPlacing(i.kind, i.id), copy: () => copy(i.id), remove: () => remove(i.id), left: () => spin(-15), right: () => spin(15) };
+    const DO = { done: () => select(null), move: () => startPlacing(i.kind, i.id), copy: () => copy(i.id), remove: () => remove(i.id), left: () => spin(-15), right: () => spin(15) };
     const spin = d => { change(() => { const t = item(i.id); t.turn = (t.turn + d + 360) % 360; }); };
     box.querySelectorAll('[data-do]').forEach(b => b.onclick = () => DO[b.dataset.do]());
   }

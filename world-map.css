@@ -176,6 +176,8 @@ button, input, select { font: inherit; color: inherit; }
 .wm-form label { display: grid; gap: 4px; color: var(--ink3); font-size: 12px; }
 .wm-form input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .3); color: var(--ink); font-size: 14px; }
 .wm-src:empty { display: none; }
+.wm-done { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--ink2); font-size: 12px; }
+.wm-done .wm-btn { padding: 8px 18px; border-color: var(--acc); background: var(--acc); color: #06201a; font-weight: 650; }
 .wm-place { position: fixed; z-index: 3; bottom: 56px; left: 390px; right: 76px; width: fit-content; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 12px; background: var(--panel); border: 1px solid rgba(111, 227, 196, .5); border-radius: 12px; backdrop-filter: blur(10px); }
 .wm-place[hidden] { display: none; }
 .wm-closed .wm-place { left: 76px; }

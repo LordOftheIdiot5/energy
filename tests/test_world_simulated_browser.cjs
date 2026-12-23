@@ -81,7 +81,10 @@ async function phone(width, height) {
     await pick(p, 'datacentre'); assert.deepEqual(await outside(p, '#wmPlace, #wmPlace *'), []);
     if (shots) { await p.waitForTimeout(400); await p.screenshot({ path: `${shots}/sim_place_${width}.png` }); }
     await p.locator('[data-middle]').tap(); await shown(p, ['datacentre']); assert.equal((await items(p)).length, 1); assert.ok(await p.locator('#wmInfo').isVisible());
-    assert.deepEqual(await outside(p, '#wmInfo *'), []); if (shots) { await p.waitForTimeout(700); await p.screenshot({ path: `${shots}/sim_phone_${width}.png` }); }
+    // tapped low on the map, where the details then open: it must slide into view, and Done closes the details and keeps the thing
+    await p.locator('[data-do="done"]').tap(); assert.ok(!await p.locator('#wmInfo').isVisible()); await p.locator('.wm-panel-toggle').tap(); await pick(p, 'solar'); await p.touchscreen.tap(width / 2, height - 130);
+    await p.waitForFunction(() => { const i = NordlSim.items[1], m = window.__wm; if (!i || m.isMoving()) return false; const q = m.project([i.lon, i.lat]); return q.y > 100 && q.y < m.getCanvas().clientHeight - 60; }, null, { timeout: 10000 });
+    assert.equal((await items(p)).length, 2); assert.deepEqual(await outside(p, '#wmInfo *'), []); if (shots) { await p.waitForTimeout(700); await p.screenshot({ path: `${shots}/sim_phone_${width}.png` }); }
     assert.deepEqual(p.errors, []); console.log('PASS phone', width);
   } finally { await browser.close(); }
 }
