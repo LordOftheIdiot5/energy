@@ -44,3 +44,10 @@ Error = average size of the miss over all test hours (mean absolute error).
 - With that week goes the only week with measured flows on the borders inside Norway. Those borders cannot be tested now.
   Two borders can be worked out from the measured balance of the Swedish areas and the other measured flows (NO1-SE3 and
   NO4-SE1). They are tested as "calculated", with the same marks.
+- NO1-SE3 is not tested after all: worked out from the balance it was 904 MW away from ENTSO-E's measured flow over 48 hours.
+  NO4-SE1 was 73 MW away and stays, as "calculated".
+- **Settings, frozen on the working days** (`RULES` in `world-map-hours.js`): four weeks of learning, water level from the last
+  three days, 70% of the published border limits in the shared grid, a border full at a 15 euro price difference.
+- **What is judged is the change form:** the real hour yesterday plus the change the engine works out from yesterday to today.
+  A what-if is a change too, and on the working days this form did better than the engine's own level. Both are reported.
+- On the working days no output passed in general. The test is run once, as it stands.
