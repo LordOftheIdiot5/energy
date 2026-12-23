@@ -693,7 +693,7 @@
     document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));
     document.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => setProj(b.dataset.proj));
     bindTime(); renderPanel(); bindSearch();
-    if (window.NordlSim) NordlSim.attach(map, { esc, fmt, status, closeInfo, panelState, onMode: on => { if (on && timer) stopPlay(); applyVisibility(); } });
+    if (window.NordlSim) NordlSim.attach(map, { get, esc, fmt, status, closeInfo, panelState, onMode: on => { if (on && timer) stopPlay(); applyVisibility(); } });
     for (const id of st.on) await ensureJson(id);
     if (!st.tiles) status('Worldwide grid and plant tiles are being published; the other layers work now.');
   }

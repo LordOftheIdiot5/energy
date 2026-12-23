@@ -8,9 +8,9 @@
   const MIN_ZOOM = 12.2, MAX_MODELS = 40;
   const SIZE = { turbine: 125, dam: 165, refinery: 170, solar: 135, nuclear: 175, tower: 72, substation: 105,
     offshore: 125, hydro: 150, gas: 160, coal: 175, bio: 145, geothermal: 150, lng: 175, gasplant: 145, waterworks: 135, wastewater: 145, desalination: 145,
-    pumping: 85, datacentre: 160, gauge: 80, battery: 120, hydrogen: 140, tidal: 110 };   // smallest size on screen, px
+    pumping: 85, datacentre: 160, gauge: 80, battery: 120, hydrogen: 140, tidal: 110, pylon: 78 };   // smallest size on screen, px
   const apart = (a, b) => Math.max(80, (wide(a) + wide(b)) * .6), wide = s => TALL.has(s.kind) ? 80 : SIZE[s.kind];   // px between two models, so they never pile up
-  const TALL = new Set(['turbine', 'offshore', 'tower']);               // SIZE is their height; for the others it is the width
+  const TALL = new Set(['turbine', 'offshore', 'tower', 'pylon']);               // SIZE is their height; for the others it is the width
   // these are everywhere: they wait until the map is closer, give way to the larger sites and stay few
   const MINOR = { tower: 14, substation: 13.6, pumping: 14, gauge: 13.6 }, MAX_MINOR = 14, SUBSTATION_KV = 100;
   const PLANNED = 0.42;                                     // opacity of a power plant that is not operating
@@ -131,9 +131,9 @@
   function own() {
     const mid = map.project(map.getCenter()), { clientWidth: w, clientHeight: h } = map.getCanvas();
     const list = sim.map(i => { const q = map.project([i.lon, i.lat]), c = maplibregl.MercatorCoordinate.fromLngLat([i.lon, i.lat]);
-      return { key: [i.id, i.kind, i.lon, i.lat, i.turn].join(), kind: i.kind, lon: i.lon, lat: i.lat, q, x: c.x, y: c.y, unit: c.meterInMercatorCoordinateUnits(), angle: i.turn * Math.PI / 180, faded: false, feature: { properties: { id: i.id, name: i.name } } }; });
+      return { key: [i.id, i.kind, i.lon, i.lat, i.turn].join(), kind: i.kind, lon: i.lon, lat: i.lat, q, x: c.x, y: c.y, unit: c.meterInMercatorCoordinateUnits(), angle: i.turn * Math.PI / 180, faded: false, extra: !!i.extra, feature: { properties: { id: i.id, name: i.name } } }; });   // extra: pylons along a line, after everything else
     const near = s => Math.hypot(s.q.x - mid.x, s.q.y - mid.y);
-    return ready(list.filter(s => s.q.x > -300 && s.q.y > -300 && s.q.x < w + 300 && s.q.y < h + 300).sort((a, b) => near(a) - near(b)).slice(0, MAX_MODELS));
+    return ready(list.filter(s => s.q.x > -300 && s.q.y > -300 && s.q.x < w + 300 && s.q.y < h + 300).sort((a, b) => a.extra - b.extra || near(a) - near(b)).slice(0, MAX_MODELS + 20));
   }
 
   async function choose() {
@@ -188,6 +188,6 @@
     attach(m, o) { map = m; opts = o; map.on('render', () => { if (!timer) timer = setTimeout(choose, 250); }); },
     add() { if (map && !map.getLayer(layer.id)) map.addLayer(layer); },
     sim(list) { const other = !sim !== !list; sim = list; if (!map) return; if (other) { chosen = []; last = null; opts.onChange(0); map.triggerRepaint(); } choose(); },
-    hit, get shown() { return chosen.map(s => ({ kind: s.kind, name: s.feature.properties.name || null, faded: s.faded, lon: s.lon, lat: s.lat })); }, MIN_ZOOM,
+    hit, get shown() { return chosen.map(s => ({ kind: s.kind, name: s.feature.properties.name || null, ...(s.extra ? { extra: true } : {}), faded: s.faded, lon: s.lon, lat: s.lat })); }, MIN_ZOOM,
   };
 })();

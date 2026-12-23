@@ -91,6 +91,46 @@ async function phone(width, height) {
     assert.deepEqual(p.errors, []); console.log('PASS phone', width);
   } finally { await browser.close(); }
 }
+// real power near a place, and connections: built in one go, drawn by hand, sized, removed with their thing
+const links = p => p.evaluate(() => NordlSim.links), count = (p, id) => p.evaluate(async id => (await window.__wm.getSource(id).getData()).features.length, id);
+const place = (p, kind, lon, lat) => pick(p, kind).then(() => look(p, { ...SPOT, center: [lon, lat], pitch: 0 })).then(() => p.locator('[data-middle]').click());
+async function power(width, height) {
+  const browser = await open();
+  try {
+    const p = await page(browser, width, height, '?map=simulated', width < 760), menu = async () => { if (width < 760 && !await p.locator('#wmPanel').isVisible()) await p.locator('.wm-panel-toggle').click(); };
+    await menu(); await place(p, 'datacentre', 10.7058, 59.944); await p.locator('[data-build]').waitFor({ timeout: 20000 });
+    const f = await p.evaluate(() => NordlSim.found), t = await p.locator('[data-find]').innerText();
+    assert.ok(f.strong.length === 3 && f.strong.every(s => s.kvs[0] >= 100 && s.km < 10) && f.line.kv >= 100, JSON.stringify(f)); assert.ok(t.includes('Price area NO1, Norway') && t.includes('Not known here'), t); assert.ok(await count(p, 'sim-real') > 10);
+    assert.deepEqual(await outside(p, '#wmInfo *'), []);
+    // the whole connection in one go, and one undo for all of it
+    await p.locator('[data-build]').click(); let i = await items(p), l = await links(p); assert.deepEqual(i.map(x => x.kind), ['datacentre', 'substation']); assert.equal(i[1].size, 120);
+    assert.deepEqual(l.map(x => [x.type, x.a.item, x.b.item || x.b.name === f.strong[0].name, x.kv, x.circuits]), [['cable', 1, 2, 33, 7], ['line', 2, true, 132, 1]]);
+    await p.waitForTimeout(2200); if (shots) await p.screenshot({ path: `${shots}/sim_power_${width}.png` });
+    await p.locator('[data-go="2"]').first().evaluate(b => b.click()); await p.waitForFunction(() => NordlMap3D.shown.some(s => s.extra), null, { timeout: 20000 }); if (shots) { await p.waitForTimeout(800); await p.screenshot({ path: `${shots}/sim_line_${width}.png` }); }
+    const act = a => p.locator(`[data-act="${a}"]`).evaluate(b => b.click());
+    await act('undo'); assert.equal((await items(p)).length, 1); assert.deepEqual(await links(p), []); await act('redo'); assert.deepEqual([await items(p), await links(p)], [i, l]);
+    // by hand: a gas pipe with a corner, first and last thing tapped on the map
+    await menu(); await place(p, 'gas', 10.7158, 59.944); await look(p, { ...SPOT, center: [10.711, 59.944], pitch: 0, zoom: 14 });
+    await p.locator('[data-from="gas"]').click(); await p.waitForTimeout(500); const xy = c => p.evaluate(c => { const q = window.__wm.project(c); return [q.x, q.y]; }, c);
+    await p.mouse.click(...await xy([10.711, 59.9405])); await p.mouse.click(...await xy([10.7058, 59.944])); l = await links(p);
+    assert.deepEqual([l[2].type, l[2].a.item, l[2].b.item, l[2].via.length, l[2].kv], ['gas', 3, 1, 1, null]); assert.ok((await p.locator('#wmInfo').innerText()).includes('Gas pipe'));
+    // turned into a power line: it needs a voltage, and says when it is too small
+    await p.locator('[data-l="type"]').selectOption('line'); await p.locator('[data-l="kv"]').selectOption('22'); assert.ok((await p.locator('#wmInfo').innerText()).includes('Too little for 400 MW')); assert.deepEqual(await outside(p, '#wmInfo *'), []);
+    await p.locator('[data-l="kv"]').selectOption('420'); assert.ok((await p.locator('#wmInfo').innerText()).includes('enough for 400 MW'));
+    // from the list instead of the map, then kept and read back as it was
+    await p.locator('[data-do="done"]').click(); await menu(); await p.locator('[data-join="water"]').click(); const s = p.locator('#wmPlace select'); assert.deepEqual(await outside(p, '#wmPlace, #wmPlace *'), []); await s.selectOption('2'); await s.selectOption('3'); assert.equal((await links(p)).length, 4);
+    const all = [await items(p), await links(p)]; await p.evaluate(() => { NordlSim.read(localStorage.getItem('nordl-sim-v1')); }); assert.deepEqual([await items(p), await links(p)], all);
+    // a thing takes its connections with it
+    await p.locator('[data-rm="3"]').evaluate(b => b.click()); assert.equal((await links(p)).length, 2); await act('undo'); assert.equal((await links(p)).length, 4);
+    // outside the Nordic countries it says so, and shows nothing real
+    await menu(); await place(p, 'datacentre', 10, 53.6); await p.waitForFunction(() => document.querySelector('[data-find]').textContent.includes('Norway, Sweden, Finland and Denmark so far')); assert.equal(await p.evaluate(() => NordlSim.found), null);
+    await p.locator('[data-mode="real"]').click(); for (const id of ['sim', 'sim-links', 'sim-real', 'sim-draft']) assert.equal(await count(p, id), 0, id + ' on the real map');
+    // connections in a damaged file: only those with two valid ends stay
+    await p.evaluate(() => { NordlSim.read(JSON.stringify({ schemaVersion: 1, items: [{ id: 5, kind: 'gas', lon: 5, lat: 60 }, { id: 9, kind: 'town', lon: 5.1, lat: 60 }], links: [{ type: 'line', a: { item: 5 }, b: { item: 9 }, kv: -1, circuits: 900, via: [[1, 'x'], [5.05, 60.01]] }, { type: 'line', a: { item: 5 }, b: { item: 77 } }, { type: 'toString', a: { item: 5 }, b: { item: 9 } }, { type: 'gas', a: { item: 5 }, b: { item: 5 } }, { type: 'line', a: { item: 5 }, b: { at: [5, 95] } }, null] })); });
+    assert.deepEqual(await links(p), [{ id: 1, type: 'line', a: { item: 5 }, b: { item: 9 }, via: [[5.05, 60.01]], kv: 132, circuits: 1 }]);
+    assert.deepEqual(p.errors, []); console.log('PASS power', width);
+  } finally { await browser.close(); }
+}
 // damaged storage: only known kinds at real positions get through; then placing from far away, and the header at in-between widths
 async function storage() {
   const browser = await open();
@@ -112,6 +152,6 @@ async function storage() {
   } finally { await browser.close(); }
 }
 (async () => {
-  const r = await Promise.allSettled([desktop(), phone(390, 844), phone(320, 568), storage()]);
+  const r = await Promise.allSettled([desktop(), phone(390, 844), phone(320, 568), storage(), power(1200, 760), power(390, 844)]);
   const bad = r.filter(x => x.status === 'rejected'); bad.forEach(x => console.error(x.reason)); if (bad.length) process.exit(1);
 })();

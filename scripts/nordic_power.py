@@ -1,0 +1,186 @@
+"""Nordic grid and power plants in one small file, for the Simulated map's "find real power" (map.html, world-map-sim.js).
+
+What it holds, for Norway, Sweden, Finland and Denmark:
+  areas      the 12 electricity price areas, simplified outlines (entsoe-py, MIT), and neighbouring land to rule places out
+  stations   substations of 45 kV and more, with every mapped voltage (OpenStreetMap via Overture Maps, ODbL)
+  lines      overhead lines and cables of 45 kV and more, simplified to about 50 m (same source)
+  plants     operating power plants of 20 MW and more (Global Energy Monitor, CC BY 4.0)
+
+Left out on purpose, because a new site cannot simply be connected there: direct-current links, railway supply
+(16.7 Hz, "traction"), and substations mapped as belonging to an industrial site. Capacity left on the grid is not in any
+of these sources, and the file says so.
+
+Usage: python scripts/nordic_power.py --release 2026-12-16.0 --plants integrated_map.csv --gem-release 2026-09
+         --zones folder --world ne_50m_admin_0_countries.geojson --out data/world-map/nordic-power-v1.json [--raw saved.parquet]
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gem_power_plants as gem  # noqa: E402
+from world_grid_extract import ATTRIBUTION, clean  # noqa: E402
+
+ZONES = {"NO1": "Norway", "NO2": "Norway", "NO3": "Norway", "NO4": "Norway", "NO5": "Norway", "SE1": "Sweden", "SE2": "Sweden", "SE3": "Sweden", "SE4": "Sweden",
+         "FI": "Finland", "DK1": "Denmark", "DK2": "Denmark"}
+NORDIC = {"Norway", "Sweden", "Finland", "Denmark"}
+NEIGHBOURS = ("RUS", "EST", "LVA", "LTU", "POL", "DEU", "BLR")
+BOX = (3, 54, 32, 72)
+MIN_KV, MIN_MW = 45, 20
+DIRECT = {250, 285, 350}       # and anything above 430 kV: in the Nordic countries only direct-current links use these
+NUM = re.compile("[0-9]+(?:[.][0-9]+)?")
+
+
+def voltages(tag: str | None) -> list[int]:
+    """Every voltage in an OSM voltage tag, in kV, highest first. '420000;132000;22000' -> [420, 132, 22]"""
+    out = set()
+    for part in re.split("[;,/]", tag or ""):
+        m = NUM.search(part.replace(" ", ""))
+        if m:
+            v = float(m.group())
+            kv = v if "kv" in part.lower() else v / 1000
+            if 1 <= kv <= 1500:
+                out.add(round(kv))
+    return sorted(out, reverse=True)
+
+
+def alternating(frequency: str | None) -> bool:
+    """False for direct current (0) and railway supply (16.7 Hz). No tag means ordinary 50 Hz."""
+    parts = [p.strip() for p in (frequency or "").split(";") if p.strip()]
+    return not parts or any(p.startswith("50") for p in parts)
+
+
+def number(tag: str | None) -> int | None:
+    m = NUM.match((tag or "").strip())
+    n = int(float(m.group())) if m else 0
+    return n if 1 <= n <= 12 else None
+
+
+def circuits(tag: str | None, cables: str | None) -> int:
+    """Circuits on a line: as tagged, else from the number of wires (three to a circuit), else one."""
+    n, c = number(tag), number(cables)
+    return n or (max(1, c // 3) if c else 1)
+
+
+def pull(release: str, target: Path) -> None:
+    import duckdb
+    w, s, e, n = BOX
+    con = duckdb.connect()
+    con.execute("SET threads=4; INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2';")
+    con.execute(f"""COPY (SELECT id, class, source_tags['voltage'] AS voltage, source_tags['operator'] AS operator, names.primary AS name,
+        source_tags['substation'] AS kind, source_tags['circuits'] AS circuits, source_tags['cables'] AS cables, source_tags['frequency'] AS frequency,
+        ST_AsGeoJSON(CASE WHEN class = 'substation' THEN ST_PointOnSurface(geometry) ELSE geometry END) AS g
+        FROM read_parquet('s3://overturemaps-us-west-2/release/{release}/theme=base/type=infrastructure/*', hive_partitioning=1)
+        WHERE subtype = 'power' AND class IN ('power_line', 'cable', 'substation') AND source_tags['voltage'] IS NOT NULL
+          AND bbox.xmin <= {e} AND bbox.xmax >= {w} AND bbox.ymin <= {n} AND bbox.ymax >= {s}) TO '{target.as_posix()}' (FORMAT parquet)""")
+
+
+def rows(path: Path) -> list[dict]:
+    import duckdb
+    cur = duckdb.connect().execute("SELECT * FROM read_parquet(?)", [path.as_posix()])
+    names = [d[0] for d in cur.description]
+    return [dict(zip(names, r)) for r in cur.fetchall()]
+
+
+def grid(found: list[dict], near) -> tuple[list, list]:
+    """near(lon, lat): whether a point belongs to the Nordic price areas or the sea right outside them."""
+    from shapely.geometry import shape
+    stations, lines = [], []
+    for r in found:
+        kv = voltages(r["voltage"])
+        if not kv or kv[0] < MIN_KV or not alternating(r["frequency"]) or kv[0] > 430 or kv[0] in DIRECT:
+            continue
+        g = shape(json.loads(r["g"]))
+        if r["class"] == "substation":
+            if (r["kind"] or "") in ("industrial", "traction", "converter") or not near(g.x, g.y):
+                continue
+            stations.append([round(g.x, 4), round(g.y, 4), "/".join(map(str, kv[:4])), clean(r["name"]) or "", clean(r["operator"], 40) or "", 1 if r["kind"] == "generation" else 0])
+            continue
+        for part in getattr(g, "geoms", [g]):
+            if part.geom_type != "LineString":
+                continue
+            c = list(part.simplify(0.0005).coords)
+            if not any(near(x, y) for x, y in (c[0], c[len(c) // 2], c[-1])):
+                continue
+            q = [(round(x * 1e4), round(y * 1e4)) for x, y in c]
+            flat = [q[0][0], q[0][1]]
+            for a, b in zip(q, q[1:]):
+                if a != b:
+                    flat += [b[0] - a[0], b[1] - a[1]]
+            if len(flat) > 2:
+                lines.append([kv[0], 1 if r["class"] == "cable" else 0, circuits(r["circuits"], r["cables"])] + flat)
+    return sorted(stations), sorted(lines)
+
+
+def outline(geometry, tolerance: float) -> list:
+    """Outer rings only, without specks: [[lon, lat], ...] per ring."""
+    parts = sorted(getattr(geometry, "geoms", [geometry]), key=lambda p: -p.area)
+    return [[[round(x, 3), round(y, 3)] for x, y in p.simplify(tolerance).exterior.coords] for i, p in enumerate(parts) if p.geom_type == "Polygon" and (i == 0 or p.area > 0.0005)]
+
+
+def build(found, plants, zones: dict, others: list, release: str, gem_release: str, aland=None) -> dict:
+    from shapely import prepare
+    from shapely.geometry import Point
+    from shapely.ops import unary_union
+    whole, land = unary_union([z.buffer(0) for z in zones.values()] + ([aland] if aland is not None else [])), unary_union(others) if others else None
+    reach = whole.buffer(0.6)
+    prepare(whole)
+    prepare(reach)
+    if land is not None:
+        prepare(land)
+
+    def near(x, y):
+        p = Point(x, y)
+        return whole.contains(p) or (reach.contains(p) and not (land is not None and land.contains(p)))
+    stations, lines = grid(found, near)
+    big = [[p["lon"], p["lat"], p["type"], p["mw_operating"], p["name"]] for p in plants if p["country"] in NORDIC and p["status"] == "operating" and p["mw_operating"] >= MIN_MW]
+    return {"schemaVersion": 1, "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "note": "Mapped lines and substations of 45 kV and more. Direct-current links, railway supply and industrial substations are left out. "
+                    "How much more power a line or substation can deliver is not in these sources; only the grid company can say.",
+            "sources": {"grid": f"{ATTRIBUTION} ({release})", "gridLicense": "https://opendatacommons.org/licenses/odbl/1-0/",
+                        "plants": gem.attribution(gem_release), "plantsLicense": gem.LICENSE,
+                        "areas": "Price area outlines: entsoe-py (EnergieID, Frank Boerman), MIT, simplified; neighbouring land: Natural Earth, public domain"},
+            "stationFields": ["lon", "lat", "kv", "name", "operator", "atPowerPlant"], "plantFields": ["lon", "lat", "type", "mw", "name"],
+            "lineFormat": "kv, 1 for a cable, circuits, then lon and lat in ten-thousandths of a degree and the steps from there",
+            # Aland is Finnish but is priced with SE3
+            "areas": [{"zone": z, "country": ZONES[z], "rings": outline(g, 0.005)} for z, g in zones.items()]
+            + ([{"zone": "SE3", "country": "Finland", "rings": outline(aland, 0.005)}] if aland is not None else []),
+            "outside": [r for g in others for r in outline(g, 0.01)],
+            "stations": stations, "lines": lines, "plants": big}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    for a in ("--release", "--plants", "--gem-release", "--zones", "--world", "--out"):
+        ap.add_argument(a, required=True)
+    ap.add_argument("--raw", help="keep the pulled rows here, and use them if the file exists")
+    a = ap.parse_args(argv)
+    from shapely.geometry import box, shape
+    raw = Path(a.raw) if a.raw else Path(a.out).with_suffix(".parquet")
+    if not raw.exists():
+        pull(a.release, raw)
+    zones = {}
+    for z in ZONES:
+        name = z if z == "FI" else z[:2] + "_" + z[2:]
+        zones[z] = shape(json.loads((Path(a.zones) / f"{name}.geojson").read_text(encoding="utf-8"))["features"][0]["geometry"])
+    world = json.loads(Path(a.world).read_text(encoding="utf-8"))["features"]
+    others = [shape(f["geometry"]).buffer(0).intersection(box(*BOX)) for f in world if f["properties"]["ADM0_A3"] in NEIGHBOURS]
+    aland = next((shape(f["geometry"]).buffer(0) for f in world if f["properties"]["ADM0_A3"] == "ALD"), None)
+    with open(a.plants, encoding="utf-8", errors="replace", newline="") as f:
+        plants = gem.plants(csv.DictReader(f))
+    d = build(rows(raw), plants, zones, others, a.release, a.gem_release, aland)
+    if len(d["stations"]) < 3000 or len(d["lines"]) < 5000 or len(d["plants"]) < 400:
+        raise SystemExit(f"Too little: {len(d['stations'])} substations, {len(d['lines'])} lines, {len(d['plants'])} plants. The published file is kept.")
+    Path(a.out).write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+    print({k: len(d[k]) for k in ("areas", "outside", "stations", "lines", "plants")}, Path(a.out).stat().st_size, "bytes")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

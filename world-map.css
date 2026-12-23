@@ -178,6 +178,27 @@ button, input, select { font: inherit; color: inherit; }
 .wm-src:empty { display: none; }
 .wm-done { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--ink2); font-size: 12px; }
 .wm-done .wm-btn { padding: 8px 18px; border-color: var(--acc); background: var(--acc); color: #06201a; font-weight: 650; }
+.wm-wire { flex: none; width: 18px; height: 4px; border-radius: 2px; background: var(--c); }
+.wm-tchip:not(.on) .wm-wire, .wm-tchip .wm-wire { width: 14px; height: 3px; border-radius: 2px; opacity: 1; }
+.wm-wire.dash, .wm-tchip .wm-wire.dash { background: repeating-linear-gradient(90deg, var(--c) 0 5px, transparent 5px 8px); }
+.wm-item > .wm-wire { width: 40px; }
+.wm-item small { display: block; color: var(--ink3); font-size: 12px; }
+.wm-joins .wm-tchip { padding: 6px 10px; color: var(--ink2); }
+.wm-form select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #0c1a28; color: var(--ink); font-size: 14px; }
+.wm-info h3 { margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 15px; }
+.wm-info h4 { margin: 12px 0 4px; font-size: 13px; }
+.wm-mine { margin: 8px 0 0; padding: 0; list-style: none; }
+.wm-mine .wm-item { width: 100%; }
+.wm-warn { color: #ffb454; }
+.wm-find p { margin: 6px 0; }
+.wm-find em { margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: rgba(242, 165, 65, .18); color: #ffc877; font-size: 11px; font-style: normal; font-weight: 500; }
+.wm-find ul { margin: 0; padding: 0; list-style: none; }
+.wm-find li { padding: 7px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.wm-find li small { display: block; color: var(--ink2); font-size: 12px; }
+.wm-find li .wm-acts { margin: 6px 0 0; }
+.wm-build { margin-top: 10px; padding: 8px 14px; border-color: var(--acc); }
+.wm-place select { max-width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #0c1a28; }
+.wm-place select[hidden], .wm-place button[hidden], .wm-warn[hidden] { display: none; }
 .wm-place { position: fixed; z-index: 3; bottom: 56px; left: 390px; right: 76px; width: fit-content; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 12px; background: var(--panel); border: 1px solid rgba(111, 227, 196, .5); border-radius: 12px; backdrop-filter: blur(10px); }
 .wm-place[hidden] { display: none; }
 .wm-closed .wm-place { left: 76px; }
@@ -186,6 +207,6 @@ button, input, select { font: inherit; color: inherit; }
 .wm-place span { color: var(--ink2); font-size: 12px; }
 @media (max-width: 760px) {
   .wm-place, .wm-closed .wm-place { top: 150px; bottom: auto; left: 12px; right: 12px; }
-  .wm-form input { font-size: 16px; }   /* smaller text makes an iPhone zoom the page */
+  .wm-form input, .wm-form select, .wm-place select { font-size: 16px; }   /* smaller text makes an iPhone zoom the page */
 }
 @media (prefers-reduced-motion: reduce) { .wm-panel { transition: none; } }
