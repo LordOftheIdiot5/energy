@@ -294,6 +294,7 @@
     }
     Object.keys(st.json).forEach(addJsonLayer);
     RASTERS.forEach(id => { if (st.on.has(id)) addRaster(id); });
+    if (window.NordlSim) NordlSim.add();
     if (window.NordlMap3D) NordlMap3D.add();
     applyVisibility();
   }
@@ -479,8 +480,9 @@
     for (const id of fresh) await ensureJson(id);
     applyVisibility(); renderPanel();
   }
+  const simulated = () => !!(window.NordlSim && NordlSim.on);   // the Simulated map never shows real layers
   function applyVisibility() {
-    CAT.flatMap(g => g.items).forEach(it => (LAYER_IDS[it.id] || [it.id]).forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', st.on.has(it.id) ? 'visible' : 'none'); }));
+    CAT.flatMap(g => g.items).forEach(it => (LAYER_IDS[it.id] || [it.id]).forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', st.on.has(it.id) && !simulated() ? 'visible' : 'none'); }));
   }
   async function ensureJson(id) {
     if (ITEMS[id].kind === 'raster') { try { addRaster(id); } catch { /* style not parsed yet: addOverlays adds it on style.load */ } return; }
@@ -648,7 +650,7 @@
     const b = document.body.classList, open = phone.matches ? b.contains('wm-open') : !b.contains('wm-closed');
     $('.wm-panel-toggle').setAttribute('aria-expanded', open);
   }
-  function closeInfo() { st.info = null; $('#wmInfo').hidden = true; document.body.classList.remove('wm-detail'); }
+  function closeInfo() { st.info = null; $('#wmInfo').hidden = true; document.body.classList.remove('wm-detail'); if (window.NordlSim) NordlSim.deselect(); }
   function bindPanel() {
     $('.wm-panel-toggle').onclick = () => {
       if (phone.matches) { closeInfo(); document.body.classList.toggle('wm-open'); } else document.body.classList.toggle('wm-closed');
@@ -683,14 +685,15 @@
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     setInterval(refreshLive, 600000);
     const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', 'weather-label', 'snow-label', ...Object.keys(st.json)].filter(l => map.getLayer(l));
-    map.on('click', e => { const f = (window.NordlMap3D && NordlMap3D.hit(e.point)) || map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable() })[0]; if (f) showInfo(f); });
-    map.on('mousemove', e => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
+    map.on('click', e => { if (simulated()) return; const f = (window.NordlMap3D && NordlMap3D.hit(e.point)) || map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable() })[0]; if (f) showInfo(f); });
+    map.on('mousemove', e => { if (simulated()) return; map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
     const tilt = document.querySelector('[data-tilt]');
     tilt.onclick = () => map.easeTo({ pitch: map.getPitch() > 10 ? 0 : 60, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700 });
     const leaning = () => { const on = map.getPitch() > 10; tilt.classList.toggle('on', on); tilt.setAttribute('aria-pressed', on); }; map.on('pitchend', leaning); leaning();
     document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));
     document.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => setProj(b.dataset.proj));
     bindTime(); renderPanel(); bindSearch();
+    if (window.NordlSim) NordlSim.attach(map, { esc, fmt, status, closeInfo, panelState, onMode: on => { if (on && timer) stopPlay(); applyVisibility(); } });
     for (const id of st.on) await ensureJson(id);
     if (!st.tiles) status('Worldwide grid and plant tiles are being published; the other layers work now.');
   }

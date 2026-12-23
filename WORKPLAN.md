@@ -1,5 +1,12 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - World map: the Simulated map, first step (candidate, not merged until the owner has tried it)
+
+- Two buttons at the top of `map.html`: Map (real data only) and Simulated map (almost empty, to build on). Code in `world-map-sim.js`, menu pictures in `world-map-models.webp` (our own Blender models).
+- 33 things to place; move by dragging or with a button, turn, size, name, copy, remove, undo and redo. Kept in the browser on this device; can be saved as a file and opened again.
+- Real and simulated never mix: real layers are hidden while building, and a build is never drawn on the real map. Starting sizes are examples and say so. Sums only add up the sizes; nothing is simulated yet.
+- Next steps, each with the owner's go-ahead: find real power near a site (Nordics first), then the full simulation tested against real past days.
+
 ## 23 December 2026 - World map: closed units no longer decide a plant's type (candidate)
 
 - Type, technology, fuel and owner now come from the units in the plant's own status. Before, closed and cancelled units counted too, so Drax (wood) was shown as coal.
