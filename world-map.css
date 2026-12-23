@@ -159,7 +159,7 @@ button, input, select { font: inherit; color: inherit; }
 .wm-simming.wm-timed .wm-status { bottom: 18px; }
 .wm-simming .wm-status[data-time]::after { content: none !important; }
 .wm-simnote { border-color: rgba(111, 227, 196, .5); color: #6fe3c4; }
-#wmSim[hidden] { display: none; }
+#wmSim[hidden], #wmBuild[hidden] { display: none; }
 .wm-lead { margin-top: 6px; color: var(--ink2); font-size: 13px; }
 .wm-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .wm-kind { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 6px 4px 8px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255, 255, 255, .03); color: var(--ink2); font-size: 12px; line-height: 1.2; text-align: center; cursor: pointer; }
@@ -257,3 +257,22 @@ button, input, select { font: inherit; color: inherit; }
 .wm-two:not(.wm-two-top) > div { display: flex; gap: 8px; align-items: flex-start; }
 .wm-two small { display: block; color: var(--ink2); }
 @media (max-width: 480px) { .wm-compare { padding: 14px; } .wm-two { gap: 10px; font-size: 13px; } .wm-verdict { font-size: 14px; } }
+/* "Where can it go?": its menu above the build, and the key to its colours */
+.wm-wherebox { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.wm-where > summary { display: flex; align-items: center; cursor: pointer; list-style: none; padding: 4px 0; }
+.wm-where > summary::-webkit-details-marker { display: none; }
+.wm-where > summary h2 { margin: 0; color: var(--acc); font-size: 14px; }
+.wm-where > summary::after { content: ''; width: 7px; height: 7px; margin: 0 6px 3px auto; border: solid var(--acc); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.wm-where[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+.wm-key { list-style: none; margin: 8px 0; padding: 0; font-size: 13px; }
+.wm-key li { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+.wm-key i { flex: none; width: 14px; height: 14px; border-radius: 4px; }
+.wm-key b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wm-best { margin: 6px 0 10px; padding-left: 20px; font-size: 13px; }
+.wm-best li { margin: 5px 0; }
+.wm-tune { margin: 8px 0; font-size: 13px; }
+.wm-tune > summary { cursor: pointer; padding: 5px 0; color: var(--ink2); }
+.wm-tick { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.wm-tick input { width: 17px; height: 17px; accent-color: var(--acc); }
+.wm-see { display: none; }
+@media (max-width: 760px) { .wm-see { display: inline-block; } }
