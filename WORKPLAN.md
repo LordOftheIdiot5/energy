@@ -6,6 +6,14 @@
 - Two weeks of our own published flows were compared with Energinet, Energy-Charts, ENTSO-E and eSett: `docs/FLOW-DIRECTION-CHECK.md`. The Baltic links EE-LV, LT-LV and LT-PL are not checked.
 - The site shows it after the next normal data fetch. Older saved snapshots keep the wrong direction.
 
+## 23 December 2026 - Simulated map: "Where can it go?" (draft)
+
+- Pick a data centre, factory, hydrogen plant, battery park, wind farm or solar park, and a size. Every square of about 1 km in Norway, Sweden, Finland and Denmark gets a mark: fits all the limits, one thing to look at, two or more, or no colour. Tap a place for the reasons; "Put it here" places it in the build. The five best places lie at least 40 km apart.
+- Data: `data/world-map/nordic-where-v1.bin` (3.5 MB, loaded only when a kind is picked), made by `scripts/nordic_where.py`: Corine 2018, protected areas and Natura 2000, height tiles, census grid 2021, Global Wind Atlas 4 and NASA POWER. All sums run in the visitor's browser (`world-map-where.js`, as a worker); the search is not sent anywhere.
+- The limits are our own rules of thumb and can be changed in the menu. The wind limit was set after looking at where today's wind farms stand, so the wind check below is not independent of it.
+- Check in `tests/test_world_where.cjs`: 85% of 391 wind farms on land stand where the map says possible, against 47% of all land; 90% of 39 solar parks, against 43%. No such check for the other four kinds.
+- Not in it, and said so in the menu: what already stands there, room on the grid (own branch `feat/grid-capacity`), land owners, zoning, reindeer, rare species, water, fibre. Offshore wind is not covered.
+
 ## 23 December 2026 - World map: quick views add up (candidate)
 
 - Power grid, Prices and flows, Water, Oil and gas and Nordic weather now add to what is on the map. Pressed again, a view takes its own layers off, except those another pressed view shows. "Clear all" empties the map; "Start over" still brings back the first two layers.
