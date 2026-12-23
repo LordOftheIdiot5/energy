@@ -1,5 +1,11 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - World map: closed units no longer decide a plant's type (candidate)
+
+- Type, technology, fuel and owner now come from the units in the plant's own status. Before, closed and cancelled units counted too, so Drax (wood) was shown as coal.
+- In release 2026-09, 188 of 145,596 plants change type; 175 of them run today, about 100 GW. Positions, sizes and statuses are unchanged.
+- Goes live with the next worldwide run of `world-map-tiles.yml`.
+
 ## 23 December 2026 - World map: 26 more 3D symbols (candidate)
 
 - Every type of power plant, battery parks, data centres, LNG and gas plants, water sites and river stations now have a symbol; before, seven kinds had one. Offshore wind farms stand in the sea.
