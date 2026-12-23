@@ -90,6 +90,14 @@ class Plants(unittest.TestCase):
         self.assertEqual((r["status"], r["mw"], r["mw_operating"], r["mw_cancelled"]), ("retired", 441.0, 0.0, 5.0))
         self.assertEqual(plant(("", "operating"), ("900", "announced"))["status"], "operating")   # capacity not reported, still running
 
+    def test_closed_units_do_not_decide_the_type(self):
+        def unit(kind, cap, status, tech="", fuel="", owner=""):
+            return {**ROWS[0], "project-id": "D", "asset-type": kind, "capacity": cap, "status": status, "tech-type": tech, "fuel": fuel, "owner": owner}
+        d = gem.plants([unit("oil/gas", "1800", "cancelled", "combined cycle", "gas", "Old"), unit("coal", "4000", "retired", "steam", "coal", "Old"),
+                        unit("bioenergy", "600", "operating", "", "wood", "Small"), unit("bioenergy", "645", "operating", "boiler", "pellets", "Now")])[0]
+        self.assertEqual((d["type"], d["tech"], d["fuel"], d["owner"], d["mw"], d["mw_retired"]), ("bioenergy", "boiler", "pellets", "Now", 1245.0, 4000.0))
+        self.assertEqual(gem.plants([unit("coal", "", "operating"), unit("oil/gas", "900", "announced")])[0]["type"], "coal")   # running, capacity not reported
+
     def test_outputs(self):
         with tempfile.TemporaryDirectory() as d:
             idx = gem.write(gem.plants(ROWS), Path(d), "2026-09")

@@ -3,7 +3,9 @@
 Source: the public CSV that GEM's own tracker map loads (units, one row per generating unit). Units are grouped into
 plants (GEM project id) and capacity is summed per status. A plant with any running unit is operating, else one with a
 unit being built is under construction, else its status is the one holding most capacity. Its size (mw) is the capacity in
-that status only; planned, retired and other parts are kept apart. Its type is the asset type holding most capacity. Licence: CC BY 4.0, attribution "Global Energy Monitor,
+that status only; planned, retired and other parts are kept apart. Its type is
+the asset type holding most capacity in that same status, so closed coal units do not make a wood-fired plant a coal plant;
+technology, fuel and owner are those of its largest unit of that type and status. Licence: CC BY 4.0, attribution "Global Energy Monitor,
 Global Integrated Power Tracker, <release>".
 
 Outputs (for the world infrastructure map):
@@ -63,22 +65,27 @@ def plants(rows) -> list[dict]:
     out = []
     for pid, units in by.items():
         mw = defaultdict(float)
-        kind = defaultdict(float)
+        kinds = defaultdict(lambda: defaultdict(float))         # status -> type -> MW
+        tagged = []
         for u in units:
             c = num(u.get("capacity")) or 0.0
             st = STATUS.get((u.get("status") or "").strip().lower(), "other")
             mw[st] += c
-            kind[TYPES.get((u.get("asset-type") or "").strip().lower(), "other")] += c or 0.001
+            t = TYPES.get((u.get("asset-type") or "").strip().lower(), "other")
+            kinds[st][t] += c or 0.001
+            tagged.append((st, t, c, u))
         first = units[0]
         status = status_of(mw)
+        kind = max(kinds[status], key=kinds[status].get)
+        main = max((x for x in tagged if x[:2] == (status, kind)), key=lambda x: x[2])[3]
         starts = [int(float(u["start-year"])) for u in units if num(u.get("start-year"))]
         lat, lon = num(first["Latitude"]), num(first["Longitude"])
         p = {"id": pid, "name": (first.get("name") or "").strip() or pid, "country": (first.get("country-area1") or "").strip(),
-             "type": max(kind, key=kind.get), "tech": (first.get("tech-type") or "").strip(),
-             "fuel": (first.get("fuel") or "").strip(), "status": status,
+             "type": kind, "tech": (main.get("tech-type") or "").strip(),
+             "fuel": (main.get("fuel") or "").strip(), "status": status,
              "mw": round(mw[status], 1), "mw_operating": round(mw.get("operating", 0.0), 1),
              "units": len(units), "start": min(starts) if starts else None,
-             "owner": (first.get("owner") or "").strip()[:120], "accuracy": (first.get("location-accuracy") or "").strip().lower(),
+             "owner": (main.get("owner") or "").strip()[:120], "accuracy": (first.get("location-accuracy") or "").strip().lower(),
              "wiki": (first.get("url") or "").strip(), "lon": round(lon, 5), "lat": round(lat, 5)}
         for s, v in mw.items():
             if s != status and round(v, 1):
