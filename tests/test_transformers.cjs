@@ -37,8 +37,10 @@ const base = process.env.ENERGY_TEST_URL; if (base) (async () => {
     if (process.env.SHOTS) { await p.mouse.move(0, 0); await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: `${process.env.SHOTS}/tf_${width}_${theme}.png`, fullPage: true }); }
     assert.deepEqual(errors, []); await c.close(); console.log('transformers page', width, theme, 'ok');
   };
+  // every page's menu leads here
+  const menus = async () => { const p = await browser.newPage(); for (const f of ['index.html', 'solar-wind.html', 'oil.html', 'us-grid.html', 'grid-supply.html']) { await p.goto(base + f, { waitUntil: 'domcontentloaded' }); assert.equal(await p.locator('#enNav a[href="/transformers.html"]').count(), 1, f); } await p.locator('#enNav a[href="/transformers.html"]').click(); await p.locator('#tfTech article').first().waitFor(); assert.equal(await p.locator('#enNav [aria-current=page]').innerText().then(t => t.includes('Transformers')), true); await p.close(); console.log('menus ok'); };
   // a file that is missing says so, and the rest still works
   const missing = async () => { const p = await browser.newPage(); await p.route('**/transformer-ppi-v1.json', r => r.fulfill({ status: 404 })); await p.goto(base + 'transformers.html'); await p.locator('#tfChart .tf-miss').waitFor(); await p.locator('#tfTech article').first().waitFor(); await p.close(); console.log('missing file ok'); };
-  for (const r of await Promise.allSettled([one(1200, 'dark'), one(1920, 'dark'), one(390, 'dark'), one(320, 'dark'), one(390, 'light'), one(1200, 'light'), missing()])) if (r.status === 'rejected') bad.push(r.reason);
+  for (const r of await Promise.allSettled([one(1200, 'dark'), one(1920, 'dark'), one(390, 'dark'), one(320, 'dark'), one(390, 'light'), one(1200, 'light'), missing(), menus()])) if (r.status === 'rejected') bad.push(r.reason);
   await browser.close(); bad.forEach(e => console.error(e)); if (bad.length) process.exit(1);
 })();

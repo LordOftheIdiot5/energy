@@ -3,7 +3,7 @@
 ## 23 December 2026 - Technology pages: Transformers (draft)
 
 - New page `transformers.html`: a try-it example of line loss, key figures, prices, US imports, six new kinds with how far they have come, makers and rules. Facts sit in `data/transformers-v1.json`, each with its source; prices and imports use the files already published. The next technology page can copy this shape.
-- Not in the other pages' menus yet: that is added at release, because other work is changing those pages now.
+- Linked from the menu of the five pages that have one.
 - The facts file is kept by hand. IEA blocks automated reading, so its figures are not used. Claims that solid-state transformers are already sold are left as "could not confirm".
 - `SIMULATOR-AI-PLAN.md`: plan for the simulator, new technology and AI agents.
 
