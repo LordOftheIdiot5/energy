@@ -487,7 +487,16 @@ def collect_market(zones: list[dict]) -> dict:
 # (GIE_API_documentation_v013, section 7.1)
 GAS_AREAS = [("type", "eu", "Europe"), ("country", "de", "Germany"),
              ("country", "nl", "Netherlands"), ("country", "fr", "France"),
-             ("country", "it", "Italy"), ("country", "at", "Austria")]
+             ("country", "it", "Italy"), ("country", "at", "Austria"),
+             # The other countries with a storage site in operation in AGSI's public
+             # listing (/api/about?show=listing, read 23 Dec 2026). Britain is left out:
+             # AGSI lists it under a separate post-Brexit code.
+             ("country", "be", "Belgium"), ("country", "bg", "Bulgaria"),
+             ("country", "cz", "Czechia"), ("country", "es", "Spain"),
+             ("country", "hr", "Croatia"), ("country", "hu", "Hungary"),
+             ("country", "lv", "Latvia"), ("country", "pl", "Poland"),
+             ("country", "pt", "Portugal"), ("country", "ro", "Romania"),
+             ("country", "se", "Sweden"), ("country", "sk", "Slovakia")]
 
 
 def _gas_rows(key: str, param: str, value: str) -> tuple[list, str]:
