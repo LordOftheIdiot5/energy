@@ -54,8 +54,12 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.deepEqual(asked.filter(u => /\/data\/(?!world-map\/tiles-v1)/.test(u)), [], 'no layer data before it is asked for');
       assert.ok(asked.filter(u => /\/fonts\//.test(u)).length <= 5, 'fonts ' + asked.filter(u => /\/fonts\//.test(u)).length);
       if (width < 760) await p.locator('.wm-panel-toggle').click();
-      // a ready-made view replaces the layers, one can be removed, and the device remembers it
-      await p.locator('[data-view=market]').click(); await p.waitForFunction(() => window.__wm.getLayer('price') && window.__wm.getLayer('flows'), null, {timeout: 30000});
+      // ready-made views add up and come off again, all can be cleared, one can be removed, and the device remembers it
+      const view = v => p.locator(`[data-view=${v}]`), pressed = () => p.locator('[data-view][aria-pressed=true]').evaluateAll(b => b.map(x => x.dataset.view));
+      await view('grid').click(); await view('water').click(); assert.deepEqual((await mine()).sort(), ['canals', 'dams', 'grid', 'plants', 'stations', 'waterworks']); assert.deepEqual(await pressed(), ['grid', 'water']);
+      await view('market').click(); await view('grid').click(); assert.deepEqual((await mine()).sort(), ['canals', 'dams', 'flows', 'grid', 'price', 'waterworks'], 'the lines stay: prices and flows show them too'); assert.deepEqual(await pressed(), ['market', 'water']);
+      await p.locator('[data-clear]').click(); assert.deepEqual(await mine(), []); assert.equal(await p.locator('[data-clear]').count(), 0); assert.deepEqual(await pressed(), []);
+      await view('market').click(); await p.waitForFunction(() => window.__wm.getLayer('price') && window.__wm.getLayer('flows'), null, {timeout: 30000});
       assert.deepEqual((await mine()).sort(), ['flows', 'grid', 'price']); assert.equal(await p.locator('[data-view=market]').getAttribute('aria-pressed'), 'true');
       await p.locator('[data-remove=flows]').click(); assert.deepEqual((await mine()).sort(), ['grid', 'price']);
       await p.reload(); await up(); assert.deepEqual((await mine()).sort(), ['grid', 'price'], 'remembered');

@@ -89,7 +89,7 @@
       { id: 'weather', name: 'Temperature and wind', kind: 'json', url: 'data/energy.json', color: '#ffd166', live: true, note: 'Forecast for this hour in nine cities. The pointer shows where the wind blows to' },
       { id: 'snow', name: 'Snow water, five mountain points', kind: 'json', url: 'data/weather-geography-v1.json', color: '#ffffff', live: true, note: 'Modelled mm of water in the snow at single points' }] }
   ];
-  // ready-made sets of layers; one that covers part of the world also moves the map there when it is looking elsewhere
+  // ready-made sets of layers that add up; one that covers part of the world also moves the map there when it is looking elsewhere
   const VIEWS = [
     { id: 'grid', name: 'Power grid', layers: ['grid', 'stations', 'plants'] },
     { id: 'market', name: 'Prices and flows', layers: ['grid', 'flows', 'price'], area: [-11, 35, 32, 71], at: [11, 53], z: 3.3 },
@@ -470,6 +470,7 @@
     const place = () => phone.matches ? $('#wmPanel').insertBefore(bar, $('#wmLayers')) : document.body.append(bar);
     phone.addEventListener('change', place); place();
   }
+  const viewOn = v => v.layers.every(id => st.on.has(id));
   const LAYER_IDS = { flows: ['flows-case', 'flows', 'flows-arrow', 'flows-label'], reservoirs: ['reservoirs', 'reservoirs-label'], grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'],
     weather: ['weather', 'weather-arrow', 'weather-label'], snow: ['snow', 'snow-label'], catchments: ['catchments', 'catchments-edge'], magasin: ['magasin', 'magasin-edge'], nvegrid: ['nvegrid-credit', 'nve-grid-national-image', 'nve-published-grid-overlay'] };
   // the visitor's own choice: remembered on this device only
@@ -502,7 +503,7 @@
     const counts = id => st.json[id] ? ` <span class="wm-n">${fmt(st.json[id].data.features.length)}</span>` : '';
     const tileOk = it => it.kind !== 'tiles' || tileUrl(it.file);
     const wait = 'Worldwide tiles are being published; back shortly', sw = it => `<span class="wm-sw" style="--c:${esc(it.color || (it.id === 'plants' ? '#ffd166' : '#ff8a3d'))}"></span>`;
-    const chosen = CAT.flatMap(g => g.items).filter(it => st.on.has(it.id)), now = [...st.on].sort().join(), held = document.activeElement && document.activeElement.closest('#wmLayers') ? document.activeElement : null;
+    const chosen = CAT.flatMap(g => g.items).filter(it => st.on.has(it.id)), held = document.activeElement && document.activeElement.closest('#wmLayers') ? document.activeElement : null;
     const back = held && ['layer', 'view', 'remove', 'kv', 'mw', 'nve', 'type', 'status'].filter(k => k in held.dataset).map(k => `[data-${k}${held.dataset[k] ? `="${held.dataset[k]}"` : ''}]`)[0];
     const extra = it => `
       ${it.id === 'grid' && tileOk(it) && st.on.has('grid') ? `<div class="wm-sub"><label>Voltage <select data-kv>${[[0, 'All'], [50, '50 kV+'], [110, '110 kV+'], [220, '220 kV+'], [380, '380 kV+']].map(([v, n]) => `<option value="${v}"${st.minKv === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -516,8 +517,8 @@
         <label>Size <select data-mw>${[[0, 'Any size'], [10, '10 MW+'], [100, '100 MW+'], [500, '500 MW+'], [1000, '1 GW+']].map(([v, n]) => `<option value="${v}"${st.minMw === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>` : ''}`;
     // colours and filters stay folded until asked for, so that the list of layers is short
     const more = it => { const x = extra(it).trim(); return x ? `<details class="wm-more" data-group="more-${it.id}"${st.open.has('more-' + it.id) ? ' open' : ''}><summary>${it.id === 'canals' || it.id === 'hydrowaste' ? 'Colours' : 'Colours and filters'}</summary>${x}</details>` : ''; };
-    $('#wmLayers').innerHTML = `<div class="wm-views" role="group" aria-label="Ready-made views">${VIEWS.map(v => { const on = [...v.layers].sort().join() === now; return `<button type="button" class="wm-tchip${on ? ' on' : ''}" data-view="${v.id}" aria-pressed="${on}">${esc(v.name)}</button>`; }).join('')}</div>
-      <section class="wm-on"><h2>On your map</h2>${chosen.length ? chosen.map(it => `<div class="wm-row" data-on="${it.id}">${sw(it)}<span>${esc(it.name)}${counts(it.id)}${tileOk(it) ? '' : `<small>${wait}</small>`}</span><button type="button" class="wm-rm" data-remove="${it.id}" aria-label="Remove ${esc(it.name)}" title="Remove">×</button></div>${more(it)}`).join('') : '<p class="wm-note">Nothing yet. Pick a view above or a layer below.</p>'}</section>
+    $('#wmLayers').innerHTML = `<div class="wm-views" role="group" aria-label="Ready-made views">${VIEWS.map(v => { const on = viewOn(v); return `<button type="button" class="wm-tchip${on ? ' on' : ''}" data-view="${v.id}" aria-pressed="${on}">${esc(v.name)}</button>`; }).join('')}</div>
+      <section class="wm-on"><div class="wm-head"><h2>On your map</h2>${chosen.length ? '<button type="button" class="wm-btn" data-clear>Clear all</button>' : ''}</div>${chosen.length ? chosen.map(it => `<div class="wm-row" data-on="${it.id}">${sw(it)}<span>${esc(it.name)}${counts(it.id)}${tileOk(it) ? '' : `<small>${wait}</small>`}</span><button type="button" class="wm-rm" data-remove="${it.id}" aria-label="Remove ${esc(it.name)}" title="Remove">×</button></div>${more(it)}`).join('') : '<p class="wm-note">Nothing yet. Pick a view above or a layer below.</p>'}</section>
       <h2 class="wm-add">Add a layer</h2>`
       + CAT.map(g => { const n = g.items.filter(it => st.on.has(it.id)).length; return `<details class="wm-group" data-group="${esc(g.group)}"${st.open.has(g.group) ? ' open' : ''}><summary><h2>${esc(g.group)}</h2><span class="wm-n">${n ? n + ' of ' : ''}${g.items.length}</span></summary>${g.items.map(it => `
       <label class="wm-layer${tileOk(it) ? '' : ' off'}"><input type="checkbox" data-layer="${it.id}"${st.on.has(it.id) && tileOk(it) ? ' checked' : ''}${tileOk(it) ? '' : ' disabled'}>
@@ -532,10 +533,15 @@
     $('#wmLayers').querySelectorAll('[data-remove]').forEach(b => b.onclick = () => { const next = new Set(st.on); next.delete(b.dataset.remove); setLayers(next); });
     $('#wmLayers').querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
       const v = VIEWS.find(x => x.id === b.dataset.view), c = map.getCenter(), a = v.area;
-      setLayers(new Set(v.layers));
-      if (a && (c.lng < a[0] || c.lat < a[1] || c.lng > a[2] || c.lat > a[3] || map.getZoom() < 2.4)) map.flyTo({ center: v.at, zoom: v.z, essential: false });
+      const next = new Set(st.on), off = viewOn(v);
+      // pressed again it takes its own layers away, but not those another pressed view also shows
+      const others = new Set(VIEWS.filter(x => x !== v && viewOn(x)).flatMap(x => x.layers));
+      v.layers.forEach(id => { if (!off) next.add(id); else if (!others.has(id)) next.delete(id); });
+      setLayers(next);
+      if (!off && a && (c.lng < a[0] || c.lat < a[1] || c.lng > a[2] || c.lat > a[3] || map.getZoom() < 2.4)) map.flyTo({ center: v.at, zoom: v.z, essential: false });
     });
     $('#wmLayers').querySelectorAll('.wm-group, .wm-more').forEach(d => d.ontoggle = () => { d.open ? st.open.add(d.dataset.group) : st.open.delete(d.dataset.group); });
+    const clear = $('#wmLayers [data-clear]'); if (clear) clear.onclick = () => { setLayers(new Set()); $('#wmLayers [data-view]').focus({ preventScroll: true }); };
     $('#wmLayers [data-reset]').onclick = () => { setLayers(new Set(START)); try { localStorage.removeItem(KEEP); } catch { /* storage is off */ } };
     $('#wmLayers [data-copy]').onclick = async e => {
       const b = e.currentTarget, u = location.origin + location.pathname + '?layers=' + [...st.on].join(',') + location.hash;
