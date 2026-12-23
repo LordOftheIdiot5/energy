@@ -161,6 +161,12 @@ def stage(root,out):
         if path.exists():
             __import__(module).validate(load(path))
             copy(root,out,"data/"+name)
+    # Power cuts happening now, from the grid companies' open feeds. A page must not use it after its goodUntil.
+    cuts=root/"data/outages-live-v1.json"
+    if cuts.exists():
+        from power_outages import validate as validate_outages
+        validate_outages(load(cuts))
+        copy(root,out,"data/outages-live-v1.json")
     # Europe grid layer (Energy-Charts, CC BY 4.0): optional until the first fetch writes it; validated before it ships.
     europe=root/"data/europe-grid-v1.json"
     if europe.exists():

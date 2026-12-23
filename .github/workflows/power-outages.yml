@@ -1,0 +1,66 @@
+name: Power outages now
+# Reads the grid companies' outage feeds and puts the file on a branch of its own, live-outages, which always holds one commit with one file.
+# Main is not touched, so there is no deploy of the site and nothing waits in the queue of Fetch. The map reads
+#   https://raw.githubusercontent.com/LordOftheIdiot5/energy/live-outages/outages-live-v1.json
+# which any page may read and which is kept for 5 minutes on the way.
+# To be started every 15 minutes by the Nordl scheduler (nordl.dev, ops/scheduler/jobs.json), so there is no cron here.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/power-outages.yml
+      - scripts/power_outages.py
+      - scripts/build_public_site.py
+      - tests/test_power_outages.py
+      - tests/fixtures/power-outages/**
+      - data/outages-live-v1.json
+permissions:
+  contents: read
+concurrency:
+  group: power-outages-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest discover -s tests -p test_power_outages.py
+      - name: The site still builds, with the file in it
+        run: |
+          python3 scripts/build_public_site.py --out "$RUNNER_TEMP/site"
+          test -s "$RUNNER_TEMP/site/data/outages-live-v1.json"
+
+  collect:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - name: Read the feeds
+        id: read
+        run: |
+          code=0
+          python3 scripts/power_outages.py --out "$RUNNER_TEMP/outages-live-v1.json" | tee -a "$GITHUB_STEP_SUMMARY" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          test -s "$RUNNER_TEMP/outages-live-v1.json"
+        shell: bash
+      - name: Replace the branch with this one file
+        run: |
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          blob=$(git hash-object -w "$RUNNER_TEMP/outages-live-v1.json")
+          tree=$(printf '100644 blob %s\toutages-live-v1.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "Power outages $(date -u +%FT%H:%MZ)")
+          git push --force origin "$commit:refs/heads/live-outages"
+      - name: Say so when no feed could be read
+        if: steps.read.outputs.code != '0'
+        run: |
+          echo "::error::No feed could be read. The file says so, and the map shows that nothing is known."
+          exit 1
