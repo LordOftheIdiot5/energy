@@ -133,7 +133,7 @@ button, input, select { font: inherit; color: inherit; }
   .wm-open .wm-map, .wm-detail .wm-map { bottom: var(--sheet); }
   .wm-3dnote { top: 114px; }
   .wm-status { bottom: auto; top: 140px; width: calc(100% - 24px); text-align: center; }
-  .wm-time, .wm-closed .wm-time { position: static; margin: 0 12px 6px; max-width: none; background: rgba(255, 255, 255, .04); backdrop-filter: none; }
+  .wm-time, .wm-closed .wm-time { position: sticky; bottom: 6px; left: auto; right: auto; flex: none; margin: auto 12px 6px; max-width: none; background: #16222f; backdrop-filter: none; }
   .wm-timed .wm-status { bottom: auto; }
   /* the whole sheet scrolls, so the list keeps its room on a short phone */
   .wm-panel { overflow-y: auto; }
