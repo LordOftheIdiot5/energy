@@ -1,0 +1,21 @@
+name: Flow direction watch
+# Fails when Statnett's live flows point the other way than Energinet or Energy-Charts measure.
+# Separate from Fetch, so a failure here never stops the data from being published. No schedule of its own.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Fetch]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  direction:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - run: python3 scripts/flow_direction.py --check

@@ -59,6 +59,10 @@ def project_grid(g):
     share=g.get("renewableShare")
     out={"mix":mix,"byCountry":by,"generation":round(gen),"renewableShare":share if isinstance(share,(int,float)) and 0<=share<=100 else None,
          "flows":flows,"source":"Statnett driftsdata","sourceUrl":"https://driftsdata.statnett.no/","checkedAt":g["checkedAt"]}
+    doubt=[{"areas":f["areas"],"mw":round(f["mw"]),"comparedWith":f["comparedWith"]} for f in (g.get("flowsUnconfirmed") or [])[:80]
+           if isinstance(f,dict) and isinstance(f.get("areas"),list) and len(f["areas"])==2 and all(isinstance(a,str) and 2<=len(a)<=12 and a.replace("_","").isalnum() for a in f["areas"])
+           and _mw(f.get("mw")) and f.get("comparedWith") in ("Energinet","Energy-Charts")]
+    if doubt:out["flowsUnconfirmed"]=doubt
     if g.get("stale") is True:out["stale"]=True
     return out
 
