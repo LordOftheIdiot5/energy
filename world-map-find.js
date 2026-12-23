@@ -1,14 +1,15 @@
 /* Finds real power for a place on the Simulated map: the price area, the nearest substations and lines that are strong enough,
    the price, the supply and the big power plants around. Nordic countries only so far.
    Data: data/world-map/nordic-power-v1.json (scripts/nordic_power.py) and the live data/energy.json. No drawing here, so it can be tested on its own.
-   What a line can carry is a rule of thumb. Free capacity is in none of our sources, and nothing here claims it. */
+   What a line can carry is a rule of thumb. Spare capacity is only what the grid companies have published themselves,
+   data/world-map/nordic-grid-capacity-v1.json (scripts/nordic_grid_capacity.py); a substation without a figure stays unknown. */
 (function (root) {
   'use strict';
   const BOX = [3, 54, 32, 72], REACH = 150;      // km searched around a place
   // about what one ordinary alternating-current circuit carries, MW, from its voltage up
   const CARRY = [[380, 1000], [200, 400], [100, 150], [45, 60], [20, 15], [1, 5]];
   const CLASS = { 380: '380–420 kV', 200: '220–300 kV', 100: '110–150 kV', 45: '45–66 kV' };
-  let data = null, loading = null;
+  let data = null, loading = null, spare = null, asking = null;
 
   const rad = Math.PI / 180;
   function km(a, b) { const u = Math.sin((b[1] - a[1]) * rad / 2), v = Math.sin((b[0] - a[0]) * rad / 2); return 12742 * Math.asin(Math.min(1, Math.sqrt(u * u + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * v * v))); }
@@ -25,6 +26,21 @@
       }) };
       return true;
     }));
+  }
+
+  function loadRoom(get) {
+    return asking || (asking = get('data/world-map/nordic-grid-capacity-v1.json').then(d => {
+      if (!d || d.schemaVersion !== 1 || !d.stations) { asking = null; return false; }
+      spare = { ...d, list: Object.entries(d.stations).map(([k, e]) => ({ at: k.split(',').map(Number), e })) }; return true;
+    }));
+  }
+  // what is published for a substation: { e: the figure or null, county: the national grid in that county or null, sources }; null when the file is not here
+  function room(lon, lat) {
+    if (!spare) return null;
+    const k = `${+(+lon).toFixed(4)},${+(+lat).toFixed(4)}`, c = spare.countyOf[k];
+    // several mapped yards of one substation count once in near(), so a figure on the yard next door is the same substation's
+    const hit = spare.stations[k] ? { e: spare.stations[k] } : spare.list.filter(s => Math.abs(s.at[1] - lat) < .004 && km(s.at, [lon, lat]) < .4).sort((p, q) => km(p.at, [lon, lat]) - km(q.at, [lon, lat]))[0];
+    return { e: hit ? hit.e : null, county: c === undefined ? null : spare.counties[c], sources: spare.sources };
   }
 
   function inside(ring, x, y) { let on = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) on = !on; } return on; }
@@ -95,5 +111,5 @@
   }
   const water = (energy, zone) => { const r = energy && energy.reservoirs, z = r && r.zones && r.zones[zone]; return z && z.fill > 0 ? { fill: z.fill * 100, normal: z.normal > 0 ? z.normal * 100 : null, week: r.week } : null; };
 
-  root.NordlFind = { load, area, near, lines, need, carry, km, price, supply, water, possible, use(d) { loading = null; return load(() => Promise.resolve(d)); }, get sources() { return data && data.sources; } };
+  root.NordlFind = { load, loadRoom, room, area, near, lines, need, carry, km, price, supply, water, possible, use(d, r) { loading = asking = spare = null; if (r) loadRoom(() => Promise.resolve(r)); return load(() => Promise.resolve(d)); }, get sources() { return data && data.sources; } };
 })(typeof window === 'undefined' ? globalThis : window);

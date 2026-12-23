@@ -149,8 +149,11 @@
         const [lon, lat] = f.geometry.coordinates, key = kind + lon.toFixed(4) + ',' + lat.toFixed(4);
         if (!found.has(key)) found.set(key, { key, kind, lon, lat, feature: f, minor: kind in MINOR, faded: !standing(f), size: +(f.properties.mw || f.properties.bpd || f.properties.kv || 0) });
       }
+      // a dam and its power station often stand side by side, with room for one: always the dam, whichever file arrives first (the station keeps its dot)
+      const at = s => map.project([s.lon, s.lat]), dams = [...found.values()].filter(s => s.kind === 'dam').map(s => [s, at(s)]);
+      const byDam = s => { if (s.kind !== 'hydro' || !dams.length) return false; const q = at(s); return dams.some(([d, o]) => Math.hypot(o.x - q.x, o.y - q.y) < apart(d, s)); };
       // those already standing stay; then the larger sites first
-      const list = [...found.values()].sort((a, b) => a.minor - b.minor || seen.has(b.key) - seen.has(a.key) || b.size - a.size || (a.key < b.key ? -1 : 1));
+      const list = [...found.values()].filter(s => !byDam(s)).sort((a, b) => a.minor - b.minor || seen.has(b.key) - seen.has(a.key) || b.size - a.size || (a.key < b.key ? -1 : 1));
       for (const s of list) {
         const q = map.project([s.lon, s.lat]);
         if (next.length >= MAX_MODELS || (s.minor && next.filter(o => o.minor).length >= MAX_MINOR) || next.some(o => Math.hypot(o.q.x - q.x, o.q.y - q.y) < apart(o, s))) continue;

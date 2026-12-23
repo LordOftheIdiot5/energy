@@ -54,14 +54,29 @@ needs the token kept as a GitHub secret, so it must run as a workflow.
 ## Sources and terms
 | Source | Used for | Terms |
 |---|---|---|
-| eSett Open Data | use, production, price (imbalance price less its published difference from spot; matched a second source to 0.1 euro in the 12 hours checked) | open API without a key; **licence text not found** |
+| eSett Open Data | use, production, price (imbalance price less its published difference from spot; matched a second source to 0.1 euro in the 12 hours checked) | open API without a key; **terms say no, see below** |
 | Energinet, Energi Data Service | Danish production by type | CC BY 4.0 |
-| JAO Nordic publication tool | limits per border and per area | open API; JAO's general terms name education and research as legitimate use and say **other uses may need approval** |
-| Statnett driftsdata | measured flows | open operational data; **licence text not found** |
+| JAO Nordic publication tool | limits per border and per area | open API; **showing the data to others needs JAO's written permission, see below** |
+| Statnett driftsdata | measured flows | open data service without a key; **no licence or terms found** |
 | Energy-Charts | prices in Germany, the Netherlands, Poland, Lithuania, Estonia | public API; some prices are marked for private and internal use |
 | Elexon; ECB | British price; pound-euro rate | public APIs, attribution |
 
-No source data is committed: only the scripts and the test results. Settle the terms in bold before any of these hours are published.
+No source data is committed: only the scripts and the test results.
+
+### What the three sources say (read 23 December 2026)
+- **eSett**: the open data site's "Legal Notice" leads to eSett's [terms and conditions](https://www.esett.com/terms-conditions/), last
+  updated 17 April 2026. Without written consent they forbid commercial use, collecting content by automated means, and copying, passing
+  on or storing it. They say separate terms may apply to a single service. We found none for the open data API; its own description names no licence.
+- **JAO**: [general terms](https://www.jao.eu/terms-conditions). They allow research and a user's own internal use, with JAO named as the
+  source. Showing or passing on the data, or anything made from it, needs JAO's written permission, also when it is free. Bots and scraping
+  are forbidden. JAO asks people who want other use to write to it. We found no separate terms for the Nordic publication tool.
+- **Statnett**: no licence or terms of use on the [data page](https://www.statnett.no/en/for-stakeholders-in-the-power-industry/data-from-the-power-system/)
+  or its Norwegian version, and none found by search. The page says numbers can be delayed, estimated and left uncorrected. No text allows
+  reuse and none forbids it.
+
+What this means: the test itself is research. Publishing hours from eSett or JAO, or running the download on a schedule, goes against what they
+have written, and naming the source does not change that. Ask eSett and JAO first, or use other sources. ENTSO-E Transparency has use,
+production, prices and flows for the same areas; its terms must be read before that switch.
 
 ## The test
 - **84 days**: the 15th to the 21st of each month, December 2025 to November 2026. The engine's settings, and the grid shares, came only
@@ -160,6 +175,23 @@ NO4-SE1 is calculated from Swedish balances, not measured. Not tested: the ten o
 Sweden and Finland, because no measured hours exist for the test days.
 
 ## What went wrong, as far as we can see
+**One clear cause: the grid part.** After the test, `scripts/hour_sim_cause.cjs` gave the engine the truth about one part at a time, on 58
+working days (not the test days):
+
+| Average miss | Engine | Told each day's true water and heat level | Told what every plant really made |
+|---|---|---|---|
+| Flows, 21 borders | 499 MW | 489 MW | **470 MW** |
+| Price, 12 areas | 17.5 euro | 15.9 euro | not a fair test: nothing is left to answer to price |
+| Hydro, 10 areas | 327 MW | 268 MW | given |
+
+With every area's surplus right, the flows are still almost as wrong. So the fault lies in how the engine sends power between areas: one limit
+per border, always from cheap to dear. The real market works with limits on many lines at once. It also shows in prices: NO1 and NO2 are more
+than 5 euro apart in 46% of the real hours, but in 73% of the engine's; NO1 and NO5 in 42% against 80%. A wrong water level is a second,
+smaller cause.
+
+A repair would mean using the full flow-based limits. JAO publishes them, and its terms above apply. No repair has been started.
+
+Other things we saw:
 - **Small price differences decide large flows.** Even with the real prices put in, the engine's rule for a sea cable misses the real flow by
   hundreds of MW. Likely reasons: ramping, outages and trade after the day-ahead market.
 - **Northern and western Norway** (NO3, NO4, NO5) are probably held back by limits inside the grid that one number per border does not catch.

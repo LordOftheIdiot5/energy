@@ -3,7 +3,7 @@
 <title>World energy infrastructure map | Nordl Energy</title>
 <meta name="description" content="Power lines, substations, every power plant, pipelines, refineries, water plants, dams and live prices on one worldwide map. Open data with sources on every feature.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="world-map.css?v=8">
+<link rel="stylesheet" href="world-map.css?v=12">
 </head>
 <body class="wm">
 <div id="wmMap" class="wm-map" role="application" aria-label="World energy infrastructure map"></div>
@@ -21,7 +21,8 @@
     <input id="wmFind" type="search" placeholder="Find a power plant, dam, pipeline…" autocomplete="off" aria-describedby="wmFindHint">
     <ul id="wmHits" class="wm-hits" role="listbox" hidden></ul><p id="wmFindHint" class="wm-sr">Results appear as you type; press Enter to fly to the first.</p></div>
   <div id="wmLayers" class="wm-layers"><p class="wm-note">Loading layers…</p></div>
-  <div id="wmSim" class="wm-layers" hidden></div>
+  <div id="wmBuild" class="wm-layers" hidden><div id="wmWhere" class="wm-wherebox" hidden></div>
+  <div id="wmSim" hidden></div></div>
   <p class="wm-classic">ENTSO-E flow records, the 2021 plant archive and the record filters are in the <a href="index.html#energyMap">classic atlas</a>.</p>
   <details class="wm-about"><summary>About this map</summary>
     <p>Every feature comes from open data, and its source is named in the details panel and in the credits at the bottom right. Positions and statuses are as the source reports them; they are not engineering drawings or confirmed operating status.</p>
@@ -56,11 +57,11 @@
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js" defer></script>
 <script src="public-grid-map.js?v=823" defer></script>
-<script src="hydro-atlas.js?v=904c" defer></script>
 <script src="atlas-wind-vectors.js?v=1" defer></script>
-<script src="world-map-3d.js?v=4" defer></script>
-<script src="world-map-find.js?v=1" defer></script>
-<script src="world-map-result.js?v=1" defer></script>
-<script src="world-map-sim.js?v=2" defer></script>
-<script src="world-map.js?v=15" defer></script>
+<script src="world-map-3d.js?v=5" defer></script>
+<script src="world-map-find.js?v=2" defer></script>
+<script src="world-map-result.js?v=3" defer></script>
+<script src="world-map-where.js?v=2" defer></script>
+<script src="world-map-sim.js?v=4" defer></script>
+<script src="world-map.js?v=16" defer></script>
 </body></html>

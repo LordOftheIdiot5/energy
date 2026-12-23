@@ -1,0 +1,280 @@
+{
+ "schemaVersion": 1,
+ "date": "2026-12-23",
+ "generated": "2026-12-23T13:53:12Z",
+ "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
+ "stories": [
+  {
+   "type": "chokepoint",
+   "topic": "world",
+   "score": 3.866,
+   "title": "Strait of Hormuz: 26 transits in a week, against 379 a year ago",
+   "detail": "IMF PortWatch estimates 26 ship transits (12 tankers) from 7 Dec to 13 Dec, from AIS ship positions; the same week a year earlier had 379.",
+   "source": "Source: IMF PortWatch (portwatch.imf.org), estimates from AIS ship positions, adapted by Nordl",
+   "sourceUrl": "https://portwatch.imf.org/",
+   "asOf": "2026-12-13",
+   "ageNote": "as of 13 Dec · 10 d ago",
+   "estimate": true,
+   "link": {
+    "href": "#overview",
+    "scroll": "ov2w-choke",
+    "label": "Chokepoints"
+   },
+   "spark": {
+    "values": [
+     1,
+     2,
+     3,
+     1,
+     3,
+     3,
+     4,
+     4,
+     1,
+     1,
+     0,
+     1,
+     2,
+     3,
+     2,
+     3,
+     7,
+     1,
+     1,
+     6,
+     0,
+     2,
+     2,
+     8,
+     1,
+     12,
+     1,
+     1,
+     2,
+     1
+    ],
+    "normal": 54.1,
+    "unit": "transits a day",
+    "from": null,
+    "to": "2026-12-13"
+   },
+   "value": 26,
+   "normal": 379.0,
+   "chokepoint": "Strait of Hormuz",
+   "rank": 1
+  },
+  {
+   "type": "reservoirs",
+   "topic": "power",
+   "score": 3.388,
+   "title": "Norway's reservoirs 58.2% full, 13.6 points below normal",
+   "detail": "In week 51 the 5 Norwegian price zones hold 50.9 TWh, against a 31-year median of 71.7% for the week; NO2 is furthest off at 44.5% (median 74.7%).",
+   "source": "NVE reservoir statistics (magasinstatistikk)",
+   "sourceUrl": "https://biapi.nve.no/magasinstatistikk/",
+   "asOf": "2026-12-20",
+   "ageNote": "as of 20 Dec · 3 d ago",
+   "estimate": false,
+   "link": {
+    "href": "#hydro",
+    "label": "Hydro reservoirs"
+   },
+   "value": 58.18,
+   "normal": 71.73,
+   "week": 51,
+   "rank": 2
+  },
+  {
+   "type": "brent",
+   "topic": "oil",
+   "score": 2.423,
+   "title": "Brent at $83.33, 12% below its 30-day average",
+   "detail": "The EIA spot price on 15 Dec was $83.33 a barrel, −1.1% from the previous trading day and −12.1% against its 30-day average of $94.82.",
+   "source": "U.S. Energy Information Administration (public domain), from Thomson Reuters",
+   "sourceUrl": "https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm",
+   "asOf": "2026-12-15",
+   "ageNote": "as of 15 Dec · 8 d ago",
+   "estimate": false,
+   "link": {
+    "href": "#overview",
+    "scroll": "ov2w-oil",
+    "label": "Oil prices"
+   },
+   "spark": {
+    "values": [
+     92.9,
+     92.94,
+     92.88,
+     95.17,
+     92.76,
+     91.2,
+     91.8,
+     96.11,
+     98.14,
+     99.91,
+     99.13,
+     98.28,
+     101.81,
+     99.52,
+     96.89,
+     95.19,
+     101.36,
+     95.7,
+     90.83,
+     84.37,
+     84.28,
+     83.33
+    ],
+    "normal": 94.82,
+    "unit": "$/bbl",
+    "from": "2026-11-16",
+    "to": "2026-12-15"
+   },
+   "value": 83.33,
+   "normal": 94.82,
+   "record": null,
+   "rank": 3
+  },
+  {
+   "type": "price_low",
+   "topic": "power",
+   "score": 1.428,
+   "title": "Italy north power at €191/MWh, 20% below normal",
+   "detail": "The day-ahead average for 23 Dec is €191/MWh against a 30-day normal of €240/MWh; the cheapest hour is €164/MWh at 02:00 UTC.",
+   "source": "Day-ahead prices: Energy-Charts.info / Bundesnetzagentur | SMARD.de",
+   "sourceUrl": "https://api.energy-charts.info/price?bzn=IT-North&start=2026-12-22T23:00Z&end=2026-12-23T22:59Z",
+   "asOf": "2026-12-23",
+   "ageNote": null,
+   "estimate": false,
+   "link": {
+    "href": "#overview",
+    "view": "europe",
+    "layer": "price",
+    "label": "Price map at 02:00 UTC",
+    "hour": "2026-12-23T02:00:00Z"
+   },
+   "spark": {
+    "values": [
+     238.91,
+     250.92,
+     263.12,
+     285.14,
+     295.19,
+     219.21,
+     214.04,
+     244.49,
+     244.63,
+     262.78,
+     327.7,
+     320.6,
+     244.72,
+     240.07,
+     255.81,
+     255.47,
+     244.6,
+     243.28,
+     235.28,
+     217.55,
+     210.33,
+     235.34,
+     231.23,
+     240.03,
+     220.39,
+     202.08,
+     187.56,
+     188.81,
+     197.26,
+     187.97,
+     191.1
+    ],
+    "normal": 240.15,
+    "unit": "€/MWh",
+    "from": "2026-11-23",
+    "to": "2026-12-23"
+   },
+   "zone": "IT-North",
+   "value": 191.1,
+   "normal": 240.15,
+   "record": false,
+   "rank": 4
+  },
+  {
+   "type": "tomorrow",
+   "topic": "tomorrow",
+   "score": 0.0,
+   "title": "Tomorrow in Norway and Sweden: €32/MWh to €142/MWh",
+   "detail": "Day-ahead averages for 24 Dec run from Norway NO4 at €32/MWh to Norway NO5 at €142/MWh, whose dearest hour is €147/MWh at 16:00 UTC; across these 9 zones that is 9% below today.",
+   "source": "Day-ahead prices: Hva koster strømmen (Nord Pool)",
+   "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2026/12-24_NO5.json",
+   "asOf": "2026-12-24",
+   "ageNote": null,
+   "estimate": false,
+   "link": {
+    "href": "#day",
+    "label": "Hourly prices"
+   },
+   "zones": [
+    "NO1",
+    "NO2",
+    "NO3",
+    "NO4",
+    "NO5",
+    "SE1",
+    "SE2",
+    "SE3",
+    "SE4"
+   ],
+   "value": 141.69,
+   "rank": 5
+  }
+ ],
+ "skipped": [
+  {
+   "type": "negative_prices",
+   "reason": "no prices below zero"
+  }
+ ],
+ "candidates": [
+  {
+   "type": "chokepoint",
+   "topic": "world",
+   "score": 3.866,
+   "title": "Strait of Hormuz: 26 transits in a week, against 379 a year ago"
+  },
+  {
+   "type": "reservoirs",
+   "topic": "power",
+   "score": 3.388,
+   "title": "Norway's reservoirs 58.2% full, 13.6 points below normal"
+  },
+  {
+   "type": "brent",
+   "topic": "oil",
+   "score": 2.423,
+   "title": "Brent at $83.33, 12% below its 30-day average"
+  },
+  {
+   "type": "price_low",
+   "topic": "power",
+   "score": 1.428,
+   "title": "Italy north power at €191/MWh, 20% below normal"
+  },
+  {
+   "type": "gas_storage",
+   "topic": "gas",
+   "score": 0.977,
+   "title": "EU gas storage 54.9% full, drawing down slower than usual"
+  },
+  {
+   "type": "us_crude",
+   "topic": "oil",
+   "score": 0.374,
+   "title": "US crude stocks fell 2.1 million barrels"
+  },
+  {
+   "type": "lng",
+   "topic": "gas",
+   "score": 0.29,
+   "title": "LNG into Europe at 5,381 GWh a day, 3% below normal"
+  }
+ ]
+}

@@ -1,10 +1,33 @@
 # Nordl Energy — current workplan and handoff
 
-## 23 December 2026 - Simulated map: hour-by-hour simulation tested, not good enough to show (draft)
+## 23 December 2026 - "Where can it go?": room on the grid (draft)
 
-- `world-map-hours.js`: the 12 Nordic price areas hour by hour, "what changes if I add this?". Data by `scripts/nordic_hours_fetch.py` and `scripts/nordic_hours.py`. Not connected to the map and not published.
-- Tested on 84 real days it was not tuned on, with pass marks written first (`docs/HOUR-SIM-PASS-MARKS.md`, `docs/HOUR-SIM-TEST.md`). Price passed in 3 of 12 areas, not NO1; flows 0 of 21; plants 0 of 13; balance 6 of 12. So no price effect is shown on the map. The engine leaves out what failed.
-- Open: terms for eSett, JAO and Statnett history before any of these hours are published; measured flows inside Norway from ENTSO-E.
+- Every square now knows which strong enough substation it would use, and what is published for it. Not enough, full or closed is one thing to look at; no figure is said as "not known" and changes nothing; enough room puts a place first among equals. A tick shows only places where enough room is published, measured to the nearest such substation.
+- The judgement and the words come from the same code as the Simulated map's own row (`NordlResult.roomRow`), so the two cannot disagree. A figure over a year old is called old.
+- For a 100 MW data centre no place has enough published room: Danish ones are closed to the national grid for now, and Vattenfall's map stops at 50 MW.
+- WattApp's figures (Norway) are CC BY-NC-SA 4.0, shown with credit by the owner's decision.
+
+## 23 December 2026 - Power flows: four borders were drawn backwards (candidate)
+
+- SE4-DK2, SE3-DK1, SE4-DE and SE4-LT had the wrong direction on every page that uses `data/energy.json`. Statnett signs these four the opposite way; `flow_links` in `scripts/fetch.py` now turns them.
+- Two weeks of our own published flows were compared with Energinet, Energy-Charts, ENTSO-E and eSett: `docs/FLOW-DIRECTION-CHECK.md`. The Baltic links EE-LV, LT-LV and LT-PL are not checked.
+- The site shows it after the next normal data fetch. Older saved snapshots keep the wrong direction.
+
+## 23 December 2026 - Simulated map: published room on the grid (draft)
+
+- "Room on the grid" now shows what the grid company has published for the substation: MW for use or production against what the site needs, MW already reserved, the date and links. It is always an estimate and never green. No figure still means "not known".
+- File: `data/world-map/nordic-grid-capacity-v1.json`, made by hand with `scripts/nordic_grid_capacity.py`. No scheduled refresh yet; run it again to renew (Denmark every quarter, the Swedish national grid every month).
+- 1,548 of our 3,917 substations have a figure: Norway 739 of 1,329 (WattApp), Denmark 659 of 785 (Kapacitetskortet), Sweden 88 of 1,029 (Vattenfall Eldistribution), Finland 62 of 774 (Elenia). In Sweden, the national grid's figure per county is shown too. Doubtful matches are left out and counted in the file.
+- Terms: WattApp is CC BY-NC-SA 4.0 (not for commercial use). The other four state no licence and are shown with credit.
+- Not used: Statnett's reservations (only in a viewer), Fingrid and Caruna (interactive maps, no open file found), Ellevio and E.ON (no figure per substation found).
+
+## 23 December 2026 - Simulated map: "Where can it go?" (draft)
+
+- Pick a data centre, factory, hydrogen plant, battery park, wind farm or solar park, and a size. Every square of about 1 km in Norway, Sweden, Finland and Denmark gets a mark: fits all the limits, one thing to look at, two or more, or no colour. Tap a place for the reasons; "Put it here" places it in the build. The five best places lie at least 40 km apart.
+- Data: `data/world-map/nordic-where-v1.bin` (3.5 MB, loaded only when a kind is picked), made by `scripts/nordic_where.py`: Corine 2018, protected areas and Natura 2000, height tiles, census grid 2021, Global Wind Atlas 4 and NASA POWER. All sums run in the visitor's browser (`world-map-where.js`, as a worker); the search is not sent anywhere.
+- The limits are our own rules of thumb and can be changed in the menu. The wind limit was set after looking at where today's wind farms stand, so the wind check below is not independent of it.
+- Check in `tests/test_world_where.cjs`: 85% of 391 wind farms on land stand where the map says possible, against 47% of all land; 90% of 39 solar parks, against 43%. No such check for the other four kinds.
+- Not in it, and said so in the menu: what already stands there, land owners, zoning, reindeer, rare species, water, fibre. Offshore wind is not covered.
 
 ## 23 December 2026 - World map: quick views add up (candidate)
 

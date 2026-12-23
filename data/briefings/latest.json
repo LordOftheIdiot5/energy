@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
- "date": "2026-12-22",
- "generated": "2026-12-22T19:40:27Z",
+ "date": "2026-12-23",
+ "generated": "2026-12-23T13:53:12Z",
  "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
  "stories": [
   {
@@ -13,7 +13,7 @@
    "source": "Source: IMF PortWatch (portwatch.imf.org), estimates from AIS ship positions, adapted by Nordl",
    "sourceUrl": "https://portwatch.imf.org/",
    "asOf": "2026-12-13",
-   "ageNote": "as of 13 Dec · 9 d ago",
+   "ageNote": "as of 13 Dec · 10 d ago",
    "estimate": true,
    "link": {
     "href": "#overview",
@@ -66,21 +66,21 @@
   {
    "type": "reservoirs",
    "topic": "power",
-   "score": 3.394,
-   "title": "Norway's reservoirs 59.8% full, 13.6 points below normal",
-   "detail": "In week 50 the 5 Norwegian price zones hold 52.2 TWh, against a 31-year median of 73.3% for the week; NO2 is furthest off at 45.0% (median 75.5%).",
+   "score": 3.388,
+   "title": "Norway's reservoirs 58.2% full, 13.6 points below normal",
+   "detail": "In week 51 the 5 Norwegian price zones hold 50.9 TWh, against a 31-year median of 71.7% for the week; NO2 is furthest off at 44.5% (median 74.7%).",
    "source": "NVE reservoir statistics (magasinstatistikk)",
    "sourceUrl": "https://biapi.nve.no/magasinstatistikk/",
-   "asOf": "2026-12-13",
-   "ageNote": "as of 13 Dec · 9 d ago",
+   "asOf": "2026-12-20",
+   "ageNote": "as of 20 Dec · 3 d ago",
    "estimate": false,
    "link": {
     "href": "#hydro",
     "label": "Hydro reservoirs"
    },
-   "value": 59.76,
-   "normal": 73.34,
-   "week": 50,
+   "value": 58.18,
+   "normal": 71.73,
+   "week": 51,
    "rank": 2
   },
   {
@@ -92,7 +92,7 @@
    "source": "U.S. Energy Information Administration (public domain), from Thomson Reuters",
    "sourceUrl": "https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm",
    "asOf": "2026-12-15",
-   "ageNote": "as of 15 Dec · 7 d ago",
+   "ageNote": "as of 15 Dec · 8 d ago",
    "estimate": false,
    "link": {
     "href": "#overview",
@@ -137,24 +137,23 @@
   {
    "type": "price_low",
    "topic": "power",
-   "score": 1.603,
-   "title": "Italy north power at €188/MWh, 22% below normal",
-   "detail": "The day-ahead average for 22 Dec is €188/MWh against a 30-day normal of €241/MWh; the cheapest hour is €153/MWh at 00:00 UTC.",
+   "score": 1.428,
+   "title": "Italy north power at €191/MWh, 20% below normal",
+   "detail": "The day-ahead average for 23 Dec is €191/MWh against a 30-day normal of €240/MWh; the cheapest hour is €164/MWh at 02:00 UTC.",
    "source": "Day-ahead prices: Energy-Charts.info / Bundesnetzagentur | SMARD.de",
-   "sourceUrl": "https://api.energy-charts.info/price?bzn=IT-North&start=2026-12-21T23:00Z&end=2026-12-22T22:59Z",
-   "asOf": "2026-12-22",
+   "sourceUrl": "https://api.energy-charts.info/price?bzn=IT-North&start=2026-12-22T23:00Z&end=2026-12-23T22:59Z",
+   "asOf": "2026-12-23",
    "ageNote": null,
    "estimate": false,
    "link": {
     "href": "#overview",
     "view": "europe",
     "layer": "price",
-    "label": "Price map at 00:00 UTC",
-    "hour": "2026-12-22T00:00:00Z"
+    "label": "Price map at 02:00 UTC",
+    "hour": "2026-12-23T02:00:00Z"
    },
    "spark": {
     "values": [
-     219.12,
      238.91,
      250.92,
      263.12,
@@ -184,16 +183,17 @@
      187.56,
      188.81,
      197.26,
-     187.97
+     187.97,
+     191.1
     ],
-    "normal": 241.19,
+    "normal": 240.15,
     "unit": "€/MWh",
-    "from": "2026-11-22",
-    "to": "2026-12-22"
+    "from": "2026-11-23",
+    "to": "2026-12-23"
    },
    "zone": "IT-North",
-   "value": 187.97,
-   "normal": 241.19,
+   "value": 191.1,
+   "normal": 240.15,
    "record": false,
    "rank": 4
   },
@@ -201,11 +201,11 @@
    "type": "tomorrow",
    "topic": "tomorrow",
    "score": 0.0,
-   "title": "Tomorrow in Norway and Sweden: €30/MWh to €157/MWh",
-   "detail": "Day-ahead averages for 23 Dec run from Norway NO4 at €30/MWh to Southern Norway at €157/MWh, whose dearest hour is €176/MWh at 08:00 UTC; across these 9 zones that is 27% below today.",
+   "title": "Tomorrow in Norway and Sweden: €32/MWh to €142/MWh",
+   "detail": "Day-ahead averages for 24 Dec run from Norway NO4 at €32/MWh to Norway NO5 at €142/MWh, whose dearest hour is €147/MWh at 16:00 UTC; across these 9 zones that is 9% below today.",
    "source": "Day-ahead prices: Hva koster strømmen (Nord Pool)",
-   "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2026/12-23_NO2.json",
-   "asOf": "2026-12-23",
+   "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2026/12-24_NO5.json",
+   "asOf": "2026-12-24",
    "ageNote": null,
    "estimate": false,
    "link": {
@@ -223,7 +223,7 @@
     "SE3",
     "SE4"
    ],
-   "value": 156.98,
+   "value": 141.69,
    "rank": 5
   }
  ],
@@ -243,8 +243,8 @@
   {
    "type": "reservoirs",
    "topic": "power",
-   "score": 3.394,
-   "title": "Norway's reservoirs 59.8% full, 13.6 points below normal"
+   "score": 3.388,
+   "title": "Norway's reservoirs 58.2% full, 13.6 points below normal"
   },
   {
    "type": "brent",
@@ -255,26 +255,26 @@
   {
    "type": "price_low",
    "topic": "power",
-   "score": 1.603,
-   "title": "Italy north power at €188/MWh, 22% below normal"
-  },
-  {
-   "type": "lng",
-   "topic": "gas",
-   "score": 1.425,
-   "title": "LNG into Europe at 4,692 GWh a day, 15% below normal"
+   "score": 1.428,
+   "title": "Italy north power at €191/MWh, 20% below normal"
   },
   {
    "type": "gas_storage",
    "topic": "gas",
-   "score": 0.929,
-   "title": "EU gas storage 55.2% full, drawing down slower than usual"
+   "score": 0.977,
+   "title": "EU gas storage 54.9% full, drawing down slower than usual"
   },
   {
    "type": "us_crude",
    "topic": "oil",
    "score": 0.374,
    "title": "US crude stocks fell 2.1 million barrels"
+  },
+  {
+   "type": "lng",
+   "topic": "gas",
+   "score": 0.29,
+   "title": "LNG into Europe at 5,381 GWh a day, 3% below normal"
   }
  ]
 }
