@@ -26,6 +26,8 @@ button, input, select { font: inherit; color: inherit; }
 .wm-hits li.none { color: var(--ink3); cursor: default; }
 .wm-layers { flex: 1; overflow: auto; padding: 0 12px 8px; scrollbar-width: thin; }
 .wm-group h2, .wm-on h2, .wm-add { margin: 12px 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); font-weight: 600; }
+.wm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wm-head .wm-btn { margin-top: 6px; padding: 3px 10px; font-size: 12px; }
 .wm-views { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 4px; }
 .wm-views .wm-tchip { padding: 6px 11px; font-size: 13px; color: var(--ink2); }
 .wm-views .wm-tchip.on { background: rgba(242, 165, 65, .18); border-color: rgba(242, 165, 65, .5); color: var(--ink); }

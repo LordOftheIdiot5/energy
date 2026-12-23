@@ -1,6 +1,10 @@
 # Nordl Energy — current workplan and handoff
 
-## 23 December 2026 - World map: the Simulated map, first step (candidate, not merged until the owner has tried it)
+## 23 December 2026 - World map: quick views add up (candidate)
+
+- Power grid, Prices and flows, Water, Oil and gas and Nordic weather now add to what is on the map. Pressed again, a view takes its own layers off, except those another pressed view shows. "Clear all" empties the map; "Start over" still brings back the first two layers.
+
+## 23 December 2026 - World map: the Simulated map, first step (live 23 December)
 
 - Two buttons at the top of `map.html`: Map (real data only) and Simulated map (almost empty, to build on). Code in `world-map-sim.js`, menu pictures in `world-map-models.webp` (our own Blender models).
 - 33 things to place; move by dragging or with a button, turn, size, name, copy, remove, undo and redo. Kept in the browser on this device; can be saved as a file and opened again.
