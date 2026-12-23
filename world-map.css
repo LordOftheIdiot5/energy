@@ -214,3 +214,46 @@ button, input, select { font: inherit; color: inherit; }
   .wm-form input, .wm-form select, .wm-place select { font-size: 16px; }   /* smaller text makes an iPhone zoom the page */
 }
 @media (prefers-reduced-motion: reduce) { .wm-panel { transition: none; } }
+/* what a build leads to: a mark with a sign in it, so that it never depends on colour alone */
+.wm-dot { display: inline-grid; place-items: center; flex: none; width: 19px; height: 19px; border-radius: 50%; background: #57697b; color: #06101a; font: 700 13px/1 system-ui, sans-serif; }
+.wm-dot.good { background: #6fdc8c; }
+.wm-dot.look { background: #ffd166; }
+.wm-dot.bad { background: #ff7b7b; }
+.wm-dot.unknown, .wm-dot.wait { background: #a9b6c3; }
+.wm-dot.plain { background: rgba(255, 255, 255, .12); color: var(--ink2); }
+.wm-verdict { display: flex; align-items: center; gap: 9px; margin: 6px 0 8px; padding: 9px 11px; border-radius: 10px; background: rgba(255, 255, 255, .06); font-size: 15px; line-height: 1.35; }
+.wm-verdict.good { background: rgba(111, 220, 140, .14); }
+.wm-verdict.look { background: rgba(255, 209, 102, .13); }
+.wm-verdict.bad { background: rgba(255, 123, 123, .16); }
+.wm-res { border-top: 1px solid var(--line); }
+.wm-res > summary { display: flex; align-items: flex-start; gap: 9px; padding: 9px 0; cursor: pointer; list-style: none; font-size: 13.5px; line-height: 1.4; }
+.wm-res > summary::-webkit-details-marker { display: none; }
+.wm-res > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin: 5px 4px 0 auto; border: solid var(--ink3); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.wm-res[open] > summary::after { transform: rotate(225deg); margin-top: 9px; }
+.wm-res > summary span { min-width: 0; overflow-wrap: anywhere; }
+.wm-res > summary b { display: block; }
+.wm-res > :not(summary) { margin-left: 28px; }
+.wm-res p { font-size: 13px; }
+.wm-res > .wm-btn { margin-bottom: 10px; }
+.wm-res dd em { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; background: rgba(255, 255, 255, .09); color: var(--ink2); font-size: 11.5px; font-style: normal; }
+.wm-res dd .wm-kind-measured { background: rgba(111, 220, 140, .17); }
+.wm-res dd .wm-kind-estimated { background: rgba(255, 209, 102, .17); }
+.wm-proof { margin-bottom: 10px; font-size: 12.5px; color: var(--ink2); }
+.wm-proof summary { cursor: pointer; padding: 4px 0; }
+.wm-proof ul { margin: 4px 0; padding-left: 16px; overflow-wrap: anywhere; }
+.wm-share { display: block; margin: 4px 0 10px; font-size: 13px; color: var(--ink2); }
+.wm-share input { display: block; width: 110px; margin-top: 4px; }
+.wm-share input, .wm-with select { padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: #0c1a27; color: var(--ink); font: inherit; }
+.wm-with select { max-width: 170px; }
+.wm-faults { list-style: none; margin: 10px 0; padding: 0; }
+.wm-faults li { display: flex; gap: 9px; margin: 8px 0; font-size: 13.5px; line-height: 1.4; }
+.wm-faults .wm-btn { margin-left: 4px; }
+.wm-compare { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 40px); padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #0b1723; color: var(--ink); overflow-y: auto; }
+.wm-compare::backdrop { background: rgba(2, 8, 14, .65); }
+.wm-compare h2 { margin: 0 0 10px; font-size: 19px; }
+.wm-compare h3 { margin: 12px 0 5px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink2); }
+.wm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 13.5px; line-height: 1.4; }
+.wm-two > div { min-width: 0; overflow-wrap: anywhere; }
+.wm-two:not(.wm-two-top) > div { display: flex; gap: 8px; align-items: flex-start; }
+.wm-two small { display: block; color: var(--ink2); }
+@media (max-width: 480px) { .wm-compare { padding: 14px; } .wm-two { gap: 10px; font-size: 13px; } .wm-verdict { font-size: 14px; } }

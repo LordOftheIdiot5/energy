@@ -93,7 +93,34 @@ async function phone(width, height) {
 }
 // real power near a place, and connections: built in one go, drawn by hand, sized, removed with their thing
 const links = p => p.evaluate(() => NordlSim.links), count = (p, id) => p.evaluate(async id => (await window.__wm.getSource(id).getData()).features.length, id);
+const act0 = (p, a) => p.locator(`[data-act="${a}"]`).evaluate(b => b.click());
 const place = (p, kind, lon, lat) => pick(p, kind).then(() => look(p, { ...SPOT, center: [lon, lat], pitch: 0 })).then(() => p.locator('[data-middle]').click());
+// what it leads to: the answer, the numbers behind it, nature only after a yes, a fault with its remedy, two places side by side, a report
+async function outcome(p, width) {
+  const sent = [], ring = [[[10.6, 59.9], [10.7056, 59.9], [10.7056, 59.99], [10.6, 59.99], [10.6, 59.9]]]; await p.route('**/*.discomap.eea.europa.eu/**', r => { const u = r.request().url(), b = decodeURIComponent(r.request().postData() || ''); sent.push(b);
+    return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ features: u.includes('Corine') ? [{ attributes: { Code_18: '312' }, geometry: { rings: ring } }] : u.includes('CDDA') ? [{ attributes: { siteName: '<b>Reserve</b>', iucnCategory: 'Ia', natDAId: 7 }, geometry: { rings: ring } }] : [] }) }); });
+  const click = s => p.locator(s).first().evaluate(b => b.click()), text = () => p.locator('[data-result]').innerText(), dots = () => p.evaluate(() => Object.fromEntries(NordlSim.result.rows.map(r => [r.id, r.dot])));
+  await click('[data-go="1"]'); await p.waitForFunction(() => document.querySelector('[data-result] [data-row="climate"]')); let t = await text();
+  assert.match(t, /The power works\. Nature is not checked/); assert.match(t, /876 GWh a year, 0\.6% of Norway/); let d = await dots(); assert.deepEqual([d.grid, d.room, d.nature], ['good', 'unknown', 'unknown']); assert.equal(sent.length, 0, 'no place leaves the browser before a yes');
+  // why, and the proof
+  await click('[data-row="energy"] > summary'); await click('[data-row="energy-proof"] > summary'); t = await text(); assert.ok(t.includes('138.2 TWh') && t.includes('Measured') && t.includes('Estimated') && t.includes('Ember, Yearly Electricity Data'), t);
+  await p.locator('[data-load]').fill('50'); await p.locator('[data-load]').press('Tab'); await p.waitForFunction(() => document.querySelector('[data-result]') && document.querySelector('[data-result]').innerText.includes('438 GWh')); await click('[data-act="undo"]');
+  await p.locator('[data-nature]').evaluate(b => b.click()); await p.waitForFunction(() => document.querySelector('[data-result]').innerText.includes('Reserve'), null, { timeout: 15000 });
+  assert.ok(sent.length >= 3); assert.equal(await p.locator('[data-result] dl b').count(), 0, 'names from outside stay text'); assert.ok(await count(p, 'sim-nature') === 1); assert.deepEqual(await outside(p, '#wmInfo *'), []);
+  if (shots) { await p.locator('.wm-verdict').first().scrollIntoViewIfNeeded(); await p.waitForTimeout(900); await p.screenshot({ path: `${shots}/sim_result_${width}.png` }); }
+  // a line that is too small turns red, says so, and is put right with one press
+  await click('[data-go="L2"]'); await p.locator('[data-l="kv"]').selectOption('22'); assert.ok((await p.evaluate(() => NordlSim.faults)).some(f => f.link === 2 && f.bad)); assert.ok((await p.locator('.wm-faults').innerText()).includes('has 132')); if (shots) await p.screenshot({ path: `${shots}/sim_fault_${width}.png` });
+  assert.deepEqual(await outside(p, '#wmInfo *'), []); await click('[data-act="undo"]'); await p.locator('[data-l="type"]').selectOption('sea'); await p.locator('[data-l="type"]').selectOption('dc'); assert.ok((await p.locator('#wmInfo').innerText()).includes('needs a converter')); await click('[data-act="undo"]'); await click('[data-act="undo"]'); assert.deepEqual((await p.evaluate(() => NordlSim.faults)).filter(f => f.bad), []);
+  // straight from a site to the grid at 132 kV: a substation is missing, and Fix it puts one there
+  const was = [await items(p), await links(p)]; await p.evaluate(() => { const l = NordlSim.links[1]; NordlSim.read(JSON.stringify({ schemaVersion: 1, items: NordlSim.items.slice(0, 1), links: [{ ...l, a: { item: 1 } }] })); }); await click('[data-go="1"]'); await p.waitForFunction(() => NordlSim.result && NordlSim.result.dot === 'bad' && document.querySelector('[data-row="grid"] [data-fix]'));
+  assert.ok((await text()).includes('needs a substation in between')); await click('[data-row="grid"] [data-fix]'); assert.deepEqual((await items(p)).map(x => x.kind), ['datacentre', 'substation']); assert.deepEqual(await p.evaluate(() => NordlSim.faults), []);
+  // side by side with a copy, and the report
+  await click('[data-do="copy"]'); await p.waitForFunction(() => document.querySelector('[data-with]')); await p.locator('[data-with]').selectOption('1'); await p.locator('#wmCompare[open] .wm-two').first().waitFor(); await p.waitForTimeout(800);
+  t = await p.locator('#wmCompare').innerText(); assert.ok(t.includes('Data centre 2') && t.includes('Not connected yet') && t.includes('Climate'), t); assert.deepEqual(await outside(p, '#wmCompare, #wmCompare *'), []); if (shots) await p.screenshot({ path: `${shots}/sim_compare_${width}.png` }); await click('#wmCompare .wm-x');
+  await click('[data-go="1"]'); await p.waitForFunction(() => document.querySelector('[data-report]') && document.querySelector('[data-result]').innerText.includes('Reserve')); const [f] = await Promise.all([p.waitForEvent('download'), click('[data-report]')]), h = require('node:fs').readFileSync(await f.path(), 'utf8');
+  assert.ok(h.includes('data:image/jpeg') && h.includes('876 GWh') && h.includes('&lt;b&gt;Reserve') && h.includes('Not worked out') && !h.includes('undefined') && !h.includes('NaN')); if (shots) require('node:fs').writeFileSync(`${shots}/report_${width}.html`, h);
+  await p.evaluate(([i, l]) => { NordlSim.read(JSON.stringify({ schemaVersion: 1, items: i, links: l })); }, was); assert.deepEqual([await items(p), await links(p)], was); await p.waitForTimeout(300);
+}
 async function power(width, height) {
   const browser = await open();
   try {
@@ -103,20 +130,22 @@ async function power(width, height) {
     assert.ok(f.strong.length === 3 && f.strong.every(s => s.kvs[0] >= 100 && s.km < 10) && f.line.kv >= 100, JSON.stringify(f)); assert.ok(t.includes('Price area NO1, Norway') && t.includes('Not known here'), t); assert.ok(await count(p, 'sim-real') > 10);
     assert.deepEqual(await outside(p, '#wmInfo *'), []);
     // the whole connection in one go, and one undo for all of it
-    await p.locator('[data-build]').click(); let i = await items(p), l = await links(p); assert.deepEqual(i.map(x => x.kind), ['datacentre', 'substation']); assert.equal(i[1].size, 120);
-    assert.deepEqual(l.map(x => [x.type, x.a.item, x.b.item || x.b.name === f.strong[0].name, x.kv, x.circuits]), [['cable', 1, 2, 33, 7], ['line', 2, true, 132, 1]]);
+    await p.locator('[data-build]').click(); let i = await items(p), l = await links(p); assert.deepEqual(i.map(x => x.kind), ['datacentre', 'substation']); assert.deepEqual([i[1].size, i[1].units, i[1].hi, i[1].lo], [240, 2, 132, 33]);
+    await act0(p, 'undo'); assert.equal((await items(p)).length, 1); assert.deepEqual(await links(p), []); await act0(p, 'redo'); assert.deepEqual([await items(p), await links(p)], [i, l]);
+    assert.deepEqual(l.map(x => [x.type, x.a.item, x.b.item || x.b.name === f.strong[0].name, x.kv, x.circuits]), [['cable', 1, 2, 33, 5], ['line', 2, true, 132, 1]]);
     await p.waitForTimeout(2200); if (shots) await p.screenshot({ path: `${shots}/sim_power_${width}.png` });
     await p.locator('[data-go="2"]').first().evaluate(b => b.click()); await p.waitForFunction(() => NordlMap3D.shown.some(s => s.extra), null, { timeout: 20000 }); if (shots) { await p.waitForTimeout(800); await p.screenshot({ path: `${shots}/sim_line_${width}.png` }); }
+    await outcome(p, width);
     const act = a => p.locator(`[data-act="${a}"]`).evaluate(b => b.click());
-    await act('undo'); assert.equal((await items(p)).length, 1); assert.deepEqual(await links(p), []); await act('redo'); assert.deepEqual([await items(p), await links(p)], [i, l]);
+    await act('undo'); await act('redo'); assert.deepEqual([await items(p), await links(p)], [i, l]);
     // by hand: a gas pipe with a corner, first and last thing tapped on the map
     await menu(); await place(p, 'gas', 10.7158, 59.944); await look(p, { ...SPOT, center: [10.711, 59.944], pitch: 0, zoom: 14 });
     await p.locator('[data-from="gas"]').click(); await p.waitForTimeout(500); const xy = c => p.evaluate(c => { const q = window.__wm.project(c); return [q.x, q.y]; }, c);
     await p.mouse.click(...await xy([10.711, 59.9405])); await p.mouse.click(...await xy([10.7058, 59.944])); l = await links(p);
     assert.deepEqual([l[2].type, l[2].a.item, l[2].b.item, l[2].via.length, l[2].kv], ['gas', 3, 1, 1, null]); assert.ok((await p.locator('#wmInfo').innerText()).includes('Gas pipe'));
     // turned into a power line: it needs a voltage, and says when it is too small
-    await p.locator('[data-l="type"]').selectOption('line'); await p.locator('[data-l="kv"]').selectOption('22'); assert.ok((await p.locator('#wmInfo').innerText()).includes('Too little for 400 MW')); assert.deepEqual(await outside(p, '#wmInfo *'), []);
-    await p.locator('[data-l="kv"]').selectOption('420'); assert.ok((await p.locator('#wmInfo').innerText()).includes('enough for 400 MW'));
+    await p.locator('[data-l="type"]').selectOption('line'); await p.locator('[data-l="kv"]').selectOption('22'); assert.ok((await p.locator('#wmInfo').innerText()).includes('is too small: 400 MW')); assert.deepEqual(await outside(p, '#wmInfo *'), []);
+    await p.locator('[data-l="kv"]').selectOption('420'); assert.ok((await p.locator('#wmInfo').innerText()).includes('is too small') === false);
     // from the list instead of the map, then kept and read back as it was
     await p.locator('[data-do="done"]').click(); await menu(); await p.locator('[data-join="water"]').click(); const s = p.locator('#wmPlace select'); assert.deepEqual(await outside(p, '#wmPlace, #wmPlace *'), []); await s.selectOption('2'); await s.selectOption('3'); assert.equal((await links(p)).length, 4);
     const all = [await items(p), await links(p)]; await p.evaluate(() => { NordlSim.read(localStorage.getItem('nordl-sim-v1')); }); assert.deepEqual([await items(p), await links(p)], all);
@@ -152,6 +181,6 @@ async function storage() {
   } finally { await browser.close(); }
 }
 (async () => {
-  const r = await Promise.allSettled([desktop(), phone(390, 844), phone(320, 568), storage(), power(1200, 760), power(390, 844)]);
+  const r = await Promise.allSettled(process.env.ONLY === 'power' ? [power(1200, 760), power(390, 844)] : [desktop(), phone(390, 844), phone(320, 568), storage(), power(1200, 760), power(390, 844)]);
   const bad = r.filter(x => x.status === 'rejected'); bad.forEach(x => console.error(x.reason)); if (bad.length) process.exit(1);
 })();
