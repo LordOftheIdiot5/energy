@@ -10,7 +10,10 @@ Left out on purpose, because a new site cannot simply be connected there: direct
 (16.7 Hz, "traction"), and substations mapped as belonging to an industrial site. Capacity left on the grid is not in any
 of these sources, and the file says so.
 
-Usage: python scripts/nordic_power.py --release 2026-12-16.0 --plants integrated_map.csv --gem-release 2026-09
+Usage: python scripts/nordic_power.py --latest work --out data/world-map/nordic-power-v1.json [--report report.md] [--accept]
+         finds the newest releases itself and keeps the downloads in the folder work. This is how .github/workflows/nordic-grid-refresh.yml runs it.
+         The file at --out is the last good one: it stays if a source fails or if the new one is much smaller (--accept takes it anyway).
+       python scripts/nordic_power.py --release 2026-12-16.0 --plants integrated_map.csv --gem-release 2026-09
          --zones folder --world ne_50m_admin_0_countries.geojson --out data/world-map/nordic-power-v1.json [--raw saved.parquet]
 """
 from __future__ import annotations
@@ -20,6 +23,9 @@ import csv
 import json
 import re
 import sys
+import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -33,6 +39,11 @@ NORDIC = {"Norway", "Sweden", "Finland", "Denmark"}
 NEIGHBOURS = ("RUS", "EST", "LVA", "LTU", "POL", "DEU", "BLR")
 BOX = (3, 54, 32, 72)
 MIN_KV, MIN_MW = 45, 20
+AGENT = "Mozilla/5.0 (compatible; open-data-reader/1.0)"
+OVERTURE = "https://stac.overturemaps.org/catalog.json"
+OUTLINES = "https://raw.githubusercontent.com/EnergieID/entsoe-py/master/entsoe/geo/geojson/{}.geojson"
+WORLD = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson"
+LOST = 0.1                     # share of the substations, lines or plants that may go between two runs
 DIRECT = {250, 285, 350}       # and anything above 430 kV: in the Nordic countries only direct-current links use these
 NUM = re.compile("[0-9]+(?:[.][0-9]+)?")
 
@@ -66,6 +77,72 @@ def circuits(tag: str | None, cables: str | None) -> int:
     """Circuits on a line: as tagged, else from the number of wires (three to a circuit), else one."""
     n, c = number(tag), number(cables)
     return n or (max(1, c // 3) if c else 1)
+
+
+def ask(url: str, method: str = "GET"):
+    """The answer, or None when it is not there. Anything else that goes wrong is tried three times."""
+    for wait in (5, 20, None):
+        try:
+            return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}, method=method), timeout=120)
+        except OSError as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code == 404:
+                return None
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
+def save(url: str, target: Path) -> Path:
+    if not target.exists():
+        r = ask(url)
+        if r is None:
+            raise RuntimeError(f"Not there any more: {url}")
+        part = target.with_suffix(".part")
+        with r, open(part, "wb") as f:
+            while block := r.read(1 << 20):
+                f.write(block)
+        part.replace(target)
+    return target
+
+
+def newest_plants(today, there=lambda url: ask(url, "HEAD") is not None) -> str:
+    """The newest release of the plant list, YYYY-MM. There is no list of releases, so the months are tried backwards."""
+    y, m = today.year, today.month
+    for _ in range(18):
+        if there(gem.URL.format(r=f"{y}-{m:02}")):
+            return f"{y}-{m:02}"
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    raise RuntimeError("No release of the plant list in the last 18 months")
+
+
+def latest(work: Path) -> dict:
+    """Everything build needs, downloaded into work, as the arguments a person would give."""
+    work.mkdir(parents=True, exist_ok=True)
+    release, plants = json.load(ask(OVERTURE))["latest"], newest_plants(datetime.now(timezone.utc))
+    for z in ZONES:
+        save(OUTLINES.format(outline_name(z)), work / f"{outline_name(z)}.geojson")
+    return {"release": release, "gem_release": plants, "zones": str(work), "world": str(save(WORLD, work / "world.geojson")),
+            "plants": str(save(gem.URL.format(r=plants), work / f"plants-{plants}.csv")), "raw": str(work / f"grid-{release}.parquet")}
+
+
+def outline_name(zone: str) -> str:
+    return zone if zone == "FI" else zone[:2] + "_" + zone[2:]
+
+
+COUNTED = ("stations", "lines", "plants")
+
+
+def shrunk(old: dict, new: dict) -> list[str]:
+    """What went missing, in words. Too much missing means a source changed, not the grid."""
+    return [f"{k}: {len(new[k])} left of {len(old[k])}" for k in COUNTED if len(new[k]) < len(old[k]) * (1 - LOST)]
+
+
+def told(old: dict, new: dict) -> str:
+    """The report for the pull request."""
+    spot = lambda d: {(s[0], s[1]) for s in d["stations"]}  # noqa: E731
+    lines = ["| Grid file | Before | Now |", "|---|---|---|", *(f"| {k.capitalize()} | {len(old[k]):,} | {len(new[k]):,} |" for k in COUNTED)]
+    return "\n".join(lines + ["", f"{len(spot(new) - spot(old))} substations are new or moved, {len(spot(old) - spot(new))} are gone or moved.", "",
+                              f"Now from: {new['sources']['grid']}; {new['sources']['plants']}. Before: {old['sources']['grid']}; {old['sources']['plants']}."]) + "\n"
 
 
 def pull(release: str, target: Path) -> None:
@@ -157,18 +234,28 @@ def build(found, plants, zones: dict, others: list, release: str, gem_release: s
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    for a in ("--release", "--plants", "--gem-release", "--zones", "--world", "--out"):
-        ap.add_argument(a, required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--latest", metavar="FOLDER", help="find and download the newest releases into this folder; the arguments below are then not needed")
+    given = ("release", "plants", "gem_release", "zones", "world")
+    for x in given:
+        ap.add_argument("--" + x.replace("_", "-"))
     ap.add_argument("--raw", help="keep the pulled rows here, and use them if the file exists")
+    ap.add_argument("--report", help="write what changed here, as Markdown")
+    ap.add_argument("--accept", action="store_true", help="take a file that is much smaller than the last one")
     a = ap.parse_args(argv)
+    if a.latest:
+        vars(a).update(latest(Path(a.latest)))
+    elif not all(getattr(a, x) for x in given):
+        ap.error("give --latest, or all of --release --plants --gem-release --zones --world")
     from shapely.geometry import box, shape
     raw = Path(a.raw) if a.raw else Path(a.out).with_suffix(".parquet")
     if not raw.exists():
-        pull(a.release, raw)
+        part = raw.with_suffix(".part")          # half a download must not pass for a whole one next time
+        pull(a.release, part)
+        part.replace(raw)
     zones = {}
     for z in ZONES:
-        name = z if z == "FI" else z[:2] + "_" + z[2:]
-        zones[z] = shape(json.loads((Path(a.zones) / f"{name}.geojson").read_text(encoding="utf-8"))["features"][0]["geometry"])
+        zones[z] = shape(json.loads((Path(a.zones) / f"{outline_name(z)}.geojson").read_text(encoding="utf-8"))["features"][0]["geometry"])
     world = json.loads(Path(a.world).read_text(encoding="utf-8"))["features"]
     others = [shape(f["geometry"]).buffer(0).intersection(box(*BOX)) for f in world if f["properties"]["ADM0_A3"] in NEIGHBOURS]
     aland = next((shape(f["geometry"]).buffer(0) for f in world if f["properties"]["ADM0_A3"] == "ALD"), None)
@@ -177,6 +264,15 @@ def main(argv=None) -> int:
     d = build(rows(raw), plants, zones, others, a.release, a.gem_release, aland)
     if len(d["stations"]) < 3000 or len(d["lines"]) < 5000 or len(d["plants"]) < 400:
         raise SystemExit(f"Too little: {len(d['stations'])} substations, {len(d['lines'])} lines, {len(d['plants'])} plants. The published file is kept.")
+    if Path(a.out).exists():
+        old = json.loads(Path(a.out).read_text(encoding="utf-8"))
+        if shrunk(old, d) and not a.accept:
+            raise SystemExit(f"Much smaller than the last file ({'; '.join(shrunk(old, d))}). The published file is kept.")
+        if a.report:
+            Path(a.report).write_text(told(old, d), encoding="utf-8")
+        if {**old, "generated": None} == {**json.loads(json.dumps(d)), "generated": None}:
+            print("Nothing changed. The file is left as it is.")
+            return 0
     Path(a.out).write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
     print({k: len(d[k]) for k in ("areas", "outside", "stations", "lines", "plants")}, Path(a.out).stat().st_size, "bytes")
     return 0

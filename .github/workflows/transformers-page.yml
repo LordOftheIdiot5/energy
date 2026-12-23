@@ -1,0 +1,35 @@
+name: Transformers page
+on:
+  pull_request:
+    paths:
+      - 'transformers.*'
+      - 'data/transformers-v1.json'
+      - 'data/transformer-ppi-v1.json'
+      - 'data/equipment-port-imports-v1.json'
+      - 'tests/test_transformers.cjs'
+      - '.github/workflows/transformers-page.yml'
+permissions:
+  contents: read
+concurrency:
+  group: transformers-page-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/build_public_site.py --out "$RUNNER_TEMP/public"
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Arithmetic, facts and the page at six sizes
+        run: |
+          python -m http.server 8782 --bind 127.0.0.1 -d "$RUNNER_TEMP/public" >/dev/null 2>&1 &
+          sleep 2
+          ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_transformers.cjs

@@ -1,0 +1,198 @@
+{
+ "schemaVersion": 1,
+ "topic": "Transformers",
+ "reviewed": "2026-12-23",
+ "notice": "Facts read from the linked source on the review date. Company statements are the company's own. Nothing here is a price quote or a delivery promise.",
+ "stages": [
+  "Being developed",
+  "Tested",
+  "First in service",
+  "In normal use"
+ ],
+ "facts": [
+  {
+   "id": "eu-fleet",
+   "value": "4.4 million",
+   "label": "transformers in EU power networks",
+   "period": "2020",
+   "kind": "Estimated",
+   "note": "63% supply homes, 32% industry, 3% connect wind, solar and hydro, 2% are in the high-voltage grid.",
+   "source": "European Commission",
+   "url": "https://energy-efficient-products.ec.europa.eu/product-list/power-transformers_en"
+  },
+  {
+   "id": "eu-loss",
+   "value": "105 TWh",
+   "label": "lost as heat in them in one year",
+   "period": "2020",
+   "kind": "Estimated",
+   "note": "About 4% of the electricity the EU used that year.",
+   "source": "European Commission",
+   "url": "https://energy-efficient-products.ec.europa.eu/product-list/power-transformers_en"
+  },
+  {
+   "id": "eu-new",
+   "value": "2,820",
+   "label": "new large units planned in Europe's main grid",
+   "period": "2026–2035",
+   "kind": "Planned",
+   "note": "On top of 5,649 in use today. A plan, not orders.",
+   "source": "ENTSO-E",
+   "url": "https://www.entsoe.eu/news/2026/11/03/entso-e-report-sets-out-europe-s-transmission-investment-needs-to-2035/"
+  },
+  {
+   "id": "us-wait",
+   "value": "12–30 months",
+   "label": "wait for a street-size transformer in the US",
+   "period": "2023",
+   "kind": "Reported",
+   "note": "It was 3–6 months in 2019. These are the newest official figures; in October 2026 the same department still wrote of waits of several years.",
+   "source": "US Department of Energy",
+   "url": "https://www.energy.gov/oe/supply-chain-and-market-analysis"
+  }
+ ],
+ "places": [
+  {
+   "id": "stepup",
+   "name": "At the power plant",
+   "what": "Lifts the voltage so the power can travel far.",
+   "from": "about 10–25 kV",
+   "to": "132–420 kV"
+  },
+  {
+   "id": "grid",
+   "name": "In the main grid",
+   "what": "Links the big lines with the regional ones.",
+   "from": "420 or 300 kV",
+   "to": "132 kV"
+  },
+  {
+   "id": "city",
+   "name": "At the edge of town",
+   "what": "Brings the voltage down for local lines.",
+   "from": "132 kV",
+   "to": "11–22 kV"
+  },
+  {
+   "id": "street",
+   "name": "In your street",
+   "what": "The box or pole unit that feeds the homes.",
+   "from": "11–22 kV",
+   "to": "230/400 V"
+  }
+ ],
+ "technologies": [
+  {
+   "id": "amorphous",
+   "name": "Amorphous metal cores",
+   "stage": 3,
+   "what": "A core of thin glass-like metal instead of normal electrical steel.",
+   "why": "The core loses about 50–70% less. That loss runs day and night, also when nobody uses power.",
+   "but": "Most factories are set up for normal steel.",
+   "asOf": "2024-04",
+   "source": "US Department of Energy, final rule",
+   "url": "https://www.govinfo.gov/content/pkg/FR-2024-04-22/html/2024-07480.htm"
+  },
+  {
+   "id": "ester",
+   "name": "Plant-oil filling",
+   "stage": 3,
+   "what": "Natural ester made from plants replaces mineral oil as cooling and insulation.",
+   "why": "Catches fire at a much higher temperature and breaks down in nature, so it suits cities and water areas.",
+   "but": "New at the very highest voltages: a 420 kV unit was supplied in 2013, and a 765 kV unit passed its tests in May 2025.",
+   "asOf": "2025-05",
+   "source": "Hitachi Energy",
+   "url": "https://www.hitachienergy.com/news-and-events/press-releases/2025/05/hitachi-energy-successfully-tests-groundbreaking-765-kv-transformer-to-enhance-safety-and-environmental-protection-in-electrical-grids",
+   "more": [
+    {
+     "source": "Siemens Energy, 420 kV unit in Bruchsal",
+     "url": "https://assets.siemens-energy.com/dam/c6d174c2-3bef-40ae-bcd5-b0850116741e/EsterBrochure-pdf_Original%20file.pdf"
+    }
+   ]
+  },
+  {
+   "id": "uhvdc",
+   "name": "Giants for long DC lines",
+   "stage": 2,
+   "what": "Transformers for the 1,100 kV line in China, 3,284 km long.",
+   "why": "Each one is 37.5 m long, weighs 909 tonnes and handles 587 MVA. Higher voltage means less loss over thousands of kilometres.",
+   "but": "Needs special factories, roads and ports.",
+   "asOf": null,
+   "source": "Reinhausen",
+   "url": "https://reinhausen.com/impulses/components-and-solutions-for-transformer-manufacturers/the-most-powerful-transformers-in-the-world-for-a-1100-kv-hvdc-line-in-china"
+  },
+  {
+   "id": "flexible",
+   "name": "Flexible transformers",
+   "stage": 2,
+   "what": "One unit whose inner resistance to current can be changed while it runs.",
+   "why": "Could stand in as a spare in more places, and helps steer the grid.",
+   "but": "The first large one started in Mississippi in 2021. We found no wide use yet.",
+   "asOf": "2021-10",
+   "source": "GE",
+   "url": "https://www.ge.com/news/press-releases/ge-research-and-prolec-ge-power-up-worlds-1st-large-flexible-transformer-to-enhance"
+  },
+  {
+   "id": "sst",
+   "name": "Solid-state transformers",
+   "stage": 0,
+   "what": "Power electronics do the work of the heavy core, and can deliver direct current.",
+   "why": "One step from up to 36 kV to the 800 V direct current that new AI data centres want, in less space.",
+   "but": "Siemens and Reinhausen said in August 2026 that they are developing one. Other makers claim to be further ahead; we could not confirm that.",
+   "asOf": "2026-08",
+   "source": "Siemens",
+   "url": "https://press.siemens.com/global/en/pressrelease/siemens-and-reinhausen-develop-direct-current-power-solutions-ai-data-centers"
+  },
+  {
+   "id": "refurb",
+   "name": "Rebuilt transformers",
+   "stage": 3,
+   "what": "Old units repaired and given new parts instead of being scrapped.",
+   "why": "An estimated 10–40% cheaper than new, and faster to get.",
+   "but": "The US is still working on making buyers trust and use them more.",
+   "asOf": "2026-10",
+   "source": "US Department of Energy",
+   "url": "https://www.energy.gov/oe/articles/innovative-solutions-grid-equipment-shortages"
+  }
+ ],
+ "rules": [
+  {
+   "where": "European Union",
+   "what": "Stricter loss limits (Tier 2) since July 2021. The rule is under review.",
+   "source": "European Commission",
+   "url": "https://energy-efficient-products.ec.europa.eu/product-list/power-transformers_en"
+  },
+  {
+   "where": "United States",
+   "what": "Stricter limits for street-size transformers from 23 April 2029. In June 2026 the government asked for information on how they affect supply.",
+   "source": "Federal Register",
+   "url": "https://www.federalregister.gov/documents/2026/06/15/2026-11971/energy-conservation-program-energy-conservation-standards-for-distribution-transformers"
+  }
+ ],
+ "makers": [
+  {
+   "name": "Hitachi Energy",
+   "news": "USD 528 million for a transformer factory in Mississippi",
+   "date": "2026-09-15",
+   "url": "https://www.hitachienergy.com/news-and-events/press-releases/2026/09/hitachi-deepens-commitment-to-u-s-manufacturing-with-528-million-mississippi-transformer-factory"
+  },
+  {
+   "name": "GE Vernova",
+   "news": "Bought the other half of Prolec GE for USD 5.275 billion",
+   "date": "2026-02-02",
+   "url": "https://www.gevernova.com/news/press-releases/ge-vernova-completes-prolec-ge-acquisition"
+  },
+  {
+   "name": "Siemens Energy",
+   "news": "USD 1 billion in US factories, for grid equipment and gas turbines",
+   "date": "2026-02-03",
+   "url": "https://www.siemens-energy.com/global/en/home/press-releases/siemens-energy-is-investing--1-billion-and-creating-highly-skill.html"
+  },
+  {
+   "name": "Hammond Power Solutions",
+   "news": "Leased a new factory in Fort Worth, Texas",
+   "date": "2026-09-22",
+   "url": "https://americas.hammondpowersolutions.com/news/2026/september/hps-increases-north-american-capacity"
+  }
+ ]
+}
