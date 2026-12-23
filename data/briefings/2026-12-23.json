@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "date": "2026-12-23",
- "generated": "2026-12-23T06:26:20Z",
+ "generated": "2026-12-23T12:56:32Z",
  "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
  "stories": [
   {
@@ -67,20 +67,20 @@
    "type": "reservoirs",
    "topic": "power",
    "score": 3.388,
-   "title": "Norway's reservoirs 59.8% full, 13.6 points below normal",
-   "detail": "In week 50 the 5 Norwegian price zones hold 52.3 TWh, against a 31-year median of 73.3% for the week; NO2 is furthest off at 45.1% (median 75.5%).",
+   "title": "Norway's reservoirs 58.2% full, 13.6 points below normal",
+   "detail": "In week 51 the 5 Norwegian price zones hold 50.9 TWh, against a 31-year median of 71.7% for the week; NO2 is furthest off at 44.5% (median 74.7%).",
    "source": "NVE reservoir statistics (magasinstatistikk)",
    "sourceUrl": "https://biapi.nve.no/magasinstatistikk/",
-   "asOf": "2026-12-13",
-   "ageNote": "as of 13 Dec · 10 d ago",
+   "asOf": "2026-12-20",
+   "ageNote": "as of 20 Dec · 3 d ago",
    "estimate": false,
    "link": {
     "href": "#hydro",
     "label": "Hydro reservoirs"
    },
-   "value": 59.78,
-   "normal": 73.34,
-   "week": 50,
+   "value": 58.18,
+   "normal": 71.73,
+   "week": 51,
    "rank": 2
   },
   {
@@ -135,79 +135,94 @@
    "rank": 3
   },
   {
-   "type": "lng",
-   "topic": "gas",
-   "score": 1.664,
-   "title": "LNG into Europe at 4,692 GWh a day, 16% below normal",
-   "detail": "ENTSOG shows 4,692 GWh of LNG sent into the grids of 13 countries on gas day 20 Dec (provisional), against a 30-day normal of 5,571 GWh a day.",
-   "source": "ENTSOG TP [23-12-2026] https://transparency.entsog.eu/",
-   "sourceUrl": "https://transparency.entsog.eu/",
-   "asOf": "2026-12-20",
-   "ageNote": "as of 20 Dec · 3 d ago",
+   "type": "price_low",
+   "topic": "power",
+   "score": 1.428,
+   "title": "Italy north power at €191/MWh, 20% below normal",
+   "detail": "The day-ahead average for 23 Dec is €191/MWh against a 30-day normal of €240/MWh; the cheapest hour is €164/MWh at 02:00 UTC.",
+   "source": "Day-ahead prices: Energy-Charts.info / Bundesnetzagentur | SMARD.de",
+   "sourceUrl": "https://api.energy-charts.info/price?bzn=IT-North&start=2026-12-22T23:00Z&end=2026-12-23T22:59Z",
+   "asOf": "2026-12-23",
+   "ageNote": null,
    "estimate": false,
    "link": {
     "href": "#overview",
     "view": "europe",
-    "layer": "gas",
-    "scroll": "ov2-gas",
-    "label": "Gas chart"
+    "layer": "price",
+    "label": "Price map at 02:00 UTC",
+    "hour": "2026-12-23T02:00:00Z"
    },
    "spark": {
     "values": [
-     4621,
-     4915,
-     4804,
-     5289,
-     5569,
-     5005,
-     4775,
-     5270,
-     5564,
-     5537,
-     5437,
-     5872,
-     5473,
-     5548,
-     5957,
-     5669,
-     6315,
-     6398,
-     5980,
-     6020,
-     6361,
-     6201,
-     6018,
-     6100,
-     5490,
-     4661,
-     4692
+     238.91,
+     250.92,
+     263.12,
+     285.14,
+     295.19,
+     219.21,
+     214.04,
+     244.49,
+     244.63,
+     262.78,
+     327.7,
+     320.6,
+     244.72,
+     240.07,
+     255.81,
+     255.47,
+     244.6,
+     243.28,
+     235.28,
+     217.55,
+     210.33,
+     235.34,
+     231.23,
+     240.03,
+     220.39,
+     202.08,
+     187.56,
+     188.81,
+     197.26,
+     187.97,
+     191.1
     ],
-    "normal": 5571,
-    "unit": "GWh/d",
+    "normal": 240.15,
+    "unit": "€/MWh",
     "from": "2026-11-23",
-    "to": "2026-12-20"
+    "to": "2026-12-23"
    },
-   "value": 4691.6,
-   "normal": 5571.2,
-   "countries": 13,
+   "zone": "IT-North",
+   "value": 191.1,
+   "normal": 240.15,
+   "record": false,
    "rank": 4
   },
   {
    "type": "tomorrow",
    "topic": "tomorrow",
    "score": 0.0,
-   "title": "Tomorrow's prices come after the noon auction",
-   "detail": "Day-ahead prices for 24 Dec are published around 12:45 CET; this briefing adds them at 12:50 UTC.",
-   "source": "Nord Pool day-ahead auction",
-   "sourceUrl": null,
-   "asOf": null,
+   "title": "Tomorrow in Norway and Sweden: €32/MWh to €142/MWh",
+   "detail": "Day-ahead averages for 24 Dec run from Norway NO4 at €32/MWh to Norway NO5 at €142/MWh, whose dearest hour is €147/MWh at 16:00 UTC; across these 8 zones that is 7% below today.",
+   "source": "Day-ahead prices: Hva koster strømmen (Nord Pool)",
+   "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2026/12-24_NO5.json",
+   "asOf": "2026-12-24",
    "ageNote": null,
    "estimate": false,
    "link": {
     "href": "#day",
     "label": "Hourly prices"
    },
-   "pending": true,
+   "zones": [
+    "NO1",
+    "NO2",
+    "NO3",
+    "NO4",
+    "NO5",
+    "SE1",
+    "SE2",
+    "SE4"
+   ],
+   "value": 141.69,
    "rank": 5
   }
  ],
@@ -228,19 +243,13 @@
    "type": "reservoirs",
    "topic": "power",
    "score": 3.388,
-   "title": "Norway's reservoirs 59.8% full, 13.6 points below normal"
+   "title": "Norway's reservoirs 58.2% full, 13.6 points below normal"
   },
   {
    "type": "brent",
    "topic": "oil",
    "score": 2.423,
    "title": "Brent at $83.33, 12% below its 30-day average"
-  },
-  {
-   "type": "lng",
-   "topic": "gas",
-   "score": 1.664,
-   "title": "LNG into Europe at 4,692 GWh a day, 16% below normal"
   },
   {
    "type": "price_low",
@@ -259,6 +268,12 @@
    "topic": "oil",
    "score": 0.374,
    "title": "US crude stocks fell 2.1 million barrels"
+  },
+  {
+   "type": "lng",
+   "topic": "gas",
+   "score": 0.29,
+   "title": "LNG into Europe at 5,381 GWh a day, 3% below normal"
   }
  ]
 }
