@@ -116,6 +116,7 @@ button, input, select { font: inherit; color: inherit; }
   body:not(.wm-closed) .maplibregl-ctrl-bottom-left { left: 376px; }
   .wm-timed .maplibregl-ctrl-bottom-left { bottom: 96px; }
 }
+@media (min-width: 761px) and (max-width: 860px) { .wm-chip { padding: 6px 7px; } }   /* the style bar stays clear of the header, whatever the font */
 @media (max-width: 760px) {
   /* Phone: header, then the style bar, then the map. The layer panel and the details are bottom sheets, and the map
      ends where the open sheet begins, so its own zoom buttons and attribution always stay clear of the sheet. */
