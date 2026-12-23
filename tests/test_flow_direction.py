@@ -11,7 +11,7 @@ def row(a, b, mw):
 
 
 class FlowDirection(unittest.TestCase):
-    def test_four_links_are_turned(self):
+    def test_turned_links(self):
         for a, b in FLOW_SIGN_TURNED:
             self.assertEqual(flow_links([row(a, b, 500.2)]), [{"from": b, "to": a, "mw": 500}])
             self.assertEqual(flow_links([row(a, b, -500.2)]), [{"from": a, "to": b, "mw": 500}])

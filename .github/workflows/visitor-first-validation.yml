@@ -42,6 +42,8 @@ on:
       - tests/test_nordic_power.py
       - scripts/fetch.py
       - tests/test_flow_direction.py
+      - scripts/flow_direction.py
+      - scripts/publication_policy.py
       - scripts/nordic_grid_capacity.py
       - data/world-map/nordic-grid-capacity-v1.json
       - tests/test_nordic_grid_capacity.py
@@ -100,6 +102,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_models_browser.cjs
           python3 -m unittest discover -s tests -p test_nordic_power.py
           python3 -m unittest discover -s tests -p test_flow_direction.py
+          python3 -m unittest discover -s tests -p test_publication_policy.py
           python3 -m unittest discover -s tests -p test_nordic_grid_capacity.py
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
