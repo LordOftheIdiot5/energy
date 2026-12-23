@@ -1,5 +1,11 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - Power flows: four borders were drawn backwards (candidate)
+
+- SE4-DK2, SE3-DK1, SE4-DE and SE4-LT had the wrong direction on every page that uses `data/energy.json`. Statnett signs these four the opposite way; `flow_links` in `scripts/fetch.py` now turns them.
+- Two weeks of our own published flows were compared with Energinet, Energy-Charts, ENTSO-E and eSett: `docs/FLOW-DIRECTION-CHECK.md`. The Baltic links EE-LV, LT-LV and LT-PL are not checked.
+- The site shows it after the next normal data fetch. Older saved snapshots keep the wrong direction.
+
 ## 23 December 2026 - World map: quick views add up (candidate)
 
 - Power grid, Prices and flows, Water, Oil and gas and Nordic weather now add to what is on the map. Pressed again, a view takes its own layers off, except those another pressed view shows. "Clear all" empties the map; "Start over" still brings back the first two layers.
