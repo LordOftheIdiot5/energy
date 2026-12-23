@@ -389,15 +389,15 @@
   const allowed = () => { try { return localStorage.getItem(NATURE) === '1'; } catch { return !!allowed.now; } };
   const allow = () => { allowed.now = true; try { localStorage.setItem(NATURE, '1'); } catch { /* only for this visit then */ } };
   async function facts() {
-    const F = NordlFind;
+    const F = NordlFind, room = F.loadRoom(api.get).catch(() => false);
     const [ok, energy, c] = await Promise.all([F.load(api.get), F.energy ? F.energy : (F.energy = api.get('data/energy.json').then(d => { if (!d) F.energy = null; else setTimeout(() => { F.energy = null; }, 600000); return d; })),
       climate || (climate = api.get('data/world-map/nordic-climate-v1.json').then(d => { if (!d || d.schemaVersion !== 1) { climate = null; return null; } return d; }))]);
-    return { ok, energy, climate: c };
+    await room; return { ok, energy, climate: c };
   }
   // everything the answer for one site is made from, except nature, which is asked for apart
   async function basis(i) {
     const F = NordlFind, d = await facts(), area = d.ok ? F.area(i.lon, i.lat) : null;
-    return { item: i, role: BY[i.kind].role, ...checked, area, found: area && F.near(i.lon, i.lat, i.size), price: area && F.price(d.energy, area.zone), climate: d.climate, nature: allowed() ? undefined : 'ask', fmt: api.fmt, far };
+    return { item: i, role: BY[i.kind].role, ...checked, area, found: area && F.near(i.lon, i.lat, i.size), price: area && F.price(d.energy, area.zone), climate: d.climate, room: F.room, now: Date.now(), nature: allowed() ? undefined : 'ask', fmt: api.fmt, far };
   }
   function askNature(i) {
     const g = checked.flows.groups.find(x => x.nodes.includes(i.id));
@@ -420,6 +420,7 @@
       ${a.rows.map(r => `<details class="wm-res" data-row="${r.id}"${opened.has(r.id) ? ' open' : ''}><summary>${dot(r.dot)}<span><b>${r.title}</b>${e(r.line)}</span></summary>
         ${r.ask ? '<p>Looks for protected areas, forest, bog and farmland under the site and its lines. For this the places are sent to the European Environment Agency’s map service, without your name or anything else about you.</p><button type="button" class="wm-btn" data-nature>Check nature and land</button>' : ''}
         ${r.more.map(t => `<p>${e(t)}</p>`).join('')}
+        ${(r.links || []).length ? `<p class="wm-links">${r.links.map(l => `<a href="${e(l[1])}" target="_blank" rel="noopener">${e(l[0])}</a>`).join('')}</p>` : ''}
         ${r.fix ? '<button type="button" class="wm-btn wm-build" data-fix>Fix it</button>' : ''}
         ${r.id === 'energy' ? `<label class="wm-share">Your own share of the year at full power, %<input data-load type="number" min="0.1" max="100" step="any" inputmode="decimal" value="${i.load || ''}" placeholder="${a.share}"></label>` : ''}
         ${r.facts.length ? `<dl>${r.facts.map(f => `<dt>${e(f[0])}</dt><dd>${e(f[1])} <em class="wm-kind-${f[2]}">${KIND[f[2]]}</em></dd>`).join('')}</dl>
@@ -461,7 +462,7 @@
       ${pic ? `<img src="${pic}" alt="The site on the map"><p class="n">Map © OpenStreetMap contributors. Teal is simulated, amber is real.</p>` : ''}
       <h2>In short</h2>${table(['Subject', 'Mark', 'Result'], a.rows.map(r => [r.title, DOT[r.dot][1], r.line]))}
       <h2>The numbers</h2><div class="s">${table(['What', 'Value', 'How sure', 'Source or method'], a.rows.flatMap(r => r.facts.map(f => [f[0], f[1], KIND[f[2]], f[3]])))}</div>
-      <h2>Good to know</h2><ul>${a.rows.flatMap(r => r.more).map(t => `<li>${e(t)}</li>`).join('')}</ul>
+      <h2>Good to know</h2><ul>${a.rows.flatMap(r => r.more).map(t => `<li>${e(t)}</li>`).join('')}${a.rows.flatMap(r => r.links || []).map(l => `<li><a href="${e(l[1])}">${e(l[0])}</a></li>`).join('')}</ul>
       ${g ? `<h2>Connections</h2>${table(['Connection', 'Type', 'Length', 'At most', 'Can carry'], g.links.map(l => [`${called(l.a)} – ${called(l.b)}`, `${LINKS[l.type][0]}, ${l.circuits} × ${l.kv} kV`, far(long(path(l))), `${number(checked.flows.link.get(l.id) || 0)} MW`, `about ${number(Math.round(R.cap(l.type, l.kv) * l.circuits))} MW`]))}` : ''}
       <h2>Not worked out</h2><p>${a.open.map(e).join('. ')}.</p><p class="n">Measured: read from the source named. Calculated: worked out from sources by the method named. Estimated: a rule of thumb. This is a first look and does not replace the grid company’s study, an environmental assessment or a permit.</p></body></html>`;
     const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); x.download = `nordl-site-report-${day}.html`; x.click(); setTimeout(() => URL.revokeObjectURL(x.href), 1000);
@@ -498,7 +499,7 @@
       ${s ? `<p>${e(area.country)} now makes ${api.fmt(Math.round(s.makes))} MW, mostly ${s.top.map(([n, v]) => `${WORD[n] || n} (${Math.round(v * 100)}%)`).join(' and ')}, and uses ${api.fmt(Math.round(s.uses))} MW. ${mw} MW is ${(i.size / s.uses * 100).toFixed(i.size / s.uses < .01 ? 2 : 1)}% of that use.${s.hours > 2 ? ` These figures are ${Math.floor(s.hours)} hours old.` : ''}</p>` : ''}
       ${w ? `<p>Reservoirs in ${area.zone} are ${api.fmt(w.fill, 1)}% full${w.normal ? `; normal for the week is ${api.fmt(w.normal, 1)}%` : ''}.</p>` : ''}
       ${r.plants.length ? `<p>Power plants within 50 km: ${r.plantCount}${r.plantCount > 1 ? `, together ${api.fmt(Math.round(r.plantMw))} MW` : ''}. Largest: ${r.plants.map(x => `${e(x.name)} (${api.fmt(Math.round(x.mw))} MW)`).join(', ')}.</p>` : ''}
-      <p class="wm-src"><b>Not known here:</b> whether the grid has room. Only the grid company can say, and there may be a queue. Distances are straight lines, and strong enough is a rule of thumb.</p>
+      <p class="wm-src"><b>Room on the grid:</b> see “What it leads to”. Only the grid company can promise it, and there may be a queue. Distances are straight lines, and strong enough is a rule of thumb.</p>
       <p class="wm-src">Sources: ${e(F.sources.grid)}; ${e(F.sources.plants)}${p ? '; price: ' + e(p.source) : ''}${s ? '; supply: ' + e(s.source) : ''}.</p>`;
     at.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { const x = all[+b.dataset.show]; fit([[i.lon, i.lat], [x.lon, x.lat]]); });
     at.querySelectorAll('[data-wire]').forEach(b => b.onclick = () => { const x = all[+b.dataset.wire]; if (links.length >= MAX_LINKS) return; change(() => join('line', { item: i.id }, realEnd(x))); info(); fit([[i.lon, i.lat], [x.lon, x.lat]]); });
