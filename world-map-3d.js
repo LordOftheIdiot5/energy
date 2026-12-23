@@ -8,9 +8,9 @@
   const MIN_ZOOM = 12.2, MAX_MODELS = 40;
   const SIZE = { turbine: 125, dam: 165, refinery: 170, solar: 135, nuclear: 175, tower: 72, substation: 105,
     offshore: 125, hydro: 150, gas: 160, coal: 175, bio: 145, geothermal: 150, lng: 175, gasplant: 145, waterworks: 135, wastewater: 145, desalination: 145,
-    pumping: 85, datacentre: 160, gauge: 80, battery: 120, hydrogen: 140, tidal: 110 };   // smallest size on screen, px
+    pumping: 85, datacentre: 160, gauge: 80, battery: 120, hydrogen: 140, tidal: 110, pylon: 78 };   // smallest size on screen, px
   const apart = (a, b) => Math.max(80, (wide(a) + wide(b)) * .6), wide = s => TALL.has(s.kind) ? 80 : SIZE[s.kind];   // px between two models, so they never pile up
-  const TALL = new Set(['turbine', 'offshore', 'tower']);               // SIZE is their height; for the others it is the width
+  const TALL = new Set(['turbine', 'offshore', 'tower', 'pylon']);               // SIZE is their height; for the others it is the width
   // these are everywhere: they wait until the map is closer, give way to the larger sites and stay few
   const MINOR = { tower: 14, substation: 13.6, pumping: 14, gauge: 13.6 }, MAX_MINOR = 14, SUBSTATION_KV = 100;
   const PLANNED = 0.42;                                     // opacity of a power plant that is not operating
@@ -21,7 +21,7 @@
   const FS = `precision mediump float; varying vec3 v; uniform float a; void main() { gl_FragColor = vec4(min(v, 1.) * a, a); }`;
 
   const files = {}, loading = {};
-  let map, opts, chosen = [], timer = 0, spinning = false, last = null;
+  let map, opts, chosen = [], timer = 0, spinning = false, last = null, sim = null, turn = 0;   // sim: the visitor's own things on the Simulated map, instead of real sites
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 760px)');
 
   // one flat normal and one colour per triangle, so points are not shared
@@ -71,7 +71,8 @@
       for (const s of chosen) {
         if (!files[s.kind]) continue;
         const k = scaleOf(s) * s.unit;      // map units per metre
-        const m = multiply(world, [k, 0, 0, 0, 0, -k, 0, 0, 0, 0, k, 0, s.x, s.y, 0, 1]);
+        const c = k * Math.cos(s.angle || 0), d = k * Math.sin(s.angle || 0);
+        const m = multiply(world, [c, d, 0, 0, d, -c, 0, 0, 0, 0, k, 0, s.x, s.y, 0, 1]);
         last.push({ s, m });
         gl.uniformMatrix4fv(g.u_m, false, new Float32Array(m)); gl.uniform1f(g.u_a, s.faded ? PLANNED : 1);
         for (const part of this.parts(gl, s.kind)) {
@@ -90,7 +91,7 @@
   // real size once the map is very close; before that, enlarged so that it can be read, growing in over half a zoom level
   function scaleOf(s) {
     const z = map.getZoom(), metresPerPx = 78271.517 * Math.cos(s.lat * Math.PI / 180) / 2 ** z, model = files[s.kind];
-    const real = (TALL.has(s.kind) ? model.height : model.width) / metresPerPx, want = SIZE[s.kind] * (small.matches ? .8 : 1);
+    const real = (TALL.has(s.kind) ? model.height : model.width) / metresPerPx, want = (SIZE[s.kind] || 130) * (small.matches ? .8 : 1) * (sim ? .6 : 1);
     return Math.max(1, want / real) * Math.min(1, .35 + (z - (MINOR[s.kind] || MIN_ZOOM)) * 1.3);
   }
 
@@ -121,12 +122,27 @@
     }
   }
 
+  async function ready(list) {
+    const need = [...new Set(list.map(s => s.kind))].filter(k => !files[k]);
+    if (need.length) await Promise.all(need.map(k => loading[k] || (loading[k] = opts.get(`data/world-map/model-${k}-v1.json`).then(d => { if (d && d.parts) files[k] = d; else delete loading[k]; }))));
+    return list.filter(s => files[s.kind]);
+  }
+  // the Simulated map: everything stands exactly where the visitor put it, the nearest to the middle first
+  function own() {
+    const mid = map.project(map.getCenter()), { clientWidth: w, clientHeight: h } = map.getCanvas();
+    const list = sim.map(i => { const q = map.project([i.lon, i.lat]), c = maplibregl.MercatorCoordinate.fromLngLat([i.lon, i.lat]);
+      return { key: [i.id, i.kind, i.lon, i.lat, i.turn].join(), kind: i.kind, lon: i.lon, lat: i.lat, q, x: c.x, y: c.y, unit: c.meterInMercatorCoordinateUnits(), angle: i.turn * Math.PI / 180, faded: false, extra: !!i.extra, feature: { properties: { id: i.id, name: i.name } } }; });   // extra: pylons along a line, after everything else
+    const near = s => Math.hypot(s.q.x - mid.x, s.q.y - mid.y);
+    return ready(list.filter(s => s.q.x > -300 && s.q.y > -300 && s.q.x < w + 300 && s.q.y < h + 300).sort((a, b) => a.extra - b.extra || near(a) - near(b)).slice(0, MAX_MODELS + 20));
+  }
+
   async function choose() {
-    timer = 0;
+    clearTimeout(timer); timer = 0;
     if (!map.getLayer(layer.id)) return;
-    let next = [];
+    const mine = ++turn; let next = [];
     const zoom = map.getZoom(), layers = LAYERS.filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
-    if (zoom >= MIN_ZOOM && layers.length) {
+    if (sim) next = zoom >= MIN_ZOOM ? await own() : [];
+    else if (zoom >= MIN_ZOOM && layers.length) {
       const seen = new Set(chosen.map(s => s.key)), found = new Map();
       for (const f of map.queryRenderedFeatures({ layers })) {
         const kind = kindOf(f); if (!kind || f.geometry.type !== 'Point' || zoom < (MINOR[kind] || 0)) continue;
@@ -141,14 +157,14 @@
         const c = maplibregl.MercatorCoordinate.fromLngLat([s.lon, s.lat]);
         next.push(Object.assign(s, { q, x: c.x, y: c.y, unit: c.meterInMercatorCoordinateUnits() }));
       }
-      const need = [...new Set(next.map(s => s.kind))].filter(k => !files[k]);
-      if (need.length) await Promise.all(need.map(k => loading[k] || (loading[k] = opts.get(`data/world-map/model-${k}-v1.json`).then(d => { if (d && d.parts) files[k] = d; }))));
-      next = next.filter(s => files[s.kind]);
+      next = await ready(next);
     }
+    if (mine !== turn) return;      // a later round has started meanwhile
     const changed = next.map(s => s.key).sort().join() !== chosen.map(s => s.key).sort().join();
     if (!changed) return;
-    chosen = next; opts.onChange(chosen.length);
-    const order = map.getLayersOrder(); if (order[order.length - 1] !== layer.id && map.getLayer(layer.id)) map.moveLayer(layer.id);
+    chosen = next; opts.onChange(sim ? 0 : chosen.length);
+    // on top of everything, except the names on the Simulated map
+    const names = map.getLayer('sim-label') ? 'sim-label' : undefined, order = map.getLayersOrder().filter(l => l !== names); if (order[order.length - 1] !== layer.id || (names && map.getLayersOrder().at(-1) !== names)) { map.moveLayer(layer.id); if (names) map.moveLayer(names); }
     map.triggerRepaint();
   }
 
@@ -171,6 +187,7 @@
   window.NordlMap3D = {
     attach(m, o) { map = m; opts = o; map.on('render', () => { if (!timer) timer = setTimeout(choose, 250); }); },
     add() { if (map && !map.getLayer(layer.id)) map.addLayer(layer); },
-    hit, get shown() { return chosen.map(s => ({ kind: s.kind, name: s.feature.properties.name || null, faded: s.faded, lon: s.lon, lat: s.lat })); }, MIN_ZOOM,
+    sim(list) { const other = !sim !== !list; sim = list; if (!map) return; if (other) { chosen = []; last = null; opts.onChange(0); map.triggerRepaint(); } choose(); },
+    hit, get shown() { return chosen.map(s => ({ kind: s.kind, name: s.feature.properties.name || null, ...(s.extra ? { extra: true } : {}), faded: s.faded, lon: s.lon, lat: s.lat })); }, MIN_ZOOM,
   };
 })();

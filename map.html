@@ -3,13 +3,17 @@
 <title>World energy infrastructure map | Nordl Energy</title>
 <meta name="description" content="Power lines, substations, every power plant, pipelines, refineries, water plants, dams and live prices on one worldwide map. Open data with sources on every feature.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="world-map.css?v=5">
+<link rel="stylesheet" href="world-map.css?v=6">
 </head>
 <body class="wm">
 <div id="wmMap" class="wm-map" role="application" aria-label="World energy infrastructure map"></div>
 <header class="wm-top">
-  <a class="wm-brand" href="index.html#overview"><span class="wm-dot" aria-hidden="true"></span>Nordl Energy</a>
-  <h1>World infrastructure map</h1>
+  <a class="wm-brand" href="index.html#overview" aria-label="Nordl Energy"><span class="wm-dot" aria-hidden="true"></span><span class="wm-word">Nordl Energy</span></a>
+  <h1 class="wm-sr">World infrastructure map</h1>
+  <div class="wm-mode" role="group" aria-label="Which map">
+    <button type="button" class="on" data-mode="real" aria-pressed="true">Map</button>
+    <button type="button" data-mode="sim" aria-pressed="false">Simulated map</button>
+  </div>
   <button type="button" class="wm-btn wm-panel-toggle" aria-controls="wmPanel" aria-expanded="true">Layers</button>
 </header>
 <aside id="wmPanel" class="wm-panel" aria-label="Map layers">
@@ -17,6 +21,7 @@
     <input id="wmFind" type="search" placeholder="Find a power plant, dam, pipeline…" autocomplete="off" aria-describedby="wmFindHint">
     <ul id="wmHits" class="wm-hits" role="listbox" hidden></ul><p id="wmFindHint" class="wm-sr">Results appear as you type; press Enter to fly to the first.</p></div>
   <div id="wmLayers" class="wm-layers"><p class="wm-note">Loading layers…</p></div>
+  <div id="wmSim" class="wm-layers" hidden></div>
   <p class="wm-classic">ENTSO-E flow records, the 2021 plant archive and the record filters are in the <a href="index.html#energyMap">classic atlas</a>.</p>
   <details class="wm-about"><summary>About this map</summary>
     <p>Every feature comes from open data, and its source is named in the details panel and in the credits at the bottom right. Positions and statuses are as the source reports them; they are not engineering drawings or confirmed operating status.</p>
@@ -39,6 +44,12 @@
   <button type="button" class="wm-btn" data-latest>Latest</button>
 </div>
 <p id="wm3dNote" class="wm-3dnote" hidden>3D models are symbols, not the real sites</p>
+<p id="wmSimNote" class="wm-3dnote wm-simnote" hidden>Simulated: only what you build</p>
+<div id="wmPlace" class="wm-place" role="group" aria-label="Place on the map" hidden>
+  <p><b></b><span>Tap or click the map where it should stand</span></p>
+  <select aria-label="Choose what to connect" hidden></select>
+  <button type="button" class="wm-btn" data-middle>Place in the middle</button><button type="button" class="wm-btn" data-cancel>Cancel</button>
+</div>
 <p id="wmStatus" class="wm-status" role="status"></p>
 <noscript><p class="wm-noscript">This map needs JavaScript. The <a href="index.html#energyMap">classic atlas</a> lists the same sources.</p></noscript>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
@@ -46,6 +57,8 @@
 <script src="public-grid-map.js?v=823" defer></script>
 <script src="hydro-atlas.js?v=904c" defer></script>
 <script src="atlas-wind-vectors.js?v=1" defer></script>
-<script src="world-map-3d.js?v=3" defer></script>
-<script src="world-map.js?v=13" defer></script>
+<script src="world-map-3d.js?v=4" defer></script>
+<script src="world-map-find.js?v=1" defer></script>
+<script src="world-map-sim.js?v=1" defer></script>
+<script src="world-map.js?v=14" defer></script>
 </body></html>

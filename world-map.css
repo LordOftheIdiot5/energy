@@ -7,17 +7,16 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-.wm-top { position: fixed; top: 12px; left: 12px; z-index: 3; display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 14px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(10px); width: 340px; }
+.wm-top { position: fixed; top: 12px; left: 12px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 8px 8px 12px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(10px); width: 360px; }
 .wm-brand { color: var(--ink); text-decoration: none; font-weight: 650; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .wm-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 10px var(--acc); }
-.wm-top h1 { margin: 0; font-size: 13px; font-weight: 500; color: var(--ink2); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wm-btn { background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
 .wm-btn:hover { background: rgba(255, 255, 255, .12); }
 
-.wm-panel { position: fixed; z-index: 2; top: 66px; left: 12px; bottom: 12px; width: 340px; display: flex; flex-direction: column;
+.wm-panel { position: fixed; z-index: 2; top: 66px; left: 12px; bottom: 12px; width: 360px; display: flex; flex-direction: column;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(10px); transition: transform .25s ease, opacity .25s; }
-.wm-closed .wm-panel { transform: translateX(-370px); opacity: 0; pointer-events: none; }
+.wm-closed .wm-panel { transform: translateX(-390px); opacity: 0; pointer-events: none; }
 .wm-search { position: relative; padding: 12px 12px 8px; }
 .wm-search input { width: 100%; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line); background: rgba(0, 0, 0, .3); }
 .wm-hits { position: absolute; left: 12px; right: 12px; top: 52px; z-index: 4; margin: 0; padding: 4px; list-style: none; background: #0c1a28; border: 1px solid var(--line); border-radius: 9px; max-height: 320px; overflow: auto; }
@@ -94,7 +93,7 @@ button, input, select { font: inherit; color: inherit; }
 .wm-3dnote { position: fixed; z-index: 2; right: 12px; top: 62px; margin: 0; padding: 3px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--ink2); font-size: 12px; pointer-events: none; }
 .wm-3dnote[hidden] { display: none; }
 /* time bar: over the map, clear of the panel on its left and the zoom buttons and credits on its right */
-.wm-time { position: fixed; z-index: 1; bottom: 14px; left: 370px; right: 76px; max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 8px 12px;
+.wm-time { position: fixed; z-index: 1; bottom: 14px; left: 390px; right: 76px; max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 8px 12px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(10px); }
 .wm-time[hidden] { display: none; }
 .wm-closed .wm-time { left: 130px; }
@@ -114,15 +113,16 @@ button, input, select { font: inherit; color: inherit; }
 .maplibregl-ctrl-scale { background: rgba(9, 20, 31, .7); color: var(--ink2); border-color: var(--ink3); }
 
 @media (min-width: 761px) {   /* the scale stands beside the open panel, and above the time bar */
-  body:not(.wm-closed) .maplibregl-ctrl-bottom-left { left: 356px; }
+  body:not(.wm-closed) .maplibregl-ctrl-bottom-left { left: 376px; }
   .wm-timed .maplibregl-ctrl-bottom-left { bottom: 96px; }
 }
+@media (min-width: 761px) and (max-width: 860px) { .wm-chip { padding: 6px 7px; } }   /* the style bar stays clear of the header, whatever the font */
 @media (max-width: 760px) {
   /* Phone: header, then the style bar, then the map. The layer panel and the details are bottom sheets, and the map
      ends where the open sheet begins, so its own zoom buttons and attribution always stay clear of the sheet. */
   :root { --sheet: 50vh; --sheet: 50dvh; }
   .wm-top { right: 12px; width: auto; justify-content: space-between; }
-  .wm-top h1 { display: none; }
+  .wm-word { display: none; }
   .wm-base { top: 66px; left: 12px; right: 12px; justify-content: space-between; }
   .wm-chip { flex: 1; padding: 6px 4px; }
   .wm-panel, .wm-info { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: var(--sheet); max-height: none; border-radius: 14px 14px 0 0; }
@@ -145,5 +145,70 @@ button, input, select { font: inherit; color: inherit; }
 }
 @media (max-width: 760px) and (max-height: 760px) {   /* short phones: pinch to zoom while a sheet is open */
   .wm-open .maplibregl-ctrl-group, .wm-detail .maplibregl-ctrl-group { display: none; }
+}
+/* Simulated map: teal instead of amber, so that it is never mistaken for the real one */
+.wm-mode { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(0, 0, 0, .3); }
+.wm-mode button { border: 0; background: transparent; color: var(--ink2); padding: 4px 5px; border-radius: 7px; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+@media (max-width: 760px) { .wm-mode button { padding: 4px 8px; } }
+.wm-mode button.on { background: rgba(242, 165, 65, .22); color: var(--ink); }
+.wm-simming { --acc: #6fe3c4; }
+.wm-simming .wm-mode button.on, .wm-simming .wm-chip.on { background: rgba(111, 227, 196, .2); }
+.wm-simming #wmLayers, .wm-simming .wm-classic, .wm-simming .wm-about, .wm-simming #wmTime { display: none; }
+.wm-simming.wm-timed .wm-status { bottom: 18px; }
+.wm-simming .wm-status[data-time]::after { content: none !important; }
+.wm-simnote { border-color: rgba(111, 227, 196, .5); color: #6fe3c4; }
+#wmSim[hidden] { display: none; }
+.wm-lead { margin-top: 6px; color: var(--ink2); font-size: 13px; }
+.wm-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.wm-kind { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 6px 4px 8px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255, 255, 255, .03); color: var(--ink2); font-size: 12px; line-height: 1.2; text-align: center; cursor: pointer; }
+.wm-kind:hover, .wm-kind.on { background: rgba(111, 227, 196, .12); border-color: rgba(111, 227, 196, .5); color: var(--ink); }
+.wm-pic { flex: none; width: 80px; height: 60px; background: url(world-map-models.webp?v=1) 0 0 / 600% 600% no-repeat; }
+.wm-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 2px 4px; border: 0; border-radius: 7px; background: transparent; text-align: left; cursor: pointer; }
+.wm-item:hover, .wm-row.sel .wm-item { background: rgba(111, 227, 196, .12); }
+.wm-item .wm-pic { width: 40px; height: 30px; }
+.wm-item span { min-width: 0; overflow-wrap: anywhere; }
+.wm-row:has(.wm-item) { align-items: center; padding: 2px 0; }
+.wm-row .wm-item + .wm-rm { margin: 0; }
+.wm-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
+.wm-sum div { padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; }
+.wm-sum dt { color: var(--ink3); font-size: 12px; }
+.wm-sum dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.wm-btn:disabled { opacity: .45; cursor: default; }
+.wm-form { display: grid; gap: 10px; }
+.wm-form label { display: grid; gap: 4px; color: var(--ink3); font-size: 12px; }
+.wm-form input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .3); color: var(--ink); font-size: 14px; }
+.wm-src:empty { display: none; }
+.wm-done { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--ink2); font-size: 12px; }
+.wm-done .wm-btn { padding: 8px 18px; border-color: var(--acc); background: var(--acc); color: #06201a; font-weight: 650; }
+.wm-wire { flex: none; width: 18px; height: 4px; border-radius: 2px; background: var(--c); }
+.wm-tchip:not(.on) .wm-wire, .wm-tchip .wm-wire { width: 14px; height: 3px; border-radius: 2px; opacity: 1; }
+.wm-wire.dash, .wm-tchip .wm-wire.dash { background: repeating-linear-gradient(90deg, var(--c) 0 5px, transparent 5px 8px); }
+.wm-item > .wm-wire { width: 40px; }
+.wm-item small { display: block; color: var(--ink3); font-size: 12px; }
+.wm-joins .wm-tchip { padding: 6px 10px; color: var(--ink2); }
+.wm-form select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #0c1a28; color: var(--ink); font-size: 14px; }
+.wm-info h3 { margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 15px; }
+.wm-info h4 { margin: 12px 0 4px; font-size: 13px; }
+.wm-mine { margin: 8px 0 0; padding: 0; list-style: none; }
+.wm-mine .wm-item { width: 100%; }
+.wm-warn { color: #ffb454; }
+.wm-find p { margin: 6px 0; }
+.wm-find em { margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: rgba(242, 165, 65, .18); color: #ffc877; font-size: 11px; font-style: normal; font-weight: 500; }
+.wm-find ul { margin: 0; padding: 0; list-style: none; }
+.wm-find li { padding: 7px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.wm-find li small { display: block; color: var(--ink2); font-size: 12px; }
+.wm-find li .wm-acts { margin: 6px 0 0; }
+.wm-build { margin-top: 10px; padding: 8px 14px; border-color: var(--acc); }
+.wm-place select { max-width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #0c1a28; }
+.wm-place select[hidden], .wm-place button[hidden], .wm-warn[hidden] { display: none; }
+.wm-place { position: fixed; z-index: 3; bottom: 56px; left: 390px; right: 76px; width: fit-content; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 12px; background: var(--panel); border: 1px solid rgba(111, 227, 196, .5); border-radius: 12px; backdrop-filter: blur(10px); }
+.wm-place[hidden] { display: none; }
+.wm-closed .wm-place { left: 76px; }
+.wm-place p { margin: 0 6px 0 0; }
+.wm-place b { display: block; }
+.wm-place span { color: var(--ink2); font-size: 12px; }
+@media (max-width: 760px) {
+  .wm-place, .wm-closed .wm-place { top: 150px; bottom: auto; left: 12px; right: 12px; }
+  .wm-form input, .wm-form select, .wm-place select { font-size: 16px; }   /* smaller text makes an iPhone zoom the page */
 }
 @media (prefers-reduced-motion: reduce) { .wm-panel { transition: none; } }

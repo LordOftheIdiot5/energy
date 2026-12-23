@@ -1,5 +1,15 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - World map: the Simulated map, first step (candidate, not merged until the owner has tried it)
+
+- Two buttons at the top of `map.html`: Map (real data only) and Simulated map (almost empty, to build on). Code in `world-map-sim.js`, menu pictures in `world-map-models.webp` (our own Blender models).
+- 33 things to place; move by dragging or with a button, turn, size, name, copy, remove, undo and redo. Kept in the browser on this device; can be saved as a file and opened again.
+- Real and simulated never mix: real layers are hidden while building, and a build is never drawn on the real map. Starting sizes are examples and say so. Sums only add up the sizes; nothing is simulated yet.
+- Connections between things: power line, power cable, gas, water and data, with corners, voltage and how many side by side. Pylons along a line are decoration.
+- Finds real power near a site in Norway, Sweden, Finland and Denmark (`world-map-find.js`): price area, nearest substations and line that are strong enough, price now, supply, reservoirs and large plants. One button builds the connection. The real grid is drawn in amber and named as real.
+- Its grid file `data/world-map/nordic-power-v1.json` is made by hand with `scripts/nordic_power.py` (OpenStreetMap via Overture, Global Energy Monitor, entsoe-py outlines); no scheduled refresh yet. Free capacity on the grid is in none of these sources, and the page says so. What a line can carry is a rule of thumb.
+- Next step, with the owner's go-ahead: the full simulation, tested against real past days.
+
 ## 23 December 2026 - World map: closed units no longer decide a plant's type (candidate)
 
 - Type, technology, fuel and owner now come from the units in the plant's own status. Before, closed and cancelled units counted too, so Drax (wood) was shown as coal.
