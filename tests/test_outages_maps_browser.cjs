@@ -87,7 +87,8 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
       if (shots) await p.screenshot({path: `${shots}/map-detail-${width}.png`});
       // a press on an area without a live source says so; close up, a rough area takes the place of the mark
       const press = async (lon, lat) => { const q = await p.evaluate(ll => { const m = window.__wm, b = m.getCanvas().getBoundingClientRect(); m.jumpTo({center: ll, zoom: 7}); const c = m.project(ll); return [c.x + b.x, c.y + b.y]; }, [lon, lat]);
-        await p.waitForFunction(ll => window.__wm.queryRenderedFeatures(window.__wm.project(ll), {layers: ['outages-cover', 'outages-gap']}).length, [lon, lat], {timeout: 60000}); await p.mouse.click(...q); return p.locator('#wmInfo').innerText(); };
+        await p.waitForFunction(ll => window.__wm.queryRenderedFeatures(window.__wm.project(ll), {layers: ['outages-cover', 'outages-gap']}).length, [lon, lat], {timeout: 60000}); const was = await p.locator('#wmInfo').innerText(); await p.mouse.click(...q);
+        await p.waitForFunction(t => document.querySelector('#wmInfo').innerText !== t, was, {timeout: 30000}).catch(() => {}); return p.locator('#wmInfo').innerText(); };   // a slow machine: do not read the box of the press before
       assert.match(await press(-6.9, 54.65), /NIE Networks[\s\S]*No live source here/);
       const one = sample.outages.find(o => o.lon != null && o.precision !== 'region');
       await p.evaluate(ll => window.__wm.jumpTo({center: ll, zoom: 12}), [one.lon, one.lat]);
