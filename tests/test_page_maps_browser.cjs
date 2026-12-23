@@ -57,7 +57,9 @@ const go = async (p, id, sel) => {
     // slow tiles: outlines meanwhile, and gone again when the real background comes
     {
       const { p, errors, close, release } = await visit(browser, 1200, 'late'); await go(p, 'gas', '#gasAtlas'); const note = p.locator('#gasAtlas .map-base-note'); await note.waitFor({ timeout: 15000 });
-      release(); await note.waitFor({ state: 'hidden', timeout: 15000 }); await p.waitForTimeout(800); const c = await colours(p, '#gasAtlas'); assert.ok(c[0][1] > .85, 'the outlines are gone again: ' + JSON.stringify(c.slice(0, 3))); assert.deepEqual(errors, []); await close();
+      // judged by the sea of the outlines, not by how much one colour fills: the page's own labels cover more when more countries report
+      const sea = c => (c.find(([k]) => k === '11,23,36') || [0, 0])[1]; await p.waitForTimeout(1500); const before = await colours(p, '#gasAtlas'); assert.ok(sea(before) > .08, 'outlines meanwhile: ' + JSON.stringify(before.slice(0, 3)));
+      release(); await note.waitFor({ state: 'hidden', timeout: 15000 }); await p.waitForTimeout(800); const c = await colours(p, '#gasAtlas'); assert.ok(sea(c) < .01, 'the outlines are gone again: ' + JSON.stringify(c.slice(0, 3))); assert.deepEqual(errors, []); await close();
     }
     // the shapes the page draws survive a change of theme
     {
