@@ -2,10 +2,10 @@
    from our 3D symbols, connects them, moves, turns, sizes and removes them. The build lives on this device only (and in a file the visitor saves).
    Rule: real and simulated never mix. While this map is on, every real layer is hidden; while it is off, nothing built here is drawn.
    One exception, always amber and marked "real": the real grid around the chosen thing, found by world-map-find.js (Nordic countries so far).
-   Sizes are the visitor's own numbers. The starting ones are examples, and what a line can carry is a rule of thumb; both say so. */
+   Sizes are the visitor's own numbers. What a build leads to is worked out by world-map-result.js: answer first, then why, then the proof. */
 (function () {
   'use strict';
-  const KEEP = 'nordl-sim-v1', MAX = 200, MAX_LINKS = 300, CLOSE = 14.6, SHEET = [6, 6];   // picture sheet world-map-models.webp: columns, rows
+  const KEEP = 'nordl-sim-v1', NATURE = 'nordl-sim-nature', MAX = 200, MAX_LINKS = 300, CLOSE = 14.6, SHEET = [6, 6];   // picture sheet world-map-models.webp: columns, rows
   // kind, name, role in the totals, unit, starting size, group; in the order of the picture sheet
   const KINDS = [
     ['turbine', 'Wind farm', 'make', 'MW', 100, 'Make power'], ['offshore', 'Offshore wind farm', 'make', 'MW', 500, 'Make power'], ['solar', 'Solar park', 'make', 'MW', 50, 'Make power'],
@@ -23,11 +23,12 @@
   const BY = Object.fromEntries(KINDS.map(k => [k.kind, k])), GROUPS = ['Make power', 'Use power', 'Store power', 'Grid', 'Oil and gas', 'Water'];
   const ROLE = { make: 'Can make', store: 'Batteries', use: 'Can use' }, AT_SEA = new Set(['offshore', 'platform', 'rig', 'tidal']);
   // what can run between two things
-  const LINKS = { line: ['Power line', '#6fe3c4'], cable: ['Power cable', '#6fe3c4'], gas: ['Gas pipe', '#f28fad'], water: ['Water pipe', '#58b9ff'], data: ['Data cable', '#caa1f2'] };
-  const POWER = new Set(['line', 'cable']), VOLTS = [22, 33, 66, 132, 220, 300, 420];
+  const LINKS = { line: ['Power line', '#6fe3c4'], cable: ['Power cable', '#6fe3c4'], sea: ['Sea cable', '#9fdcff'], dc: ['HVDC cable', '#d7f26a'], gas: ['Gas pipe', '#f28fad'], water: ['Water pipe', '#58b9ff'], data: ['Data cable', '#caa1f2'] };
+  const R = window.NordlResult, POWER = new Set(['line', 'cable', 'sea', 'dc']), YARD = R.YARD;
 
   const $ = s => document.querySelector(s), open = new Set(['Make power']), NONE = { type: 'FeatureCollection', features: [] };
-  let map, api, on = false, items = [], links = [], chosen = null, placing = null, moving = null, joining = null, back = [], forward = [], kept = true, drag = null, dragged = 0, found = null, round = 0, seen = null;
+  let map, api, on = false, items = [], links = [], chosen = null, placing = null, moving = null, joining = null, back = [], forward = [], kept = true, drag = null, dragged = 0, found = null, round = 0, seen = null, checked = null, nature = null, last = null;
+  const opened = new Set();
 
   // ------------------------------------------------------------------ the build: checked on the way in, kept on this device
   // anything read from storage or a file is untrusted: only known kinds, real positions and plain values get through
@@ -41,7 +42,11 @@
       if (!x || typeof x !== 'object' || !Object.hasOwn(BY, x.kind) || !spot([x.lon, x.lat])) continue;
       const k = BY[x.kind], size = k.unit ? (real(x.size) && x.size > 0 && x.size <= 1e9 ? x.size : k.size) : null;
       let id = Number.isInteger(x.id) && x.id > 0 && x.id < 1e9 ? x.id : 1; while (ids.has(id)) id++; ids.add(id); if (!was.has(x.id)) was.set(x.id, id);
-      out.push({ id, kind: x.kind, name: text(x.name, 60) || k.name, lon: +x.lon.toFixed(6), lat: +x.lat.toFixed(6), size, turn: real(x.turn) ? ((x.turn % 360) + 360) % 360 : 0 });
+      const kv = v => real(v) && v >= 1 && v <= 1500 ? v : undefined, i = { id, kind: x.kind, name: text(x.name, 60) || k.name, lon: +x.lon.toFixed(6), lat: +x.lat.toFixed(6), size, turn: real(x.turn) ? ((x.turn % 360) + 360) % 360 : 0 };
+      // only where they mean something: a substation's two voltages and number of transformers, a site's share of the year at full power
+      const more = YARD.has(x.kind) ? { hi: kv(x.hi), lo: kv(x.lo), units: Number.isInteger(x.units) && x.units >= 1 && x.units <= 20 ? x.units : undefined } : k.role === 'make' || k.role === 'use' ? { load: real(x.load) && x.load > 0 && x.load <= 100 ? x.load : undefined } : {};
+      for (const [n, v] of Object.entries(more)) if (v !== undefined) i[n] = v;
+      out.push(i);
     }
     const end = e => !e || typeof e !== 'object' ? null : was.has(e.item) ? { item: was.get(e.item) }
       : spot(e.at) && e.item === undefined ? { at: [+e.at[0].toFixed(6), +e.at[1].toFixed(6)], name: text(e.name, 60) || 'Real substation', kvs: (Array.isArray(e.kvs) ? e.kvs : []).filter(v => real(v) && v >= 1 && v <= 1500).slice(0, 4) } : null;
@@ -74,13 +79,18 @@
   const next = list => Math.max(0, ...list.map(x => x.id)) + 1, far = v => v < 1 ? Math.round(v * 1000 / 10) * 10 + ' m' : (v < 10 ? v.toFixed(1) : Math.round(v)) + ' km';
   const where = e => { if (e.at) return e.at; const i = item(e.item); return i ? [i.lon, i.lat] : null; }, called = e => e.at ? e.name : (item(e.item) || {}).name;
   const path = l => [where(l.a), ...l.via, where(l.b)], long = p => p.slice(1).reduce((t, q, i) => t + NordlFind.km(p[i], q), 0);
+  // the build as world-map-result.js reads it: what runs in every line, and what is wrong
+  const build = () => ({ items, links, role: k => BY[k].role, length: l => long(path(l)), name: l => `${LINKS[l.type][0]} ${called(l.a)} – ${called(l.b)}` });
+  function check() { const b = build(), flows = R.flows(b); checked = { build: b, flows, faults: R.faults(b, flows) }; }
+  const faultsOf = id => checked.faults.filter(f => typeof id === 'string' ? 'L' + f.link === id : f.item === id);
   const joinedTo = (id, power) => links.filter(l => (l.a.item === id || l.b.item === id) && (!power || POWER.has(l.type)));
 
   // ------------------------------------------------------------------ on the map
   const fc = f => ({ type: 'FeatureCollection', features: f }), pt = (c, properties) => ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: c } }), ln = (c, properties) => ({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates: c } });
-  const shapes = () => fc(items.map(i => pt([i.lon, i.lat], { id: i.id, name: i.name, role: BY[i.kind].role, chosen: i.id === chosen })));
-  const linkText = l => (l.kv ? `${l.circuits > 1 ? l.circuits + ' × ' : ''}${l.kv} kV · ` : '') + far(long(path(l)));
-  const linkShapes = () => fc(links.map(l => ln(path(l), { id: 'L' + l.id, type: l.type, color: LINKS[l.type][1], text: linkText(l), chosen: 'L' + l.id === chosen })));
+  const shapes = () => fc(items.map(i => pt([i.lon, i.lat], { id: i.id, name: i.name, role: BY[i.kind].role, chosen: i.id === chosen, bad: faultsOf(i.id).some(f => f.bad) })));
+  const linkText = l => (l.kv ? `${l.circuits > 1 ? l.circuits + ' × ' : ''}${l.kv} kV${l.type === 'dc' ? ' DC' : ''} · ` : '') + far(long(path(l)));
+  const linkShapes = () => fc(links.map(l => ln(path(l), { id: 'L' + l.id, type: l.type, color: LINKS[l.type][1], text: linkText(l), kv: l.kv || 0, bad: faultsOf('L' + l.id).some(f => f.bad), chosen: 'L' + l.id === chosen })));
+  const natureShapes = () => fc((nature && nature.areas || []).filter(a => a.rings.length).map(a => ({ type: 'Feature', properties: { name: a.name, hit: a.inside || a.lines.length > 0 }, geometry: { type: 'Polygon', coordinates: a.rings } })));
   // the real substations on the map: those found for the chosen thing and those something is connected to
   function reals() {
     const out = found ? [...found.r.strong, found.r.weak].filter(Boolean) : [];
@@ -106,25 +116,33 @@
   }
   function draw() {
     const put = (id, d) => { const s = map.getSource(id); if (s) s.setData(on ? d() : NONE); };
-    put('sim', shapes); put('sim-links', linkShapes); put('sim-real', realShapes); put('sim-draft', draft);
+    if (on) check(); put('sim-nature', natureShapes); put('sim', shapes); put('sim-links', linkShapes); put('sim-real', realShapes); put('sim-draft', draft);
     if (on) $('#wmSimNote').textContent = found || reals().length ? 'Teal is yours, amber is real' : 'Simulated: only what you build';
     if (window.NordlMap3D) NordlMap3D.sim(on ? [...items, ...pylons()] : null);
   }
   const draft = (to) => { if (!joining || !joining.from) return NONE; const p = [where(joining.from), ...joining.via, ...(Array.isArray(to) ? [to] : [])]; return p.length > 1 && p[0] ? fc([ln(p, { color: LINKS[joining.type][1] })]) : NONE; };
   function add() {      // called again after every change of map style
     if (!map || map.getSource('sim')) return;
-    for (const [id, d] of [['sim', shapes], ['sim-links', linkShapes], ['sim-real', realShapes], ['sim-draft', draft]]) map.addSource(id, { type: 'geojson', data: on ? d() : NONE, ...(id === 'sim-real' ? { attribution: '© OpenStreetMap contributors (ODbL), via Overture Maps' } : {}) });
+    check(); for (const [id, d] of [['sim-nature', natureShapes], ['sim', shapes], ['sim-links', linkShapes], ['sim-real', realShapes], ['sim-draft', draft]]) map.addSource(id, { type: 'geojson', data: on ? d() : NONE, ...(id === 'sim-real' ? { attribution: '© OpenStreetMap contributors (ODbL), via Overture Maps' } : id === 'sim-nature' ? { attribution: 'Protected areas: European Environment Agency' } : {}) });
     const zoom = (...s) => ['interpolate', ['exponential', 2], ['zoom'], ...s], isLine = ['==', ['geometry-type'], 'LineString'], isPoint = ['==', ['geometry-type'], 'Point'];
     const halo = { 'text-color': '#f4fbff', 'text-halo-color': '#04101a', 'text-halo-width': 1.6 }, font = { 'text-font': ['Noto Sans Bold'], 'text-size': 12 };
+    const guard = ['case', ['get', 'hit'], '#ff6b6b', '#8ee68a'];
+    map.addLayer({ id: 'sim-nature', type: 'fill', source: 'sim-nature', paint: { 'fill-color': guard, 'fill-opacity': .16 } });
+    map.addLayer({ id: 'sim-nature-edge', type: 'line', source: 'sim-nature', paint: { 'line-color': guard, 'line-width': 1.4, 'line-opacity': .8 } });
     map.addLayer({ id: 'sim-real-line', type: 'line', source: 'sim-real', filter: isLine, paint: { 'line-color': '#f2a541', 'line-opacity': .55, 'line-width': ['step', ['get', 'kv'], 1, 100, 1.6, 200, 2.4, 380, 3.2] } });
     map.addLayer({ id: 'sim-real', type: 'circle', source: 'sim-real', filter: isPoint, paint: { 'circle-color': '#06101a', 'circle-radius': 7, 'circle-stroke-color': '#f2a541', 'circle-stroke-width': 3 } });
-    const w = ['case', ['get', 'chosen'], 5, 3], body = { 'line-color': ['get', 'color'], 'line-width': w };
-    map.addLayer({ id: 'sim-link', type: 'line', source: 'sim-links', filter: ['!', ['in', ['get', 'type'], ['literal', ['cable', 'data']]]], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: body });
+    const thick = ['step', ['get', 'kv'], 3, 1, 2, 45, 2.6, 100, 3.4, 200, 4.4, 380, 5.6], w = ['+', thick, ['case', ['get', 'chosen'], 2, 0]];      // thicker with the voltage
+    map.addLayer({ id: 'sim-link-bad', type: 'line', source: 'sim-links', filter: ['get', 'bad'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ff5d5d', 'line-width': 14, 'line-opacity': .5 } });
+    const body = { 'line-color': ['get', 'color'], 'line-width': w };
+    map.addLayer({ id: 'sim-link', type: 'line', source: 'sim-links', filter: ['!', ['in', ['get', 'type'], ['literal', ['cable', 'data', 'sea', 'dc']]]], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: body });
     map.addLayer({ id: 'sim-link-under', type: 'line', source: 'sim-links', filter: ['in', ['get', 'type'], ['literal', ['cable', 'data']]], layout: { 'line-join': 'round' }, paint: { ...body, 'line-dasharray': [2, 1.4] } });
+    map.addLayer({ id: 'sim-link-sea', type: 'line', source: 'sim-links', filter: ['==', ['get', 'type'], 'sea'], layout: { 'line-join': 'round' }, paint: { ...body, 'line-dasharray': [4, 1] } });
+    map.addLayer({ id: 'sim-link-dc', type: 'line', source: 'sim-links', filter: ['==', ['get', 'type'], 'dc'], layout: { 'line-join': 'round' }, paint: { ...body, 'line-dasharray': [6, 1, 1, 1] } });
     map.addLayer({ id: 'sim-link-hit', type: 'line', source: 'sim-links', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 18 } });
     map.addLayer({ id: 'sim-draft', type: 'line', source: 'sim-draft', paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-dasharray': [1, 1.2] } });
     map.addLayer({ id: 'sim-ring', type: 'circle', source: 'sim', filter: ['get', 'chosen'], paint: { 'circle-pitch-alignment': 'map', 'circle-color': '#6fe3c4', 'circle-opacity': .1, 'circle-stroke-color': '#6fe3c4', 'circle-stroke-width': 2,
       'circle-radius': zoom(12.1, 15, 12.3, 60, 15, 95, 19, 1500) } });
+    map.addLayer({ id: 'sim-bad', type: 'circle', source: 'sim', filter: ['get', 'bad'], paint: { 'circle-color': '#ff5d5d', 'circle-opacity': .25, 'circle-radius': zoom(2, 9, 12, 17, 15, 40), 'circle-stroke-color': '#ff5d5d', 'circle-stroke-width': 2 } });
     map.addLayer({ id: 'sim-dot', type: 'circle', source: 'sim', paint: { 'circle-color': ['match', ['get', 'role'], 'make', '#ffd166', 'use', '#7cc4ff', 'store', '#8ee68a', '#c9d3df'], 'circle-radius': zoom(2, 5, 12, 8), 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5 } });
     map.addLayer({ id: 'sim-link-label', type: 'symbol', source: 'sim-links', layout: { ...font, 'text-size': 11, 'symbol-placement': 'line-center', 'text-field': ['get', 'text'], 'text-offset': [0, -1] }, paint: halo });
     map.addLayer({ id: 'sim-real-label', type: 'symbol', source: 'sim-real', filter: isPoint, layout: { ...font, 'text-field': ['get', 'name'], 'text-anchor': 'top', 'text-offset': [0, .9] }, paint: { ...halo, 'text-color': '#ffc877' } });
@@ -182,7 +200,7 @@
     if (c.lon > 180) c.lon -= 360;
     change(() => items.push(c)); select(c.id); reveal(c);
   }
-  function select(id) { if (id !== chosen) found = null; chosen = id; draw(); panel(); info(); }
+  function select(id) { if (id !== chosen) found = nature = null; chosen = id; draw(); panel(); info(); }
 
   // ------------------------------------------------------------------ connecting: first thing, corners if wanted, last thing
   function startJoining(type, id) {
@@ -208,11 +226,13 @@
     const { type, from, via } = joining, b = typeof hit === 'number' ? { item: hit } : realEnd(hit.real); stop();
     let l; change(() => { l = join(type, from, b, via); }); select('L' + l.id);
   }
-  // voltage: the real substation's own, else what the larger of the two ends needs
+  const lanes = (type, kv, mw) => Math.min(40, Math.max(1, Math.ceil(mw / R.cap(type, kv) - .001)));
+  // voltage: the real substation's own, else what a substation at the end is set to, else what the larger of the two ends needs
   function join(type, a, b, via = [], kv = null) {
-    const power = POWER.has(type), mw = strength(a, b), n = NordlFind.need(mw || 1);
-    if (power && !kv) { const kvs = [a, b].flatMap(e => e.kvs || []); kv = kvs.length ? [...kvs].sort((x, y) => x - y).find(v => v >= n.kv) || Math.max(...kvs) : mw && mw <= 15 ? 22 : { 45: 66, 100: 132, 200: 300, 380: 420 }[n.kv]; }
-    const l = { id: next(links), type, a, b, via, kv: power ? kv : null, circuits: power ? Math.min(40, Math.max(1, Math.ceil(mw / NordlFind.carry(kv)))) : 1 }; links.push(l); return l;
+    const power = POWER.has(type), mw = strength(a, b), n = NordlFind.need(mw || 1), site = [a, b].some(e => mwOf(e)), yard = [a, b].map(e => e.item && item(e.item)).find(i => i && YARD.has(i.kind) && (i.hi || i.lo));
+    if (type === 'dc') kv = mw > 1400 ? 525 : 320;
+    else if (power && !kv) { const kvs = [a, b].flatMap(e => e.kvs || []); kv = kvs.length ? [...kvs].sort((x, y) => x - y).find(v => v >= n.kv) || Math.max(...kvs) : yard ? (site ? yard.lo || yard.hi : yard.hi || yard.lo) : mw && mw <= 15 ? (type === 'sea' ? 33 : 22) : { 45: 66, 100: 132, 200: 300, 380: 420 }[n.kv]; }
+    const l = { id: next(links), type, a, b, via, kv: power ? kv : null, circuits: power ? lanes(type, kv, mw) : 1 }; links.push(l); return l;
   }
   const mwOf = e => { const i = e.item && item(e.item); return i && BY[i.kind].role ? i.size : 0; }, strength = (a, b) => Math.max(mwOf(a), mwOf(b));
   // "Build the connection": a substation beside the site, a cable to it, and a line on to the real substation
@@ -220,25 +240,45 @@
     if (items.length >= MAX || links.length + 2 > MAX_LINKS) { api.status('This build is full.'); return; }
     const i = item(id), dir = Math.atan2((s.lon - i.lon) * Math.cos(i.lat * Math.PI / 180), s.lat - i.lat) * 180 / Math.PI, kv = Math.min(...s.kvs.filter(v => v >= NordlFind.need(i.size).kv), s.kvs[0]);
     change(() => {
-      const t = { id: next(items), kind: 'substation', name: free(`${i.name} substation`.slice(0, 56)), ...beside(i, Math.min(.3, s.km / 2), dir), size: Math.ceil(i.size / .9 / 10) * 10, turn: 0 }; items.push(t);
-      const c = join('cable', { item: i.id }, { item: t.id }, [], 33); c.circuits = Math.min(40, Math.ceil(i.size / NordlFind.carry(33)));
-      const l = join('line', { item: t.id }, realEnd(s), [], kv); l.circuits = Math.min(40, Math.ceil(i.size / NordlFind.carry(kv)));
+      const t = yardFor(i, dir, Math.min(.3, s.km / 2)); t.hi = kv; t.lo = 33;
+      join('cable', { item: i.id }, { item: t.id }, [], 33); join('line', { item: t.id }, realEnd(s), [], kv).circuits = lanes('line', kv, i.size);
     });
     info(); fit([[i.lon, i.lat], [s.lon, s.lat]]);
   }
 
+  // two transformers, each able to carry it all: one may fail
+  const spare = mw => Math.ceil(mw / .9 / 10) * 20;
+  function yardFor(i, dir, km) { const t = { id: next(items), kind: 'substation', name: free(`${i.name} substation`.slice(0, 56)), ...beside(i, km, dir), size: spare(i.size), turn: 0, units: 2 }; items.push(t); return t; }
+  function fix(f) {      // "Fix it": the plain remedy for a fault, one Undo away
+    if (f.fix === 'yard' && (items.length >= MAX || links.length >= MAX_LINKS)) { api.status('This build is full.'); return; }
+    change(() => {
+      const l = f.link && link('L' + f.link), i = f.item && item(f.item);
+      if (f.fix === 'more') l.circuits = lanes(l.type, l.kv, f.mw);
+      else if (f.fix === 'kv') { l.kv = f.to; l.circuits = Math.max(l.circuits, lanes(l.type, l.kv, f.mw)); }
+      else if (f.fix === 'free') { delete i.hi; delete i.lo; }
+      else if (f.fix === 'spare') { i.units = Math.max(2, i.units || 1); i.size = Math.max(i.size, i.kind === 'platform' ? Math.ceil(f.mw) * 2 : spare(f.mw)); }
+      else if (f.fix === 'yard') {
+        const high = joinedTo(i.id, true).filter(l => l.type !== 'dc' && l.kv > 36), to = where(high[0].a.item === i.id ? high[0].b : high[0].a), next = high[0].via.length ? (high[0].a.item === i.id ? high[0].via[0] : high[0].via[high[0].via.length - 1]) : to;
+        const t = yardFor(i, Math.atan2((next[0] - i.lon) * Math.cos(i.lat * Math.PI / 180), next[1] - i.lat) * 180 / Math.PI, Math.min(.3, NordlFind.km([i.lon, i.lat], next) / 2));
+        for (const l of high) { if (l.a.item === i.id) l.a = { item: t.id }; else l.b = { item: t.id }; }
+        join('cable', { item: i.id }, { item: t.id }, [], 33);
+      }
+    });
+    info();
+  }
+
   // ------------------------------------------------------------------ panel and details
   const pic = k => `<i class="wm-pic" style="background-position:${k.i % SHEET[0] / (SHEET[0] - 1) * 100}% ${Math.floor(k.i / SHEET[0]) / (SHEET[1] - 1) * 100}%" aria-hidden="true"></i>`;
-  const swatch = t => `<i class="wm-wire${t === 'cable' || t === 'data' ? ' dash' : ''}" style="--c:${LINKS[t][1]}" aria-hidden="true"></i>`;
+  const swatch = t => `<i class="wm-wire${t === 'cable' || t === 'data' || t === 'sea' || t === 'dc' ? ' dash' : ''}" style="--c:${LINKS[t][1]}" aria-hidden="true"></i>`;
   function show() { draw(); panel(); }
   function panel() {
     const box = $('#wmSim'), e = api.esc, sum = r => items.filter(i => BY[i.kind].role === r).reduce((t, i) => t + i.size, 0);
     const held = document.activeElement && box.contains(document.activeElement) ? ['pick', 'act', 'go', 'rm', 'join'].filter(k => k in document.activeElement.dataset).map(k => `[data-${k}="${document.activeElement.dataset[k]}"]`)[0] : null;
-    const row = (id, picture, name, sub) => `<div class="wm-row${id === chosen ? ' sel' : ''}"><button type="button" class="wm-item" data-go="${id}">${picture}<span>${e(name)}<small>${e(sub)}</small></span></button><button type="button" class="wm-rm" data-rm="${id}" aria-label="Remove ${e(name)}" title="Remove">×</button></div>`;
+    const row = (id, picture, name, sub, bad = faultsOf(id).some(f => f.bad)) => `<div class="wm-row${id === chosen ? ' sel' : ''}"><button type="button" class="wm-item" data-go="${id}">${picture}<span>${e(name)}<small>${bad ? '<b class="wm-warn">Problem</b> · ' : ''}${e(sub)}</small></span></button><button type="button" class="wm-rm" data-rm="${id}" aria-label="Remove ${e(name)}" title="Remove">×</button></div>`;
     box.innerHTML = `<p class="wm-note wm-lead">${items.length ? 'Pick something to add, then tap or click the map.' : 'An empty map to build on. Go to a place, pick something below, then tap or click the map where it should stand.'}</p>
       ${items.length ? `<section class="wm-on"><h2>Your build</h2>
         <dl class="wm-sum">${['make', 'store', 'use'].map(r => `<div><dt>${ROLE[r]}</dt><dd>${number(sum(r))} MW</dd></div>`).join('')}</dl>
-        <p class="wm-note">The sizes you set, added up at full power. How much really runs each hour is not worked out yet.${items.some(i => i.kind === 'town') ? ' Towns are counted in people, so they are not in the sums.' : ''}</p>
+        <p class="wm-note">The sizes you set, added up at full power. Click one of them to see what it leads to.${items.some(i => i.kind === 'town') ? ' Towns are counted in people, so they are not in the sums.' : ''}</p>
         ${items.map(i => row(i.id, pic(BY[i.kind]), i.name, [sizeText(i), BY[i.kind].role && !joinedTo(i.id, true).length ? 'not connected' : ''].filter(Boolean).join(' · '))).join('')}
         ${links.length ? `<h2>Connections</h2>${links.map(l => row('L' + l.id, swatch(l.type), `${called(l.a)} – ${called(l.b)}`, `${LINKS[l.type][0]} · ${linkText(l)}`)).join('')}` : ''}</section>` : ''}
       <h2 class="wm-add">Connect things</h2>
@@ -273,49 +313,57 @@
   function info() {
     const box = $('#wmInfo'), i = item(chosen), l = link(chosen);
     if (!on) return;
-    if (!i && !l) { found = seen = null; box.hidden = true; document.body.classList.remove('wm-detail'); return; }
+    if (!i && !l) { found = seen = nature = null; box.hidden = true; document.body.classList.remove('wm-detail'); return; }
     box.hidden = false; document.body.classList.add('wm-detail'); document.body.classList.remove('wm-open'); api.panelState();
     if (l) linkInfo(box, l); else itemInfo(box, i);
     if (seen !== chosen) { box.scrollTop = 0; seen = chosen; }
     box.querySelector('.wm-x').onclick = box.querySelector('[data-do="done"]').onclick = () => select(null);
   }
+  // what is wrong, in words, each with its remedy
+  const faultList = fs => fs.length ? `<ul class="wm-faults">${fs.map(f => `<li>${dot(f.bad ? 'bad' : 'look')}<span>${api.esc(f.text)}.${f.fix ? ` <button type="button" class="wm-btn" data-fix="${checked.faults.indexOf(f)}">Fix it</button>` : ''}</span></li>`).join('')}</ul>` : '';
+  const fixes = box => { const fs = checked.faults; box.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => fix(fs[+b.dataset.fix])); };
   function linkInfo(box, l) {
-    const e = api.esc, power = POWER.has(l.type), mw = strength(l.a, l.b), can = power ? NordlFind.carry(l.kv) * l.circuits : 0, volts = [...new Set([...VOLTS, l.kv, ...(l.a.kvs || []), ...(l.b.kvs || [])])].filter(Boolean).sort((a, b) => a - b);
+    const e = api.esc, power = POWER.has(l.type), mw = checked.flows.link.get(l.id) || 0, can = power ? R.cap(l.type, l.kv) * l.circuits : 0, km = long(path(l)), wide = R.strip(l.type, l.kv), volts = power ? [...new Set([...R.VOLTS[l.type], l.kv, ...(l.type === 'dc' ? [] : [...(l.a.kvs || []), ...(l.b.kvs || [])])])].sort((a, b) => a - b) : [];
     box.innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker">Simulated · ${LINKS[l.type][0]}</p><h2>${e(called(l.a))} – ${e(called(l.b))}</h2>
       <div class="wm-form"><label>Type<select data-l="type">${Object.entries(LINKS).map(([t, v]) => `<option value="${t}"${t === l.type ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label>
       ${power ? `<label>Voltage<select data-l="kv">${volts.map(v => `<option value="${v}"${v === l.kv ? ' selected' : ''}>${v} kV</option>`).join('')}</select></label><label>Side by side<input data-l="circuits" type="number" min="1" max="40" step="1" value="${l.circuits}"></label>` : ''}</div>
-      <dl><dt>Length</dt><dd>${far(long(path(l)))}${l.via.length ? '' : ', straight'}</dd>${power ? `<dt>Can carry</dt><dd>about ${number(can)} MW${mw ? can >= mw ? `, enough for ${number(mw)} MW` : `. <b class="wm-warn">Too little for ${number(mw)} MW</b>` : ''}</dd>` : ''}</dl>
-      ${power ? '<p class="wm-src">What it can carry is a rule of thumb. The exact number depends on the wires, the length and the grid around it.</p>' : ''}
+      ${faultList(faultsOf('L' + l.id))}
+      <dl><dt>Length</dt><dd>${far(km)}${l.via.length ? '' : ', straight'}</dd>${power ? `<dt>Can carry</dt><dd>about ${number(Math.round(can))} MW</dd><dt>Carries at most</dt><dd>${number(mw)} MW${mw ? ` (${Math.round(mw / can * 100)}%)` : ''}</dd>${mw ? `<dt>Lost on the way</dt><dd>${number(R.lost(l.type, l.kv, l.circuits, km, mw))} MW at most</dd>` : ''}${wide ? `<dt>Kept clear</dt><dd>about ${wide} m wide</dd>` : ''}` : ''}</dl>
+      ${power ? `<p class="wm-src">Calculated with ordinary wires for this voltage, used to 85%. ${l.type === 'dc' ? 'The capacity is that of cables already built. ' : ''}The width kept clear is our estimate. A real plan needs the grid company’s own numbers.</p>` : ''}
       ${done()}<div class="wm-acts"><button type="button" class="wm-btn" data-do="view">Show all of it</button><button type="button" class="wm-btn" data-do="remove">Remove</button></div>`;
     const self = () => link('L' + l.id), set = fn => { change(() => fn(self())); info(); };
-    box.querySelector('[data-l="type"]').onchange = ev => set(x => { x.type = ev.target.value; x.kv = POWER.has(x.type) ? x.kv || 132 : null; if (!x.kv) x.circuits = 1; });
+    box.querySelector('[data-l="type"]').onchange = ev => set(x => { const was = x.type; x.type = ev.target.value; if (!POWER.has(x.type)) { x.kv = null; x.circuits = 1; } else { if (!x.kv || (was === 'dc') !== (x.type === 'dc')) x.kv = x.type === 'dc' ? 320 : 132; x.circuits = Math.max(1, lanes(x.type, x.kv, mw || strength(x.a, x.b))); } });
     if (power) {
       box.querySelector('[data-l="kv"]').onchange = ev => set(x => { x.kv = +ev.target.value; });
       box.querySelector('[data-l="circuits"]').onchange = ev => { const v = parseInt(ev.target.value, 10); if (v >= 1 && v <= 40) set(x => { x.circuits = v; }); else info(); };
     }
-    box.querySelector('[data-do="view"]').onclick = () => fit(path(self())); box.querySelector('[data-do="remove"]').onclick = () => remove('L' + l.id);
+    fixes(box); box.querySelector('[data-do="view"]').onclick = () => fit(path(self())); box.querySelector('[data-do="remove"]').onclick = () => remove('L' + l.id);
   }
   function itemInfo(box, i) {
-    const k = BY[i.kind], e = api.esc, mine = joinedTo(i.id);
+    const k = BY[i.kind], e = api.esc, mine = joinedTo(i.id), yard = YARD.has(i.kind), linked = joinedTo(i.id, true).length > 0, volt = v => `<option value="">As connected</option>${[...new Set([22, 33, 66, 110, 132, 220, 300, 420, ...(v ? [v] : [])])].sort((a, b) => a - b).map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}`;
+    const find_ = '<section class="wm-find" data-find></section>', result_ = '<section class="wm-result" data-result></section>';
     box.innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker">Simulated · ${k.name}</p><h2>${e(i.name)}</h2>
       <div class="wm-form"><label>Name<input data-f="name" maxlength="60" value="${e(i.name)}" autocomplete="off"></label>
-      ${k.unit ? `<label>Size, ${k.unit}<input data-f="size" type="number" min="0" step="any" inputmode="decimal" value="${i.size}"></label>` : ''}</div>
+      ${k.unit ? `<label>Size, ${k.unit}<input data-f="size" type="number" min="0" step="any" inputmode="decimal" value="${i.size}"></label>` : ''}${yard ? `<label>From, kV<select data-f="hi">${volt(i.hi)}</select></label><label>To, kV<select data-f="lo">${volt(i.lo)}</select></label><label>Transformers<input data-f="units" type="number" min="1" max="20" step="1" value="${i.units || 1}"></label>` : ''}</div>
       <p class="wm-src">${k.unit && i.size === k.size ? 'This size is an example. Set your own.' : ''}</p><p class="wm-warn" data-ground hidden></p>
       ${done()}
       <div class="wm-acts"><button type="button" class="wm-btn" data-do="move">Move</button><button type="button" class="wm-btn" data-do="left" aria-label="Turn left">⟲ Turn</button><button type="button" class="wm-btn" data-do="right" aria-label="Turn right">Turn ⟳</button><button type="button" class="wm-btn" data-do="copy">Copy</button><button type="button" class="wm-btn" data-do="remove">Remove</button></div>
-      <section class="wm-find" data-find></section>
+      ${k.role ? (linked ? result_ + find_ : find_ + result_) : faultList(faultsOf(i.id)) + find_}
       <h3>Connect to something</h3><div class="wm-chips wm-joins">${Object.entries(LINKS).map(([t, v]) => `<button type="button" class="wm-tchip" data-from="${t}">${swatch(t)}${v[0]}</button>`).join('')}</div>
       ${mine.length ? `<ul class="wm-mine">${mine.map(l => `<li><button type="button" class="wm-item" data-link="L${l.id}">${swatch(l.type)}<span>${e(called(l.a.item === i.id ? l.b : l.a))}<small>${e(linkText(l))}</small></span></button></li>`).join('')}</ul>` : ''}
       <p class="wm-src">${Math.abs(i.lat).toFixed(4)}° ${i.lat < 0 ? 'S' : 'N'}, ${Math.abs(i.lon).toFixed(4)}° ${i.lon < 0 ? 'W' : 'E'} · you placed this; it is not a real site</p>`;
     box.querySelector('[data-f="name"]').onchange = ev => { const v = ev.target.value.trim().slice(0, 60) || k.name; if (v !== i.name) change(() => { item(i.id).name = v; }); info(); };
     const size = box.querySelector('[data-f="size"]');
     if (size) size.onchange = () => { const v = parseFloat(size.value); if (v > 0 && v <= 1e9) { api.status(''); if (v !== i.size) change(() => { item(i.id).size = v; }); } else api.status('A size must be more than 0.'); info(); };
+    for (const n of ['hi', 'lo']) { const s = box.querySelector(`[data-f="${n}"]`); if (s) s.onchange = () => { change(() => { const t = item(i.id); if (s.value) t[n] = +s.value; else delete t[n]; if (t.hi && t.lo && t.hi < t.lo) [t.hi, t.lo] = [t.lo, t.hi]; }); info(); }; }
+    const units = box.querySelector('[data-f="units"]'); if (units) units.onchange = () => { const v = parseInt(units.value, 10); if (v >= 1 && v <= 20) change(() => { item(i.id).units = v; }); info(); };
+    fixes(box);
     const spin = d => { change(() => { const t = item(i.id); t.turn = (t.turn + d + 360) % 360; }); };
     const DO = { move: () => startPlacing(i.kind, i.id), copy: () => copy(i.id), remove: () => remove(i.id), left: () => spin(-15), right: () => spin(15) };
     box.querySelectorAll('[data-do]').forEach(b => { if (DO[b.dataset.do]) b.onclick = () => DO[b.dataset.do](); });
     box.querySelectorAll('[data-from]').forEach(b => b.onclick = () => startJoining(b.dataset.from, i.id));
     box.querySelectorAll('[data-link]').forEach(b => b.onclick = () => { select(b.dataset.link); fit(path(link(b.dataset.link))); });
-    ground(box, i); find(box, i);
+    ground(box, i); find(box, i); if (k.role) results(box, i);
   }
   // sea or land under it, read from the background map; the satellite view has no such layer, and then nothing is said
   function ground(box, i) {
@@ -329,6 +377,91 @@
     if (map.loaded() && !map.isMoving()) look(); else map.once('idle', look);
   }
 
+  // ------------------------------------------------------------------ what it leads to: the answer, then why, then the proof
+  const DOT = { good: ['✓', 'Good'], look: ['!', 'Look at this'], bad: ['×', 'Problem'], unknown: ['?', 'Not known'], wait: ['…', 'Checking'], '': ['i', 'For information'] };
+  const dot = d => `<i class="wm-dot ${d || 'plain'}" role="img" aria-label="${DOT[d][1]}">${DOT[d][0]}</i>`;
+  let climate = null, asking = 0;
+  const allowed = () => { try { return localStorage.getItem(NATURE) === '1'; } catch { return !!allowed.now; } };
+  const allow = () => { allowed.now = true; try { localStorage.setItem(NATURE, '1'); } catch { /* only for this visit then */ } };
+  async function facts() {
+    const F = NordlFind;
+    const [ok, energy, c] = await Promise.all([F.load(api.get), F.energy ? F.energy : (F.energy = api.get('data/energy.json').then(d => { if (!d) F.energy = null; else setTimeout(() => { F.energy = null; }, 600000); return d; })),
+      climate || (climate = api.get('data/world-map/nordic-climate-v1.json').then(d => { if (!d || d.schemaVersion !== 1) { climate = null; return null; } return d; }))]);
+    return { ok, energy, climate: c };
+  }
+  // everything the answer for one site is made from, except nature, which is asked for apart
+  async function basis(i) {
+    const F = NordlFind, d = await facts(), area = d.ok ? F.area(i.lon, i.lat) : null;
+    return { item: i, role: BY[i.kind].role, ...checked, area, found: area && F.near(i.lon, i.lat, i.size), price: area && F.price(d.energy, area.zone), climate: d.climate, nature: allowed() ? undefined : 'ask', fmt: api.fmt, far };
+  }
+  function askNature(i) {
+    const g = checked.flows.groups.find(x => x.nodes.includes(i.id));
+    return R.nature([i.lon, i.lat], (g ? g.links : []).map(l => ({ id: l.id, type: l.type, kv: l.kv, path: path(l) })), NordlFind.km);
+  }
+  async function results(box, i) {
+    const at = box.querySelector('[data-result]'), mine = ++asking, here = () => mine === asking && on && chosen === i.id && at.isConnected;
+    if (!at.innerHTML) at.innerHTML = '<h3>What it leads to</h3><p class="wm-src">Working it out…</p>';
+    const c = await basis(i); if (!here()) return;
+    drawResult(at, i, c);
+    if (!c.area || c.nature === 'ask') { if (nature) { nature = null; draw(); } return; }
+    const w = await askNature(i); if (!here()) return;
+    c.nature = w; nature = w; draw(); drawResult(at, i, c);
+  }
+  const KIND = { measured: 'Measured', calculated: 'Calculated', estimated: 'Estimated', yours: 'Yours' };
+  function drawResult(at, i, c) {
+    const a = last = R.answer(c), e = api.esc, others = items.filter(x => x.id !== i.id && BY[x.kind].role), k = BY[i.kind];
+    const held = document.activeElement && at.contains(document.activeElement) && document.activeElement.closest('[data-row]');
+    at.innerHTML = `<h3>What it leads to</h3><p class="wm-verdict ${a.dot}" role="status">${dot(a.dot)}<b>${e(a.verdict)}</b></p>
+      ${a.rows.map(r => `<details class="wm-res" data-row="${r.id}"${opened.has(r.id) ? ' open' : ''}><summary>${dot(r.dot)}<span><b>${r.title}</b>${e(r.line)}</span></summary>
+        ${r.ask ? '<p>Looks for protected areas, forest, bog and farmland under the site and its lines. For this the places are sent to the European Environment Agency’s map service, without your name or anything else about you.</p><button type="button" class="wm-btn" data-nature>Check nature and land</button>' : ''}
+        ${r.more.map(t => `<p>${e(t)}</p>`).join('')}
+        ${r.fix ? '<button type="button" class="wm-btn wm-build" data-fix>Fix it</button>' : ''}
+        ${r.id === 'energy' ? `<label class="wm-share">Your own share of the year at full power, %<input data-load type="number" min="0.1" max="100" step="any" inputmode="decimal" value="${i.load || ''}" placeholder="${a.share}"></label>` : ''}
+        ${r.facts.length ? `<dl>${r.facts.map(f => `<dt>${e(f[0])}</dt><dd>${e(f[1])} <em class="wm-kind-${f[2]}">${KIND[f[2]]}</em></dd>`).join('')}</dl>
+          <details class="wm-proof" data-row="${r.id}-proof"${opened.has(r.id + '-proof') ? ' open' : ''}><summary>Where the numbers come from</summary><ul>${[...new Map(r.facts.map(f => [f[3], f])).values()].map(f => `<li>${e(f[3])}</li>`).join('')}</ul></details>` : ''}</details>`).join('')}
+      <p class="wm-src"><b>Not worked out here:</b> ${a.open.map(e).join('; ').toLowerCase()}.</p>
+      <div class="wm-acts"><button type="button" class="wm-btn" data-report>Download report</button>${others.length ? `<label class="wm-with"><span class="wm-sr">Compare with</span><select data-with><option value="">Compare with…</option>${others.map(o => `<option value="${o.id}">${e(o.name)}</option>`).join('')}</select></label>` : ''}</div>
+      ${others.length ? '' : `<p class="wm-src">To compare two places, press Copy, move the copy, and choose Compare.</p>`}`;
+    at.querySelectorAll('details').forEach(d => { d.ontoggle = () => { d.open ? opened.add(d.dataset.row) : opened.delete(d.dataset.row); }; });
+    if (held) { const s = at.querySelector(`[data-row="${held.dataset.row}"] summary`); if (s) s.focus({ preventScroll: true }); }
+    const mend = at.querySelector('[data-fix]'); if (mend) mend.onclick = () => fix(a.rows.find(r => r.fix).fix);
+    const n = at.querySelector('[data-nature]'); if (n) n.onclick = () => { allow(); opened.add('nature'); info(); };
+    const share = at.querySelector('[data-load]'); if (share) share.onchange = () => { const v = parseFloat(share.value); change(() => { const t = item(i.id); if (v > 0 && v <= 100) t.load = v; else delete t.load; }); info(); };
+    at.querySelector('[data-report]').onclick = () => report(i, c);
+    const w = at.querySelector('[data-with]'); if (w) w.onchange = () => { const o = item(+w.value); w.value = ''; if (o) compare(i, o); };
+  }
+  // two sites side by side, row by row
+  async function compare(...pair) {
+    const box = $('#wmCompare'), e = api.esc, cs = await Promise.all(pair.map(basis));
+    const fill = () => {
+      const as = cs.map(R.answer), ids = [...new Set(as.flatMap(a => a.rows.map(r => r.id)))], cell = r => r ? `<div>${dot(r.dot)}<span>${e(r.line)}</span></div>` : '<div><span>Does not apply</span></div>';
+      box.innerHTML = `<button type="button" class="wm-x" aria-label="Close">×</button><h2>Side by side</h2><div class="wm-two wm-two-top">${pair.map((i, n) => `<div><b>${e(i.name)}</b><small>${e(BY[i.kind].name)}, ${e(sizeText(i))}${cs[n].area ? ` · ${cs[n].area.zone}` : ''}</small><p class="wm-verdict ${as[n].dot}">${dot(as[n].dot)}<b>${e(as[n].verdict)}</b></p></div>`).join('')}</div>
+        ${ids.map(id => { const rs = as.map(a => a.rows.find(r => r.id === id)); return `<h3>${(rs[0] || rs[1]).title}</h3><div class="wm-two">${rs.map(cell).join('')}</div>`; }).join('')}
+        <p class="wm-src">Same method and sources for both. Open each one for its numbers and where they come from.</p>`;
+      box.querySelector('.wm-x').onclick = () => box.close();
+    };
+    fill(); if (!box.open) box.showModal();
+    if (!allowed()) return;
+    await Promise.all(cs.map(async (c, n) => { if (c.area) { c.nature = await askNature(pair[n]); if (box.open) fill(); } }));
+  }
+  const settledMap = () => new Promise(done => { const t = setTimeout(done, 4000); map.once('idle', () => { clearTimeout(t); done(); }); map.triggerRepaint(); });      // everything drawn, not a picture of a moment ago
+  const picture = async () => { await settledMap(); return new Promise(done => { map.once('render', () => { try { done(map.getCanvas().toDataURL('image/jpeg', .85)); } catch { done(''); } }); map.triggerRepaint(); }); };
+  // one file that opens anywhere and prints: the answer, the numbers, how each was found and what was not checked
+  async function report(i, c) {
+    const e = api.esc, a = R.answer(c), pic = await picture(), now = new Date(), g = checked.flows.groups.find(x => x.nodes.includes(i.id)), day = now.toISOString().slice(0, 10);
+    const table = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${e(String(x))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(i.name)}: simulated site report</title><style>
+      body{font:15px/1.5 system-ui,sans-serif;color:#14212e;max-width:900px;margin:24px auto;padding:0 18px}h1{margin:0}h2{margin:28px 0 6px;font-size:19px}img{width:100%;border-radius:8px}table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #d5dde5;overflow-wrap:anywhere}.s td:nth-child(3){white-space:nowrap}.v{font-size:19px;font-weight:700}.n{color:#51606f;font-size:13px}@media print{h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body>
+      <p class="n">Simulated site, not a real one. Nordl Energy, ${day}</p><h1>${e(i.name)}</h1><p>${e(BY[i.kind].name)}, ${e(sizeText(i))}, at ${i.lat.toFixed(5)}, ${i.lon.toFixed(5)}${c.area ? `. Price area ${c.area.zone}, ${e(c.area.country)}` : ''}</p><p class="v">${e(a.verdict)}</p>
+      ${pic ? `<img src="${pic}" alt="The site on the map"><p class="n">Map © OpenStreetMap contributors. Teal is simulated, amber is real.</p>` : ''}
+      <h2>In short</h2>${table(['Subject', 'Mark', 'Result'], a.rows.map(r => [r.title, DOT[r.dot][1], r.line]))}
+      <h2>The numbers</h2><div class="s">${table(['What', 'Value', 'How sure', 'Source or method'], a.rows.flatMap(r => r.facts.map(f => [f[0], f[1], KIND[f[2]], f[3]])))}</div>
+      <h2>Good to know</h2><ul>${a.rows.flatMap(r => r.more).map(t => `<li>${e(t)}</li>`).join('')}</ul>
+      ${g ? `<h2>Connections</h2>${table(['Connection', 'Type', 'Length', 'At most', 'Can carry'], g.links.map(l => [`${called(l.a)} – ${called(l.b)}`, `${LINKS[l.type][0]}, ${l.circuits} × ${l.kv} kV`, far(long(path(l))), `${number(checked.flows.link.get(l.id) || 0)} MW`, `about ${number(Math.round(R.cap(l.type, l.kv) * l.circuits))} MW`]))}` : ''}
+      <h2>Not worked out</h2><p>${a.open.map(e).join('. ')}.</p><p class="n">Measured: read from the source named. Calculated: worked out from sources by the method named. Estimated: a rule of thumb. This is a first look and does not replace the grid company’s study, an environmental assessment or a permit.</p></body></html>`;
+    const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); x.download = `nordl-site-report-${day}.html`; x.click(); setTimeout(() => URL.revokeObjectURL(x.href), 1000);
+  }
+
   // ------------------------------------------------------------------ real power near the chosen thing
   const WORD = { hydro: 'hydro', wind: 'wind', thermal: 'thermal plants', nuclear: 'nuclear', other: 'other sources' };
   async function find(box, i) {
@@ -338,7 +471,7 @@
     const head = `<h3>Real power near here</h3>`;
     if (!F.possible(i.lon, i.lat)) { at.innerHTML = `${head}<p class="wm-src">This works in Norway, Sweden, Finland and Denmark so far.</p>`; if (found) { found = null; draw(); } return; }
     if (!found) at.innerHTML = `${head}<p class="wm-src">Looking…</p>`;
-    const [ok, energy] = await Promise.all([F.load(api.get), F.energy ? F.energy : (F.energy = api.get('data/energy.json').then(d => { if (!d) F.energy = null; else setTimeout(() => { F.energy = null; }, 600000); return d; }))]);
+    const { ok, energy } = await facts();
     if (!here()) return;
     if (!ok) { at.innerHTML = `${head}<p class="wm-src">The grid data could not load. Close this and open it again to retry.</p>`; return; }
     const area = F.area(i.lon, i.lat), r = area && F.near(i.lon, i.lat, i.size);
@@ -370,7 +503,7 @@
   // ------------------------------------------------------------------ switching, pointer and keys
   function set(to) {
     if (on === to) return;
-    on = to; stop(); chosen = null; drag = null; found = null; api.closeInfo(); api.status('');
+    on = to; stop(); chosen = null; drag = null; found = nature = null; api.closeInfo(); api.status('');
     document.body.classList.toggle('wm-simming', on); document.body.classList.remove('wm-open');
     document.querySelectorAll('[data-mode]').forEach(b => { const me = (b.dataset.mode === 'sim') === on; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me); });
     $('.wm-panel-toggle').textContent = on ? 'Build' : 'Layers'; $('#wmSim').hidden = $('#wmSimNote').hidden = !on; $('#wmPanel').setAttribute('aria-label', on ? 'Things to build' : 'Map layers');
@@ -396,7 +529,7 @@
     };
     const to = e => {
       if (!drag) return;
-      if (!drag.moved) { if (Math.hypot(e.point.x - drag.from.x, e.point.y - drag.from.y) < 5) return; drag.moved = true; remember(); if (chosen !== drag.id) found = null; chosen = drag.id; map.getCanvas().style.cursor = 'grabbing'; }
+      if (!drag.moved) { if (Math.hypot(e.point.x - drag.from.x, e.point.y - drag.from.y) < 5) return; drag.moved = true; remember(); nature = null; if (chosen !== drag.id) found = null; chosen = drag.id; map.getCanvas().style.cursor = 'grabbing'; }
       const i = item(drag.id); i.lon = +(((e.lngLat.lng + drag.dlon + 180) % 360 + 360) % 360 - 180).toFixed(6); i.lat = +Math.max(-85, Math.min(85, e.lngLat.lat + drag.dlat)).toFixed(6); draw();
     };
     const up = () => { if (drag && drag.moved) { dragged = Date.now(); keep(); panel(); info(); map.getCanvas().style.cursor = ''; } drag = null; };
@@ -418,5 +551,5 @@
     if (new URLSearchParams(location.search).get('map') === 'simulated') set(true);
   }
   const plain = v => JSON.parse(JSON.stringify(v));
-  window.NordlSim = { attach, add, set, read, get on() { return on; }, get items() { return plain(items); }, get links() { return plain(links); }, get found() { return found && plain(found.r); }, deselect() { chosen = null; found = null; if (on) { draw(); panel(); } }, KINDS: KINDS.map(k => k.kind) };
+  window.NordlSim = { attach, add, set, read, get on() { return on; }, get items() { return plain(items); }, get links() { return plain(links); }, get found() { return found && plain(found.r); }, get faults() { check(); return plain(checked.faults); }, get result() { return last && plain(last); }, deselect() { chosen = null; found = nature = null; if (on) { draw(); panel(); } }, KINDS: KINDS.map(k => k.kind) };
 })();

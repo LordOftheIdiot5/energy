@@ -3,7 +3,7 @@
 <title>World energy infrastructure map | Nordl Energy</title>
 <meta name="description" content="Power lines, substations, every power plant, pipelines, refineries, water plants, dams and live prices on one worldwide map. Open data with sources on every feature.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="world-map.css?v=7">
+<link rel="stylesheet" href="world-map.css?v=8">
 </head>
 <body class="wm">
 <div id="wmMap" class="wm-map" role="application" aria-label="World energy infrastructure map"></div>
@@ -45,6 +45,7 @@
 </div>
 <p id="wm3dNote" class="wm-3dnote" hidden>3D models are symbols, not the real sites</p>
 <p id="wmSimNote" class="wm-3dnote wm-simnote" hidden>Simulated: only what you build</p>
+<dialog id="wmCompare" class="wm-compare" aria-label="Compare two places"></dialog>
 <div id="wmPlace" class="wm-place" role="group" aria-label="Place on the map" hidden>
   <p><b></b><span>Tap or click the map where it should stand</span></p>
   <select aria-label="Choose what to connect" hidden></select>
@@ -59,6 +60,7 @@
 <script src="atlas-wind-vectors.js?v=1" defer></script>
 <script src="world-map-3d.js?v=4" defer></script>
 <script src="world-map-find.js?v=1" defer></script>
-<script src="world-map-sim.js?v=1" defer></script>
+<script src="world-map-result.js?v=1" defer></script>
+<script src="world-map-sim.js?v=2" defer></script>
 <script src="world-map.js?v=15" defer></script>
 </body></html>

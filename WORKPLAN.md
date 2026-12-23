@@ -4,6 +4,15 @@
 
 - Power grid, Prices and flows, Water, Oil and gas and Nordic weather now add to what is on the map. Pressed again, a view takes its own layers off, except those another pressed view shows. "Clear all" empties the map; "Start over" still brings back the first two layers.
 
+## 23 December 2026 - Simulated map: lines, transformers and what a build leads to (draft)
+
+- New connection types: sea cable and HVDC cable, beside power line and power cable. Each has its own look, voltages, capacity and losses. Substations have two voltages and a number of transformers. Faults are red on the map and in words, most with a "Fix it" button.
+- `world-map-result.js` (no drawing, tested alone in `tests/test_world_result.cjs`): DC load flow for two hard hours (full use without own power, full power without use), capacity at 85% of the wires, losses, and the answer in three levels: the mark and one line, the numbers, the sources. Every number is measured, calculated, estimated or the visitor's own. Room on the grid is always "not known".
+- Climate and yearly use: `data/world-map/nordic-climate-v1.json`, made by `scripts/nordic_climate.py` from Ember's yearly CSV (CC BY 4.0). Run it again when Ember publishes a new year.
+- Nature and land: asked live at the European Environment Agency (nationally designated areas, Natura 2000 2024, Corine 2018), only after the visitor presses "Check nature and land", because the place is then sent out. No answer is shown as "not checked", never as good. Re-use is allowed with credit.
+- Our own estimates, marked so: width kept clear under lines (15 to 40 m), cables from 200 kV, shares of the year where no country figure exists.
+- Not done: what happens when a line fails, homes and noise, building cost, effect on power prices, "Where can it go?" and the hour-by-hour simulation.
+
 ## 23 December 2026 - World map: the Simulated map, first step (live 23 December)
 
 - Two buttons at the top of `map.html`: Map (real data only) and Simulated map (almost empty, to build on). Code in `world-map-sim.js`, menu pictures in `world-map-models.webp` (our own Blender models).
