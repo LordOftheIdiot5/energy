@@ -41,6 +41,19 @@ class Grid(unittest.TestCase):
         self.assertEqual(np.grid([self.row("substation", "132000", point), self.row("power_line", "300000", line)], lambda x, y: False), ([], []))
 
 
+class Unattended(unittest.TestCase):
+    def test_the_newest_plant_list_is_found_backwards_over_new_year(self):
+        from datetime import date
+        self.assertEqual(np.newest_plants(date(2027, 1, 5), lambda url: "2026-09" in url), "2026-09")
+        with self.assertRaises(RuntimeError):
+            np.newest_plants(date(2027, 1, 5), lambda url: False)
+
+    def test_a_much_smaller_file_is_noticed(self):
+        old = {"stations": [0] * 100, "lines": [0] * 100, "plants": [0] * 100}
+        self.assertEqual(np.shrunk(old, {**old, "stations": [0] * 95}), [])
+        self.assertEqual(np.shrunk(old, {**old, "lines": [0] * 80}), ["lines: 80 left of 100"])
+
+
 class Published(unittest.TestCase):
     def test_file(self):
         d = json.loads(FILE.read_text(encoding="utf-8"))

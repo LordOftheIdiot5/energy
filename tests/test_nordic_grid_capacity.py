@@ -76,6 +76,120 @@ class Others(unittest.TestCase):
         self.assertEqual([gc.spoken("SVARTBYN"), gc.spoken("Vik ts"), gc.plain("Børstad trafostasjon"), gc.plain("150/60 kV Hasle")], ["Svartbyn", "Vik ts", "borstad", "hasle"])
 
 
+class Finland(unittest.TestCase):
+    def test_words(self):
+        self.assertEqual([gc.finnish(x) for x in ("65,0 MW", "Yli 50,0 MW", "Alle 50,0 MW", "81 MW", "0", "", None, "Test")], [[65, 65], [50, None], [0, 50], [81, 81], [0, 0], None, None, None])
+
+    def test_metres_to_degrees(self):
+        lon, lat = gc.degrees(500000, 7000000)
+        self.assertAlmostEqual(lon, 27, 6)
+        self.assertAlmostEqual(lat, 63.12934, 5)        # the arc along the meridian, summed in small steps, gives the same
+        # two substations in EPV's metres, against where they stand on our map: far west and near the middle
+        for metres, ours in (((225913, 6944973), (21.6692, 62.5338)), ((462911, 7245395), (26.2042, 65.3292))):
+            self.assertLess(gc.km(gc.degrees(*metres), ours), 0.05)
+
+    def spot(self, name="Vik", owner="EPV Alueverkko Oy", state="Käytössä", use="65,0 MW", make="", place=(500000, 7000000)):
+        return {"properties": {"tab_0_nimi": name, "tab_0_omistaja": owner, "tab_0_tila_fi": state, "tab_0_kulutuskapasiteetti": use, "tab_0_tuotantokapasiteetti": make},
+                "geometry": place and {"type": "Point", "coordinates": list(place)}}
+
+    def test_epv(self):
+        rows, out = gc.epv({"features": [self.spot(), self.spot("Test", owner="Test"), self.spot("Old", state="Ei käytössä"), self.spot("Blank", use="0", make="0,0 MW"), self.spot("Lost", place=None)]}, "2026-12-23")
+        self.assertEqual([(r["name"], r["use"], "make" in r, r["date"]) for r in rows], [("Vik", [65, 65], False, "2026-12-23")])
+        self.assertEqual(sum(out.values()), 4)
+
+    def test_steps_and_the_best_transformer(self):
+        def one(use, make, store):
+            return {"attributes": {"Sähköaseman_nimi": "Vik ", "Luokka_kulutus": use, "Luokka_tuotanto": make, "Luokka_varasto": store}, "geometry": {"x": 27, "y": 62}}
+        rows, _ = gc.jse([one(1, 6, None), one(3, 2, 0)], "2026-09-14")
+        self.assertEqual([(r["name"], r["use"], r["make"], r["store"]) for r in rows], [("Vik", [10, 30], [100, None], [0, 0])])
+
+    def test_whole_mva(self):
+        rows, _ = gc.kss([{"attributes": {"NAME": "Vik", "Kulutus_MVA": 9, "Tuotanto_MVA1": None, "Akusto_MVA": 5}, "geometry": {"x": 27, "y": 61}}], "2025-05-05")
+        self.assertEqual((rows[0]["use"], "make" in rows[0], rows[0]["store"]), ([9, 9], False, [5, 5]))
+
+    def test_the_genitive_is_the_same_place(self):
+        self.assertEqual(gc.plain("Alakylän sähköasema"), gc.plain("Alakylä"))
+        self.assertEqual(gc.plain("Paroinen sähköasema"), gc.plain("Paroinen"))
+
+
+class Vattenfall(unittest.TestCase):
+    PAGE = '<a href="https://experience.arcgis.com/experience/' + "a" * 32 + '">'
+
+    def layers(self, page, titles):
+        layer = [{"title": t, "url": "https://x/Kategori_regionn%C3%A4t_1/FeatureServer/" + str(n)} for n, t in enumerate(titles)] + [{"title": "Sol", "url": "https://x/lokal/1"}]
+        answers = {"a" * 32: {"dataSources": {"d": {"itemId": "b" * 32}}}, "b" * 32: {"operationalLayers": [{"title": "Group", "layers": layer}]}}
+        real, gc.fetch = gc.fetch, lambda url, cache, page_=page, **k: page_ if k.get("page") else next(v for i, v in answers.items() if i in url)
+        try:
+            return gc.vattenfall_layers(None)
+        finally:
+            gc.fetch = real
+
+    def test_the_map_is_found_from_the_page(self):
+        found = self.layers(self.PAGE, ["Elkonsumtion hög", "Vindkraft", "Sol", "Energilager"])
+        self.assertEqual({k: u[-1] for k, u in found.items()}, {"use": "0", "wind": "1", "solar": "2", "store": "3"})
+
+    def test_a_changed_page_or_map_is_an_error(self):
+        for page, titles in (("<p>Moved</p>", []), (self.PAGE, ["Vindkraft"])):
+            with self.assertRaises(RuntimeError):
+                self.layers(page, titles)
+
+    def test_the_next_edition_has_other_field_names(self):
+        spot = {"attributes": {"name": "VALBO", "quantityDisplay": ">50", "firstConnectionYear": "2031"}, "geometry": {"x": 17, "y": 60}}
+        rows, _ = gc.vattenfall({"use": [spot], "wind": [], "solar": [], "store": []}, "2026-12-17")
+        self.assertEqual((rows[0]["name"], rows[0]["use"], "years" in rows[0]), ("VALBO", [50, None], False))
+
+
+class Refresh(unittest.TestCase):
+    """What an unattended run does when a source fails or changes."""
+    def setUp(self):
+        real, gc.country = gc.country, lambda areas, x, y: "Norway" if x < 20 else "Finland"
+        self.addCleanup(setattr, gc, "country", real)
+        self.grid = {"areas": [], "stations": [[round(10 + n / 10, 4), 60, "132", f"Vik{n}", "", 0] for n in range(20)] + [[round(25 + n / 10, 4), 62, "110", f"Suo{n}", "", 0] for n in range(20)]}
+        self.old, kept = gc.refresh(self.grid, {"stations": {}, "counties": [], "countyOf": {}}, self.read(), "2026-11-01")
+        self.assertEqual((len(self.old["stations"]), set(kept)), (40, {"svk"}))
+
+    def rows(self, source, word, x, y, n, mw):
+        return [{"name": f"{word}{i}", "lon": x + i / 10, "lat": y, "source": source, "by": "X", "url": "https://example.org/", "date": "2026-10-01", "use": list(mw)} for i in range(n)]
+
+    def read(self, wattapp=20, epv=20, mw=(5, 5)):
+        def none():
+            raise OSError("no answer")
+        return {"wattapp": lambda: (self.rows("wattapp", "Vik", 10, 60, wattapp, mw), gc.Counter()), "epv": none if epv is None else lambda: (self.rows("epv", "Suo", 25, 62, epv, (5, 5)), gc.Counter()), "svk": none}
+
+    def test_a_source_that_fails_keeps_its_figures(self):
+        new, kept = gc.refresh(self.grid, self.old, self.read(epv=None, mw=(9, 9)), "2026-12-01")
+        self.assertIn("no answer", kept["epv"])
+        self.assertEqual({k: e for k, e in new["stations"].items() if e["source"] == "epv"}, {k: e for k, e in self.old["stations"].items() if e["source"] == "epv"})
+        self.assertTrue(all(e["use"] == [9, 9] for e in new["stations"].values() if e["source"] == "wattapp"), "the other source is refreshed")
+        self.assertEqual(new["coverage"]["Finland"]["keptFromBefore"], ["epv"])
+
+    def test_a_large_loss_is_refused_until_a_person_accepts_it(self):
+        new, kept = gc.refresh(self.grid, self.old, self.read(wattapp=12), "2026-12-01")
+        self.assertEqual((len(new["stations"]), kept["wattapp"]), (40, "stations: 12 left of 20"))
+        new, kept = gc.refresh(self.grid, self.old, self.read(wattapp=12), "2026-12-01", ["wattapp"])
+        self.assertEqual((len(new["stations"]), "wattapp" in kept), (32, False))
+        self.assertNotIn("wattapp", gc.refresh(self.grid, self.old, self.read(wattapp=17), "2026-12-01")[1], "a small loss is normal")
+
+    def test_all_zero_or_another_unit_is_refused(self):
+        self.assertIn("now zero", gc.refresh(self.grid, self.old, self.read(mw=(0, 0)), "2026-12-01")[1]["wattapp"])
+        self.assertIn("another unit", gc.refresh(self.grid, self.old, self.read(mw=(5000, 5000)), "2026-12-01")[1]["wattapp"])
+
+    def test_figures_without_a_date_are_refused(self):
+        read = self.read()
+        rows = [{**r, "date": None} for r in read["wattapp"]()[0]]
+        self.assertIn("without a date", gc.refresh(self.grid, self.old, {**read, "wattapp": lambda: (rows, gc.Counter())}, "2026-12-01")[1]["wattapp"])
+
+    def test_kept_figures_follow_a_substation_that_moved_a_little(self):
+        grid = {**self.grid, "stations": [[s[0] + (0.002 if s[0] == 25 else 0.05 if s[0] == 25.1 else 0), *s[1:]] for s in self.grid["stations"]]}
+        new, _ = gc.refresh(grid, self.old, self.read(epv=None), "2026-12-01")
+        self.assertIn("25.002,62", new["stations"])
+        self.assertEqual(sum(e["source"] == "epv" for e in new["stations"].values()), 19, "one is no longer there")
+
+    def test_no_change_is_no_change(self):
+        self.assertEqual(gc.figures(gc.refresh(self.grid, self.old, self.read(), "2026-12-01")[0]), gc.figures(self.old))
+        self.assertNotEqual(gc.figures(gc.refresh(self.grid, self.old, self.read(mw=(6, 6)), "2026-12-01")[0]), gc.figures(self.old))
+
+
 class Matching(unittest.TestCase):
     def one(self, row, stations):
         found, out = gc.match([{"source": "wattapp", "by": "Elvia", "lon": 10, "lat": 60, **row}], stations)
