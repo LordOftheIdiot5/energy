@@ -6,6 +6,16 @@ Needs numpy, scipy, Pillow, tifffile and imagecodecs. Not run on GitHub: the sou
 In the work folder: NOR.tif SWE.tif FIN.tif DNK.tif ALA.tif (Global Wind Atlas 4, wind speed 100 m) and pop.tif (Eurostat Census-GRID 2021 V3).
 Everything else is fetched and kept there.
 
+How to rebuild, by hand:
+  1. Make a new folder for the downloads. An old one still holds the old tiles, and they would be used again.
+  2. Global Wind Atlas, globalwindatlas.info: download "wind speed", 100 m, for Norway, Sweden, Finland, Denmark and Aland. Name the files as above.
+  3. Eurostat, "Census grid 2021" under GISCO geodata, version 3, 1 km GeoTIFF: save it as pop.tif.
+  4. Run the command above, then node tests/test_world_where.cjs. It checks real wind farms and solar parks against the file.
+  5. Look at the map ("Where can it go?") before the file is published, and update the years in header.sources in main().
+When: look once a year, in January. Rebuild when one of these has a new edition:
+  land (Corine is made every six years; 2018 is used), protected areas (new every year), wind (now and then), people (the next census grid), or when the price
+  areas change. Heights and sunshine hardly change. A new nordic-power-v1.json does not call for it: only the areas are taken from there.
+
 The squares lie on the web map's own grid (Mercator), 2,000 Mercator metres wide: 1.0 km at 60 degrees north, 1.2 in Denmark, 0.65 in the far north.
 Land and protected areas are read four times finer, so a small reserve still counts with its share.
 
