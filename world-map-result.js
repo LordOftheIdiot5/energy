@@ -296,5 +296,5 @@
     return { verdict: verdict[1], dot: verdict[0], share: run ? n(run.share, run.share % 1 ? 1 : 0) : "", rows, open: ['What happens when a line fails', 'Homes and noise nearby', 'Effect on power prices', 'Cost of building it', 'Permits'] };
   }
 
-  root.NordlResult = { VOLTS, isPower, cap, lost, strip, flows, faults, nature, land, kmInside, running, answer, RUN, YARD };
+  root.NordlResult = { VOLTS, isPower, cap, lost, strip, flows, faults, nature, land, kmInside, running, answer, roomRow, RUN, YARD };
 })(typeof window === 'undefined' ? globalThis : window);

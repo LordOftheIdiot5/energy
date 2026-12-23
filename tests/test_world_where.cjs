@@ -1,6 +1,6 @@
 // "Where can it go?" (world-map-where.js): the sums on a small made-up country, then the shipped grid against places we know and the plants that stand today.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
-const root = path.join(__dirname, '..'), W = require('../world-map-where.js'); require('../world-map-find.js');
+const root = path.join(__dirname, '..'), W = require('../world-map-where.js'); require('../world-map-find.js'); require('../world-map-result.js');
 const planes = ['zone', 'land', 'build', 'guard', 'slope', 'people', 'wind', 'sun'];
 function made(width, height, fill) {      // a grid file in memory, near 60 degrees north
   const head = Buffer.from(JSON.stringify({ schemaVersion: 1, x0: 1000000, y1: 8400000, cell: 2000, width, height, planes, groups: [], zones: ['A1', 'B1'], countries: ['Norway', 'Sweden'], sources: {} })), n = Buffer.alloc(4); n.writeUInt32LE(head.length);
@@ -47,4 +47,28 @@ for (const [kind, type, least] of [['turbine', 'wind', .8], ['solar', 'solar', .
   const top = W.best(g, s); assert.equal(top.length, 5); top.forEach((a, i) => { assert.ok(a.level === 4); top.slice(i + 1).forEach(b => assert.ok(W.km(a.at, b.at) >= 40)); });
   console.log(`${kind}: ${(hit * 100).toFixed(0)}% of ${marks.length} real plants stand where it says possible, against ${(land * 100).toFixed(0)}% of all land`);
 }
-console.log('where: ok');
+// room on the grid: the published figures decide between the nearest stations, and a missing figure is never counted as room
+(async () => {
+  const cap = JSON.parse(fs.readFileSync(path.join(root, 'data/world-map/nordic-grid-capacity-v1.json'), 'utf8'));
+  {
+    const g = W.read(made(30, 12, (p, c) => good[p])), at = (c, name) => { const [lon, lat] = W.centre(g, 6 * 30 + c); return { lon: +lon.toFixed(4), lat: +lat.toFixed(4), kv: 132, name, operator: 'Nett' }; }, st = [at(3, 'Full'), at(14, 'Roomy'), at(25, 'Silent')], key = s => `${s.lon},${s.lat}`;
+    const e = use => ({ source: 'x', by: 'Nett', url: 'https://example.org', date: '2026-12-01', use }), src = { x: { name: 'X', url: 'https://example.org', licence: 'open', says: '' } };
+    await NordlFind.use(power, { schemaVersion: 1, sources: src, counties: [], countyOf: {}, stations: { [key(st[0])]: e([0, 0]), [key(st[1])]: e([80, 80]) } });
+    const o = { kind: 'factory', mw: 50, kv: 110 }, row = 6 * 30, s = W.score(g, st, o), only = W.score(g, st, { ...o, room: true });
+    assert.deepEqual([s.level[row + 3], s.level[row + 14], s.level[row + 25]], [3, 4, 4], 'too little is a thing to look at; no figure is not'); assert.ok(s.room.room > 0 && s.room.short > 0 && s.room[''] > 0);
+    assert.ok(s.points[row + 14] > s.points[row + 25] + 1, 'published room comes first'); assert.ok(only.level[row + 14] === 4 && only.level[row + 3] < 4 && only.room.short === 0 && only.room[''] === 0);
+    const say = c => W.explain(g, st, o, ...W.centre(g, row + c)), grid = c => say(c).rows.find(r => r.title === 'Room on the grid');
+    assert.deepEqual([grid(3).dot, grid(14).dot, grid(25).dot], ['look', 'plain', 'unknown']); assert.match(grid(3).line, /full/); assert.match(grid(14).line, /80 MW/); assert.match(say(25).verdict, /not known/);
+    assert.equal(W.score(g, st, { ...o, mw: 90 }).level[row + 14], 3, 'a bigger site needs more'); assert.ok(W.score(g, st, { ...o, mw: 90, room: true }).level.every(v => v < 2)); assert.match(W.explain(g, st, { ...o, mw: 90, room: true }, ...W.centre(g, row + 14)).rows.find(r => r.title === 'Power grid').line, /No substation/);
+  }
+  await NordlFind.use(power, cap); const st2 = W.stationsOf(power), o = { kind: 'datacentre', mw: 20, kv: NordlFind.need(20).kv }, s = W.score(g, st2, o), only = W.score(g, st2, { ...o, room: true }), t = W.rules(o);
+  // a colour with the filter on always has published room behind it, and every best place says so in words
+  for (const b of W.best(g, only)) { const r = W.explain(g, st2, { ...o, room: true }, ...b.at).rows.find(q => q.title === 'Room on the grid'); assert.equal(r.dot, 'plain'); assert.match(r.line, /^Published as having room/); }
+  assert.ok(only.count[4] > 0 && s.room.room > 0 && s.room.short > 0 && s.room[''] > 0);
+  { const old = st2.find(q => q.name === 'Sundsfjord trafostasjon'), r = W.explain(g, st2, { kind: 'turbine', mw: 20, kv: 110, room: true }, 14.31, 66.94).rows.find(q => q.title === 'Room on the grid'); assert.ok(old); assert.match(r.line, /Sundsfjord[^]*Much can have changed/, 'an old figure is called old'); }
+  // Danish data centres: the national grid is closed to new ones, so no square there counts as having room
+  const dk = W.score(g, st2, { ...o, country: 'Denmark' }); assert.equal(dk.room.room, 0);
+  // the mark and the words on the Simulated map's own row agree for every station
+  for (const q of st2.filter(q => q.kv >= t.kv).slice(0, 400)) { const p = W.published(q, t); assert.equal(p.mark === 'room', p.row.dot === '' ); if (p.mark === 'room') assert.match(p.row.line, /^Published as having room/); }
+  console.log('where: ok');
+})().catch(e => { console.error(e); process.exit(1); });
