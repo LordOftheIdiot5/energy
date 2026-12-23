@@ -672,6 +672,8 @@
     if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
     map.setStyle(BASES.dark, { transformStyle: latin });
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
+    // The browser may take the graphics away (little memory, a computer that slept) and give them back empty: build the map again, or it stays blank
+    map.on('webglcontextrestored', () => map.setStyle(BASES[st.base], { diff: false, transformStyle: latin }));
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     setInterval(refreshLive, 600000);
     const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', 'weather-label', 'snow-label', ...Object.keys(st.json)].filter(l => map.getLayer(l));
