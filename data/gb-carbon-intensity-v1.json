@@ -3,27 +3,19 @@
  "provider": "NESO Carbon Intensity API",
  "sourceUrl": "https://carbonintensity.org.uk/",
  "apiUrls": [
-  "https://api.carbonintensity.org.uk/intensity/2026-12-23T12:30Z/pt24h",
-  "https://api.carbonintensity.org.uk/intensity/2026-12-23T12:30Z/fw48h"
+  "https://api.carbonintensity.org.uk/intensity/2026-12-23T13:00Z/pt24h",
+  "https://api.carbonintensity.org.uk/intensity/2026-12-23T13:00Z/fw48h"
  ],
  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
  "attribution": "Carbon Intensity API, National Energy System Operator (NESO), CC BY 4.0",
- "sourceSha256": "0cb0d7a3654748ea18217d521291487b47dd520aa68006e7dc6b0d8a6d3a3bbb",
- "collectedAt": "2026-12-23T12:37:19.949443+00:00",
- "currentPeriodUtc": "2026-12-23T12:30Z",
+ "sourceSha256": "3c4de0bb0cfb4caeaf8abc7042ccb10d9a8b8bd56de5b94264ac5d7e6bdae855",
+ "collectedAt": "2026-12-23T13:06:11.525955+00:00",
+ "currentPeriodUtc": "2026-12-23T13:00Z",
  "latestSourceTime": "2026-12-25T09:00Z",
  "scope": "GB_national_carbon_intensity",
  "units": "gCO2/kWh",
  "note": "Half-hour national intensity. 'forecast' is NESO's forecast for the period; 'actual' is NESO's estimated outturn, null until published. Periods after the current one are forecasts only.",
  "rows": [
-  {
-   "fromUtc": "2026-12-22T12:00Z",
-   "toUtc": "2026-12-22T12:30Z",
-   "forecast": 155,
-   "actual": 165,
-   "index": "moderate",
-   "status": "past"
-  },
   {
    "fromUtc": "2026-12-22T12:30Z",
    "toUtc": "2026-12-22T13:00Z",
@@ -404,7 +396,7 @@
    "fromUtc": "2026-12-23T12:00Z",
    "toUtc": "2026-12-23T12:30Z",
    "forecast": 75,
-   "actual": null,
+   "actual": 57,
    "index": "low",
    "status": "past"
   },
@@ -414,7 +406,7 @@
    "forecast": 78,
    "actual": null,
    "index": "low",
-   "status": "current"
+   "status": "past"
   },
   {
    "fromUtc": "2026-12-23T13:00Z",
@@ -422,7 +414,7 @@
    "forecast": 77,
    "actual": null,
    "index": "low",
-   "status": "forecast"
+   "status": "current"
   },
   {
    "fromUtc": "2026-12-23T13:30Z",
