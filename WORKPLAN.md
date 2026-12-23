@@ -1,5 +1,11 @@
 # Nordl Energy — current workplan and handoff
 
+## 23 December 2026 - Simulated map: hour-by-hour simulation tested, not good enough to show (draft)
+
+- `world-map-hours.js`: the 12 Nordic price areas hour by hour, "what changes if I add this?". Data by `scripts/nordic_hours_fetch.py` and `scripts/nordic_hours.py`. Not connected to the map and not published.
+- Tested on 84 real days it was not tuned on, with pass marks written first (`docs/HOUR-SIM-PASS-MARKS.md`, `docs/HOUR-SIM-TEST.md`). Price passed in 3 of 12 areas, not NO1; flows 0 of 21; plants 0 of 13; balance 6 of 12. So no price effect is shown on the map. The engine leaves out what failed.
+- Open: terms for eSett, JAO and Statnett history before any of these hours are published; measured flows inside Norway from ENTSO-E.
+
 ## 23 December 2026 - World map: quick views add up (candidate)
 
 - Power grid, Prices and flows, Water, Oil and gas and Nordic weather now add to what is on the map. Pressed again, a view takes its own layers off, except those another pressed view shows. "Clear all" empties the map; "Start over" still brings back the first two layers.

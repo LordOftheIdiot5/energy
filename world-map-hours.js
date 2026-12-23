@@ -158,7 +158,10 @@
   /* The day with and without the sites. water: 'use' (the reservoirs give what the price asks for) or 'keep' (every area must end the day with
      as much water as it would have had, so the power has to come from somewhere else). The truth lies between: water used today is missing later.
      Everything returned under `change` is calculated: with less without. `real` is measured. Null hours lack data. */
-  function whatIf(data, at, sites, { water = 'use', rules = RULES } = {}) {
+  /* What passed the test against 84 real days (docs/HOUR-SIM-TEST.md). Price, flows and which plants run did not, so whatIf leaves them out
+     unless it is asked for research. The balance passed in six areas; miss is how far off it was in an average hour, MW: always show it alongside. */
+  const SHOW = { price: false, flows: false, plants: false, balance: { NO1: 118, SE3: 146, SE4: 67, FI: 231, DK1: 93, DK2: 87 } };
+  function whatIf(data, at, sites, { water = 'use', rules = RULES, research = false } = {}) {
     const plants = learn(data, at, rules), { mw, notes } = extra(data, at, sites, rules), before = day(data, at, plants, null, rules);
     let after = day(data, at, plants, mw, rules);
     const used = (r, i) => sum(r.filter(Boolean).map(x => x.flex[i][0]));
@@ -181,10 +184,14 @@
       change[a].balance = per((b, c, k) => mw[i][k] + change[a].hydro[k] + change[a].heat[k]);
       change[a].water = sum(change[a].hydro.filter(real));      // MWh taken from (plus) or kept in (minus) the reservoirs that day
     });
+    if (!research) for (const a of AREAS) {
+      const c = change[a], miss = SHOW.balance[a];
+      change[a] = { added: c.added, balance: miss ? c.balance : null, miss: miss || null };
+    }
     return { startUtc: new Date(Date.parse(data.startUtc) + at * 36e5).toISOString(), water, notes, change,
-      flows: data.borders.map((b, j) => ({ a: b.a, b: b.b, measured: b.flow.slice(at, at + 24), is: b.flowIs, change: per((x, y) => x.carried[j] === null ? null : y.carried[j] - x.carried[j]) })),
+      flows: data.borders.map((b, j) => ({ a: b.a, b: b.b, measured: b.flow.slice(at, at + 24), is: b.flowIs, change: research ? per((x, y) => x.carried[j] === null ? null : y.carried[j] - x.carried[j]) : null })),
       real: Object.fromEntries(AREAS.map(a => [a, Object.fromEntries(['price', 'use', ...FLEX, ...GIVEN].map(k => [k, data.areas[a][k].slice(at, at + 24)]))])) };
   }
 
-  root.NordlHours = { AREAS, RULES, FLEX, GIVEN, solve, learn, day, complete, borders, wires, extra, whatIf };
+  root.NordlHours = { AREAS, RULES, SHOW, FLEX, GIVEN, solve, learn, day, complete, borders, wires, extra, whatIf };
 })(typeof window === 'undefined' ? globalThis : window);
