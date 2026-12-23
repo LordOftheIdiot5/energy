@@ -188,6 +188,11 @@
     else change(() => { i = { id: next(items), kind, name: free(BY[kind].name), lon, lat, size: BY[kind].size, turn: 0 }; items.push(i); });
     select(i.id); if (map.getZoom() < 13) goTo(i); else reveal(i);
   }
+  // from "Where can it go?": a thing of this kind and size at a place found there
+  function place(kind, p, size) {
+    if (!Object.hasOwn(BY, kind) || !spot(p)) return; if (items.length >= MAX) { api.status(`A build can hold ${MAX} things.`); return; }
+    stop(); let i; change(() => { i = { id: next(items), kind, name: free(BY[kind].name), lon: +p[0].toFixed(6), lat: +p[1].toFixed(6), size: size > 0 && size <= 1e9 ? size : BY[kind].size, turn: 0 }; items.push(i); }); select(i.id); goTo(i);
+  }
   function free(name) { const used = new Set(items.map(i => i.name)); let n = name, c = 2; while (used.has(n)) n = `${name} ${c++}`; return n; }
   function remove(id) {
     change(() => { if (link(id)) links = links.filter(l => 'L' + l.id !== id); else { items = items.filter(i => i.id !== id); links = links.filter(l => l.a.item !== id && l.b.item !== id); } if (chosen === id) chosen = null; });
@@ -316,7 +321,7 @@
     if (!i && !l) { found = seen = nature = null; box.hidden = true; document.body.classList.remove('wm-detail'); return; }
     box.hidden = false; document.body.classList.add('wm-detail'); document.body.classList.remove('wm-open'); api.panelState();
     if (l) linkInfo(box, l); else itemInfo(box, i);
-    if (seen !== chosen) { box.scrollTop = 0; seen = chosen; }
+    if (seen !== chosen) { const q = box.parentElement; q.scrollTop = chosen ? box.offsetTop - q.offsetTop : 0; seen = chosen; }
     box.querySelector('.wm-x').onclick = box.querySelector('[data-do="done"]').onclick = () => select(null);
   }
   // what is wrong, in words, each with its remedy
@@ -508,15 +513,15 @@
     document.body.classList.toggle('wm-simming', on); document.body.classList.remove('wm-open');
     document.querySelectorAll('[data-mode]').forEach(b => { const me = (b.dataset.mode === 'sim') === on; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me); });
     $('.wm-panel-toggle').textContent = on ? 'Build' : 'Layers'; $('#wmSim').hidden = $('#wmSimNote').hidden = !on; $('#wmPanel').setAttribute('aria-label', on ? 'Things to build' : 'Map layers');
-    api.onMode(on); api.panelState(); show();
+    if (window.NordlWhere) { $('#wmWhere').hidden = $('#wmBuild').hidden = !on; NordlWhere.mode(on); } api.onMode(on); api.panelState(); show();
   }
   function attach(m, o) {
-    map = m; api = o;
+    map = m; api = o; if (window.NordlWhere) NordlWhere.attach(m, o);
     try { ({ items, links } = unpack(localStorage.getItem(KEEP)) || { items: [], links: [] }); } catch { kept = false; }
     document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => set(b.dataset.mode === 'sim'));
     $('#wmPlace [data-middle]').onclick = () => put(map.getCenter());
     const cancel = () => { stop(); draw(); panel(); info(); }; $('#wmPlace [data-cancel]').onclick = cancel;
-    map.on('click', e => { if (!on || Date.now() - dragged < 300) return; if (placing) put(e.lngLat); else if (joining) reach(at(e.point, true), e.lngLat); else select(at(e.point)); });
+    map.on('click', e => { if (!on || Date.now() - dragged < 300) return; if (placing) put(e.lngLat); else if (joining) reach(at(e.point, true), e.lngLat); else { const hit = at(e.point); if (hit === null && window.NordlWhere && NordlWhere.shown) { select(null); NordlWhere.tap([e.lngLat.lng, e.lngLat.lat]); } else { if (window.NordlWhere) NordlWhere.forget(); select(hit); } } });
     map.on('mousemove', e => {
       if (!on || drag) return;
       map.getCanvas().style.cursor = placing || joining ? 'crosshair' : at(e.point) ? 'grab' : '';
@@ -552,5 +557,5 @@
     if (new URLSearchParams(location.search).get('map') === 'simulated') set(true);
   }
   const plain = v => JSON.parse(JSON.stringify(v));
-  window.NordlSim = { attach, add, set, read, get on() { return on; }, get items() { return plain(items); }, get links() { return plain(links); }, get found() { return found && plain(found.r); }, get faults() { check(); return plain(checked.faults); }, get result() { return last && plain(last); }, deselect() { chosen = null; found = nature = null; if (on) { draw(); panel(); } }, KINDS: KINDS.map(k => k.kind) };
+  window.NordlSim = { attach, add() { add(); if (window.NordlWhere) NordlWhere.add(); }, set, place, read, get on() { return on; }, get items() { return plain(items); }, get links() { return plain(links); }, get found() { return found && plain(found.r); }, get faults() { check(); return plain(checked.faults); }, get result() { return last && plain(last); }, deselect() { chosen = null; found = nature = null; if (on) { draw(); panel(); } }, KINDS: KINDS.map(k => k.kind) };
 })();
