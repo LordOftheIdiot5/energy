@@ -272,6 +272,8 @@ footer a { color: var(--muted); }
    ("NO2 / Kristiansand"). Long single words cannot ellipsise their way out
    of that, so the column gets the full row on a phone instead. */
 .zone-name small { overflow-wrap: anywhere; }
+/* code, place and time each on their own line: without this they ran together ("SE1Luleå · 2026-12-23T15:00") */
+.wx .zone-name small, .gas .zone-name small { display: block; color: var(--faint); font-size: .72rem; line-height: 1.45; }
 
 @media (max-width: 620px) {
   .wx {
@@ -281,6 +283,7 @@ footer a { color: var(--muted); }
   }
   .wx .zone-name { grid-column: 1 / -1; }
   .wx .zone-name small { display: inline; margin-left: 6px; }
+  .wx .zone-name .wx-when { display: block; margin-left: 0; }
   .whdh { grid-column: 1 / -1; }
 
   .res { grid-template-columns: 1fr 112px; row-gap: 5px; }
@@ -459,6 +462,11 @@ footer a { color: var(--muted); }
 @media (max-width: 900px) {
   .wx { grid-template-columns: 120px 1fr 1fr 120px; }
 }
+
+/* said on the map itself when its background tiles do not arrive (page-map-base.js) */
+.map-base-note { position: absolute; left: 10px; top: 10px; z-index: 5; margin: 0; max-width: calc(100% - 70px);
+                 padding: 6px 10px; border-radius: 7px; background: #0b1724e6; color: #f4f9ff; font-size: .8rem; line-height: 1.35; }
+.map-base-note[hidden] { display: none; }
 
 /* ------------------------------------------------------- gas storage */
 .gas { display: grid; grid-template-columns: 136px 1fr 108px; gap: 12px;
