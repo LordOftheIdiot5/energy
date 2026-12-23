@@ -92,6 +92,8 @@ def stage(root,out):
     # Only publish the already licensed NVE register; curated third-party records remain private.
     from project_register import project_register
     (out/"data/energy-projects-v1.json").write_text(json.dumps(project_register(load(root/"data/nve-projects-v1.json")),ensure_ascii=False),encoding="utf-8")
+    from uk_projects import summary as uk_summary
+    (out/"data/uk-projects-summary-v1.json").write_text(json.dumps(uk_summary(load(root/"data/uk-repd-projects-v1.json")),ensure_ascii=False),encoding="utf-8")
     from nordic_observations import public_files
     from ssb_energy import public_files as ssb_files
     from energinet_energy import public_files as denmark_files
