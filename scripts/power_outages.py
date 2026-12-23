@@ -1,0 +1,248 @@
+"""Power cuts happening now, as the grid companies publish them. United Kingdom first.
+
+  python scripts/power_outages.py --out data/outages-live-v1.json [--save folder] [--from folder]
+
+Python's standard library only; one small request per company. --save keeps the raw answers, --from reads them instead of asking (for tests).
+
+The rules:
+  - A source that does not answer, changes its fields or stops updating has no outages in the file, and its status says so. Its area is then "we don't know".
+    Areas in notRead are "we don't know" as well. Only where a source is "ok" may a map say that no outage is published.
+  - The whole file is worth nothing after goodUntil. A page that finds it older than that shows "we don't know" everywhere.
+  - customers is null when the company gives no number. A zero for an outage that is still going on means "not counted yet", so it becomes null.
+  - No full postcodes and no exact spots: the place is a postcode district, and the point is rounded to about 1 km. With fewer than five customers it is rounded
+    to about 10 km, because a few homes could point to people.
+"""
+import argparse
+import csv
+import datetime as dt
+import io
+import json
+import re
+import time
+import urllib.request
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+AGENT = "Mozilla/5.0 (compatible; open-data-reader/1.0)"
+UTC, UK = dt.timezone.utc, ZoneInfo("Europe/London")
+STALE = dt.timedelta(hours=3)          # the companies renew every 5 to 10 minutes; older than this and the feed has stopped
+GOOD = dt.timedelta(hours=1)           # the file is made every 15 minutes
+FEW = 5
+ODS = "https://{}.opendatasoft.com/api/explore/v2.1/catalog/datasets/{}"
+NGED = "https://connecteddata.nationalgrid.co.uk/dataset/d6672e1e-c684-4cea-bb78-c7e5248b62a2/resource/292f788f-4339-455b-8cc0-153e14509d4d/download/power_outage_ext.csv"
+SSEN = "https://external.distribution.prd.ssen.co.uk/opendataportal-prd/v4/api/getallfaults"
+CC = "CC BY 4.0"
+
+SOURCES = {
+    "ukpn": {"name": "UK Power Networks", "area": "London, the East and the South East of England", "url": "https://ukpowernetworks.opendatasoft.com/explore/dataset/ukpn-live-faults/",
+             "licence": CC, "credit": "UK Power Networks, Live Faults, CC BY 4.0",
+             "ask": {"about": ODS.format("ukpowernetworks", "ukpn-live-faults"), "rows": ODS.format("ukpowernetworks", "ukpn-live-faults") + "/exports/json"}},
+    "npg": {"name": "Northern Powergrid", "area": "The North East of England, Yorkshire and northern Lincolnshire", "url": "https://northernpowergrid.opendatasoft.com/explore/dataset/live-power-cuts-data/",
+            "licence": "Northern Powergrid Open Data Licence v1.0", "credit": "Supported by Northern Powergrid Open Data",
+            "ask": {"about": ODS.format("northernpowergrid", "live-power-cuts-data"), "rows": ODS.format("northernpowergrid", "live-power-cuts-data") + "/exports/json"}},
+    "nged": {"name": "National Grid Electricity Distribution", "area": "The Midlands, South Wales and the South West of England", "url": "https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts",
+             "licence": "NGED Open Data Licence", "credit": "Supported by NGED Open Data", "ask": {"rows": NGED}},
+    "ssen": {"name": "SSEN Distribution", "area": "Central southern England and the north of Scotland", "url": "https://data-api.ssen.co.uk/dataset/realtime_outage_dataset",
+             "licence": CC, "credit": "SSEN Distribution, Real Time Outage Dataset, CC BY 4.0", "ask": {"rows": SSEN}},
+}
+NOT_READ = [
+    {"name": "SP Energy Networks", "country": "GB", "area": "Central and southern Scotland, Merseyside, Cheshire and North Wales", "why": "The rows are only given to people with an account."},
+    {"name": "SP Electricity North West", "country": "GB", "area": "The North West of England", "why": "The rows are only given to people with an account."},
+    {"name": "NIE Networks", "country": "GB", "area": "Northern Ireland", "why": "The rows are only given to people with an account."},
+]
+
+
+# ---------------------------------------------------------------------------------------------------------------- small helpers
+
+def when(text, zone=UTC):
+    """A time in the feed as UTC, 'YYYY-MM-DDTHH:MM:SSZ', or None. zone: what the clock is when the text does not say."""
+    if not text:
+        return None
+    t = dt.datetime.fromisoformat(str(text).strip().replace("Z", "+00:00"))
+    return (t if t.tzinfo else t.replace(tzinfo=zone)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def districts(postcodes):
+    """['TN17 3AB', 'TN18 4'] -> 'TN17, TN18'. The part before the space; without a space, a full postcode always ends in digit, letter, letter."""
+    found = set()
+    for p in postcodes:
+        p = str(p or "").strip().upper()
+        m = re.fullmatch("([A-Z]{1,2}[0-9][0-9A-Z]?)(?: +[0-9].*|[0-9][A-Z]{2})?", p)
+        if m:
+            found.add(m[1])
+    found = sorted(found, key=lambda d: (re.match("[A-Z]+", d)[0], int(re.search("[0-9]+", d)[0]), d))
+    return ", ".join(found[:4]) + (f" and {len(found) - 4} more" if len(found) > 4 else "")
+
+
+def number(*values):
+    """The first count above zero, else None: zero for an outage that is still going on means nobody has counted yet."""
+    return next((int(v) for v in values if v not in (None, "") and int(v) > 0), None)
+
+
+def outage(source, ident, planned, postcodes, lon, lat, customers, start, end):
+    few = customers is not None and customers < FEW
+    spot = None if lon in (None, "") or lat in (None, "") else [round(float(v), 1 if few else 2) for v in (lon, lat)]
+    if spot and not (-9 <= spot[0] <= 3 and 49 <= spot[1] <= 61.5):
+        raise ValueError(f"{ident} is not in the United Kingdom: {spot}")
+    return {"id": f"{source}:{ident}", "source": source, "kind": "planned" if planned else "fault", "place": districts(postcodes), "lon": spot and spot[0], "lat": spot and spot[1],
+            "precision": "region" if few else "postcode district", "customers": customers, "start": start, "expectedEnd": end}
+
+
+# ---------------------------------------------------------------------------------------------------------------- one reader per company
+# Each gets the raw answers and gives (time of the data, [outages]).
+
+def ukpn(raw):
+    rows = json.loads(raw["rows"])
+    # "Multiple" rows only group cuts that are also listed by themselves. Some of those have no point of their own, so they borrow the group's.
+    group = {}
+    for r in rows:
+        if r["powercuttype"] == "Multiple" and r["geopoint"]:
+            for i in ((r["unplannedincidents"] or "") + ";" + (r["plannedincidents"] or "")).split(";"):
+                group.setdefault(i, r["geopoint"])
+    out = []
+    for r in rows:
+        if r["powercuttype"] in ("Restored", "Multiple"):
+            continue
+        if r["powercuttype"] not in ("Unplanned", "Planned"):
+            raise ValueError(f"unknown kind {r['powercuttype']}")
+        planned, spot = r["powercuttype"] == "Planned", r["geopoint"] or group.get(r["incidentreference"]) or {}
+        out.append(outage("ukpn", r["incidentreference"], planned, (r["postcodesaffected"] or "").split(";"), spot.get("lon"), spot.get("lat"),
+                          number(r["noplannedcustomers"] if planned else None, r["nocustomeraffected"]), when(r["planneddate"] if planned and r["planneddate"] else r["receiveddate"], UK), when(r["estimatedrestorationdate"], UK)))
+    return when(json.loads(raw["about"])["metas"]["default"]["data_processed"]), out
+
+
+def npg(raw):
+    """One row per postcode. A cut counts while at least one of its postcodes is still affected."""
+    cuts = {}
+    for r in json.loads(raw["rows"]):
+        cuts.setdefault(r["reference"], []).append(r)
+    out = []
+    for ident, rows in cuts.items():
+        off = [r for r in rows if r["isaffected"]]
+        if not off:
+            continue
+        r, spots = off[0], [x for x in off if x["lat"] and x["lng"]]
+        mid = [sum(float(x[k]) for x in spots) / len(spots) if spots else None for k in ("lng", "lat")]
+        codes = [p for x in off for p in re.findall("[A-Z0-9]+ +[0-9][A-Z]{2}", str(x["postcode"]))]
+        out.append(outage("npg", ident, "planned" in r["natureofoutage"].lower(), codes, *mid, number(r["totalconfirmedpowercut"], r["totalpredictedpowercut"]), when(r["loggedtime"]), when(r["estimatedtimetillresolution"])))
+    return when(json.loads(raw["about"])["metas"]["default"]["data_processed"]), out
+
+
+def nged(raw):
+    """The times do not say which clock they use; read as the clock in the United Kingdom."""
+    rows = list(csv.DictReader(io.StringIO(raw["rows"].lstrip("\ufeff"))))
+    if not rows:
+        raise ValueError("no rows, so the time of the data is not known")
+    out = []
+    for r in rows:
+        off, back = number(r["Confirmed Off"], r["Predicted Off"]), number(r["Restored"])
+        if off is None and back:
+            continue                    # everybody has power again
+        out.append(outage("nged", r["Incident ID"], r["Planned"].lower() == "true", r["Postcodes"].split(","), r["Location Longitude"], r["Location Latitude"], off, when(r["Start Time"], UK), when(r["ETR"], UK)))
+    return when(max(r["Upload Date"] for r in rows), UK), out
+
+
+def ssen(raw):
+    doc = json.loads(raw["rows"])
+    out = []
+    for r in doc["faults"]:
+        if r["jobStatus"] == "FI":      # finished
+            continue
+        spot = r["location"] or {}
+        out.append(outage("ssen", r["reference"], r["type"] == "PSI", r["affectedAreas"], spot.get("longitude"), spot.get("latitude"), number(r["customerCount"]), when(r["loggedAtUtc"]), when(r["estimatedRestorationTimeUtc"])))
+    return when(doc["timestampUtc"]), out
+
+
+READ = {"ukpn": ukpn, "npg": npg, "nged": nged, "ssen": ssen}
+
+
+# ---------------------------------------------------------------------------------------------------------------- the file
+
+def fetch(url):
+    for wait in (5, None):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=30) as r:
+                return r.read().decode("utf-8")
+        except OSError as e:
+            if wait is None or 400 <= getattr(e, "code", 500) < 500:
+                raise
+            time.sleep(wait)
+
+
+def collect(answers, now):
+    """answers(source id) -> {name: text}. Returns the file."""
+    sources, outages, seen = [], [], now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    for ident, s in SOURCES.items():
+        status, as_of, found = "ok", None, []
+        try:
+            as_of, found = READ[ident](answers(ident))
+            age = now - dt.datetime.fromisoformat(as_of.replace("Z", "+00:00"))
+            if age > STALE:
+                status, found = "stopped", []
+            if len({o["id"] for o in found}) != len(found) or any(not o["start"] for o in found):
+                raise ValueError("the same outage twice, or one without a start")
+        except Exception as e:          # one company's fault must not cost the others their outages
+            print(f"{s['name']}: {type(e).__name__}: {e}"[:300])
+            status, found = "failed", []
+        sources.append({"id": ident, "name": s["name"], "country": "GB", "area": s["area"], "url": s["url"], "licence": s["licence"], "credit": s["credit"], "status": status, "asOf": as_of})
+        outages += [o for o in found if not (o["kind"] == "planned" and o["start"] > seen)]       # announced, but not off yet
+    return {"schemaVersion": 1, "generatedAt": seen, "goodUntil": (now + GOOD).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "note": "Outages the grid companies publish. An area whose source is not ok, or that is in notRead, is not known; it does not mean that there are no outages. Nothing here is true after goodUntil.",
+            "sources": sources, "notRead": NOT_READ, "outages": sorted(outages, key=lambda o: o["id"])}
+
+
+FULL = re.compile("[A-Z]{1,2}[0-9][0-9A-Z]? *[0-9][A-Z]{2}")
+TIME = re.compile("20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+
+
+def validate(doc):
+    """Stops the build of the site when the file breaks the agreed format or the privacy rules."""
+    def need(ok, what):
+        if not ok:
+            raise ValueError(f"Outages: {what}")
+    need(doc["schemaVersion"] == 1 and TIME.fullmatch(doc["generatedAt"]) and TIME.fullmatch(doc["goodUntil"]), "header")
+    status = {s["id"]: s["status"] for s in doc["sources"]}
+    need(len(status) == len(doc["sources"]) and set(status.values()) <= {"ok", "failed", "stopped"}, "sources")
+    need(all(s["name"] and s["area"] and s["credit"] and s["licence"] and s["url"].startswith("https://") for s in doc["sources"]), "a source without a credit")
+    need(len({o["id"] for o in doc["outages"]}) == len(doc["outages"]), "the same id twice")
+    for o in doc["outages"]:
+        need(status.get(o["source"]) == "ok", f"{o['id']} from a source that is not ok")
+        need(o["kind"] in ("fault", "planned") and o["precision"] in ("point", "postcode district", "region"), f"{o['id']}: kind or precision")
+        need(o["customers"] is None or o["customers"] > 0, f"{o['id']}: zero customers")
+        need(TIME.fullmatch(o["start"]) and (o["expectedEnd"] is None or TIME.fullmatch(o["expectedEnd"])), f"{o['id']}: times")
+        need(not FULL.search(o["place"]), f"{o['id']}: a full postcode")
+        need((o["lon"] is None) == (o["lat"] is None), f"{o['id']}: half a place")
+        need(o["lon"] is None or all(round(o[k], 1 if (o["customers"] or FEW) < FEW else 2) == o[k] for k in ("lon", "lat")), f"{o['id']}: too exact a place")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--out", required=True)
+    p.add_argument("--save", help="keep the raw answers in this folder")
+    p.add_argument("--from", dest="saved", help="read the raw answers from this folder instead of asking")
+    a = p.parse_args()
+
+    def answers(ident):
+        got = {}
+        for name, url in SOURCES[ident]["ask"].items():
+            file = f"{ident}-{name}.txt"
+            got[name] = (Path(a.saved) / file).read_text(encoding="utf-8") if a.saved else fetch(url)
+            if a.save:
+                Path(a.save).mkdir(parents=True, exist_ok=True)
+                (Path(a.save) / file).write_text(got[name], encoding="utf-8", newline="")
+        return got
+
+    doc = collect(answers, dt.datetime.now(UTC))
+    validate(doc)
+    with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+        f.write("\n")
+    for s in doc["sources"]:
+        mine = [o for o in doc["outages"] if o["source"] == s["id"]]
+        print(f"{s['name']}: {s['status']}, data from {s['asOf']}, {len(mine)} outages, {sum(o['customers'] or 0 for o in mine)} customers counted, {sum(o['customers'] is None for o in mine)} without a number")
+    # the file is right even when a source failed: it says so. Only when nothing could be read does the run count as failed
+    return 0 if any(s["status"] == "ok" for s in doc["sources"]) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

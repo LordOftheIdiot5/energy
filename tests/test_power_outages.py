@@ -1,0 +1,130 @@
+"""Power cuts now: how each company's feed is read (on small real samples), what happens when one fails, and the privacy rules."""
+import copy
+import datetime as dt
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import power_outages as po  # noqa: E402
+
+SAMPLES = ROOT / "tests/fixtures/power-outages"
+FILE = ROOT / "data/outages-live-v1.json"
+NOW = dt.datetime(2026, 12, 23, 16, 30, tzinfo=po.UTC)
+
+
+def saved(ident):
+    return {name: (SAMPLES / f"{ident}-{name}.txt").read_text(encoding="utf-8") for name in po.SOURCES[ident]["ask"]}
+
+
+class Helpers(unittest.TestCase):
+    def test_districts_never_a_full_postcode(self):
+        self.assertEqual(po.districts(["TN18 4AB", "TN17 2", "TN17", "SW1P 2AA", "nonsense", None]), "SW1P, TN17, TN18")
+        self.assertEqual(po.districts(["LU49JY", "S36  1DQ", "M11AA"]), "LU4, M1, S36")
+        self.assertEqual(po.districts([f"HA{n} 1AA" for n in range(1, 10)]), "HA1, HA2, HA3, HA4 and 5 more")
+
+    def test_times(self):
+        self.assertEqual(po.when("2026-12-23T16:00:00", po.UK), "2026-12-23T16:00:00Z")
+        self.assertEqual(po.when("2026-07-23T16:00:00", po.UK), "2026-07-23T15:00:00Z", "summer time")
+        self.assertEqual(po.when("2026-07-23T16:00:00.12+00:00", po.UK), "2026-07-23T16:00:00Z")
+        self.assertIsNone(po.when(""))
+
+    def test_zero_is_not_counted_yet(self):
+        self.assertEqual([po.number("0", "18"), po.number(0, None), po.number("", "0"), po.number(4, 9)], [18, None, None, 4])
+
+    def test_few_homes_get_a_rough_place(self):
+        few, many = (po.outage("x", "1", False, ["SP11 1AA"], -1.50797, 51.25007, n, "s", None) for n in (1, 50))
+        self.assertEqual((few["lon"], few["lat"], few["precision"]), (-1.5, 51.3, "region"))
+        self.assertEqual((many["lon"], many["lat"], many["precision"]), (-1.51, 51.25, "postcode district"))
+        with self.assertRaises(ValueError):
+            po.outage("x", "1", False, [], 51.2, -1.5, 50, "s", None)
+
+
+class Companies(unittest.TestCase):
+    def read(self, ident):
+        as_of, rows = po.READ[ident](saved(ident))
+        self.assertTrue(as_of.startswith("2026-12-23T16:1"))
+        return {o["id"].split(":")[1]: o for o in rows}
+
+    def test_uk_power_networks(self):
+        d = self.read("ukpn")
+        self.assertEqual(set(d), {"INCD-655896-Z", "INCD-474225-G", "INCD-474207-G", "INCD-474159-G"}, "no restored cuts and no group rows")
+        self.assertIsNone(d["INCD-655896-Z"]["customers"], "15 people called, so zero is not a count")
+        self.assertEqual((d["INCD-474225-G"]["customers"], d["INCD-474225-G"]["place"]), (64, "TN17, TN18"))
+        self.assertIsNotNone(d["INCD-474207-G"]["lon"], "takes the point of its group")
+
+    def test_northern_powergrid(self):
+        d = self.read("npg")
+        self.assertEqual(set(d), {"INCD-851249-A", "INCD-851558-A", "INCD-851501-A"}, "one per cut, and none where every postcode has power again")
+        self.assertEqual((d["INCD-851558-A"]["customers"], d["INCD-851249-A"]["place"]), (75, "TS18"))
+        self.assertTrue(d["INCD-851558-A"]["place"], "two spaces inside the postcode")
+
+    def test_national_grid(self):
+        d = self.read("nged")
+        self.assertEqual({k: o["customers"] for k, o in d.items()}, {"INCD-122145-l": 106, "INCD-122159-l": 18, "INCD-122092-l": 1})
+        self.assertEqual((d["INCD-122145-l"]["expectedEnd"], d["INCD-122159-l"]["expectedEnd"]), ("2026-12-23T17:00:00Z", None))
+
+    def test_ssen(self):
+        d = self.read("ssen")
+        self.assertEqual({k: (o["kind"], o["customers"]) for k, o in d.items()}, {"UR1463": ("fault", 358), "UR1435": ("fault", 3), "255910": ("planned", 1)})
+
+
+class File(unittest.TestCase):
+    def collect(self, change=lambda ident, raw: raw, now=NOW):
+        return po.collect(lambda ident: change(ident, saved(ident)), now)
+
+    def status(self, doc):
+        return {s["id"]: s["status"] for s in doc["sources"]}
+
+    def test_all_is_well(self):
+        doc = self.collect()
+        po.validate(doc)
+        self.assertEqual(set(self.status(doc).values()), {"ok"})
+        self.assertEqual(doc["goodUntil"], "2026-12-23T17:30:00Z")
+
+    def test_a_source_that_fails_has_no_outages_and_says_so(self):
+        def silent(ident, raw):
+            if ident == "nged":
+                raise OSError("no answer")
+            return {**raw, "rows": raw["rows"].replace("isaffected", "affected")} if ident == "npg" else raw
+        doc = self.collect(silent)
+        po.validate(doc)
+        self.assertEqual(self.status(doc), {"ukpn": "ok", "npg": "failed", "nged": "failed", "ssen": "ok"})
+        self.assertEqual({o["source"] for o in doc["outages"]}, {"ukpn", "ssen"})
+
+    def test_a_feed_that_stands_still_is_stopped(self):
+        doc = self.collect(now=NOW + dt.timedelta(hours=4))
+        self.assertEqual((set(self.status(doc).values()), doc["outages"]), ({"stopped"}, []))
+        self.assertTrue(all(s["asOf"] for s in doc["sources"]))
+
+    def test_an_empty_answer_without_a_time_is_not_no_outages(self):
+        doc = self.collect(lambda i, raw: {**raw, "rows": raw["rows"].splitlines()[0]} if i == "nged" else raw)
+        self.assertEqual(self.status(doc)["nged"], "failed")
+
+    def test_planned_work_counts_from_its_start(self):
+        later = lambda i, raw: {**raw, "rows": raw["rows"].replace("2026-02-08T09:00:00Z", "2026-12-24T09:00:00Z")} if i == "ssen" else raw  # noqa: E731
+        self.assertNotIn("ssen:255910", {o["id"] for o in self.collect(later)["outages"]})
+        self.assertIn("ssen:255910", {o["id"] for o in self.collect()["outages"]})
+
+    def test_the_build_refuses_a_bad_file(self):
+        good = self.collect()
+        for change in ({"place": "TN17 9ZZ"}, {"customers": 0}, {"lon": -1.23456}, {"kind": "x"}, {"start": None}, {"source": "gone"}):
+            bad = copy.deepcopy(good)
+            bad["outages"][0].update(change)
+            with self.assertRaises((ValueError, TypeError), msg=change):
+                po.validate(bad)
+
+    def test_the_published_file(self):
+        doc = json.loads(FILE.read_text(encoding="utf-8"))
+        po.validate(doc)
+        self.assertTrue(doc["notRead"], "areas we cannot read are named")
+
+    def test_the_site_build_checks_it(self):
+        text = (ROOT / "scripts/build_public_site.py").read_text(encoding="utf-8")
+        self.assertIn("validate_outages(load(cuts))", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
