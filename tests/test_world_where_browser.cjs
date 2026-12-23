@@ -19,7 +19,7 @@ async function run(width, height, touch) {
     const out = await p.evaluate(() => [...document.querySelectorAll('#wmWhere *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1); }).map(e => e.tagName + '.' + e.className)); assert.deepEqual(out, [], 'inside the screen');
     if (shots) await p.screenshot({ path: `${shots}/where_menu_${width}.png` });
     await p.locator('[data-w="country"]').selectOption(''); await p.waitForFunction(() => window.NordlWhere.last && window.NordlWhere.last.rules.country === '' && document.querySelector('[data-best]'), null, { timeout: 20000 });
-    assert.match(await p.locator('.maplibregl-ctrl-attrib').innerText().catch(() => ''), touch ? /[^]*/ : /Global Wind Atlas/, 'the credit is on the map');
+    assert.match(await p.locator('.maplibregl-ctrl-attrib').textContent(), /Global Wind Atlas/, 'the credit is on the map');
     // the colours really are on the map
     await p.waitForTimeout(500); const drawn = await p.evaluate(() => { const l = window.NordlWhere.last; return l.count; }); assert.ok(drawn[4] > 1000 && drawn[1] > drawn[4]);
     if (shots) { if (touch) await p.locator('[data-act="see"]').click(); await p.waitForTimeout(1500); await p.screenshot({ path: `${shots}/where_map_${width}.png` }); if (touch) await p.locator('.wm-panel-toggle').click(); }
