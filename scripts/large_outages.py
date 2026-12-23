@@ -1,11 +1,9 @@
 """Large power plant and main power line outages in Europe, from the shared Stockwatch ENTSO-E file.
 
 No key and no request to ENTSO-E here: Stockwatch's hourly job collects data/entsoe-outages-v1.json, this turns it
-into data/outages-large-v1.json. The owner chose line outages only on 23 Dec 2026, because plant outages are not on
-ENTSO-E's open list: open_only() drops them. The plant part below stays tested for the day that changes.
-Plant units are matched to our own plant file (Global Energy Monitor, 250 MW or more) only when the match is certain;
-otherwise plantRef, lon and lat stay null. A zone that covers two countries (DE-LU, IE-SEM) gives no country unless
-the plant itself is matched.
+into data/outages-large-v1.json. Plant units are matched to our own plant file (Global Energy Monitor, 250 MW or
+more) only when the match is certain; otherwise plantRef, lon and lat stay null. A zone that covers two countries
+(DE-LU, IE-SEM) gives no country unless the plant itself is matched.
 
 "coverage" says what could be read, so an empty area is never taken for one without outages:
   ok         read in the last collection round
@@ -125,16 +123,6 @@ def unplaced(pairs):
     return [{"country": c, "zone": z, "units": len(u)} for (c, z), u in sorted(units.items(), key=lambda x: x[0][0] or x[0][1])]
 
 
-def open_only(shared):
-    """Only sources with an open licence, as the owner chose on 23 Dec 2026: line outages, no plant outages."""
-    ids = {s["id"] for s in shared.get("sources", []) if s.get("openLicence") is True}
-    if not ids:
-        raise ValueError("No openly licensed outage source")
-    return {**shared, "sources": [s for s in shared["sources"] if s["id"] in ids],
-            "outages": [r for r in shared["outages"] if r["source"] in ids],
-            "queries": [q for q in shared["queries"] if f"entsoe-{q['what']}s" in ids]}
-
-
 def project(shared, plants):
     if shared.get("schemaVersion") != 1 or shared.get("source") != "ENTSO-E Transparency Platform":
         raise ValueError("Unexpected outage file")
@@ -196,7 +184,7 @@ def validate(d):
 def refresh(folder, get_json):
     """Write a newer file only; the last good one stays if the shared file is missing, old or wrong."""
     path = Path(folder) / NAME
-    d = project(open_only(get_json(URL, timeout=25)), json.loads((Path(folder) / PLANTS).read_text(encoding="utf-8")))
+    d = project(get_json(URL, timeout=25), json.loads((Path(folder) / PLANTS).read_text(encoding="utf-8")))
     if path.exists() and json.loads(path.read_text(encoding="utf-8")).get("generatedAt", "") >= d["generatedAt"]:
         return
     tmp = path.with_suffix(".tmp")
