@@ -7,7 +7,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-.wm-top { position: fixed; top: 12px; left: 12px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 14px;
+.wm-top { position: fixed; top: 12px; left: 12px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 8px 8px 12px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(10px); width: 360px; }
 .wm-brand { color: var(--ink); text-decoration: none; font-weight: 650; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .wm-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 10px var(--acc); }
@@ -148,7 +148,8 @@ button, input, select { font: inherit; color: inherit; }
 }
 /* Simulated map: teal instead of amber, so that it is never mistaken for the real one */
 .wm-mode { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(0, 0, 0, .3); }
-.wm-mode button { border: 0; background: transparent; color: var(--ink2); padding: 4px 8px; border-radius: 7px; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.wm-mode button { border: 0; background: transparent; color: var(--ink2); padding: 4px 5px; border-radius: 7px; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+@media (max-width: 760px) { .wm-mode button { padding: 4px 8px; } }
 .wm-mode button.on { background: rgba(242, 165, 65, .22); color: var(--ink); }
 .wm-simming { --acc: #6fe3c4; }
 .wm-simming .wm-mode button.on, .wm-simming .wm-chip.on { background: rgba(111, 227, 196, .2); }
