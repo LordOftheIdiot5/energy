@@ -133,7 +133,7 @@ button, input, select { font: inherit; color: inherit; }
   .wm-open .wm-map, .wm-detail .wm-map { bottom: var(--sheet); }
   .wm-3dnote { top: 114px; }
   .wm-status { bottom: auto; top: 140px; width: calc(100% - 24px); text-align: center; }
-  .wm-time, .wm-closed .wm-time { position: static; margin: 0 12px 6px; max-width: none; background: rgba(255, 255, 255, .04); backdrop-filter: none; }
+  .wm-time, .wm-closed .wm-time { position: sticky; bottom: 6px; left: auto; right: auto; flex: none; margin: auto 12px 6px; max-width: none; background: #16222f; backdrop-filter: none; }
   .wm-timed .wm-status { bottom: auto; }
   /* the whole sheet scrolls, so the list keeps its room on a short phone */
   .wm-panel { overflow-y: auto; }
@@ -235,7 +235,10 @@ button, input, select { font: inherit; color: inherit; }
 .wm-res > :not(summary) { margin-left: 28px; }
 .wm-res p { font-size: 13px; }
 .wm-res > .wm-btn { margin-bottom: 10px; }
-.wm-res dd em { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; background: rgba(255, 255, 255, .09); color: var(--ink2); font-size: 11.5px; font-style: normal; }
+.wm-links a { display: inline-block; margin-right: 14px; padding: 5px 0; overflow-wrap: anywhere; }
+.wm-res dl { grid-template-columns: minmax(0, 1fr) minmax(90px, max-content); }
+.wm-res dd { max-width: 150px; }
+.wm-res dd em { display: inline-block; white-space: nowrap; margin-left: 4px; padding: 0 6px; border-radius: 6px; background: rgba(255, 255, 255, .09); color: var(--ink2); font-size: 11.5px; font-style: normal; }
 .wm-res dd .wm-kind-measured { background: rgba(111, 220, 140, .17); }
 .wm-res dd .wm-kind-estimated { background: rgba(255, 209, 102, .17); }
 .wm-proof { margin-bottom: 10px; font-size: 12.5px; color: var(--ink2); }

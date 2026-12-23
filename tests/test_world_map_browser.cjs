@@ -156,7 +156,8 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.locator('[data-layer=reservoirs]').uncheck();
       // weather: the published forecast for each city; snow: the published model points
       const on = async (l, layer = l) => { await p.locator(`[data-layer=${l}]`).check(); await p.waitForFunction(id => window.__wm.getLayer(id), layer, {timeout: 30000}); };
-      const props = l => p.evaluate(id => window.__wm.getStyle().sources[id].data.features.map(f => f.properties), l);
+      // what the map draws from: layers prepared in the background keep only an address in the style, so ask the source itself
+      const props = l => p.evaluate(async id => (await window.__wm.getSource(id).getData()).features.map(f => f.properties), l);
       const file = async n => (await p.request.get(base + 'data/' + n)).json();
       await on('weather'); const wx = await props('weather');
       assert.equal(wx.length, Object.values(en.weather).filter(w => w.windPoint).length);

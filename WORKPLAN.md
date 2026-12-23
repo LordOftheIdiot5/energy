@@ -6,6 +6,14 @@
 - Two weeks of our own published flows were compared with Energinet, Energy-Charts, ENTSO-E and eSett: `docs/FLOW-DIRECTION-CHECK.md`. The Baltic links EE-LV, LT-LV and LT-PL are not checked.
 - The site shows it after the next normal data fetch. Older saved snapshots keep the wrong direction.
 
+## 23 December 2026 - Simulated map: published room on the grid (draft)
+
+- "Room on the grid" now shows what the grid company has published for the substation: MW for use or production against what the site needs, MW already reserved, the date and links. It is always an estimate and never green. No figure still means "not known".
+- File: `data/world-map/nordic-grid-capacity-v1.json`, made by hand with `scripts/nordic_grid_capacity.py`. No scheduled refresh yet; run it again to renew (Denmark every quarter, the Swedish national grid every month).
+- 1,548 of our 3,917 substations have a figure: Norway 739 of 1,329 (WattApp), Denmark 659 of 785 (Kapacitetskortet), Sweden 88 of 1,029 (Vattenfall Eldistribution), Finland 62 of 774 (Elenia). In Sweden, the national grid's figure per county is shown too. Doubtful matches are left out and counted in the file.
+- Terms: WattApp is CC BY-NC-SA 4.0 (not for commercial use). The other four state no licence and are shown with credit.
+- Not used: Statnett's reservations (only in a viewer), Fingrid and Caruna (interactive maps, no open file found), Ellevio and E.ON (no figure per substation found).
+
 ## 23 December 2026 - Simulated map: "Where can it go?" (draft)
 
 - Pick a data centre, factory, hydrogen plant, battery park, wind farm or solar park, and a size. Every square of about 1 km in Norway, Sweden, Finland and Denmark gets a mark: fits all the limits, one thing to look at, two or more, or no colour. Tap a place for the reasons; "Put it here" places it in the build. The five best places lie at least 40 km apart.

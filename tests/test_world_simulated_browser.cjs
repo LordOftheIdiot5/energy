@@ -101,7 +101,10 @@ async function outcome(p, width) {
     return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ features: u.includes('Corine') ? [{ attributes: { Code_18: '312' }, geometry: { rings: ring } }] : u.includes('CDDA') ? [{ attributes: { siteName: '<b>Reserve</b>', iucnCategory: 'Ia', natDAId: 7 }, geometry: { rings: ring } }] : [] }) }); });
   const click = s => p.locator(s).first().evaluate(b => b.click()), text = () => p.locator('[data-result]').innerText(), dots = () => p.evaluate(() => Object.fromEntries(NordlSim.result.rows.map(r => [r.id, r.dot])));
   await click('[data-go="1"]'); await p.waitForFunction(() => document.querySelector('[data-result] [data-row="climate"]')); let t = await text();
-  assert.match(t, /The power works\. Nature is not checked/); assert.match(t, /876 GWh a year, 0\.6% of Norway/); let d = await dots(); assert.deepEqual([d.grid, d.room, d.nature], ['good', 'unknown', 'unknown']); assert.equal(sent.length, 0, 'no place leaves the browser before a yes');
+  assert.match(t, /Could work, with one thing to look at/); assert.match(t, /Nature and land\s+Not checked yet/); assert.match(t, /876 GWh a year, 0\.6% of Norway/); let d = await dots(); assert.deepEqual([d.grid, d.nature], ['good', 'unknown']); assert.ok(d.room !== 'good' && d.room !== 'bad');
+  // room on the grid as published: the figure, its date, who to ask and where it comes from
+  await click('[data-row="room"] > summary'); await click('[data-row="room-proof"] > summary'); t = await p.locator('[data-row="room"]').innerText(); assert.match(t, /Room on the grid/); assert.match(t, /Published as .*\(\w+ 20\d\d\)/); assert.match(t, /\d MW Estimated/); assert.equal(await p.locator('[data-row="room"] dd em').evaluateAll(l => l.filter(x => x.offsetHeight > 24).length), 0, 'the label stays on one line'); assert.match(t, /estimate, not a promise/); assert.match(t, /WattApp/); const go = p.locator('[data-row="room"] .wm-links a'); assert.ok(await go.count() >= 1 && (await go.evaluateAll(l => l.every(x => x.protocol.startsWith('http') && x.rel === 'noopener' && x.target === '_blank')))); assert.deepEqual(await outside(p, '#wmInfo *'), []);
+  if (shots) { await p.locator('[data-row="room"]').scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await p.screenshot({ path: `${shots}/sim_room_${width}.png` }); } assert.equal(sent.length, 0, 'no place leaves the browser before a yes');
   // why, and the proof
   await click('[data-row="energy"] > summary'); await click('[data-row="energy-proof"] > summary'); t = await text(); assert.ok(t.includes('138.2 TWh') && t.includes('Measured') && t.includes('Estimated') && t.includes('Ember, Yearly Electricity Data'), t);
   await p.locator('[data-load]').fill('50'); await p.locator('[data-load]').press('Tab'); await p.waitForFunction(() => document.querySelector('[data-result]') && document.querySelector('[data-result]').innerText.includes('438 GWh')); await click('[data-act="undo"]');
@@ -118,7 +121,7 @@ async function outcome(p, width) {
   await click('[data-do="copy"]'); await p.waitForFunction(() => document.querySelector('[data-with]')); await p.locator('[data-with]').selectOption('1'); await p.locator('#wmCompare[open] .wm-two').first().waitFor(); await p.waitForTimeout(800);
   t = await p.locator('#wmCompare').innerText(); assert.ok(t.includes('Data centre 2') && t.includes('Not connected yet') && t.includes('Climate'), t); assert.deepEqual(await outside(p, '#wmCompare, #wmCompare *'), []); if (shots) await p.screenshot({ path: `${shots}/sim_compare_${width}.png` }); await click('#wmCompare .wm-x');
   await click('[data-go="1"]'); await p.waitForFunction(() => document.querySelector('[data-report]') && document.querySelector('[data-result]').innerText.includes('Reserve')); const [f] = await Promise.all([p.waitForEvent('download'), click('[data-report]')]), h = require('node:fs').readFileSync(await f.path(), 'utf8');
-  assert.ok(h.includes('data:image/jpeg') && h.includes('876 GWh') && h.includes('&lt;b&gt;Reserve') && h.includes('Not worked out') && !h.includes('undefined') && !h.includes('NaN')); if (shots) require('node:fs').writeFileSync(`${shots}/report_${width}.html`, h);
+  assert.ok(h.includes('data:image/jpeg') && h.includes('876 GWh') && h.includes('&lt;b&gt;Reserve') && h.includes('Not worked out') && h.includes('Room on the grid') && h.includes('wattapp.no') && !h.includes('undefined') && !h.includes('NaN')); if (shots) require('node:fs').writeFileSync(`${shots}/report_${width}.html`, h);
   await p.evaluate(([i, l]) => { NordlSim.read(JSON.stringify({ schemaVersion: 1, items: i, links: l })); }, was); assert.deepEqual([await items(p), await links(p)], was); await p.waitForTimeout(300);
 }
 async function power(width, height) {
@@ -127,7 +130,7 @@ async function power(width, height) {
     const p = await page(browser, width, height, '?map=simulated', width < 760), menu = async () => { if (width < 760 && !await p.locator('#wmPanel').isVisible()) await p.locator('.wm-panel-toggle').click(); };
     await menu(); await place(p, 'datacentre', 10.7058, 59.944); await p.locator('[data-build]').waitFor({ timeout: 20000 });
     const f = await p.evaluate(() => NordlSim.found), t = await p.locator('[data-find]').innerText();
-    assert.ok(f.strong.length === 3 && f.strong.every(s => s.kvs[0] >= 100 && s.km < 10) && f.line.kv >= 100, JSON.stringify(f)); assert.ok(t.includes('Price area NO1, Norway') && t.includes('Not known here'), t); assert.ok(await count(p, 'sim-real') > 10);
+    assert.ok(f.strong.length === 3 && f.strong.every(s => s.kvs[0] >= 100 && s.km < 10) && f.line.kv >= 100, JSON.stringify(f)); assert.ok(t.includes('Price area NO1, Norway') && t.includes('Only the grid company can promise it'), t); assert.ok(await count(p, 'sim-real') > 10);
     assert.deepEqual(await outside(p, '#wmInfo *'), []);
     // the whole connection in one go, and one undo for all of it
     await p.locator('[data-build]').click(); let i = await items(p), l = await links(p); assert.deepEqual(i.map(x => x.kind), ['datacentre', 'substation']); assert.deepEqual([i[1].size, i[1].units, i[1].hi, i[1].lo], [240, 2, 132, 33]);
@@ -136,6 +139,8 @@ async function power(width, height) {
     await p.waitForTimeout(2200); if (shots) await p.screenshot({ path: `${shots}/sim_power_${width}.png` });
     await p.locator('[data-go="2"]').first().evaluate(b => b.click()); await p.waitForFunction(() => NordlMap3D.shown.some(s => s.extra), null, { timeout: 20000 }); if (shots) { await p.waitForTimeout(800); await p.screenshot({ path: `${shots}/sim_line_${width}.png` }); }
     await outcome(p, width);
+    // the smallest phone: the answer has to fit and read well. Drawing by tapping the map is tested at the two larger sizes
+    if (width < 360) { assert.deepEqual(p.errors, []); console.log('PASS power', width); return; }
     const act = a => p.locator(`[data-act="${a}"]`).evaluate(b => b.click());
     await act('undo'); await act('redo'); assert.deepEqual([await items(p), await links(p)], [i, l]);
     // by hand: a gas pipe with a corner, first and last thing tapped on the map
@@ -182,5 +187,6 @@ async function storage() {
 }
 (async () => {
   const r = await Promise.allSettled(process.env.ONLY === 'power' ? [power(1200, 760), power(390, 844)] : [desktop(), phone(390, 844), phone(320, 568), storage(), power(1200, 760), power(390, 844)]);
+  r.push(...await Promise.allSettled([power(320, 568)]));        // after the others: seven browsers drawing at once is too much for a small machine
   const bad = r.filter(x => x.status === 'rejected'); bad.forEach(x => console.error(x.reason)); if (bad.length) process.exit(1);
 })();
