@@ -24,7 +24,9 @@ function operationalSummary(key,d){
  const valid=t=>typeof t==='string'&&Number.isFinite(Date.parse(t));
  if(key==='country:FIN'&&d?.schema_version===1&&d.provider==='fingrid'&&d.license==='https://creativecommons.org/licenses/by/4.0/'&&Array.isArray(d.rows)){
   const rows=d.rows.filter(r=>[192,193,181,191].includes(r.datasetId)&&r.unit==='MW'&&valid(r.time)&&valid(r.endTime)&&Date.parse(r.endTime)-Date.parse(r.time)===180000&&finite(r.value));
-  const latest=rows.reduce((m,r)=>Math.max(m,Date.parse(r.endTime)),-Infinity);if(!Number.isFinite(latest))return null;
+  const newest=rows.reduce((m,r)=>Math.max(m,Date.parse(r.endTime)),-Infinity);if(!Number.isFinite(newest))return null;
+  // The four readings do not always arrive together: use the latest interval they all share, up to 15 minutes back, never a mix of times.
+  let latest=newest;for(let t=newest;t>=newest-900000;t-=180000)if([192,193,181,191].every(id=>rows.filter(r=>r.datasetId===id&&Date.parse(r.endTime)===t).length===1)){latest=t;break;}
   return {source:'Fingrid · CC BY 4.0 · 3-minute observations',cards:[[192,'Production'],[193,'Consumption'],[181,'Wind'],[191,'Hydro']].map(([id,label])=>{const a=rows.filter(r=>r.datasetId===id&&Date.parse(r.endTime)===latest);return metric(label,a.length===1?a[0].value:null,'MW',new Date(latest).toISOString());})};
  }
  if(key==='country:DNK'&&d?.schema_version===1&&d.provider==='energinet'&&d.license==='https://creativecommons.org/licenses/by/4.0/'&&d.units?.GrossCon==='MWh'&&d.units?.CO2PerkWh==='g/kWh'&&Array.isArray(d.rows)){
