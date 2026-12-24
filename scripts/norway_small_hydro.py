@@ -1,7 +1,7 @@
 """Norway's hydro plants under 20 MW in one small file, for "Show what's here" on the Simulated map (world-map-real.js).
 
 Two open sources of NVE, the Norwegian Water Resources and Energy Directorate, both under NLOD 1.0 and with the same plant numbers:
-  data/hydro-plants-v1.json   NVE's register of hydro plants in operation: name and size (fetched every week by scripts/hydro_extended.py)
+  data/hydro-plants-v1.json   NVE's register of hydro plants in operation: name size and normal yearly production, 1991-2020 (fetched every week by scripts/hydro_extended.py)
   the map service below       where each power station stands
 Only plants that are in both are kept. The plants of 20 MW and more come from another source, data/world-map/nordic-power-v1.json.
 
@@ -92,9 +92,9 @@ def build(stations: list[dict], register: list[dict], large: list[list]) -> dict
         elif not p or not (4 < p["lon"] < 32 and 57 < p["lat"] < 72):
             left["noPlace"] += 1
         elif mw >= 1 and any(km(q, (p["lon"], p["lat"])) < 3 and abs(rest - mw) <= max(.6, .15 * mw) for q, rest in counted):
-            left["maybeCounted"].append(r["name"])
+            left["maybeCounted"].append([r["id"], r["name"].strip()])
         else:
-            plants.append([round(p["lon"], 4), round(p["lat"], 4), round(mw, 2), r["name"].strip()])
+            plants.append([round(p["lon"], 4), round(p["lat"], 4), round(mw, 2), r["name"].strip(), round(r["annual_generation_gwh_1991_2020"], 2) if (r.get("annual_generation_gwh_1991_2020") or 0) > 0 else None])
     left["maybeCounted"].sort()
     return {"plants": sorted(plants), "leftOut": left}
 
@@ -112,7 +112,7 @@ def main() -> int:
         print(f"Only {len(made['plants'])} plants instead of {len(old['plants'])}. The last good file stays.", file=sys.stderr)
         return 1
     n, was, left = len(made["plants"]), len(old["plants"]) if old else 0, made["leftOut"]
-    line = f"Norway's small hydro: {n} plants (before: {was}), {sum(p[2] for p in made['plants']):.0f} MW. Left out: {left['pumps']} pumps, {left['tooSmall']} under {MIN_MW} MW, {left['noPlace']} without a place, {len(left['maybeCounted'])} maybe counted in a large plant ({', '.join(left['maybeCounted'])})."
+    line = f"Norway's small hydro: {n} plants (before: {was}), {sum(p[2] for p in made['plants']):.0f} MW. Left out: {left['pumps']} pumps, {left['tooSmall']} under {MIN_MW} MW, {left['noPlace']} without a place, {len(left['maybeCounted'])} maybe counted in a large plant ({', '.join(f'{name} (NVE {nr})' for nr, name in left['maybeCounted'])})."
     print(line)
     if a.report:
         a.report.write_text(line + "\n", encoding="utf-8")
@@ -121,7 +121,7 @@ def main() -> int:
         return 0
     head = {"schemaVersion": 1, "generated": today, "source": f"NVE, the Norwegian Water Resources and Energy Directorate, hydro plants in operation ({today}), NLOD 1.0",
             "license": "http://data.norge.no/nlod/no/1.0", "url": "https://kartkatalog.geonorge.no/metadata/f587a15a-c72a-4b21-aae9-4132df1bdd27",
-            "note": f"Hydro plants in Norway from {MIN_MW} MW to under {MAX_MW} MW. Changed by Nordl: the register and the map are joined by plant number.", "plantFields": ["lon", "lat", "mw", "name"]}
+            "note": f"Hydro plants in Norway from {MIN_MW} MW to under {MAX_MW} MW. Changed by Nordl: the register and the map are joined by plant number.", "plantFields": ["lon", "lat", "mw", "name", "GWh in a normal year, the average of 1991-2020; null when NVE has none"]}
     body = json.dumps({**head, **made}, ensure_ascii=False, separators=(",", ":")).replace('"plants":[[', '"plants":[\n[').replace("],[", "],\n[")
     OUT.write_text(body + "\n", encoding="utf-8", newline="\n")
     return 0

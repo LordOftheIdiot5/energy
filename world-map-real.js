@@ -38,7 +38,7 @@
   function read(d) {
     const day = s => (/\((\d{4}-\d\d(?:-\d\d)?)/.exec(s || '') || [])[1] || String(d.generated || '').slice(0, 10), plants = [], stations = [], lines = [], yards = new Map();
     from = { gem: { source: d.sources.plants, date: day(d.sources.plants) }, grid: { source: d.sources.grid, date: day(d.sources.grid) } };      // each thing names its own source: a second plant list can join with its own credit and date
-    if (small) { from.nve = { source: small.source, date: day(small.source) }; for (const p of small.plants) plants.push({ of: 'plant', from: 'nve', lon: p[0], lat: p[1], kind: 'hydro', mw: real(p[2]) && p[2] > 0 ? p[2] : null, name: p[3] || '' }); }
+    if (small) { from.nve = { source: small.source, date: day(small.source) }; for (const p of small.plants) plants.push({ of: 'plant', from: 'nve', lon: p[0], lat: p[1], kind: 'hydro', mw: real(p[2]) && p[2] > 0 ? p[2] : null, name: p[3] || '', gwh: real(p[4]) && p[4] > 0 ? p[4] : null }); }
     for (const p of d.plants) if (KIND[p[2]]) plants.push({ of: 'plant', from: 'gem', lon: p[0], lat: p[1], kind: KIND[p[2]], mw: real(p[3]) && p[3] > 0 ? p[3] : null, name: p[4] || '' });
     for (const s of d.stations) {
       const kvs = s[2].split('/').map(Number).filter(v => v > 0), one = near(yards, s, YARD);
@@ -70,7 +70,7 @@
     return true;
   }
   // the small plants may fail to load: then the rest is shown, the page says so, and the next press tries again
-  const less = get => small || !get ? Promise.resolve() : Promise.resolve().then(() => get(SMALL)).then(d => { if (d && d.schemaVersion === 1 && Array.isArray(d.plants)) small = d; }).catch(() => {});
+  const less = get => small || !get ? Promise.resolve() : Promise.resolve().then(() => get(SMALL)).then(d => { if (d && d.schemaVersion === 1 && Array.isArray(d.plants) && d.leftOut && Array.isArray(d.leftOut.maybeCounted)) small = d; }).catch(() => {});
   const load = get => Promise.all([F.load(get), less(get)]).then(([ok]) => ok ? all && all.data === F.all && all.small === small || (read(F.all), all.data = F.all, all.small = small, true) : false);
   const get = id => { const m = /^([a-z]+)(\d+)$/.exec(id || ''); return all && m && Object.hasOwn(OF, m[1]) ? all[m[1]][+m[2]] || null : null; };
 
@@ -90,14 +90,14 @@
       return { type: t.type, a: end(t.ends[0], p[0]), b: end(t.ends[1], p[p.length - 1]), via, kv: t.kv, circuits: t.circuits, real: record(t, { pieces: t.pieces, type: t.type, kv: t.kv, circuits: t.circuits, km: +t.km.toFixed(2) }) };
     }
     const kind = t.of === 'station' ? 'substation' : t.kind === 'turbine' && sea(t) ? 'offshore' : t.kind, name = title(t).slice(0, 60);
-    return { kind, name, lon: +t.lon.toFixed(6), lat: +t.lat.toFixed(6), size: t.of === 'plant' ? t.mw : null, turn: 0, real: record(t, t.of === 'plant' ? { kind, name, mw: t.mw } : { name, kvs: t.kvs.slice(0, 6), operator: t.operator.slice(0, 80), mva: null }) };
+    return { kind, name, lon: +t.lon.toFixed(6), lat: +t.lat.toFixed(6), size: t.of === 'plant' ? t.mw : null, turn: 0, real: record(t, t.of === 'plant' ? { kind, name, mw: t.mw, ...(t.from === 'nve' ? { gwh: t.gwh } : {}) } : { name, kvs: t.kvs.slice(0, 6), operator: t.operator.slice(0, 80), mva: null }) };
   }
   const sea = t => { const a = F.area(t.lon, t.lat); return !!a && a.sea; };
   // from a file or storage: nothing is trusted. Makes: the kinds that make power, given by the build
   function clean(r, makes) {
     if (!r || typeof r !== 'object' || !Object.hasOwn(OF, r.of) || !r.was || typeof r.was !== 'object') return null;
     const w = r.was, kvs = (Array.isArray(w.kvs) ? w.kvs : []).filter(v => real(v) && v >= 1 && v <= 1500).slice(0, 6), num = v => real(v) && v > 0 && v <= 1e9 ? v : null; let was;
-    if (r.of === 'plant') { if (!makes.has(w.kind)) return null; was = { kind: w.kind, name: text(w.name, 60) || 'Power plant', mw: num(w.mw) }; }
+    if (r.of === 'plant') { if (!makes.has(w.kind)) return null; was = { kind: w.kind, name: text(w.name, 60) || 'Power plant', mw: num(w.mw), ...('gwh' in w ? { gwh: num(w.gwh) } : {}) }; }      // gwh: only where the source gives a normal year
     else if (r.of === 'station') was = { name: text(w.name, 60) || 'Substation', kvs, operator: text(w.operator, 80), mva: null };
     else { if ((w.type !== 'line' && w.type !== 'cable') || !(w.kv >= 1 && w.kv <= 1500) || !Number.isInteger(w.circuits) || w.circuits < 1 || w.circuits > 40) return null; was = { type: w.type, kv: w.kv, circuits: w.circuits, km: num(w.km) || 0, pieces: Number.isInteger(w.pieces) && w.pieces > 1 ? w.pieces : 1 }; }
     return { of: r.of, source: text(r.source, 200) || 'Source not named', date: /^\d{4}-\d\d(-\d\d)?$/.test(r.date) ? r.date : '', was };
@@ -186,7 +186,7 @@
       <p class="wm-note" role="status">${failed ? 'The real data could not load. Press the button to try again.' : !on || busy ? 'See the real plants, substations and lines, and add them to your plan.' : count ? 'Press a real thing on the map, or pick one from a list below.' : outside() ? 'This works in Norway, Sweden, Finland and Denmark so far. Move the map there.' : 'Nothing in our data in this view. That does not mean nothing is there.'}</p>
       ${on && view && count ? Object.entries(OF).map(([of, name]) => { const l = view[of]; if (!l.length) return ''; const top = opened.has(of) ? l.map(t => [away(t), t]).sort((p, q) => p[0] - q[0]).slice(0, LIST).map(x => x[1]) : [];
         return `<details data-real-of="${of}"${opened.has(of) ? ' open' : ''}><summary>${name}<span class="wm-n">${api.fmt(l.length)}</span></summary>${top.map(t => `<button type="button" class="wm-item" data-real="${t.id}"><span>${e(title(t))}<small>Real · ${e(sub(t))}</small></span></button>`).join('')}${l.length > LIST ? `<p class="wm-src">The ${LIST} nearest to the middle of the map. Zoom in or move the map for others.</p>` : ''}</details>`; }).join('') : ''}
-      ${on && view ? `<details class="wm-src"><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV: zoom in to see them. ${small ? 'Zoom in for Norway’s hydro plants under 20 MW too. ' : ''}` : ''}${small ? 'Plants under 20 MW, except hydro plants in Norway from 0.1 MW' : '<b>Norway’s hydro plants under 20 MW did not load. Hide and show again to retry.</b> Other plants under 20 MW'}, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p><p>${Object.values(from).map(s => e(s.source)).join('; ')}.</p></details>` : ''}`;
+      ${on && view ? `<details class="wm-src"><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV: zoom in to see them. ${small ? 'Zoom in for Norway’s hydro plants under 20 MW too. ' : ''}` : ''}${small ? `In Norway, ${small.leftOut.tooSmall} hydro units under 0.1 MW, and ${small.leftOut.maybeCounted.length} small ones that a large plant nearby may already include. In the other countries and for other kinds, plants under 20 MW` : '<b>Norway’s hydro plants under 20 MW did not load. Hide and show again to retry.</b> Other plants under 20 MW'}, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p><p>${Object.values(from).map(s => e(s.source)).join('; ')}.</p></details>` : ''}`;
     box.querySelector('[data-real="show"]').onclick = () => { if (!busy) show(!on); };
     box.querySelectorAll('[data-real-of]').forEach(d => { d.ontoggle = () => { const of = d.dataset.realOf; if (d.open === opened.has(of)) return; d.open ? opened.add(of) : opened.delete(of); panel(); }; });
     box.querySelectorAll('button[data-real]:not([data-real="show"])').forEach(b => { b.onclick = () => { const t = get(b.dataset.real); sim.see(t); card(t); }; });
@@ -198,7 +198,7 @@
   const mwText = v => api.fmt(v, Number.isInteger(+v.toFixed(1)) ? 0 : 1) + ' MW', circuitsText = n => n === 1 ? ['1, or the map does not say', 'estimated'] : [String(n), 'source'];
   // the original values of a thing, from a row of ours or from the copy's memory
   function original(of, w, kinds) {
-    return of === 'plant' ? [['Kind', kinds(w.kind), 'source'], ['Size', w.mw === null ? '' : mwText(w.mw), w.mw === null ? 'unknown' : 'source']]
+    return of === 'plant' ? [['Kind', kinds(w.kind), 'source'], ['Size', w.mw === null ? '' : mwText(w.mw), w.mw === null ? 'unknown' : 'source'], ...('gwh' in w ? [['Makes in a normal year', w.gwh === null ? '' : `${api.fmt(w.gwh, w.gwh < 100 ? 1 : 0)} GWh, average of 1991–2020`, w.gwh === null ? 'unknown' : 'source']] : [])]
       : of === 'station' ? [['Voltage', w.kvs.length ? w.kvs.join('/') + ' kV' : '', w.kvs.length ? 'source' : 'unknown'], ['Size', '', 'unknown'], ...(w.operator ? [['Operator', w.operator.split(';').join(', '), 'source']] : [])]
         : [['Voltage', w.kv + ' kV', 'source'], ['Circuits', ...circuitsText(w.circuits)], ['Length', `${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km`, 'source'], ['Load today', '', 'unknown']];
   }

@@ -426,7 +426,7 @@
   async function effect(at, id) {
     const [ok, c] = await Promise.all([NordlFind.load(api.get).catch(() => false), loadClimate().catch(() => null)]); if (!on || !at.isConnected) return;
     const land = v => { const i = ok && item(v), a = i && NordlFind.area(i.lon, i.lat); return a ? a.country : null; };
-    const all = changes(), given = { climate: c, country: v => land(v.id), fmt: api.fmt }, X = window.NordlChange;
+    const all = changes(), given = { climate: c, country: v => land(v.id), fmt: api.fmt, energy: v => v.was.gwh ? { gwh: v.was.gwh, year: 'a normal year (1991–2020)', source: v.source } : null }, X = window.NordlChange;
     at.innerHTML = X.html(X.explain(all.filter(v => v.id === id), given), X.explain(all, given), api.esc, opened);
     at.querySelectorAll('details').forEach(d => { d.ontoggle = () => { d.open ? opened.add(d.dataset.row) : opened.delete(d.dataset.row); }; });
   }
