@@ -22,6 +22,7 @@ class Rules(unittest.TestCase):
         self.assertFalse(any(e.ordinary([kv], None) for kv in (250, 300, 320, 450, 525, 600)))
         self.assertFalse(e.ordinary([110], "DB Energie GmbH") or e.ordinary([], None))
 
+    @unittest.skipUnless(__import__("importlib").util.find_spec("shapely"), "shapely is only needed to build the files")
     def test_shared_masts_keep_their_number_in_each_country(self):
         class Land:
             at = staticmethod(lambda x, y: ("EST" if y < 59 else "LVA", 0))
