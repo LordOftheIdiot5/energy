@@ -5,7 +5,7 @@ note('priceZones','Delivery timezone: Europe/Oslo/CET-CEST · '+current.size+' o
 note('day','Hourly aggregation of reported settlement intervals · actual delivery dates and repeated DST hour labels shown; not retail tariffs.',zones.some(z=>!window.NordlData.comparable(z)));
 note('grid','Statnett · generation retrieved '+time(g.mixRetrievedAt||g.retrievedAt)+(g.mixStale?' (last known)':'')+' · flows retrieved '+time(g.flowsRetrievedAt||g.retrievedAt)+(g.flowsStale?' (last known)':'')+' · observation times may differ.',!!(g.mixStale||g.flowsStale));
 note('weather','MET Norway model forecasts, not station observations · point validity shown per row · '+w.filter(x=>x.stale).length+' retained points',w.some(x=>x.stale));
-note('hydro','NVE weekly observation: '+(r.year||'unknown')+' W'+(r.week||'–')+(r.stale?' · last known':'')+' · compare with earlier-year seasonal median.',!!r.stale);
+note('hydro','NVE weekly observation: '+(r.year||'unknown')+' W'+(r.week||'–')+(r.stale?' · last known':'')+' · normal is NVE’s median for the week.',!!r.stale);
 note('gas','GIE aggregate gas day: '+([...new Set(gas.map(x=>x.date).filter(Boolean))].join(', ')||'not supplied')+' · '+gas.filter(x=>x.stale).length+' retained rows',gas.some(x=>x.stale));
 note('fuels','Nordl Market Data / EIA · dated official spot observations; exchange quotes remain unavailable.',false);
 note('market','Illustrative margin and historical correlation models, not company forecasts or verified current trading quotes · source dates can differ.',false);

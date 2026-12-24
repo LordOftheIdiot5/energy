@@ -102,10 +102,10 @@
     eg: ['data/europe-grid-v1.json', 'generation, demand and power flows for most countries, and grid frequency'],
     en: ['data/energy.json', 'prices, Denmark and the newest figures for Norway'],
     gb: ['data/gb-fuel-mix-v1.json', 'Great Britain'],
-    gas: [GAS[0], 'gas'], hydro: ['data/hydro-v1.json', 'hydro reservoirs'], plants: ['data/europe-large-plants-v1.json', 'the largest power plants'],
+    gas: [GAS[0], 'gas'], hydro: ['data/hydro-v1.json', 'hydro reservoirs'], normal: ['data/hydro-normal-v1.json', 'the normal for the reservoirs'], plants: ['data/europe-large-plants-v1.json', 'the largest power plants'],
     ember: ['data/ember-renewables-v1.json', 'wind and solar by country'], us: ['data/us-grid-v1.json', 'the United States grid'], oil: ['data/oil-flow-v1.json', 'crude oil']
   };
-  const EU_FILES = ['eg', 'en', 'gb', 'gas', 'hydro', 'plants'], WORLD_FILES = ['ember', 'us', 'oil'];
+  const EU_FILES = ['eg', 'en', 'gb', 'gas', 'hydro', 'normal', 'plants'], WORLD_FILES = ['ember', 'us', 'oil'];
   const LAYER_FILE = { ren: 'eg', demand: 'eg', co2: 'eg', price: 'en', gas: 'gas', ws: 'ember', wind: 'ember', solar: 'ember', crude: 'oil', refining: 'oil' };
   const lost = k => NordlData.lost(FILES[k][0]), NOTLOADED = 'These figures could not be loaded.';
   const none = (text, ...ks) => `<p class="ov2-empty">${ks.some(lost) ? NOTLOADED : text}</p>`;
@@ -144,6 +144,7 @@
     use('data/briefings/latest.json', bf => { st.brief = briefOk(bf) ? bf : null; if (st.brief) redraw('europe'); });
     use(FILES.plants[0], p => { st.plants = p && Array.isArray(p.rows) ? p : null; redraw('europe'); });
     use(FILES.hydro[0], h => { st.hydroDoc = h; fresh(); redraw('europe'); });
+    use(FILES.normal[0], n => { st.normalDoc = n; fresh(); redraw('europe'); });
     // Past hours: energy.json holds the current CET day only, so earlier hours come from our own day-ahead archive.
     const months = [...new Set([0, 30].map(hrs => new Date(Date.now() - hrs * 3600e3).toISOString().slice(0, 7)))];
     const past = [], archNow = () => {
@@ -158,7 +159,7 @@
     if (!st.geo) return;
     const at = st.d && st.hour != null ? Date.parse(st.d.hours[st.hour] + ':00Z') : null;
     st.d = model(st.eg, st.en, st.gb, st.arch);
-    if (st.hydroDoc !== undefined) st.hydro = hydroModel(st.hydroDoc, st.en && st.en.reservoirs);
+    if (st.hydroDoc !== undefined) st.hydro = hydroModel(st.hydroDoc, st.en && st.en.reservoirs, st.normalDoc);
     if (at == null) return;
     const far = st.d.hours.map(h => Math.abs(Date.parse(h + ':00Z') - at)), i = far.indexOf(Math.min(...far));
     st.hour = i >= 0 && i < st.d.hours.length - 1 ? i : null;
@@ -317,22 +318,19 @@
     });
     return { C, zones, zh, zinfo, priceAt, nz, flows, flowsAt, hours, series, same, nowKey };
   }
-  function hydroModel(h, nat) {
+  // Normal is NVE's own median for the week; the whole country is NVE's own row, never the five zones added up.
+  function hydroModel(h, nat, norm) {
     if (!h || !Array.isArray(h.rows)) return null;
     const rows = h.rows.filter(r => r.fill_pct != null && r.stored_twh != null && r.fill_pct > 0);
     if (!rows.length) return null;
     const key = r => r.year * 100 + r.week, last = Math.max(...rows.map(key));
+    const normalOf = (zone, week) => { const n = ((norm && norm.rows) || []).find(r => r.zone === zone && r.week === week); return n ? n.median_pct : null; };
     const zones = rows.filter(r => key(r) === last).sort((a, b) => a.zone < b.zone ? -1 : 1)
-      .map(r => ({ zone: r.zone, fill: r.fill_pct, normal: r.normal_pct, twh: r.stored_twh, cap: r.stored_twh / (r.fill_pct / 100) }));
+      .map(r => ({ zone: r.zone, fill: r.fill_pct, normal: normalOf(r.zone, r.week), twh: r.stored_twh, cap: r.stored_twh / (r.fill_pct / 100) }));
     const cap = sum(zones.map(z => z.cap)), twh = sum(zones.map(z => z.twh));
-    const normal = zones.every(z => z.normal != null) ? sum(zones.map(z => z.normal * z.cap)) / cap : null;
-    const yr = Math.floor(last / 100), byWeek = {};
-    rows.filter(r => r.year === yr).forEach(r => { const w = byWeek[r.week] = byWeek[r.week] || { twh: 0, cap: 0, ncap: 0, nw: 0, n: 0 };
-      const c = r.stored_twh / (r.fill_pct / 100); w.twh += r.stored_twh; w.cap += c; w.n++; if (r.normal_pct != null) { w.ncap += r.normal_pct * c; w.nw += c; } });
-    const weeks = Object.keys(byWeek).map(Number).sort((a, b) => a - b).filter(w => byWeek[w].n === zones.length)
-      .map(w => ({ week: w, fill: byWeek[w].twh / byWeek[w].cap * 100, normal: byWeek[w].nw ? byWeek[w].ncap / byWeek[w].nw : null }));
-    const N = nat && nat.national && nat.year === yr && nat.week === last % 100 ? nat.national : null;
-    return { year: yr, week: last % 100, zones, twh: N && N.twh != null ? N.twh : twh, fill: N && N.fill != null ? N.fill * 100 : twh / cap * 100, normal, weeks };
+    const yr = Math.floor(last / 100), N = nat && nat.national && nat.year === yr && nat.week === last % 100 ? nat.national : null;
+    const weeks = ((norm && norm.norway) || []).filter(r => r.year === yr && r.week <= last % 100).map(r => ({ week: r.week, fill: r.fill_pct, normal: normalOf('NO', r.week), twh: r.stored_twh })), W = weeks.find(w => w.week === last % 100);
+    return { year: yr, week: last % 100, zones, twh: N && N.twh != null ? N.twh : W ? W.twh : twh, fill: N && N.fill != null ? N.fill * 100 : W ? W.fill : twh / cap * 100, normal: normalOf('NO', last % 100), weeks };
   }
   function worldModel(e) {
     const W = {}; if (!e || !e.monthly) return W;
@@ -953,7 +951,7 @@ ${W.map(w => `<rect x="${f1(X(w.week) - 5.5)}" y="14" width="11" height="90" fil
     const diff = H.normal != null ? H.fill - H.normal : null;
     return `<div class="ov2-hydro-head"><div><div class="ov2-v">${fmt(H.fill, 1)}<span>% full</span></div><div class="ov2-s">${fmt(H.twh, 1)} TWh stored${diff != null ? ` · ${fmt(Math.abs(diff), 1)} points ${diff < 0 ? 'below' : 'above'} normal` : ''}</div></div></div>
 <svg viewBox="0 0 340 200" role="img" aria-label="Reservoir fill by price zone: ${H.zones.map(z => z.zone + ' ' + Math.round(z.fill) + ' percent').join(', ')}" class="ov2-chart ov2-tanks">${tanks}</svg>
-${trend}<p class="ov2-note">Dashed line = normal for this week (median of earlier years). Amber = more than 5 points below normal. Source: NVE (NLOD), week ${H.week}.</p>`;
+${trend}<p class="ov2-note">Dashed line = NVE\u2019s normal for this week. Amber = more than 5 points below normal. Source: NVE (NLOD), week ${H.week}.</p>`;
   }
   function noTable() {
     const z = st.d.nz.slice().sort((a, b) => a.nok - b.nok); if (!z.length) return none('No Norwegian zone prices for this hour.', 'en');
