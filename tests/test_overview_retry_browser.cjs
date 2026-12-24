@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = process.env.RETRY_SHOTS;
-const FILE = {en: 'energy.json', eg: 'europe-grid-v1.json', geo: 'geo-views-v1.json'};
+const FILE = {en: 'energy.json', eg: 'europe-grid-v1.json', geo: 'geo-views-v1.json', gb: 'gb-fuel-mix-v1.json'};
 (async () => {
   const browser = await chromium.launch({args: ['--no-sandbox']});
   try {
@@ -12,7 +12,7 @@ const FILE = {en: 'energy.json', eg: 'europe-grid-v1.json', geo: 'geo-views-v1.j
     delete eu.countries.DK; if (eu.backup) delete eu.backup.countries.DK;   // Denmark then comes from energy.json only
     // what: how a file fails ('abort' or a status) while down[key] is true
     async function open(width, down, what, speed) {
-      const p = await browser.newPage({viewport: {width, height: 900}, reducedMotion: 'reduce'}), errors = [], asked = {en: 0, eg: 0, geo: 0};
+      const p = await browser.newPage({viewport: {width, height: 900}, reducedMotion: 'reduce'}), errors = [], asked = {en: 0, eg: 0, geo: 0, gb: 0};
       p.on('pageerror', e => errors.push(String(e)));
       await p.addInitScript(k => { const t = window.setTimeout; window.waits = [];   // only the waits between tries are not whole seconds
         window.setTimeout = (f, ms, ...a) => { const w = ms > 2000 && ms % 1000 !== 0; if (w) window.waits.push(ms); return t(f, w ? ms / k : ms, ...a); }; }, speed);
@@ -77,6 +77,25 @@ const FILE = {en: 'energy.json', eg: 'europe-grid-v1.json', geo: 'geo-views-v1.j
       await p.waitForTimeout(1500); assert.equal(asked.en, n, '404 is asked for once');
       await p.locator('#ov2 [data-play]').click(); down.en = false; await p.locator('#ov2 [data-load-again]').click();
       await note.waitFor({state: 'detached', timeout: 20000}); assert.match(await p.locator('#ov2 [data-play]').innerText(), /Pause/);
+      assert.deepEqual(errors, []); await p.close();
+    }
+    // Each country in the map's own boxes: a missing file is "could not be loaded" for the countries that depend on it, and only for them.
+    const GONE = /figures for this country could not be loaded/i, NONE = /No data for this layer|has not arrived|No price for this hour/;
+    for (const key of ['en', 'gb', 'eg']) {
+      const {p, errors} = await open(1200, {[key]: true}, 404, 60); await ready(p); await p.locator('#ov2 .ov2-loadnote').waitFor();
+      const boxes = layer => p.evaluate(l => { document.querySelector(`#ov2 [data-layer=${l}]`).click(); const box = document.querySelector('#ov2 .ov2-tip'), out = {};
+        for (const s of document.querySelectorAll('#ov2 path.ov2-shape')) { s.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: 400, clientY: 400})); out[s.dataset.sel] = box.innerText; }
+        return out; }, layer);
+      const side = async k => { await p.locator(`#ov2 path.ov2-shape[data-sel=${k}]`).dispatchEvent('click'); const t = await p.locator('#ov2 .ov2-side').innerText(); await p.locator(`#ov2 path.ov2-shape[data-sel=${k}]`).dispatchEvent('click'); return t; };
+      for (const layer of ['ren', 'demand', 'co2', 'price']) {
+        const b = await boxes(layer), gone = Object.keys(b).filter(k => GONE.test(b[k])), label = key + ' ' + layer + ': ' + gone;
+        assert.ok(Object.keys(b).length > 40, label); assert.ok(!GONE.test(b.TR) && !GONE.test(b.TN), label + ' (never had figures)');
+        if (layer === 'price') { if (key === 'en') { assert.ok(['DK', 'FR', 'LU', 'NO'].every(k => GONE.test(b[k]) || /€/.test(b[k])), label); assert.ok(Object.values(b).every(t => !/has not arrived/.test(t)), label); } else assert.deepEqual(gone, [], label); continue; }
+        if (key === 'en') { assert.match(b.DK, GONE, label); assert.ok(gone.every(k => ['DK', 'NO', 'SE', 'FI', 'EE', 'LV', 'LT'].includes(k)), label); }
+        if (key === 'gb') assert.deepEqual(gone, ['GB'], label);
+        if (key === 'eg') { assert.ok(['FR', 'DE', 'ES', 'IT', 'PL'].every(k => GONE.test(b[k]) && !NONE.test(b[k])), label); assert.ok(!gone.includes('GB'), label); }
+        for (const k of gone.slice(0, 3)) assert.match(await side(k), GONE, label + ' panel ' + k);
+      }
       assert.deepEqual(errors, []); await p.close();
     }
     { // the map file itself
