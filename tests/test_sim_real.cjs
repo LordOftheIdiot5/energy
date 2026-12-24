@@ -53,6 +53,10 @@ const small = () => ({ schemaVersion: 1, generated: '2026-12-23T01:16:59Z', sour
   // a real plant is not judged on what we do not know
   const b = real => ({ items: [{ id: 1, kind: 'hydro', name: 'Falls', size: 200, ...(real ? { real: p.real } : {}) }], links: [{ id: 1, type: 'line', a: { item: 1 }, b: { at: [10, 60], name: 'Alfa', kvs: [132] }, via: [], kv: 132, circuits: 2 }], role: () => 'make', length: () => 10, name: () => 'Line' });
   assert.equal(R.faults(b(false)).filter(f => f.fix === 'yard').length, 1); assert.deepEqual(R.faults(b(true)), []);
+  // joined to a real plant only: neither "good" nor "not on the real grid", because we know neither
+  const joined = real => { const build = { items: [{ id: 1, kind: 'hydro', name: 'Falls', size: 200, ...(real ? { real: p.real } : {}) }, { id: 2, kind: 'factory', name: 'Works', size: 10 }], links: [{ id: 1, type: 'cable', a: { item: 1 }, b: { item: 2 }, via: [], kv: 33, circuits: 1 }], role: k => k === 'hydro' ? 'make' : 'use', length: () => 2, name: () => 'Cable' }, flows = R.flows(build);
+    return R.answer({ item: build.items[1], role: 'use', build, flows, faults: R.faults(build, flows), area: null, fmt: (v, d) => v.toFixed(d || 0), far: String, now: Date.now() }).rows.find(r => r.id === 'grid'); };
+  assert.match(joined(false).line, /Not on the real grid/); assert.deepEqual([joined(true).dot, joined(true).line], ['look', 'Connected to Falls, a real plant. How much it can spare is not known']);
   const curve = Array.from({ length: 900 }, (q, i) => [10 + i / 1000, 60 + Math.sin(i / 60) / 20]), t = L.thin(curve, 120), km = a => a.slice(1).reduce((v, q, i) => v + F.km(a[i], q), 0); assert.ok(t.length <= 120 && t[0] === curve[0] && t[t.length - 1] === curve[899] && Math.abs(km(t) / km(curve) - 1) < .01, 'fewer corners, the same line');
 
   // the live file: only what must always be true

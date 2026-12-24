@@ -164,7 +164,7 @@
     }
     return null;
   }
-  const refresh = () => { look(); draw(); panel(); };
+  const refresh = () => { look(); draw(); panel(); sim.note(); };
   async function show(to) {
     on = to; failed = false; if (!to) { if (shown) api.closeInfo(); refresh(); return; }
     busy = true; panel(); const ok = await load(api.get).catch(() => false); busy = false; if (!ok) { on = false; failed = true; }

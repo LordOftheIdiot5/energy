@@ -136,9 +136,10 @@
   function draw() {
     const put = (id, d) => { const s = map.getSource(id); if (s) s.setData(on ? d() : NONE); };
     if (on) check(); put('sim-nature', natureShapes); put('sim', shapes); put('sim-links', linkShapes); put('sim-real', realShapes); put('sim-draft', draft);
-    if (on) $('#wmSimNote').textContent = found || reals().length || copies().length || L.on ? 'Teal is yours, amber is real' : 'Simulated: only what you build';
+    note();
     if (window.NordlMap3D) NordlMap3D.sim(on ? [...items.filter(i => !i.closed), ...pylons()] : null);
   }
+  const note = () => { if (on) $('#wmSimNote').textContent = found || reals().length || copies().length || L.on ? 'Teal is yours, amber is real' : 'Simulated: only what you build'; };
   const draft = (to) => { if (!joining || !joining.from) return NONE; const p = [where(joining.from), ...joining.via, ...(Array.isArray(to) ? [to] : [])]; return p.length > 1 && p[0] ? fc([ln(p, { color: LINKS[joining.type][1] })]) : NONE; };
   function add() {      // called again after every change of map style
     if (!map || map.getSource('sim')) return;
@@ -399,7 +400,7 @@
   function realInfo(box, x) {
     const e = api.esc, of = x.real.of, w = x.real.was, id = x.a ? 'L' + x.id : x.id, s = L.state(x), closed = s === 'closed', plant = of === 'plant', line = of === 'line', name = line ? lineName(x) : x.name, kinds = k => BY[k].name;
     const mine = line ? [] : joinedTo(x.id), away = line ? 'Take this line away' : plant ? 'Close this plant' : 'Take this substation away', volts = line ? [...new Set([...R.VOLTS[x.type], x.kv, w.kv, ...kvsOf(x.a), ...kvsOf(x.b)])].sort((a, b) => a - b) : [];
-    box.innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker wm-isreal">${L.words(x)} · ${line ? LINKS[x.type][0] : BY[x.kind].name}</p><h2>${e(name)}</h2>
+    box.innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker wm-isreal">${L.words(x)} · ${line ? LINKS[x.type][0] : BY[closed && plant ? w.kind : x.kind].name}</p><h2>${e(name)}</h2>
       ${closed ? `<p>${plant ? 'Closed' : 'Taken away'} in your plan only. It is still there in reality.</p>` : plant ? `<div class="wm-form"><label>Kind of plant<select data-r="kind">${KINDS.filter(k => MAKES.has(k.kind)).map(k => `<option value="${k.kind}"${k.kind === x.kind ? ' selected' : ''}>${k.name}</option>`).join('')}</select></label><label>Size, MW<input data-r="size" type="number" min="0" step="any" inputmode="decimal" value="${x.size ?? ''}" placeholder="Not known"></label></div>`
         : line ? `<div class="wm-form"><label>Voltage<select data-r="kv">${volts.map(v => `<option value="${v}"${v === x.kv ? ' selected' : ''}>${v} kV</option>`).join('')}</select></label><label>Circuits<input data-r="circuits" type="number" min="1" max="40" step="1" value="${x.circuits}"></label></div>` : `<div class="wm-form"><label>Size, MVA (your number)<input data-r="size" type="number" min="0" step="any" inputmode="decimal" value="${x.size ?? ''}" placeholder="Not known"></label></div><p class="wm-src">We do not know its real size. You can type your own number.</p>`}
       ${faultList(faultsOf(id))}
@@ -410,7 +411,7 @@
       <p class="wm-src">Source: ${e(x.real.source)}${x.real.date ? `, data of ${e(x.real.date)}` : ''}. Measured means read from this source.${L.gone(x, pathOf(x)) ? ' <b>We can no longer find it for certain in our data.</b> These are the values saved in your plan.' : ''}</p>
       ${line || closed ? '' : `<h3>Connect to something</h3><div class="wm-chips wm-joins">${Object.entries(LINKS).map(([t, v]) => `<button type="button" class="wm-tchip" data-from="${t}">${swatch(t)}${v[0]}</button>`).join('')}</div>`}
       ${mine.length ? `<ul class="wm-mine">${mine.map(l => `<li><button type="button" class="wm-item" data-link="L${l.id}">${swatch(l.type)}<span>${e(called(l.a.item === x.id ? l.b : l.a))}<small>${l.real ? L.words(l) + ' · ' : ''}${e(linkText(l))}</small></span></button></li>`).join('')}</ul>` : ''}`;
-    const self = () => line ? link(id) : item(id), set = fn => { const f = document.activeElement && box.contains(document.activeElement) && document.activeElement.dataset.r; change(() => fn(self())); info(); const b = f && (box.querySelector(`[data-r="${f}"]`) || box.querySelector('[data-r="back"], [data-r="close"]')); if (b) b.focus({ preventScroll: true }); }, on_ = (n, event, fn) => { const b = box.querySelector(`[data-r="${n}"]`); if (b) b[event] = () => fn(b); };
+    const self = () => line ? link(id) : item(id), set = fn => { const f = document.activeElement && box.contains(document.activeElement) && document.activeElement.dataset.r; api.status(''); change(() => fn(self())); info(); const b = f && (box.querySelector(`[data-r="${f}"]`) || box.querySelector('[data-r="back"], [data-r="close"]')); if (b) b.focus({ preventScroll: true }); }, on_ = (n, event, fn) => { const b = box.querySelector(`[data-r="${n}"]`); if (b) b[event] = () => fn(b); };
     on_('kind', 'onchange', b => set(t => { t.kind = b.value; }));
     on_('size', 'onchange', b => { const v = parseFloat(b.value); if (b.value === '' && (plant ? w.mw === null : true)) { if (x.size !== null) set(t => { t.size = null; }); } else if (v > 0 && v <= 1e9) { api.status(''); if (v !== x.size) set(t => { t.size = v; }); } else { api.status(plant ? 'A size must be more than 0. To close the plant, press Close this plant.' : 'A size must be more than 0.'); info(); } });
     on_('kv', 'onchange', b => set(t => { t.kv = +b.value; }));
@@ -613,7 +614,7 @@
   }
   function attach(m, o) {
     map = m; api = o; if (window.NordlWhere) NordlWhere.attach(m, o);
-    L.attach(m, o, { on: () => on, add: include, clear: () => { stop(); select(null); }, kind: k => BY[k].name, added: () => L.taken(copies(), pathOf),
+    L.attach(m, o, { on: () => on, note, add: include, clear: () => { stop(); select(null); }, kind: k => BY[k].name, added: () => L.taken(copies(), pathOf),
       see: t => { if (t.of === 'line') fit(t.path); else settled(() => map.easeTo({ center: [t.lon, t.lat], zoom: Math.max(map.getZoom(), 9.5), duration: 900 })); } });
     try { ({ items, links } = unpack(localStorage.getItem(KEEP)) || { items: [], links: [] }); } catch { kept = false; }
     document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => set(b.dataset.mode === 'sim'));
