@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
- "date": "2026-12-23",
- "generated": "2026-12-23T19:20:57Z",
+ "date": "2026-12-24",
+ "generated": "2026-12-24T06:26:27Z",
  "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
  "stories": [
   {
@@ -13,7 +13,7 @@
    "source": "Source: IMF PortWatch (portwatch.imf.org), estimates from AIS ship positions, adapted by Nordl",
    "sourceUrl": "https://portwatch.imf.org/",
    "asOf": "2026-12-13",
-   "ageNote": "as of 13 Dec · 10 d ago",
+   "ageNote": "as of 13 Dec · 11 d ago",
    "estimate": true,
    "link": {
     "href": "#overview",
@@ -72,7 +72,7 @@
    "source": "NVE reservoir statistics (magasinstatistikk)",
    "sourceUrl": "https://biapi.nve.no/magasinstatistikk/",
    "asOf": "2026-12-20",
-   "ageNote": "as of 20 Dec · 3 d ago",
+   "ageNote": "as of 20 Dec · 4 d ago",
    "estimate": false,
    "link": {
     "href": "#hydro",
@@ -84,6 +84,69 @@
    "rank": 2
   },
   {
+   "type": "price_low",
+   "topic": "power",
+   "score": 2.858,
+   "title": "Southern Sweden power at €85/MWh, the lowest since 24 Nov",
+   "detail": "The day-ahead average for 24 Dec is €85/MWh against a 30-day normal of €215/MWh; the cheapest hour is €17/MWh at 05:00 UTC. Our records for SE4 start on 24 Nov.",
+   "source": "Day-ahead prices: Elpriset just nu",
+   "sourceUrl": "https://www.elprisetjustnu.se/api/v1/prices/2026/12-24_SE4.json",
+   "asOf": "2026-12-24",
+   "ageNote": null,
+   "estimate": false,
+   "link": {
+    "href": "#overview",
+    "view": "europe",
+    "layer": "price",
+    "label": "Price map at 05:00 UTC",
+    "hour": "2026-12-24T05:00:00Z"
+   },
+   "spark": {
+    "values": [
+     249.11,
+     268.93,
+     297.03,
+     315.89,
+     186.64,
+     136.9,
+     213.73,
+     148.38,
+     201.26,
+     272.41,
+     484.67,
+     261.74,
+     258.49,
+     262.81,
+     226.53,
+     211.24,
+     194.94,
+     188.02,
+     181.57,
+     174.0,
+     247.01,
+     168.17,
+     146.11,
+     166.98,
+     161.32,
+     129.62,
+     177.47,
+     192.86,
+     178.46,
+     147.61,
+     84.89
+    ],
+    "normal": 215.0,
+    "unit": "€/MWh",
+    "from": "2026-11-24",
+    "to": "2026-12-24"
+   },
+   "zone": "SE4",
+   "value": 84.89,
+   "normal": 215.0,
+   "record": true,
+   "rank": 3
+  },
+  {
    "type": "brent",
    "topic": "oil",
    "score": 2.423,
@@ -92,7 +155,7 @@
    "source": "U.S. Energy Information Administration (public domain), from Thomson Reuters",
    "sourceUrl": "https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm",
    "asOf": "2026-12-15",
-   "ageNote": "as of 15 Dec · 8 d ago",
+   "ageNote": "as of 15 Dec · 9 d ago",
    "estimate": false,
    "link": {
     "href": "#overview",
@@ -132,98 +195,24 @@
    "value": 83.33,
    "normal": 94.82,
    "record": null,
-   "rank": 3
-  },
-  {
-   "type": "price_low",
-   "topic": "power",
-   "score": 1.428,
-   "title": "Italy north power at €191/MWh, 20% below normal",
-   "detail": "The day-ahead average for 23 Dec is €191/MWh against a 30-day normal of €240/MWh; the cheapest hour is €164/MWh at 02:00 UTC.",
-   "source": "Day-ahead prices: Energy-Charts.info / Bundesnetzagentur | SMARD.de",
-   "sourceUrl": "https://api.energy-charts.info/price?bzn=IT-North&start=2026-12-22T23:00Z&end=2026-12-23T22:59Z",
-   "asOf": "2026-12-23",
-   "ageNote": null,
-   "estimate": false,
-   "link": {
-    "href": "#overview",
-    "view": "europe",
-    "layer": "price",
-    "label": "Price map at 02:00 UTC",
-    "hour": "2026-12-23T02:00:00Z"
-   },
-   "spark": {
-    "values": [
-     238.91,
-     250.92,
-     263.12,
-     285.14,
-     295.19,
-     219.21,
-     214.04,
-     244.49,
-     244.63,
-     262.78,
-     327.7,
-     320.6,
-     244.72,
-     240.07,
-     255.81,
-     255.47,
-     244.6,
-     243.28,
-     235.28,
-     217.55,
-     210.33,
-     235.34,
-     231.23,
-     240.03,
-     220.39,
-     202.08,
-     187.56,
-     188.81,
-     197.26,
-     187.97,
-     191.1
-    ],
-    "normal": 240.15,
-    "unit": "€/MWh",
-    "from": "2026-11-23",
-    "to": "2026-12-23"
-   },
-   "zone": "IT-North",
-   "value": 191.1,
-   "normal": 240.15,
-   "record": false,
    "rank": 4
   },
   {
    "type": "tomorrow",
    "topic": "tomorrow",
    "score": 0.0,
-   "title": "Tomorrow in Norway and Sweden: €32/MWh to €142/MWh",
-   "detail": "Day-ahead averages for 24 Dec run from Norway NO4 at €32/MWh to Norway NO5 at €142/MWh, whose dearest hour is €147/MWh at 16:00 UTC; across these 9 zones that is 9% below today.",
-   "source": "Day-ahead prices: Hva koster strømmen (Nord Pool)",
-   "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2026/12-24_NO5.json",
-   "asOf": "2026-12-24",
+   "title": "Tomorrow's prices come after the noon auction",
+   "detail": "Day-ahead prices for 25 Dec are published around 12:45 CET; this briefing adds them at 12:50 UTC.",
+   "source": "Nord Pool day-ahead auction",
+   "sourceUrl": null,
+   "asOf": null,
    "ageNote": null,
    "estimate": false,
    "link": {
     "href": "#day",
     "label": "Hourly prices"
    },
-   "zones": [
-    "NO1",
-    "NO2",
-    "NO3",
-    "NO4",
-    "NO5",
-    "SE1",
-    "SE2",
-    "SE3",
-    "SE4"
-   ],
-   "value": 141.69,
+   "pending": true,
    "rank": 5
   }
  ],
@@ -247,22 +236,22 @@
    "title": "Norway's reservoirs 58.2% full, 13.6 points below normal"
   },
   {
+   "type": "price_low",
+   "topic": "power",
+   "score": 2.858,
+   "title": "Southern Sweden power at €85/MWh, the lowest since 24 Nov"
+  },
+  {
    "type": "brent",
    "topic": "oil",
    "score": 2.423,
    "title": "Brent at $83.33, 12% below its 30-day average"
   },
   {
-   "type": "price_low",
-   "topic": "power",
-   "score": 1.428,
-   "title": "Italy north power at €191/MWh, 20% below normal"
-  },
-  {
    "type": "gas_storage",
    "topic": "gas",
-   "score": 1.037,
-   "title": "EU gas storage 55.0% full, drawing down slower than usual"
+   "score": 1.06,
+   "title": "EU gas storage 54.7% full, drawing down slower than usual"
   },
   {
    "type": "us_crude",
@@ -273,8 +262,8 @@
   {
    "type": "lng",
    "topic": "gas",
-   "score": 0.29,
-   "title": "LNG into Europe at 5,381 GWh a day, 3% below normal"
+   "score": 0.02,
+   "title": "LNG into Europe at 5,557 GWh a day, 0% below normal"
   }
  ]
 }
