@@ -95,6 +95,19 @@ async function phone(width, height) {
 const links = p => p.evaluate(() => NordlSim.links), count = (p, id) => p.evaluate(async id => (await window.__wm.getSource(id).getData()).features.length, id);
 const act0 = (p, a) => p.locator(`[data-act="${a}"]`).evaluate(b => b.click());
 const place = (p, kind, lon, lat) => pick(p, kind).then(() => look(p, { ...SPOT, center: [lon, lat], pitch: 0 })).then(() => p.locator('[data-middle]').click());
+// A saved report, part by part, so that a failure names what is missing. The picture is data (base64): any three letters turn up in it by chance,
+// "NaN" in about half of the large ones, so the words are looked for in the text and the picture is judged as a picture.
+async function wholeReport(p, h, more = {}) {
+  const pic = (h.match(/<img src="(data:image\/jpeg;base64,[^"]+)"/) || [])[1], words = h.replace(/data:image\/jpeg;base64,[^"]+/g, 'PICTURE');
+  const need = { 'what is not worked out': 'Not worked out', 'room on the grid': 'Room on the grid', 'who to ask about room': 'wattapp.no', 'the numbers': '<h2>The numbers</h2>', connections: '<h2>Connections</h2>', ...more };
+  const missing = Object.entries(need).filter(([, t]) => !words.includes(t)).map(([n]) => n), broken = ['undefined', 'NaN', 'Checking'].filter(t => words.includes(t));
+  if (!pic) missing.unshift('the map picture');
+  else { // more than one colour: an empty picture is also a valid JPEG
+    const colours = await p.evaluate(async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 48, 48); const d = x.getImageData(0, 0, 48, 48).data, s = new Set(); for (let k = 0; k < d.length; k += 4) s.add(d[k] >> 3 << 10 | d[k + 1] >> 3 << 5 | d[k + 2] >> 3); return s.size; }, pic);
+    if (colours < 8) missing.unshift(`a map in the picture (${colours} colours)`);
+  }
+  assert.deepEqual({ missing, broken }, { missing: [], broken: [] }, 'the saved report');
+}
 // what it leads to: the answer, the numbers behind it, nature only after a yes, a fault with its remedy, two places side by side, a report
 async function outcome(p, width) {
   const sent = [], ring = [[[10.6, 59.9], [10.7056, 59.9], [10.7056, 59.99], [10.6, 59.99], [10.6, 59.9]]]; await p.route('**/*.discomap.eea.europa.eu/**', r => { const u = r.request().url(), b = decodeURIComponent(r.request().postData() || ''); sent.push(b);
@@ -121,7 +134,7 @@ async function outcome(p, width) {
   await click('[data-do="copy"]'); await p.waitForFunction(() => document.querySelector('[data-with]')); await p.locator('[data-with]').selectOption('1'); await p.locator('#wmCompare[open] .wm-two').first().waitFor(); await p.waitForTimeout(800);
   t = await p.locator('#wmCompare').innerText(); assert.ok(t.includes('Data centre 2') && t.includes('Not connected yet') && t.includes('Climate'), t); assert.deepEqual(await outside(p, '#wmCompare, #wmCompare *'), []); if (shots) await p.screenshot({ path: `${shots}/sim_compare_${width}.png` }); await click('#wmCompare .wm-x');
   await click('[data-go="1"]'); await p.waitForFunction(() => document.querySelector('[data-report]') && document.querySelector('[data-result]').innerText.includes('Reserve')); const [f] = await Promise.all([p.waitForEvent('download'), click('[data-report]')]), h = require('node:fs').readFileSync(await f.path(), 'utf8');
-  assert.ok(h.includes('data:image/jpeg') && h.includes('876 GWh') && h.includes('&lt;b&gt;Reserve') && h.includes('Not worked out') && h.includes('Room on the grid') && h.includes('wattapp.no') && !h.includes('undefined') && !h.includes('NaN')); if (shots) require('node:fs').writeFileSync(`${shots}/report_${width}.html`, h);
+  await wholeReport(p, h, { figure: '876 GWh', 'the reserve, as text': '&lt;b&gt;Reserve' }); if (shots) require('node:fs').writeFileSync(`${shots}/report_${width}.html`, h);
   await p.evaluate(([i, l]) => { NordlSim.read(JSON.stringify({ schemaVersion: 1, items: i, links: l })); }, was); assert.deepEqual([await items(p), await links(p)], was); await p.waitForTimeout(300);
 }
 async function power(width, height) {
@@ -165,6 +178,24 @@ async function power(width, height) {
     assert.deepEqual(p.errors, []); console.log('PASS power', width);
   } finally { await browser.close(); }
 }
+// a report asked for at a bad moment is still whole: nature has not answered yet, or the browser has just taken the graphics away
+async function badMoment() {
+  const browser = await open();
+  try {
+    const p = await page(browser, 1200, 760, '?map=simulated'); let slow = 5000;
+    await p.route('**/*.discomap.eea.europa.eu/**', async r => { await new Promise(done => setTimeout(done, slow)); await r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"features":[]}' }).catch(() => {}); });
+    const start = async () => { await p.waitForFunction(() => window.NordlSim && NordlSim.on && window.__wm.getLayer('sim-dot'), null, { timeout: 60000 }); await look(p); };
+    const save = async () => { const b = p.locator('[data-report]'), [f] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), b.evaluate(b => b.click())]); return require('node:fs').readFileSync(await f.path(), 'utf8'); };
+    await start(); await place(p, 'datacentre', 10.7058, 59.944); await p.locator('[data-build]').click(); await p.locator('[data-go="1"]').first().evaluate(b => b.click());
+    await p.locator('[data-nature]').waitFor({ state: 'attached', timeout: 20000 }); await p.locator('[data-nature]').evaluate(b => b.click());
+    await p.waitForFunction(() => /Checking protected areas/.test(document.querySelector('[data-result]').textContent)); await wholeReport(p, await save(), { 'the answer on nature': 'No protected area within 1 km' });
+    slow = 0; const stood = await p.evaluate(() => NordlMap3D.shown.map(s => s.kind)); assert.ok(stood.includes('datacentre') && stood.includes('substation'), stood.join());
+    await p.evaluate(() => { const x = window.__wm.painter.context.gl.getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => x.restoreContext(), 3000); });
+    await p.waitForFunction(() => window.__wm.getCanvas().getContext('webgl2').isContextLost()); await wholeReport(p, await save());
+    // and the map itself is back, not left empty
+    await shown(p, stood); assert.ok(await p.evaluate(() => window.__wm.getLayer('sim-dot') && window.__wm.getLayer('models3d'))); assert.deepEqual(p.errors, []); console.log('PASS a report at a bad moment');
+  } finally { await browser.close(); }
+}
 // damaged storage: only known kinds at real positions get through; then placing from far away, and the header at in-between widths
 async function storage() {
   const browser = await open();
@@ -176,7 +207,7 @@ async function storage() {
     assert.ok(!await p.evaluate(() => NordlSim.on), 'the real map is always the start');
     assert.deepEqual(await items(p), [{ id: 7, kind: 'gas', name: 'Gas plant', lon: 5, lat: 50, size: 400, turn: 10 }, { id: 8, kind: 'dam', name: 'Dam', lon: 6, lat: 50, size: null, turn: 0 }]);
     await p.locator('[data-mode="sim"]').click(); await look(p, { center: [5, 55], zoom: 4, pitch: 0 }); await pick(p, 'turbine'); await p.locator('[data-middle]').click();
-    await p.waitForFunction(() => window.__wm.getZoom() > 14, null, { timeout: 10000 }); await shown(p, ['turbine']);
+    await p.waitForFunction(() => window.__wm.getZoom() > 14, null, { timeout: 10000 }).catch(async e => { throw Error('the map did not go to the placed turbine: ' + JSON.stringify(await p.evaluate(() => ({ zoom: window.__wm.getZoom(), moving: window.__wm.isMoving(), simulated: NordlSim.on, items: NordlSim.items.length }))), { cause: e }); }); await shown(p, ['turbine']);
     for (const w of [761, 900, 1000]) {
       await p.setViewportSize({ width: w, height: 640 }); await p.waitForTimeout(250); assert.deepEqual(await outside(p, '.wm-top, .wm-top *, .wm-base'), []);
       const r = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); return [r('.wm-top').right, r('.wm-base').left, r('.wm-panel-toggle').right]; });
@@ -186,7 +217,12 @@ async function storage() {
   } finally { await browser.close(); }
 }
 (async () => {
-  const r = await Promise.allSettled(process.env.ONLY === 'power' ? [power(1200, 760), power(390, 844)] : [desktop(), phone(390, 844), phone(320, 568), storage(), power(1200, 760), power(390, 844)]);
-  r.push(...await Promise.allSettled([power(320, 568)]));        // after the others: seven browsers drawing at once is too much for a small machine
+  // ONLY=power or ONLY=report runs a part; ONE=1 runs everything one after the other, for a computer that other work shares
+  const all = { desktop: [desktop, () => phone(390, 844), () => phone(320, 568), storage], power: [() => power(1200, 760), () => power(390, 844)], report: [badMoment], last: [() => power(320, 568)] }, only = process.env.ONLY;
+  const first = only === 'report' ? [] : only === 'power' ? all.power : [...all.desktop, ...all.power], after = only === 'report' ? all.report : only === 'power' ? all.last : [...all.report, ...all.last], r = [];
+  const oneByOne = async l => { for (const f of l) r.push(...await Promise.allSettled([f()])); };
+  if (process.env.ONE) await oneByOne(first);
+  else for (let i = 0; i < first.length; i += 3) r.push(...await Promise.allSettled(first.slice(i, i + 3).map(f => f())));      // three browsers at a time: with six, a step of one second took over ten on a small machine
+  await oneByOne(after);        // alone, after the others
   const bad = r.filter(x => x.status === 'rejected'); bad.forEach(x => console.error(x.reason)); if (bad.length) process.exit(1);
 })();
