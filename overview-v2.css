@@ -212,3 +212,6 @@ body.reduced .ov2-tw{animation:none}
 body[data-theme=light] .ov2-title{color:var(--ink)}
 body[data-theme=light] .ov2-lede{color:#2c3d57}
 body[data-theme=light] :is(.ov2-eyebrow,.ov2-fresh,.ov2-static>.ov2-src){color:var(--muted)}
+/* files that did not arrive: said once at the top of the section, with a button when the page has stopped trying */
+.ov2-loadnote{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0;padding:10px 14px;border:1px solid #6b5426;border-left:3px solid var(--ov2-amber);border-radius:8px;background:#1d1a12;color:#ffe3b0;font:400 14px/1.45 Inter,sans-serif}
+.ov2-loadnote>span{flex:1 1 220px;min-width:0}.ov2-loadnote .ov2-chip{min-height:44px}.ov2-loadnote:focus{outline:none}

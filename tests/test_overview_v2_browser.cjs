@@ -86,7 +86,9 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       if (await p.locator('#ov2-hour').count()) {
         if (links) {   // a played-back hour draws that hour's flows from the hourly rows
           await p.locator('#ov2-hour').evaluate(s => { s.value = Math.round(+s.max * .75); s.dispatchEvent(new Event('input', {bubbles: true})); });
-          assert.ok(await p.locator('#ov2 .ov2-svg .ov2-arc').count() > 0, 'flows during playback');
+          // Energy-Charts can be hours behind the generation figures: then the page says that the hour has no flows
+          const arcs = await p.locator('#ov2 .ov2-svg .ov2-arc').count(), told = /No cross-border flows are reported for this hour yet/.test(await p.locator('#ov2 .ov2-legend').innerText());
+          assert.ok(arcs > 0 !== told, `flows during playback: ${arcs}, ${told}`);
         }
         await p.locator('#ov2-hour').evaluate(s => { s.value = 0; s.dispatchEvent(new Event('input', {bubbles: true})); });
         assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^\d\d:00 UTC/);

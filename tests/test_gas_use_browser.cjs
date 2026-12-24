@@ -78,7 +78,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       // no ENTSOG file: the layer is off, and the page still works
       const q = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' }), bad = []; q.on('pageerror', e => bad.push(String(e)));
       await q.route('**/data/entsog-gas-flows-v1.json*', r => r.fulfill({ status: 404, body: '' }));
-      await q.goto(base, { waitUntil: 'domcontentloaded' }); await q.locator('#ov2-gas').filter({ hasText: 'No gas data available' }).waitFor({ timeout: 60000 });
+      await q.goto(base, { waitUntil: 'domcontentloaded' }); await q.locator('#ov2-gas').filter({ hasText: 'These figures could not be loaded' }).waitFor({ timeout: 60000 });
       assert.ok(await q.locator('#ov2 [data-layer=gas]').isDisabled()); assert.deepEqual(bad, []); await q.close();
       console.log('PASS gas use layer', width);
     }

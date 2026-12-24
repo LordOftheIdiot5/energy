@@ -13,7 +13,8 @@ const hour = h => new Date(Math.floor(Date.now() / 3600e3 - h) * 3600e3).toISOSt
   const half = {windOnshore: 20000, gas: 20000}, no = {hydro: 17000, windOnshore: 2500, gas: 500}, it = {hydro: 6000, gas: 10000, other: 1000, solar: 200};
   const file = (deGap, noGap) => ({...eu, backup: undefined, flows: {}, countries: {DE: country('Germany', 45000, half, ['windOnshore'], deGap), FR: country('France', 45000, half),
     NO: country('Norway', 18000, no, ['hydro'], noGap), IT: country('Italy', 27000, it, ['solar'], i => i % 2)}});   // Italy lacks a small group only
-  const at6 = i => i >= 6 && i < 14, cases = {'Norway has a hole': file(null, at6), 'too little left': file(at6, at6), whole: file()};
+  const at6 = i => i >= 6 && i < 14, often = i => i % 5 === 4,   // no 6 whole hours in a row
+    cases = {'Norway has a hole': file(null, at6), 'too little left': file(often, often), whole: file()};
   const browser = await chromium.launch({args: ['--no-sandbox']});
   try {
     for (const width of [1200, 390]) for (const [name, doc] of Object.entries(cases)) {

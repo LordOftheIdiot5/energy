@@ -13,7 +13,11 @@
   const sum = a => a.reduce((x, y) => x + y, 0);
   const mean = a => a.length ? sum(a) / a.length : null;
   const hk = t => { const d = new Date(t); return isNaN(d) ? '' : d.toISOString().slice(0, 13); };
-  const get = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  // the same files and the same tries as the live overview (NordlData.load in data-cache.js)
+  const FILES = { en: ['data/energy.json', 'prices'], eg: ['data/europe-grid-v1.json', 'renewable share by country'], gas: ['data/entsog-gas-flows-v1.json', 'gas'],
+    ember: ['data/ember-renewables-v1.json', 'wind and solar worldwide'], oil: ['data/oil-flow-v1.json', 'oil'], us: ['data/us-grid-v1.json', 'the US grid'],
+    geo: ['data/geo-views-v1.json', 'country names'], gasCheck: ['data/gas-use-check-v1.json', 'gas'] };
+  const lost = k => NordlData.lost(FILES[k][0]);
   const MISSING = '#152633';
   const NAMES = { NO: 'Norway', SE: 'Sweden', FI: 'Finland', DK: 'Denmark', GB: 'Great Britain', IE: 'Ireland', NL: 'Netherlands', BE: 'Belgium', DE: 'Germany',
     PL: 'Poland', FR: 'France', ES: 'Spain', PT: 'Portugal', IT: 'Italy', CH: 'Switzerland', AT: 'Austria', CZ: 'Czechia', SK: 'Slovakia', HU: 'Hungary',
@@ -43,14 +47,15 @@
     if (started || !document.body.classList.contains('ov2-ready')) return;
     started = true; mo.disconnect();
     root.innerHTML = '<p class="ov2-loading">Loading Europe and the world…</p>';
-    const go = () => Promise.all(['data/energy.json', 'data/europe-grid-v1.json', 'data/entsog-gas-flows-v1.json', 'data/ember-renewables-v1.json', 'data/oil-flow-v1.json', 'data/us-grid-v1.json', 'data/geo-views-v1.json', 'data/gas-use-check-v1.json'].map(get))
-      .then(([en, eg, gas, ember, oil, us, geo, gasCheck]) => {
+    const put = (k, doc) => { D[k] = D[k] || doc; };
+    const go = () => Promise.all(Object.keys(FILES).map(k => NordlData.load(FILES[k][0], doc => { put(k, doc); if (drawn) render(); }).then(doc => put(k, doc))))
+      .then(() => { const geo = D.geo; drawn = true; addEventListener('nordl:load', e => { if (Object.values(FILES).some(f => f[0] === e.detail.path)) render(); });
         Object.entries((geo && geo.world && geo.world.names) || {}).forEach(([k, n]) => { if (!NAMES[k] && n) NAMES[k] = n; });
-        Object.assign(D, { en, eg, gas, gasCheck, ember, oil, us }); render(); });
+        render(); });
     if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: '600px 0px' }); io.observe(root); }
     else go();
   }
-  const D = {};
+  const D = {}; let drawn = false;
   const mo = new MutationObserver(start);
   mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   start();
@@ -59,12 +64,13 @@
 
   /* ---------- render ---------- */
   function render() {
+    const across = [...root.querySelectorAll('.ov2-scrollx')].map(x => x.scrollLeft), again = root.contains(document.activeElement);
     tips = []; rw = root.clientWidth;
     root.innerHTML = `
 <div class="ov2-head"><p class="ov2-eyebrow">EUROPE AND THE WORLD</p><h2 class="ov2-title ov2-title-2">The bigger picture</h2>
-<p class="ov2-lede">Every price zone through the day, every country\u2019s renewable share hour by hour, a month of gas, two decades of wind and sun, and the oil that moves through the world\u2019s narrowest sea lanes.</p></div>
+<p class="ov2-lede">Every price zone through the day, every country\u2019s renewable share hour by hour, a month of gas, two decades of wind and sun, and the oil that moves through the world\u2019s narrowest sea lanes.</p>${NordlData.lostNote(['en', 'eg', 'gas', 'ember', 'oil', 'us'].map(k => FILES[k]))}</div>
 <section class="ov2-card"><h2>Prices across Europe today</h2><p class="ov2-sub">Day-ahead price by bidding zone and quarter-hour, €/MWh (UTC). Darker = cheaper, lighter = dearer; grey = not published.</p>${priceHeat()}</section>
-<section class="ov2-card"><h2>Renewable share, country by country</h2><p class="ov2-sub">Share of each country\u2019s generation from hydro, wind, solar and biomass, by hour (UTC). Grey = not reported yet, or one of the country\u2019s main sources is missing in that hour. The average needs at least half of the hours.</p>${renHeat()}</section>
+<section class="ov2-card"><h2>Renewable share, country by country</h2><p class="ov2-sub">Share of each country\u2019s generation from hydro, wind, solar and biomass, by hour (UTC). Grey = not reported yet, or one of the country\u2019s main sources is missing in that hour. The average needs at least half of the hours.${D.eg && D.eg.backup && Object.keys(D.eg.backup.countries || {}).length ? ' Hours are from ENTSO-E or Energy-Charts, one source per country and hour.' : ''}</p>${renHeat()}</section>
 <div class="ov2-grid2">
 <section class="ov2-card"><h2>A month of gas</h2><p class="ov2-sub">Where Europe\u2019s gas came from each gas day, GWh per day (ENTSOG)</p>${gasMonth()}</section>
 <section class="ov2-card"><h2>Wind and solar, worldwide</h2><p class="ov2-sub">Share of the world\u2019s electricity, 2011 onwards (Ember, yearly)</p>${emberWorld()}</section>
@@ -79,6 +85,8 @@
 </div>
 <p class="ov2-src">${esc(sources())}</p>
 <div class="ov2-tip" role="status" hidden></div>`;
+    if (across.length === 2) root.querySelectorAll('.ov2-scrollx').forEach((x, i) => { x.scrollLeft = across[i] || 0; });
+    if (again) { const n = root.querySelector('.ov2-loadnote'); if (n) n.focus({ preventScroll: true }); }
     wireTips();
   }
   function wireTips() {
@@ -91,7 +99,7 @@
     root.onpointerleave = () => { box.hidden = true; };
     root.onpointerdown = e => { if (e.pointerType !== 'touch') return; const el = e.target.closest && e.target.closest('[data-tip]'); if (el) show(el, e.clientX, e.clientY); else box.hidden = true; };
   }
-  const empty = t => `<p class="ov2-empty">${esc(t)}</p>`;
+  const empty = (t, k) => `<p class="ov2-empty">${k && lost(k) ? 'These figures could not be loaded.' : esc(t)}</p>`;
   function legendRamp(ramp, lo, hi) {
     return `<div class="ov2-legend"><span>${esc(lo)}</span>${[0, .2, .4, .6, .8, 1].map(t => `<i style="background:${rampAt(ramp, t)}"></i>`).join('')}<span>${esc(hi)}</span><i class="ov2-nodata"></i><span>not published</span></div>`;
   }
@@ -99,7 +107,7 @@
   /* 1. prices: zones x quarter-hours */
   function priceHeat() {
     const Z = ((D.en && D.en.europe) || []).filter(z => !z.stale && Array.isArray(z.startsUtc) && z.startsUtc.length);
-    if (!Z.length) return empty('No price data published for today.');
+    if (!Z.length) return empty('No price data published for today.', 'en');
     const slots = [...new Set(Z.flatMap(z => z.startsUtc))].sort(), n = slots.length;
     const rows = Z.map(z => { const m = {}; z.startsUtc.forEach((t, i) => { if (z.cents[i] != null) m[t] = z.cents[i] * 10; }); const v = Object.values(m); return { z, m, avg: mean(v), min: Math.min(...v), max: Math.max(...v) }; })
       .sort((a, b) => a.avg - b.avg);
@@ -121,16 +129,16 @@ ${legendRamp(RAMP_PRICE, '€' + fmt(lo), '€' + fmt(hi) + '/MWh')}`;
 
   /* 2. renewable share: countries x hours */
   function renHeat() {
-    const eg = D.eg; if (!eg || !eg.countries || !eg.hourlyFields || !window.OvInsights) return empty('No hourly generation data available.');
+    const eg = D.eg; if (!eg || !eg.countries || !eg.hourlyFields || !window.OvInsights) return empty('No hourly generation data available.', 'eg');
     const REN = ['hydro', 'windOnshore', 'windOffshore', 'wind', 'solar', 'biomass'];
     const rows = [];
-    Object.entries(eg.countries).forEach(([k, c]) => {
-      const m = {};
-      // the same rule as the overview: no share for an hour without one of the country's main groups (m[h] = null)
-      OvInsights.hourMix(c, eg.hourlyFields).forEach(x => { let g = 0, r = 0; Object.entries(x.mix).forEach(([t, v]) => { if (v < 0) return; g += v; if (REN.includes(t)) r += v; }); if (x.gap.length) m[x.h] = null; else if (g > 0) m[x.h] = r / g * 100; });
-      if (Object.keys(m).length) rows.push({ k, m });
+    Object.entries(OvInsights.hourRows(eg)).forEach(([k, list]) => {
+      const m = {}, src = {};
+      // the same hours, sources and rule as the overview: no share for an hour without one of the country's main groups (m[h] = null)
+      list.forEach(x => { let g = 0, r = 0; src[x.h] = x.src; Object.entries(x.mix).forEach(([t, v]) => { if (v < 0) return; g += v; if (REN.includes(t)) r += v; }); if (x.gap.length) m[x.h] = null; else if (g > 0) m[x.h] = r / g * 100; });
+      if (Object.keys(m).length) rows.push({ k, m, src });
     });
-    if (!rows.length) return empty('No hourly generation data available.');
+    if (!rows.length) return empty('No hourly generation data available.', 'eg');
     const hours = [...new Set(rows.flatMap(r => Object.keys(r.m)))].sort().slice(-24), n = hours.length;
     rows.forEach(r => { const v = hours.map(h => r.m[h]).filter(x => x != null); r.avg = v.length >= n / 2 ? mean(v) : null; r.last = [...hours].reverse().map(h => r.m[h]).find(x => x != null); });
     rows.sort((a, b) => (b.avg == null ? -1 : b.avg) - (a.avg == null ? -1 : a.avg));
@@ -139,7 +147,7 @@ ${legendRamp(RAMP_PRICE, '€' + fmt(lo), '€' + fmt(hi) + '/MWh')}`;
     let cells = '';
     rows.forEach((r, j) => { const y = 6 + j * rh, name = NAMES[r.k] || r.k;
       hours.forEach((h, i) => { const v = r.m[h];
-        cells += `<rect x="${f1(L + i * cw)}" y="${y}" width="${f1(cw - 1)}" height="${rh - 2}" rx="2" fill="${v == null ? MISSING : rampAt(RAMP_REN, v / 100)}"${tip(`<div class="ov2-tt">${esc(name)}</div>${tipRows([['Hour (UTC)', h.slice(11, 13) + ':00'], ['Renewable share', v === null ? 'a main source is missing' : v == null ? 'not reported yet' : fmt(v, 1) + ' %']])}`)}/>`; });
+        cells += `<rect x="${f1(L + i * cw)}" y="${y}" width="${f1(cw - 1)}" height="${rh - 2}" rx="2" fill="${v == null ? MISSING : rampAt(RAMP_REN, v / 100)}"${tip(`<div class="ov2-tt">${esc(name)}</div>${tipRows([['Hour (UTC)', h.slice(11, 13) + ':00'], ['Renewable share', v === null ? 'a main source is missing' : v == null ? 'not reported yet' : fmt(v, 1) + ' %'], ...(v == null ? [] : [['Source', r.src[h]]])])}`)}/>`; });
       cells += `<text x="${L - 8}" y="${y + 12}" class="ov2-ax" text-anchor="end">${esc(name)}</text><text x="${W - R + 8}" y="${y + 12}" class="ov2-val ov2-val-l">${r.avg != null ? fmt(r.avg) + ' %' : '–'}</text>`; });
     return `<div class="ov2-scrollx"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Renewable share by country and hour over the last ${n} hours${esc(ends)}" class="ov2-chart ov2-heat">
 ${cells}${hours.map((h, i) => +h.slice(11, 13) % 3 === 0 ? `<text x="${f1(L + i * cw)}" y="${H - 2}" class="ov2-ax">${h.slice(11, 13)}:00</text>` : '').join('')}<text x="${W - R + 8}" y="${H - 2}" class="ov2-ax">average</text></svg></div>
@@ -148,7 +156,7 @@ ${legendRamp(RAMP_REN, '0 %', '100 %').replace('not published', 'not reported ye
 
   /* 3. gas: 30 gas days */
   function gasMonth() {
-    const m = window.NordlGasUse && NordlGasUse.model(D.gas, D.gasCheck); if (!m) return empty('No daily gas data available.');
+    const m = window.NordlGasUse && NordlGasUse.model(D.gas, D.gasCheck); if (!m) return empty('No daily gas data available.', 'gas');
     // days on which every reporting country is complete; use is the sum of the countries whose figure can be trusted
     const S = m.series.map((s, i) => Object.assign({ i, use: m.usedOn(s.d) }, s)).filter(s => !s.missing.length);
     if (S.length < 3) return empty('Not enough complete gas days yet.');
@@ -176,7 +184,7 @@ ${areas}<path d="${use}" fill="none" stroke="#f3fbff" stroke-width="2.2" stroke-
 
   /* 4. wind and solar, worldwide (Ember yearly) */
   function emberWorld() {
-    const y = D.ember && D.ember.yearly && D.ember.yearly.geographies; if (!y) return empty('No Ember data available.');
+    const y = D.ember && D.ember.yearly && D.ember.yearly.geographies; if (!y) return empty('No Ember data available.', 'ember');
     const w = y.find(g => g.name === 'World'); if (!w || !w.rows || w.rows.length < 3) return empty('No world totals available.');
     const R = w.rows.filter(r => r.solar && r.wind && r.solar.share != null && r.wind.share != null);
     const W = 600, X0 = 40, step = (W - X0 - 70) / (R.length - 1), X = i => X0 + i * step, ymax = Math.ceil((R[R.length - 1].solar.share + R[R.length - 1].wind.share) / 5) * 5 + 5, Y = v => 180 - v / ymax * 160;
@@ -201,7 +209,7 @@ ${area(wind, R.map(() => 0), '#5aa9e6')}${area(both, wind, '#f2c879')}
 
   /* 5. crude oil prices */
   function oilPrices() {
-    const s = D.oil && D.oil.prices && D.oil.prices.series; if (!s || !s.RBRTE) return empty('No oil prices available.');
+    const s = D.oil && D.oil.prices && D.oil.prices.series; if (!s || !s.RBRTE) return empty('No oil prices available.', 'oil');
     const ser = [['RBRTE', 'Brent', '#f2a541'], ['RWTC', 'WTI', '#5aa9e6']].filter(x => s[x[0]] && s[x[0]].points && s[x[0]].points.length).map(([k, n, c]) => [n, c, s[k].points]);
     const end = ser.map(x => x[2][x[2].length - 1][0]).sort().pop(), start = new Date(Date.parse(end) - 365 * 864e5).toISOString().slice(0, 10);
     ser.forEach(x => { x[2] = x[2].filter(p => p[0] >= start && p[1] != null); });
@@ -242,7 +250,7 @@ ${[lo, hi].map(v => `<line x1="${X0}" x2="${W - 150}" y1="${f1(Y(v))}" y2="${f1(
 
   /* 6. chokepoints: small multiples */
   function chokepoints() {
-    const P = D.oil && D.oil.portwatch; if (!P || !Array.isArray(P.chokepoints)) return empty('No chokepoint data available.');
+    const P = D.oil && D.oil.portwatch; if (!P || !Array.isArray(P.chokepoints)) return empty('No chokepoint data available.', 'oil');
     const F = P.chokepoint_fields || [], it = F.indexOf('tanker transits'), ia = F.indexOf('all transits');
     const items = P.chokepoints.map(c => {
       let d = (c.days || []).filter(x => x[it] != null);
@@ -254,7 +262,7 @@ ${[lo, hi].map(v => `<line x1="${X0}" x2="${W - 150}" y1="${f1(Y(v))}" y2="${f1(
       const yr = mean(d.map(x => x[it])), now = ma[ma.length - 1];
       return { name: c.name, d, ma, yr, now, end: d.length ? d[d.length - 1][0] : null };
     }).filter(c => c.d.length > 14).sort((a, b) => b.yr - a.yr);
-    if (!items.length) return empty('No chokepoint data available.');
+    if (!items.length) return empty('No chokepoint data available.', 'oil');
     const mx = Math.max(...items.flatMap(c => c.ma.filter(x => x != null)));
     const cell = c => { const v = c.ma, n = v.length, X = i => i * 180 / (n - 1), Y = x => 44 - x / mx * 40;
       let d = '', on = false; v.forEach((x, i) => { if (x == null) { on = false; return; } d += (on ? ' L' : ' M') + f1(X(i)) + ' ' + f1(Y(x)); on = true; });
@@ -269,10 +277,10 @@ ${[lo, hi].map(v => `<line x1="${X0}" x2="${W - 150}" y1="${f1(Y(v))}" y2="${f1(
 
   /* 7. crude producers */
   function producers() {
-    const J = D.oil && D.oil.jodi; if (!J || !Array.isArray(J.countries)) return empty('No JODI data available.');
+    const J = D.oil && D.oil.jodi; if (!J || !Array.isArray(J.countries)) return empty('No JODI data available.', 'oil');
     const L = J.countries.map(c => { const x = c.latest && c.latest.crude_production_kbd; return x && x.value != null ? { k: c.area, v: x.value, p: x.period, caution: x.quality !== '1', q: x.quality, ref: c.latest.refinery_intake_kbd } : null; })
       .filter(Boolean).sort((a, b) => b.v - a.v).slice(0, 12);
-    if (!L.length) return empty('No JODI data available.');
+    if (!L.length) return empty('No JODI data available.', 'oil');
     const mx = L[0].v, rh = 24, W = 600, X0 = 150, H = L.length * rh + 8, X = v => v / mx * (W - X0 - 110);
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Largest crude oil producers reporting to JODI: ${L.slice(0, 5).map(x => (NAMES[x.k] || x.k) + ' ' + fmt(x.v) + ' thousand barrels a day').join(', ')}" class="ov2-chart">
 ${L.map((x, i) => { const y = 4 + i * rh, name = NAMES[x.k] || x.k, r = x.ref && x.ref.value != null ? x.ref : null;
@@ -284,12 +292,12 @@ ${L.map((x, i) => { const y = 4 + i * rh, name = NAMES[x.k] || x.k, r = x.ref &&
 
   /* 8. US grid by region */
   function usGrid() {
-    const u = D.us; if (!u || !Array.isArray(u.authorities)) return empty('No US grid data available.');
+    const u = D.us; if (!u || !Array.isArray(u.authorities)) return empty('No US grid data available.', 'us');
     const by = {}, hourly = {};
     u.authorities.forEach(a => { if (!(a.demandMWh > 0)) return; by[a.region] = (by[a.region] || 0) + a.demandMWh;
       (a.hourly || []).forEach(h => { if (h.demandMW > 0) hourly[h.hourEndingUtc] = (hourly[h.hourEndingUtc] || 0) + h.demandMW; }); });
     const R = Object.entries(by).sort((a, b) => b[1] - a[1]), tot = sum(R.map(r => r[1]));
-    if (!R.length) return empty('No US grid data available.');
+    if (!R.length) return empty('No US grid data available.', 'us');
     const H = Object.entries(hourly).sort((a, b) => a[0] < b[0] ? -1 : 1), W = 600;
     const mx = R[0][1], rh = 20, X0 = 110, bars = `<svg viewBox="0 0 ${W} ${R.length * rh + 6}" role="img" aria-label="US electricity demand by region on ${esc(u.date)}: largest ${esc(US_REGIONS[R[0][0]] || R[0][0])}" class="ov2-chart">
 ${R.map(([k, v], i) => { const y = 3 + i * rh, w = v / mx * (W - X0 - 120);
@@ -309,7 +317,7 @@ ${H.map((h, i) => `<rect x="${f1(X(i) - step / 2)}" y="8" width="${f1(step)}" he
   }
   function sources() {
     return ['Prices: Energy-Charts / Bundesnetzagentur SMARD (CC BY 4.0) and Nord Pool day-ahead via Hva koster strømmen',
-      'Generation: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0', (D.gas && D.gas.attribution) || 'ENTSOG TP https://transparency.entsog.eu/',
+      'Generation: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0', ...(D.eg && D.eg.backup && Object.keys(D.eg.backup.countries || {}).length ? ['Generation, countries Energy-Charts is behind on: ENTSO-E Transparency Platform'] : []), (D.gas && D.gas.attribution) || 'ENTSOG TP https://transparency.entsog.eu/',
       'Wind and solar: Ember (CC BY 4.0), adapted by Nordl', 'Oil prices and US grid: U.S. Energy Information Administration (public domain)',
       (D.oil && D.oil.portwatch && D.oil.portwatch.attribution) || 'IMF PortWatch', (D.oil && D.oil.jodi && D.oil.jodi.attribution) || 'JODI Oil World Database'].join(' · ');
   }

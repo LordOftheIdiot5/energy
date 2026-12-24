@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 require('../world-map-find.js'); require('../world-map-result.js');
 const R = globalThis.NordlResult, F = globalThis.NordlFind, climate = JSON.parse(fs.readFileSync(path.join(root, 'data/world-map/nordic-climate-v1.json'), 'utf8'));
 const near = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m || ''} ${a}, expected ${b} within ${d}`);
-const ROLE = { turbine: 'make', gas: 'make', datacentre: 'use', battery: 'store' };
+const ROLE = { turbine: 'make', hydro: 'make', gas: 'make', datacentre: 'use', battery: 'store' };
 const build = (items, links) => ({ items, links: links.map((l, n) => ({ id: n + 1, circuits: 1, via: [], ...l })), role: k => ROLE[k] || '', length: l => l.km, name: l => `Line ${l.id}` });
 const it = (id, kind, size, more) => ({ id, kind, size, name: `${kind} ${id}`, lon: 10 + id / 100, lat: 60, ...more }), to = id => ({ item: id }), real = (kvs, lon = 11) => ({ at: [lon, 60], name: 'Real', kvs });
 const fmt = (v, d = 0) => v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }), far = v => v.toFixed(1) + ' km';
@@ -43,7 +43,7 @@ const ask = (more, items = [site, yard], links = [{ type: 'cable', kv: 33, circu
 let a = ask({}); const row = id => a.rows.find(r => r.id === id);
 assert.deepEqual([a.dot, row('grid').dot, row('room').dot, row('nature').dot], ['good', 'good', 'unknown', 'good'], 'room on the grid is never green'); assert.equal(row('energy').line, '876 GWh a year, 0.6% of Norway’s use');
 assert.match(row('climate').line, /24,600 tonnes/); assert.match(row('money').line, /€15,000 an hour/); assert.match(row('water').line, /61,300 to 1.1 million m³/); assert.match(row('land').line, /15 hectares of forest/);
-for (const r of a.rows) for (const x of r.facts) assert.ok(x.length === 4 && ['measured', 'calculated', 'estimated', 'yours'].includes(x[2]) && x[3], 'every number says how sure it is and where it comes from: ' + x);
+for (const r of a.rows) for (const x of r.facts) assert.ok(x.length === 4 && ['source', 'calculated', 'estimated', 'yours'].includes(x[2]) && x[3], 'every number says how sure it is and where it comes from: ' + x);
 // room on the grid: what the grid company has published, against what the site needs. It is never green, and no figure stays "not known"
 {
   const src = { w: { name: 'WattApp', url: 'https://w/', licence: 'CC', says: 'Not the grid above.' }, k: { name: 'Danish map', url: 'https://k/', licence: 'None stated', says: 'In steps.', above: { kinds: ['datacentre', 'battery'], text: 'No new data centres.', name: 'Notice', url: 'https://n/' } }, s: { name: 'National map', url: 'https://s/', licence: 'None stated', says: 'x' } };
@@ -73,6 +73,18 @@ a = ask({ nature: null }); assert.deepEqual([a.dot, row('nature').dot, row('land
 a = ask({ nature: { areas: [{ name: 'Park', kind: 'National protection', iucn: 'II', inside: true, edge: [.8, 'north'], lines: [] }], land: null, landKnown: true, cover: [], long: false } }); assert.equal(a.dot, 'bad'); assert.match(row('nature').more.join(), /0\.8 km to the north/);
 a = ask({}, [site], []); assert.equal(a.verdict, 'Not connected yet'); a = ask({ area: null, price: null, nature: undefined }); assert.equal(a.dot, 'unknown'); assert.ok(!row('nature') && !row('climate'));
 a = ask({}, [it(1, 'turbine', 100), yard]); assert.match(row('energy').line, /263 GWh/); assert.match(row('climate').line, /12 g/); a = ask({}, [it(1, 'battery', 50), yard]); assert.ok(!row('energy') && !row('money'));
+// what we read somewhere is "from source"; nothing here was measured by anyone we could name
+a = ask({}); assert.ok(a.rows.flatMap(r => r.facts).some(x => x[2] === 'source') && !JSON.stringify(a).includes('"measured"'));
+{ // a NEW hydro plant: the river decides, so its size alone gives no year, no CO₂ and no "works", in every country and outside them
+  for (const more of [{}, { area: { zone: 'SE2', country: 'Sweden' } }, { area: null, price: null }]) {
+    a = ask(more, [it(1, 'hydro', 100), yard]); assert.equal(row('energy').dot, 'unknown'); assert.match(row('energy').line, /not known. The water decides/); assert.match(row('energy').more.join(' '), /up to 100 MW at a time/); assert.equal(a.share, '');
+    assert.deepEqual([a.dot, a.verdict], ['unknown', 'The power line works. Whether the river has enough water is not known']); assert.ok(!/GWh|tonnes|% of/.test(JSON.stringify([a.rows.filter(r => r.id !== 'grid'), a.share])), JSON.stringify(a.rows)); assert.equal(row('climate').dot, 'unknown');
+  }
+  assert.match(ask({}, [it(1, 'hydro', 100), yard]).rows.find(r => r.id === 'money').more.join(' '), /only in hours with enough water/);
+  // the visitor's own share is a basis: 100 MW × 8.76 × 40% = 350.4 GWh, marked as theirs
+  a = ask({}, [it(1, 'hydro', 100, { load: 40 }), yard]); assert.match(row('energy').line, /^350 GWh a year.*if the river has the water$/); assert.equal(row('energy').facts[0][2], 'yours'); assert.match(row('climate').facts[1][1], /tonnes/); assert.equal(a.dot, 'good');
+  a = ask({}, [it(1, 'turbine', 100), yard]); assert.ok(!/river|water/.test(JSON.stringify([row('energy'), row('money')])), 'only hydro speaks of water');
+}
 a = ask({}, [{ ...site, load: 50 }, yard]); assert.match(row('energy').line, /438 GWh/); assert.equal(row('energy').facts[0][2], 'yours');
 
 // nature: a square 0.02° wide around 10.05–10.07, 60; the site is outside it and the line runs through all of it

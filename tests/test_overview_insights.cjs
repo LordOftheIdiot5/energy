@@ -44,6 +44,30 @@ test('hourMix: an empty main group is a gap, a small or never reported one is no
   assert.ok(I.hourMix(most, FIELDS).every(x => x.gap.join() === 'hydro'));
   assert.deepStrictEqual(I.hourMix({}, FIELDS), []);
 });
+test('hourRows: one source per hour; the newest figure\'s source wins, the other fills holes and missing hours', () => {
+  const row = (i, wind, gas, load) => [H[i] + ':00:00Z', load || 1000, 0, null, wind, gas, null, null], now = { windOnshore: 500, gas: 500 };
+  const ec = [0, 1, 2, 3, 4].map(i => row(i, 500, 500)), en = [2, 3, 4, 5, 6].map(i => row(i, 510, 500));
+  const file = (k, a, b) => ({ hourlyFields: FIELDS, countries: { [k]: { latest: { mixMw: now }, hourly: a } }, backup: { countries: { [k]: { source: 'ENTSO-E', latest: { mixMw: now }, hourly: b } } } });
+  const src = (k, a, b) => I.hourRows(file(k, a, b))[k].map(r => r.src[0] + (r.gap.length ? '!' : '')).join('');   // E: both names start with it
+  const names = (k, a, b) => I.hourRows(file(k, a, b))[k].map(r => r.src === 'ENTSO-E' ? 'T' : 'C').join('');
+  assert.strictEqual(names('DE', ec, en), 'CCTTTTT');
+  assert.strictEqual(I.hourRows(file('DE', ec, en)).DE[2].mix.windOnshore, 510);                                    // never an average
+  assert.strictEqual(names('DE', ec, en.map((r, i) => i === 1 ? row(3, null, 500) : r)), 'CCTCTTT');                // a hole is filled
+  assert.strictEqual(src('DE', ec.slice(0, 1), [row(1, null, 500), row(2, 500, 500), row(3, 500, 500)]), 'EE!EE');   // nothing to fill it with
+  assert.strictEqual(names('SI', ec, en), 'TTTTT');                                                                 // did not agree: one source
+  assert.strictEqual(names('DE', ec.map((r, i) => row(i, 900, 500)), en), 'TTTTT');                                 // no longer agrees in this file
+  assert.strictEqual(names('DE', ec.map((r, i) => row(i, 500, 500, 1100)), en), 'TTTTT');                           // nor in demand
+  assert.deepStrictEqual(I.hourRows({ hourlyFields: FIELDS, countries: { DE: file('DE', ec, en).countries.DE } }).DE.map(r => r.src), Array(5).fill('Energy-Charts'));
+  assert.deepStrictEqual(I.hourRows(null), {});
+});
+test('lineHours: hours in a row with the most generation, the newest of near equals', () => {
+  const by = (a, b) => Object.fromEntries(H.slice(a, b).map(h => [h, { gen: 1 }]));
+  const C = { A: { genMw: 50, byHour: by(0, 20) }, B: { genMw: 48, byHour: by(1, 21) }, S: { genMw: 2, byHour: by(0, 6) }, X: { byHour: by(0, 24) } };
+  assert.deepStrictEqual(I.lineHours(C), H.slice(1, 20));                // one small country less, not 6 hours
+  assert.deepStrictEqual(I.lineHours(C, 10), H.slice(10, 20));
+  C.A.byHour[H[10]].gen = null; assert.deepStrictEqual(I.lineHours({ A: C.A }), H.slice(0, 10)); // no hour is jumped over
+  assert.deepStrictEqual(I.lineHours({}), []);
+});
 test('sameCountries: whole in every hour, share of the generation, and the largest that is missing first', () => {
   const by = f => Object.fromEntries(H.slice(0, 4).map((h, i) => [h, { gen: f(i) }]));
   const C = { DE: { name: 'Germany', genMw: 60, byHour: by(() => 60) }, NO: { name: 'Norway', genMw: 25, byHour: by(i => i === 2 ? null : 25) },

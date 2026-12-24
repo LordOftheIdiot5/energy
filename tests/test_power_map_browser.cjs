@@ -32,7 +32,7 @@ const REGIONS = { world: 'World', europe: 'Europe', 'north-america': 'North Amer
     assert.strictEqual(s.title, name + ' power map'); assert.strictEqual(s.current, key);
     assert.ok(!s.overview, 'no Overview content on a power map');
     assert.ok(s.cap >= 3 && s.rows >= 1 && s.missing >= 1, JSON.stringify(s));
-    if (key === 'europe') { assert.match(s.badge, /^Live/); assert.ok(s.kpis.includes('Generation now') && s.kpis.includes('Average day-ahead price'), s.kpis.join()); }
+    if (key === 'europe') { assert.match(s.badge, /^(Live|Latest figures|No recent generation figures) · Europe/); assert.ok(s.kpis.includes(s.badge.startsWith('Live') ? 'Generation now' : 'Generation, latest') && s.kpis.includes('Average day-ahead price'), s.kpis.join()); }
     else { assert.match(s.badge, /yearly/i); assert.ok(!s.kpis.includes('Generation now')); assert.ok(s.kpis.includes('Wind + solar share')); }
     if (key === 'china') assert.strictEqual(s.rows, 1, 'China shows China only');
     assert.ok(!s.overflow, 'no sideways scroll ' + key + ' ' + width); assert.deepStrictEqual(errors, []);
