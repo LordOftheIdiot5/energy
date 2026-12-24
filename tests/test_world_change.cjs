@@ -28,15 +28,15 @@ const one = (...a) => N.explain([change(...a)], c), rows = r => Object.fromEntri
 }
 { // a real yearly figure is used before, and follows the size after; it says nothing about another kind of plant
   const real = { ...c, energy: () => ({ gwh: 500, year: 2025, source: 'Meter' }) }, was = { kind: 'nuclear', name: 'B', mw: 100 };
-  let q = rows(N.explain([change('plant', was, { ...was, mw: 120 })], real)); assert.deepEqual(kinds(q.energy), ['measured', 'estimated', 'estimated']); near(q.energy.after.v, 600, 1e-9);
+  let q = rows(N.explain([change('plant', was, { ...was, mw: 120 })], real)); assert.deepEqual(kinds(q.energy), ['source', 'estimated', 'estimated']); near(q.energy.after.v, 600, 1e-9);
   q = rows(N.explain([change('plant', was, null)], real)); assert.equal(q.energy.diff.v, -500);
   q = rows(N.explain([change('plant', was, { ...was, kind: 'turbine' })], real)); near(q.energy.after.v, 262.8, 1e-9);
-  q = rows(N.explain([change('plant', was, null)], { ...c, energy: () => ({ gwh: 0, year: 2025, source: 'Meter' }) })); assert.deepEqual([q.energy.before.v, q.energy.before.kind], [0, 'measured']);      // a plant that stood still
+  q = rows(N.explain([change('plant', was, null)], { ...c, energy: () => ({ gwh: 0, year: 2025, source: 'Meter' }) })); assert.deepEqual([q.energy.before.v, q.energy.before.kind], [0, 'source']);      // a plant that stood still
   for (const gwh of [null, NaN, -1]) { q = rows(N.explain([change('plant', was, null)], { ...c, energy: () => ({ gwh, year: 2025, source: 'Meter' }) })); assert.equal(q.energy.before.kind, 'estimated'); }
 }
 { // hydro: more MW brings no more water. 51 to 102 MW is certain; the year after is not known, also when a real yearly figure is held
   const was = { kind: 'hydro', name: 'Test Falls', mw: 51 }, real = { ...c, energy: () => ({ gwh: 200, year: 2025, source: 'Meter' }) };
-  let r = one('plant', was, { ...was, mw: 102 }), q = rows(r); assert.deepEqual(v(q.power), [51, 102, 51]); assert.deepEqual(kinds(q.power), ['measured', 'yours', 'calculated']);
+  let r = one('plant', was, { ...was, mw: 102 }), q = rows(r); assert.deepEqual(v(q.power), [51, 102, 51]); assert.deepEqual(kinds(q.power), ['source', 'yours', 'calculated']);
   near(q.energy.before.v, 51 * 8.76 * .5, 1e-9); for (const x of [q.energy, q.climate]) { assert.deepEqual([x.after.v, x.diff.v, x.after.kind], [null, null, 'not known']); assert.match(x.line, /before, then not known$/); }
   assert.equal(r.answer, 'Test Falls could give up to 102 MW at a time instead of 51 MW. How much more it would make in a year is not known.'); assert.ok(r.why.some(w => /depends on the water/.test(w)) && r.why.some(w => /no more water from a larger plant/.test(w))); assert.ok(!r.why.some(w => /size is not in our source|worked out from its size/.test(w)));
   q = rows(N.explain([change('plant', was, { ...was, mw: 102 })], real)); assert.deepEqual([q.energy.before.v, q.energy.after.v], [200, null]);
@@ -68,7 +68,7 @@ const one = (...a) => N.explain([change(...a)], c), rows = r => Object.fromEntri
   assert.deepEqual(v(q.land), [150, 200, 50]); near(q.lose.after.v, can * can / (420 * 420) * .0295 * 50, 1e-9); assert.equal(q.land.diff.kind, 'estimated');
 }
 { // two circuits are said by the map; a line pieced together says so
-  const r = one('line', { type: 'line', kv: 132, circuits: 2, km: 50, pieces: 3 }, null); assert.ok(!r.why.some(w => /also says 1/.test(w)) && r.why.some(w => /from 3 pieces/.test(w))); assert.equal(r.changes[0].facts[0][2], 'measured');
+  const r = one('line', { type: 'line', kv: 132, circuits: 2, km: 50, pieces: 3 }, null); assert.ok(!r.why.some(w => /also says 1/.test(w)) && r.why.some(w => /from 3 pieces/.test(w))); assert.equal(r.changes[0].facts[0][2], 'source');
   assert.equal(one('line', { type: 'line', kv: 132, circuits: 1, km: 50 }, null).changes[0].facts[0][2], 'estimated');
 }
 { // under the ground: no strip under overhead wires, and the digging is named as not counted. From 200 kV the cable figures are our estimate
@@ -114,7 +114,7 @@ const one = (...a) => N.explain([change(...a)], c), rows = r => Object.fromEntri
 }
 { // every figure has one of the agreed words, and only 'not known' goes without a number
   const r = N.explain([change('plant', { kind: 'gas', name: 'D', mw: 5 }, null), change('station', { kvs: [], mva: null }, { kvs: [132], mva: 50 }), change('line', { type: 'dc', kv: 525, circuits: 1, km: 600 }, null)], c);
-  for (const x of [...r.total, ...r.changes.flatMap(y => y.rows)]) for (const k of ['before', 'after', 'diff']) { assert.ok(['measured', 'calculated', 'estimated', 'not known', 'yours'].includes(x[k].kind)); assert.equal(x[k].v === null, x[k].kind === 'not known'); }
+  for (const x of [...r.total, ...r.changes.flatMap(y => y.rows)]) for (const k of ['before', 'after', 'diff']) { assert.ok(['source', 'calculated', 'estimated', 'not known', 'yours'].includes(x[k].kind)); assert.equal(x[k].v === null, x[k].kind === 'not known'); }
   for (const f of r.changes.flatMap(y => y.facts)) assert.ok(f.length === 4 && f.every(z => typeof z === 'string' && z), JSON.stringify(f));
 }
 { // the same method as world-map-result.js: a plant of the visitor's own and a real one of the same kind and size give the same figures

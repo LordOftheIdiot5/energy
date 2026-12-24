@@ -408,7 +408,7 @@
       ${s === 'same' ? '' : '<section class="wm-result" data-effect><p class="wm-src">Working out what this leads to…</p></section>'}
       <h3>As it really is</h3>${L.facts(L.original(of, w, kinds), e)}
       ${line ? `<p class="wm-src">Ordinary wires at ${w.kv} kV carry about ${number(Math.round(R.cap(w.type, w.kv) * w.circuits))} MW (estimated). How much of that is free is not known. ${L.pieced(w.pieces)}</p>` : plant ? '<p class="wm-src">How it is connected to the grid today is not in our data.</p>' : ''}
-      <p class="wm-src">Source: ${e(x.real.source)}${x.real.date ? `, data of ${e(x.real.date)}` : ''}. Measured means read from this source.${L.gone(x, pathOf(x)) ? ' <b>We can no longer find it for certain in our data.</b> These are the values saved in your plan.' : ''}</p>
+      <p class="wm-src">Source: ${e(x.real.source)}${x.real.date ? `, data of ${e(x.real.date)}` : ''}. “From source” means we read it there. We did not measure it ourselves.${L.gone(x, pathOf(x)) ? ' <b>We can no longer find it for certain in our data.</b> These are the values saved in your plan.' : ''}</p>
       ${line || closed ? '' : `<h3>Connect to something</h3><div class="wm-chips wm-joins">${Object.entries(LINKS).map(([t, v]) => `<button type="button" class="wm-tchip" data-from="${t}">${swatch(t)}${v[0]}</button>`).join('')}</div>`}
       ${mine.length ? `<ul class="wm-mine">${mine.map(l => `<li><button type="button" class="wm-item" data-link="L${l.id}">${swatch(l.type)}<span>${e(called(l.a.item === x.id ? l.b : l.a))}<small>${l.real ? L.words(l) + ' · ' : ''}${e(linkText(l))}</small></span></button></li>`).join('')}</ul>` : ''}`;
     const self = () => line ? link(id) : item(id), set = fn => { const f = document.activeElement && box.contains(document.activeElement) && document.activeElement.dataset.r; api.status(''); change(() => fn(self())); info(); const b = f && (box.querySelector(`[data-r="${f}"]`) || box.querySelector('[data-r="back"], [data-r="close"]')); if (b) b.focus({ preventScroll: true }); }, on_ = (n, event, fn) => { const b = box.querySelector(`[data-r="${n}"]`); if (b) b[event] = () => fn(b); };
@@ -503,7 +503,7 @@
     const w = await askNature(i); if (!here()) return;
     c.nature = w; nature = w; draw(); drawResult(at, i, c);
   }
-  const KIND = { measured: 'Measured', calculated: 'Calculated', estimated: 'Estimated', yours: 'Yours' };
+  const KIND = { source: 'From source', measured: 'Measured', calculated: 'Calculated', estimated: 'Estimated', yours: 'Yours' };
   function drawResult(at, i, c) {
     const a = last = R.answer(c), e = api.esc, others = items.filter(x => x.id !== i.id && BY[x.kind].role && !x.real), k = BY[i.kind];
     const held = document.activeElement && at.contains(document.activeElement) && document.activeElement.closest('[data-row]');
@@ -571,7 +571,7 @@
       <h2>The numbers</h2><div class="s">${table(['What', 'Value', 'How sure', 'Source or method'], a.rows.flatMap(r => r.facts.map(f => [f[0], f[1], KIND[f[2]], f[3]])))}</div>
       <h2>Good to know</h2><ul>${a.rows.flatMap(r => r.more).map(t => `<li>${e(t)}</li>`).join('')}${a.rows.flatMap(r => r.links || []).map(l => `<li><a href="${e(l[1])}">${e(l[0])}</a></li>`).join('')}</ul>
       ${g ? `<h2>Connections</h2>${table(['Connection', 'Type', 'Length', 'At most', 'Can carry'], wires)}` : ''}
-      <h2>Not worked out</h2><p>${a.open.map(e).join('. ')}.</p><p class="n">Measured: read from the source named. Calculated: worked out from sources by the method named. Estimated: a rule of thumb. This is a first look and does not replace the grid company’s study, an environmental assessment or a permit.</p></body></html>`;
+      <h2>Not worked out</h2><p>${a.open.map(e).join('. ')}.</p><p class="n">From source: read from the source named, not measured by us. Calculated: worked out from sources by the method named. Estimated: a rule of thumb. This is a first look and does not replace the grid company’s study, an environmental assessment or a permit.</p></body></html>`;
     const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); x.download = `nordl-site-report-${day}.html`; x.click(); setTimeout(() => URL.revokeObjectURL(x.href), 1000);
   }
 
