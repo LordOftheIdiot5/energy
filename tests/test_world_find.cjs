@@ -29,6 +29,10 @@ const F = globalThis.NordlFind, root = path.join(__dirname, '..');
   const p = F.price(e, 'NO1', t); assert.equal(p.now, 200); assert.ok(Math.abs(p.mean - 200) < 1e-9); assert.equal(p.source, 'A'); assert.equal(F.price(e, 'FI', t).now, -20);
   assert.equal(F.price(e, 'NO2', t), null); assert.equal(F.price(e, 'NO1', t + 5 * 3600e3), null); assert.equal(F.price(null, 'NO1', t), null);
   const s = F.supply(e, 'Norway', t); assert.deepEqual([s.makes, s.uses, s.top[0][0], s.hours], [100, 80, 'hydro', 3]); assert.equal(F.supply(e, 'Finland', t), null);
+  // Denmark comes from Energinet with its own time, not from the overview's
+  const dk = { grid: { ...e.grid, byCountry: { DK: { wind: 80, thermal: 20, consumption: 90 } }, since: { DK: '2026-12-23T10:10:00Z' }, denmark: { source: 'Energinet' } } }, d = F.supply(dk, 'Denmark', t);
+  assert.deepEqual([d.source, d.top[0][0], Math.round(d.hours * 60)], ['Energinet', 'wind', 10]);
+  assert.equal(F.supply({ grid: { ...dk.grid, denmark: undefined } }, 'Denmark', t), null);
   assert.ok(Math.abs(F.water(e, 'NO1').fill - 61.8) < 1e-9); assert.equal(F.water(e, 'SE1'), null);
   console.log('PASS find');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -3,9 +3,10 @@ Used by the public collector and allowlisted Pages artifact. Historical Git
 objects are outside this forward publication gate. Unknown fields fail closed.
 """
 import argparse,json,math
-from datetime import date
+from datetime import date,datetime
 from pathlib import Path
 from urllib.parse import urlsplit
+from live_mix import DENMARK
 from price_rights import displayable
 from shared_energy import validate_shared
 
@@ -45,9 +46,12 @@ def reference_zones(rows):
         row.update(displaySource=label,termsUrl=f"https://{host}/{terms}",reuseStatus="provider_public_display_upstream_review")
         out.append(row)
     return out
-GRID_MIX=("hydro","wind","thermal","nuclear","other","consumption")
+GRID_MIX=("hydro","wind","solar","thermal","nuclear","other","consumption")
 def _mw(v):
     return isinstance(v,(int,float)) and not isinstance(v,bool) and v==v and 0<=v<=1_000_000
+def _stamp(t):
+    try:return isinstance(t,str) and len(t)<=32 and datetime.fromisoformat(t.replace("Z","+00:00")).tzinfo is not None
+    except ValueError:return False
 def project_grid(g):
     """Statnett generation mix and cross-border flows (open operational data): known fields only."""
     if not isinstance(g,dict) or g.get("sourceUrl")!="https://driftsdata.statnett.no/" or not isinstance(g.get("checkedAt"),str):return {}
@@ -55,6 +59,12 @@ def project_grid(g):
     gen=g.get("generation")
     if not _mw(gen) or not gen:return {}
     by={cc:{k:round(v) for k,v in row.items() if k in GRID_MIX and _mw(v)} for cc,row in (g.get("byCountry") or {}).items() if isinstance(cc,str) and len(cc)==2 and cc.isalpha() and cc.isupper() and isinstance(row,dict)}
+    # when each country's production last changed; countries that stand still are kept apart (live_mix.py)
+    since={cc:t for cc,t in (g.get("since") or {}).items() if cc in by and _stamp(t)}
+    held={cc:{**{k:round(v) for k,v in row.items() if k in GRID_MIX and _mw(v)},"since":row["since"]} for cc,row in (g.get("withheld") or {}).items()
+          if isinstance(cc,str) and len(cc)==2 and cc.isalpha() and cc.isupper() and isinstance(row,dict) and _stamp(row.get("since"))}
+    dk=g.get("denmark")
+    dk={**DENMARK,"measuredAt":dk["measuredAt"]} if isinstance(dk,dict) and dk.get("sourceUrl")==DENMARK["sourceUrl"] and _stamp(dk.get("measuredAt")) else None
     flows=[{"from":f["from"],"to":f["to"],"mw":round(f["mw"])} for f in (g.get("flows") or [])[:80]
            if isinstance(f,dict) and all(isinstance(f.get(k),str) and 2<=len(f[k])<=12 and f[k].replace("_","").isalnum() for k in ("from","to")) and _mw(f.get("mw"))]
     share=g.get("renewableShare")
@@ -64,6 +74,9 @@ def project_grid(g):
            if isinstance(f,dict) and isinstance(f.get("areas"),list) and len(f["areas"])==2 and all(isinstance(a,str) and 2<=len(a)<=12 and a.replace("_","").isalnum() for a in f["areas"])
            and _mw(f.get("mw")) and f.get("comparedWith") in ("Energinet","Energy-Charts")]
     if doubt:out["flowsUnconfirmed"]=doubt
+    if since:out["since"]=since
+    if held:out["withheld"]=held
+    if dk:out["denmark"]=dk
     if g.get("stale") is True:out["stale"]=True
     return out
 
@@ -172,7 +185,7 @@ def project_snapshot(d):
         "reservoirs":fields(d.get("reservoirs") or {},("year","week","zones","national","stale")),
         "weather":{z:fields(w,WEATHER_FIELDS) for z,w in d.get("weather",{}).items() if z in SHARED_ZONES and isinstance(w,dict) and w.get("sourceUpdatedAt")},
         "gasStorage":{"source":"GIE AGSI","countries":[fields(r,GAS_FIELDS) for r in gas.get("countries",[])] if gas.get("source")=="GIE AGSI" else [],"status":gas.get("status","unavailable") if gas.get("source")=="GIE AGSI" else "unavailable"},
-        "publication":{"policy":"v90.1_open_projection","sources":{"reservoirs":"NVE / NLOD","weather":"MET Norway / CC BY 4.0","gasStorage":"GIE AGSI / attribution required","grid":"Statnett driftsdata / open operational data","nordicPrices":"Provider-authorized public reference display; upstream commercial dataset rights pending"},"unavailable":{"marketIndex":"https://bmrs.elexon.co.uk/","market":"https://finance.yahoo.com/","commodities":"https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm"}}}
+        "publication":{"policy":"v90.1_open_projection","sources":{"reservoirs":"NVE / NLOD","weather":"MET Norway / CC BY 4.0","gasStorage":"GIE AGSI / attribution required","grid":"Statnett driftsdata / open operational data",**({"gridDenmark":"Energinet / Energi Data Service, free reuse with credit"} if (d.get("grid") or {}).get("denmark") else {}),"nordicPrices":"Provider-authorized public reference display; upstream commercial dataset rights pending"},"unavailable":{"marketIndex":"https://bmrs.elexon.co.uk/","market":"https://finance.yahoo.com/","commodities":"https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm"}}}
 def project_economic(d):
     if {r.get('key') for r in d.get('series',[])} != EIA_KEYS:
         from nordl_eia_policy import project

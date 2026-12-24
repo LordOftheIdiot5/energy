@@ -22,7 +22,8 @@ import statistics
 import time
 import urllib.parse
 import urllib.request
-from flow_direction import FLOW_SIGN_TURNED, watch
+from flow_direction import ENERGINET, FLOW_SIGN_TURNED, watch
+from live_mix import settle
 import europe_prices
 from datetime import date, datetime, timedelta, timezone
 from delivery_prices import nordic_day, LOCAL, number
@@ -676,7 +677,7 @@ def flow_links(rows):
     return sorted(links, key=lambda l: -l["mw"])
 
 
-def collect_grid() -> dict:
+def collect_grid(previous: dict | None = None) -> dict:
     """What is generating right now, and which way it is flowing.
 
     The price map on this page shows NO2 dear and NO4 cheap without saying
@@ -691,9 +692,15 @@ def collect_grid() -> dict:
     except Exception as e:
         print(f"  ! Statnett production unavailable: {e}")
         d = {}
+    # Energinet's newest minute: Denmark's production, and the check on the direction of the flows. One request.
+    try:
+        energinet = get_json(ENERGINET)
+    except Exception as e:
+        print(f"  ! Energinet unavailable: {type(e).__name__}")
+        energinet = {}
 
     if d:
-        mix, by_country = {}, {}
+        by_country = {}
         for key, label in (("HydroData", "hydro"), ("WindData", "wind"),
                            ("ThermalData", "thermal"), ("NuclearData", "nuclear"),
                            ("NotSpecifiedData", "other"),
@@ -703,20 +710,14 @@ def collect_grid() -> dict:
             # without are a heading and a Nordic total.
             per = {r["countryCode"]: _mw(r.get("value"))
                    for r in rows if r.get("countryCode")}
-            total = sum(v for v in per.values() if v is not None)
-            mix[label] = round(total)
             for cc, v in per.items():
                 if v is not None:
                     by_country.setdefault(cc, {})[label] = round(v)
-        generation = sum(v for k, v in mix.items() if k != "consumption")
-        out["mix"] = mix
-        out["byCountry"] = by_country
-        out["generation"] = round(generation)
-        renew = (mix.get("hydro") or 0) + (mix.get("wind") or 0)
-        out["renewableShare"] = round(renew / generation * 100, 1) if generation else None
+        out.update(settle(by_country, ((energinet or {}).get("records") or [None])[0], previous, datetime.now(timezone.utc)))
+        mix = out["mix"]
         print(f"  mix: hydro {mix.get('hydro'):,} MW, wind {mix.get('wind'):,}, "
               f"thermal {mix.get('thermal'):,}, nuclear {mix.get('nuclear'):,}"
-              f"  ({out['renewableShare']}% hydro+wind)")
+              f"  ({out['renewableShare']}% hydro, wind and solar)")
 
     try:
         flows = get_json("https://driftsdata.statnett.no/restapi/"
@@ -727,7 +728,7 @@ def collect_grid() -> dict:
 
     links = flow_links(flows)
     if links:
-        links, hidden = watch(flows, links, OUT.parent, get_json)
+        links, hidden = watch(flows, links, OUT.parent, lambda url: energinet)
         if hidden:  # size known, direction not: no arrow is drawn for these
             out["flowsUnconfirmed"] = hidden
     out["flows"] = links
@@ -847,7 +848,7 @@ def main() -> int:
     # Nordic generation mix and cross-border flows from Statnett's open operational data.
     print("\ngrid (Statnett)")
     try:
-        grid = collect_grid()
+        grid = collect_grid(previous.get("grid"))
     except Exception as e:
         print(f"  ! Statnett grid: {type(e).__name__}")
         grid = {}
