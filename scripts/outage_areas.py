@@ -13,13 +13,15 @@ import outage_history as history
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "data/world-map"
-REVIEWED = "2026-12-23"
+REVIEWED = "2026-12-24"
 KARTVERKET = "https://nedlasting.geonorge.no/geonorge/Basisdata/{0}/GeoJSON/Basisdata_0000_Norge_25833_{0}_GeoJSON.zip"
 URLS = {
     "se.zip": "https://www.scb.se/contentassets/3443fea3fa6640f7a57ea15d9a372d33/shape_svenska_260225.zip",
     "us.zip": "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_20m.zip",
     "no2019.zip": KARTVERKET.format("Fylker2019"), "no2020.zip": KARTVERKET.format("Fylker2020"), "no2024.zip": KARTVERKET.format("Fylker"),
     "ne.zip": "https://naciscdn.org/naturalearth/10m/physical/ne_10m_land.zip",
+    "no-companies.json": "https://kart.nve.no/enterprise/rest/services/Nettomraader/MapServer/3/query?where=1%3D1&outFields=navn,omrade_id&outSR=25833&geometryPrecision=0&f=geojson",
+    "rakkestad.json": "https://ws.geonorge.no/kommuneinfo/v1/kommuner/3120/omrade?utkoordsys=25833",
 }
 SCB = dict(name="Statistics Sweden (SCB), digital boundaries of municipalities", url="https://www.scb.se/hitta-statistik/regional-statistik-och-kartor/regionala-indelningar/digitala-granser/",
            licence="CC0 1.0", credit="Source: Statistics Sweden (SCB)")
@@ -27,6 +29,10 @@ CENSUS = dict(name="U.S. Census Bureau, cartographic boundary file 2024, states,
               licence="Public domain (work of the US government)", credit="Source: U.S. Census Bureau")
 COUNTIES = dict(name="Kartverket, Administrative enheter fylker (2019, 2020 and the current edition)", url="https://kartkatalog.geonorge.no/metadata/administrative-enheter-fylker/6093c8a8-fa80-11e6-bc64-92361f002671",
                 licence="CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)", credit="© Kartverket")
+CONCESSIONS = dict(name="NVE, Nettområder: områdekonsesjoner, as published 24 December 2026", url="https://kartkatalog.geonorge.no/metadata/nettomraader/890fe9ea-5111-459b-aebd-450480c7713a",
+                   licence="NLOD 1.0 (http://data.norge.no/nlod/no/1.0)", credit="Contains data under the Norwegian licence for open government data (NLOD) distributed by NVE")
+MUNICIPALITY = dict(name="Kartverket, the border of Rakkestad municipality, cut out of Elvia's area", url="https://ws.geonorge.no/kommuneinfo/v1/",
+                    licence="CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)", credit="© Kartverket")
 LAND = dict(name="Natural Earth 1:10m land, used to cut the counties at the coast", url="https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-land/",
             licence="Public domain", credit="Made with Natural Earth")
 
@@ -143,10 +149,35 @@ def america(cache):
     return [feature("US-" + a["STUSPS"], a["NAME"], polygon(r)) for a, r in records], [CENSUS]
 
 
+def coast(cache):
+    import shapely
+    return shapely.unary_union([polygon(r).intersection(shapely.box(3, 57, 33, 72)) for _, r in shapefile(cache / "ne.zip")])
+
+
+def companies(cache):
+    """Today's areas of the Norwegian grid companies, for the companies in the figures of 2025 whose area is known to be the same."""
+    import shapely
+    c, pieces = history.companies, {}
+    for f in json.loads((cache / "no-companies.json").read_text(encoding="utf-8"))["features"]:
+        pieces.setdefault(f["properties"]["navn"].strip(), []).append((f["properties"]["omrade_id"], shapely.geometry.shape(f["geometry"]).buffer(0)))
+    names = [r[1] for r in c.rows() if r[0] == c.MAP_YEAR and r[1] and r[1] not in c.NOT_DRAWN]
+    areas = []
+    for name in names:
+        found = pieces.get("GLITRE NETT AS" if name in c.PIECES else c.RENAMED.get(name, name), [])
+        found = [s for number, s in found if name not in c.PIECES or number in c.PIECES[name]]
+        if not found or len(found) != len(c.PIECES.get(name, found)):
+            raise ValueError(f"NVE's map: no area for {name}")
+        areas.append(shapely.union_all(found))
+    town = shapely.geometry.shape(json.loads((cache / "rakkestad.json").read_text(encoding="utf-8"))["omrade"])
+    areas[names.index("ELVIA AS")] = areas[names.index("ELVIA AS")].difference(town)
+    land = coast(cache)
+    return [feature(history.company(n), n, shapely.set_precision(degrees(s, 15).intersection(land), .001), .0002, **{"from": c.MAP_YEAR, "to": c.MAP_YEAR})
+            for n, s in zip(names, simplify(areas, 400))], [CONCESSIONS, MUNICIPALITY, LAND]
+
+
 def norway(cache):
     import shapely
-    boxes = shapely.box(3, 57, 33, 72)
-    land = shapely.unary_union([polygon(r).intersection(boxes) for _, r in shapefile(cache / "ne.zip")])
+    land = coast(cache)
     out = []
     for first, last in ((2019, 2019), (2020, 2023), (2024, None)):
         with zipfile.ZipFile(cache / f"no{first}.zip") as z:
@@ -164,7 +195,7 @@ def norway(cache):
     return out, [COUNTIES, LAND]
 
 
-BUILD = dict(se=sweden, us=america, no=norway)
+BUILD = {"se": sweden, "us": america, "no": norway, "no-companies": companies}
 
 
 def write(country, features, sources):
