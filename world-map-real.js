@@ -164,7 +164,9 @@
     map.addLayer({ id: 'real-here-plant-name', type: 'symbol', source: 'real-here', filter: of('plant'), ...label(7) });
     draw();
   }
-  function hit(point) {
+  // while the map swaps its data for new data, MapLibre can throw "feature index out of bounds" for a moment: nothing found just then
+  function hit(point) { try { return under(point); } catch (e) { if (/feature index out of bounds/.test(e && e.message)) return null; throw e; } }
+  function under(point) {
     if (!on || !view) return null;
     for (const [layers, d] of [[['real-here-plant', 'real-here-station'], 9], [['real-here-line'], 7]]) {
       const f = map.queryRenderedFeatures([[point.x - d, point.y - d], [point.x + d, point.y + d]], { layers: layers.filter(l => map.getLayer(l)) })[0]; if (f) return get(f.properties.id);
