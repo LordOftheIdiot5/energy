@@ -127,6 +127,11 @@ jobs:
   visitor-recovery:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    # three parts at the same time: one after the other they no longer fit in the time limit
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [overview, maps, building]
     steps:
       - uses: actions/checkout@v7
       - name: GB control-room source helpers
@@ -138,12 +143,14 @@ jobs:
       - name: Install Chromium test runner
         run: npm install --no-save --no-package-lock playwright@1.56.1 && npx playwright install chromium
       - name: Verify failure, recovery and mobile layout
+        if: matrix.part == 'overview'
         run: |
           node --check tests/test_visitor_recovery_browser.cjs
           python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-visitor-http.log 2>&1 &
           node tests/test_visitor_recovery_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8765/ node tests/test_energy_dashboard_browser.cjs
       - name: New overview and the fallback overview
+        if: matrix.part == 'overview'
         run: |
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
           sleep 1
@@ -170,6 +177,11 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_page_maps_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_global_overview_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_control_room_browser.cjs
+      - name: Infrastructure map, outages and prices on the map
+        if: matrix.part == 'maps'
+        run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
+          sleep 1
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_map_browser.cjs
           python3 -m unittest discover -s tests -p test_world_models.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_models_browser.cjs
@@ -186,6 +198,11 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outage_history_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_light_and_labels_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_prices_age_browser.cjs
+      - name: Building map
+        if: matrix.part == 'building'
+        run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
+          sleep 1
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
@@ -197,7 +214,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_change_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_labels_browser.cjs
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && matrix.part == 'overview'
         with:
           name: visitor-recovery-screenshots
           path: visitor-recovery-*.png
