@@ -112,5 +112,5 @@
   }
   const water = (energy, zone) => { const r = energy && energy.reservoirs, z = r && r.zones && r.zones[zone]; return z && z.fill > 0 ? { fill: z.fill * 100, normal: z.normal > 0 ? z.normal * 100 : null, week: r.week } : null; };
 
-  root.NordlFind = { load, loadRoom, room, area, near, lines, need, carry, km, price, supply, water, possible, use(d, r) { loading = asking = spare = null; if (r) loadRoom(() => Promise.resolve(r)); return load(() => Promise.resolve(d)); }, get sources() { return data && data.sources; } };
+  root.NordlFind = { load, loadRoom, room, area, near, lines, need, carry, km, price, supply, water, possible, use(d, r) { loading = asking = spare = null; if (r) loadRoom(() => Promise.resolve(r)); return load(() => Promise.resolve(d)); }, off: (p, x, y) => nearest(p, x, y).km, get all() { return data; }, get sources() { return data && data.sources; } };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -49,11 +49,15 @@ on:
       - world-map-sim.js
       - world-map-models.webp
       - world-map-find.js
+      - world-map-real.js
       - world-map-result.js
       - world-map-where.js
+      - world-map-change.js
       - scripts/nordic_where.py
       - data/world-map/nordic-where-v1.bin
       - tests/test_world_where.cjs
+      - tests/test_world_change.cjs
+      - tests/test_world_change_browser.cjs
       - tests/test_world_where_browser.cjs
       - scripts/nordic_climate.py
       - data/world-map/nordic-climate-v1.json
@@ -73,6 +77,8 @@ on:
       - tests/test_nordic_grid_capacity.py
       - tests/test_world_find.cjs
       - tests/test_world_simulated_browser.cjs
+      - tests/test_sim_real.cjs
+      - tests/test_sim_real_browser.cjs
       - overview-v2.js
       - overview-insights.js
       - power-map.html
@@ -174,8 +180,12 @@ jobs:
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
+          node tests/test_world_change.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_where_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_simulated_browser.cjs
+          node tests/test_sim_real.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_real_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_change_browser.cjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:

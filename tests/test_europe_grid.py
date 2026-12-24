@@ -124,6 +124,42 @@ class Projection(unittest.TestCase):
         self.assertEqual(p["latest"]["timeUtc"], "2026-12-21T06:15:00Z")
         self.assertIsNone(p["hourly"][-1][1])  # the 06:00 hour lost a load point: blank, not averaged
 
+    def hydro_hours(self, pumped, load=20000.0, series="hydro_pumped_storage"):
+        """Run-of-river is always there; `series` reports `pumped` MW except in the last two hours."""
+        def tail(d):
+            for n, p in enumerate(d):
+                p["values"]["hydro_run_of_river"] = 8000.0
+                p["values"]["hydro_pumped_storage"] = 0.0
+                p["values"]["load"] = load
+                p["values"][series] = pumped if n < len(d) - 8 else None
+        data = power(tail=tail)
+        have = {s["id"] for s in data["series"]}
+        data["series"] += [{"id": s} for s in ("hydro_run_of_river", "hydro_pumped_storage", series) if s not in have]
+        data["series"] = [dict(id=i) for i in dict.fromkeys(s["id"] for s in data["series"])]
+        p = g.project_power(data, "de", NOW)
+        return p, [r[1 + g.HOURLY_FIELDS.index("hydroMw")] for r in p["hourly"][-3:]]
+
+    def test_hour_keeps_its_group_when_only_a_small_series_is_missing(self):
+        p, hydro = self.hydro_hours(50.0)
+        self.assertEqual(hydro, [8050.0, 8000.0, 8000.0])
+        self.assertEqual(p["hourlyMissing"], {r[0]: ["hydro_pumped_storage"] for r in p["hourly"][-2:]})
+        self.assertEqual(p["latest"]["missingSeries"], ["hydro_pumped_storage"])
+        self.assertEqual(p["latest"]["mixMw"]["hydro"], hydro[-1])       # newest reading and its hour now agree
+
+    def test_hour_stays_blank_when_a_larger_series_is_missing(self):
+        p, hydro = self.hydro_hours(1200.0)                              # storage, 6% of demand
+        self.assertEqual(hydro, [9200.0, None, None])
+        self.assertEqual(set(p["hourlyMissing"]), {r[0] for r in p["hourly"][-2:]})      # and it says what was missing
+        self.assertEqual(self.hydro_hours(600.0)[1], [8600.0, 8000.0, 8000.0])           # storage, 3%
+        self.assertEqual(self.hydro_hours(600.0, series="hydro_water_reservoir")[1], [8600.0, None, None])
+
+    def test_a_group_with_nothing_reported_is_never_a_number(self):
+        def tail(d):
+            for p in d[-8:]:
+                p["values"]["hydro_pumped_storage"] = None               # the only hydro series here, and small
+        p = g.project_power(power(tail=tail), "de", NOW)
+        self.assertIsNone(p["hourly"][-1][1 + g.HOURLY_FIELDS.index("hydroMw")])
+
     def test_half_reported_points_wait(self):
         # Serbia, 23 Dec 2026: coal fell from 1,962 to 304 MW in two hours while demand stayed the same
         def tail(d):
