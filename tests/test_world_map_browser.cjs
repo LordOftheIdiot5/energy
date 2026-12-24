@@ -254,5 +254,9 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.close();
     }
     console.log('World map: globe, 9 layer groups, dams, weather and Norwegian layers, 24-hour flow history, search fly-to, satellite + flat switch, phone panel; no page errors');
-  } finally { await browser.close(); }
+  } finally {
+    // requests the test still answers are dropped only now: one that fails during the test still fails it, and a failed check is shown with its own reason
+    await Promise.all(browser.contexts().flatMap(c => c.pages()).map(p => p.unrouteAll({behavior: 'ignoreErrors'})));
+    await browser.close();
+  }
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -93,8 +93,12 @@ const sheet = (p, phone) => phone ? p.locator('.wm-panel-toggle').click() : null
       const at = await p.evaluate(() => { const m = window.__wm, r = m.getCanvas().getBoundingClientRect(), c = m.queryRenderedFeatures({ layers: ['flows-unsure'] })[0].geometry.coordinates.flat(3), l = []; for (let i = 0; i < c.length; i += 2) l.push(m.project([c[i], c[i + 1]]));
         const q = l.find(q => document.elementFromPoint(r.x + q.x, r.y + q.y) === m.getCanvas()); return q && [r.x + q.x, r.y + q.y]; });
       assert.ok(at); await p.mouse.click(...at); await p.locator('#wmInfo').waitFor(); assert.match(await p.locator('#wmInfo').innerText(), /DK2 – SE4[\s\S]*about 749 MW, direction not confirmed[\s\S]*Statnett and Energinet do not show the same direction/);
-      if (shots) { await p.waitForTimeout(1000); await p.screenshot({ path: `${shots}/flow-unsure-${width}.png` }); } assert.deepEqual(p.errors, []); await p.context().close();
+      if (shots) { await p.waitForTimeout(1000); await p.screenshot({ path: `${shots}/flow-unsure-${width}.png` }); } assert.deepEqual(p.errors, []); await p.unrouteAll({ behavior: 'ignoreErrors' }); await p.context().close();
     }
     console.log('Outage history: own key per country, details, choices, words where there are no figures; a flow without a confirmed direction has no arrow; no page errors');
-  } finally { await browser.close(); }
+  } finally {
+    // requests the test still answers are dropped only now: one that fails during the test still fails it, and a failed check is shown with its own reason
+    await Promise.all(browser.contexts().flatMap(c => c.pages()).map(p => p.unrouteAll({ behavior: 'ignoreErrors' })));
+    await browser.close();
+  }
 })().catch(e => { console.error(e); process.exit(1); });
