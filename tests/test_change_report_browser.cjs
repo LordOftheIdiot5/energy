@@ -9,12 +9,17 @@ async function run(width, height) {
   const phone = width < 760, browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const c = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce', acceptDownloads: true }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(String(e.stack || e).slice(0, 400)));
-    await p.goto(base + 'map.html?map=simulated', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.NordlSim && NordlSim.on && window.NordlChange && window.__wm && window.__wm.getLayer && window.__wm.getLayer('real-here-line'), null, { timeout: 60000 });
+    const began = Date.now(); await p.goto(base + 'map.html?map=simulated', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.NordlSim && NordlSim.on && window.NordlChange && window.__wm && window.__wm.getLayer && window.__wm.getLayer('real-here-line'), null, { timeout: 150000 }); console.log(`map ready after ${Math.round((Date.now() - began) / 1000)} s`, width);
     const click = s => p.locator(s).first().evaluate(b => b.click()), add = async (of, test) => { await p.evaluate(([of, t]) => { const f = eval(t); NordlReal.card(NordlReal.all[of].find(f)); }, [of, String(test)]); await click('[data-add]'); };
-    const save = async s => { const [f] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), click(s)]); return { name: f.suggestedFilename(), text: fs.readFileSync(await f.path(), 'utf8') }; };
+    // the button is shut while the file is being made (the picture of the map alone may take 48 s on a slow computer): wait as long as the page is at work, and fail if it finishes without a file
+    const save = async s => {
+      let f = null; const got = d => { f = d; }; p.once('download', got); const b = await p.locator(s).first().elementHandle(); await b.evaluate(b => b.click());
+      try { for (const t = Date.now(); !f && Date.now() - t < 180000;) { const busy = await b.evaluate(b => b.disabled); if (!busy) { for (let k = 0; !f && k < 100; k++) await p.waitForTimeout(100); break; } await p.waitForTimeout(100); } } finally { p.off('download', got); }
+      assert.ok(f, `${s}: the page is done, and gave no file`); return { name: f.suggestedFilename(), text: fs.readFileSync(await f.path(), 'utf8') };
+    };
     const wide = (page, s) => page.evaluate(s => [...document.querySelectorAll(s)].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1); }).map(e => e.tagName + '.' + e.className), s);
     const size = async v => { await p.locator('[data-r="size"]').fill(String(v)); await p.locator('[data-r="size"]').press('Tab'); };
-    if (phone) await p.locator('.wm-panel-toggle').click(); await click('[data-real="show"]'); await p.waitForFunction(() => NordlReal.all, null, { timeout: 30000 });
+    if (phone) await p.locator('.wm-panel-toggle').click(); await click('[data-real="show"]'); await p.waitForFunction(() => NordlReal.all, null, { timeout: 90000 });
     assert.ok(await p.locator('[data-act="versus"]').isDisabled(), 'an empty map has nothing to compare'); assert.equal(await p.locator('[data-act="csv"]').count(), 0);
 
     // a wind farm closed, a hydro plant doubled, a line with another circuit and a new hall: the first is known, the second not, the hall is in no figure
