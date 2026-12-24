@@ -9,7 +9,9 @@ Rules the templates keep:
 - causes are never guessed: a story says what moved and by how much, not why;
 - estimates are labelled;
 - data up to 2 hours old gets no age text, older data says "as of ... · N h ago" (or "N d ago");
-- a missing or stale source drops its story; nothing is ever shown as zero in its place.
+- a missing or stale source drops its story; nothing is ever shown as zero in its place;
+- where two published files hold the same series, the one with the newest day is read;
+- a claim about a whole country needs the source's own national figure, never our sum of its parts.
 
 Usage: python scripts/briefing.py [--data data] [--out data/briefings] [--now 2026-12-22T06:20:00Z]
 """
@@ -27,6 +29,8 @@ MAX_PER_TOPIC = 2
 MAX_STORIES = 4          # plus the Tomorrow item, so at most 5
 MIN_SCORE = 0.5
 MIN_HISTORY_DAYS = 14
+PRICE_MAX_WEEKDAYS = 4   # a daily market price older than this many weekdays is not news
+NO_ZONES = ("NO1", "NO2", "NO3", "NO4", "NO5")
 
 TOPICS = ("power", "gas", "oil", "world")
 
@@ -96,6 +100,11 @@ def zscore(x: float, history: list[float], floor: float) -> float:
 
 def pct(x: float, ref: float) -> float | None:
     return None if not ref else (x - ref) / abs(ref) * 100
+
+
+def weekdays_since(d: date, today: date) -> int:
+    """Weekdays after d, up to and including today. Public holidays count as weekdays, so the limit is on the strict side."""
+    return sum((d + timedelta(days=i)).weekday() < 5 for i in range(1, (today - d).days + 1))
 
 
 def load(path: Path):
@@ -282,24 +291,29 @@ def tomorrow_story(energy, now: datetime) -> dict:
 
 # ------------------------------------------------------------------ power: hydro reservoirs
 def reservoir_story(energy, now: datetime) -> dict | None:
+    """Fill and energy are NVE's own row for all of Norway (omrType NO); the five price zones do not add up to it.
+    The normal is the zones' medians weighted by capacity, the same as on the reservoir card of the overview."""
     r = (energy or {}).get("reservoirs") or {}
+    number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    national = r.get("national") or {}
+    if not number(national.get("fill")) or not number(national.get("twh")) or not r.get("year") or not r.get("week"):
+        return None
     zones = {k: v for k, v in (r.get("zones") or {}).items()
-             if all(isinstance(v.get(f), (int, float)) for f in ("twh", "capacityTwh", "normal", "fill"))}
-    if not zones or not r.get("year") or not r.get("week"):
+             if k in NO_ZONES and all(number(v.get(f)) for f in ("capacityTwh", "normal", "fill")) and v["capacityTwh"] > 0}
+    if len(zones) != len(NO_ZONES):     # a normal for part of the country says nothing about the whole
         return None
     week_end = date.fromisocalendar(int(r["year"]), int(r["week"]), 7)
     if (now.date() - week_end).days > 16:
         return None
-    cap = sum(v["capacityTwh"] for v in zones.values())
-    fill = sum(v["twh"] for v in zones.values()) / cap * 100
-    normal = sum(v["normal"] * v["capacityTwh"] for v in zones.values()) / cap * 100
+    fill = national["fill"] * 100
+    normal = sum(v["normal"] * v["capacityTwh"] for v in zones.values()) / sum(v["capacityTwh"] for v in zones.values()) * 100
     dev = fill - normal
     far_zone, far = max(zones.items(), key=lambda kv: abs(kv[1]["fill"] - kv[1]["normal"]))
-    years = max(int(v.get("years") or 0) for v in zones.values())
+    years = min(int(v.get("years") or 0) for v in zones.values())
     word = "above" if dev > 0 else "below"
     title = f"Norway's reservoirs {num(fill, 1)}% full, {num(abs(dev), 1)} points {word} normal"
-    detail = (f"In week {r['week']} the {len(zones)} Norwegian price zones hold {num(sum(v['twh'] for v in zones.values()), 1)} TWh, "
-              f"against a {years}-year median of {num(normal, 1)}% for the week; {far_zone} is furthest off at "
+    detail = (f"In week {r['week']} Norway's reservoirs hold {num(national['twh'], 1)} TWh. Normal for the week is {num(normal, 1)}%, "
+              f"from the {years}-year medians of the five price zones; {far_zone} is furthest off at "
               f"{num(far['fill'] * 100, 1)}% (median {num(far['normal'] * 100, 1)}%).")
     return story("reservoirs", "power", min(abs(dev) / 4, 4), title, detail, "NVE reservoir statistics (magasinstatistikk)",
                  "https://biapi.nve.no/magasinstatistikk/", week_end.isoformat(), now, date_only=True,
@@ -394,14 +408,27 @@ def lng_story(flows, now: datetime) -> dict | None:
 
 
 # ------------------------------------------------------------------ oil
-def brent_story(oil, now: datetime) -> dict | None:
-    s = (((oil or {}).get("prices") or {}).get("series") or {}).get("RBRTE") or {}
-    pts = [(date.fromisoformat(d), v) for d, v in s.get("points") or [] if v is not None]
-    if len(pts) < 40:
+def brent_points(oil, reference, today: date) -> tuple[list, str | None]:
+    """EIA's Brent spot price from the published file with the newest day. oil-flow-v1.json is collected once a week,
+    economic-reference-v1.json all day. The files are never mixed: one series, one source."""
+    found = []
+    prices = (oil or {}).get("prices") or {}
+    ref = next((r for r in (reference or {}).get("series") or [] if r.get("key") == "eia:RBRTE" and r.get("unit") == "USD/barrel"), {})
+    for rows, url in ((((prices.get("series") or {}).get("RBRTE") or {}).get("points") or [], prices.get("sourceUrl")),
+                      ([(r.get("date"), r.get("value")) for r in ref.get("history") or []], ref.get("sourceUrl"))):
+        pts = sorted((date.fromisoformat(d), v) for d, v in rows if d and isinstance(v, (int, float)) and math.isfinite(v) and v > 0)
+        pts = [p for p in pts if p[0] <= today]
+        if len(pts) >= 40:
+            found.append((pts, url))
+    return max(found, key=lambda f: f[0][-1][0]) if found else ([], None)
+
+
+def brent_story(oil, now: datetime, reference=None) -> dict | None:
+    pts, url = brent_points(oil, reference, now.date())
+    if not pts:
         return None
-    pts.sort()
     (d, x), (_, prev) = pts[-1], pts[-2]
-    if (now.date() - d).days > 14:
+    if weekdays_since(d, now.date()) > PRICE_MAX_WEEKDAYS:
         return None
     year = [p for p in pts if d - timedelta(days=365) <= p[0] < d]
     changes = [(b[1] - a[1]) / a[1] * 100 for a, b in zip(year, year[1:])]
@@ -422,7 +449,7 @@ def brent_story(oil, now: datetime) -> dict | None:
               f"and {signed(vs30)}% against its 30-day average of ${num(m30, 2)}.")
     return story("brent", "oil", max(min(abs(z), 4), min(abs(vs30) / 5, 3)) + (1 if record else 0), title, detail,
                  "U.S. Energy Information Administration (public domain), from Thomson Reuters",
-                 (oil.get("prices") or {}).get("sourceUrl"), d.isoformat(), now, date_only=True,
+                 url, d.isoformat(), now, date_only=True,
                  link={"href": "#overview", "scroll": "ov2w-oil", "label": "Oil prices"},
                  spark={"values": month + [x], "normal": round(m30, 2), "unit": "$/bbl",
                         "from": [t for t, _ in pts if d - timedelta(days=30) <= t][0].isoformat(), "to": d.isoformat()},
@@ -512,6 +539,7 @@ def archive_rows(data: Path, kind: str, now: datetime) -> list:
 def candidates(data: Path, now: datetime) -> tuple[list, list]:
     energy = load(data / "energy.json")
     oil = load(data / "oil-flow-v1.json")
+    reference = load(data / "economic-reference-v1.json")
     flows = load(data / "entsog-gas-flows-v1.json")
     da = archive_rows(data, "day-ahead", now)
     gs = archive_rows(data, "gas-storage", now)
@@ -521,7 +549,7 @@ def candidates(data: Path, now: datetime) -> tuple[list, list]:
               ("reservoirs", lambda: reservoir_story(energy, now)),
               ("gas_storage", lambda: gas_storage_story(gs, energy, now)),
               ("lng", lambda: lng_story(flows, now)),
-              ("brent", lambda: brent_story(oil, now)),
+              ("brent", lambda: brent_story(oil, now, reference)),
               ("us_crude", lambda: us_crude_story(oil, now)),
               ("chokepoint", lambda: chokepoint_story(oil, now))]
     for name, make in makers:
