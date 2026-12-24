@@ -82,7 +82,7 @@ class PublicationPolicy(unittest.TestCase):
         self.assertEqual(kept[0]["licenseInfo"],EDS_LICENSE)
         # Existing snapshots must stay fixed points of the projection (build gate assert_public).
         self.assertEqual(project_snapshot(d),d)
-        bad=[{**sample,"zone":"SE4"},{**sample,"zone":"NO1"},
+        bad=[{**sample,"zone":"FR"},{**sample,"zone":"NO1"},
              {**sample,"licenseInfo":EDS_LICENSE+" private use only"},{**sample,"licenseInfo":"CC BY 4.0"},
              {**sample,"sourceUrl":"http://api.energidataservice.dk/dataset/DayAheadPrices?x"},
              {**sample,"sourceUrl":"https://api.energidataservice.dk.example.com/dataset/DayAheadPrices"},
@@ -92,7 +92,7 @@ class PublicationPolicy(unittest.TestCase):
         self.assertFalse(project_snapshot({**d,"europe":bad})["europe"])
         # The EDS licence never widens the Energy-Charts gate, and vice versa.
         self.assertFalse(eds_permitted("SE3","CC BY 4.0",sample["sourceUrl"]))
-        self.assertFalse(eds_permitted("DK1",EDS_LICENSE,sample["sourceUrl"]))
+        self.assertFalse(eds_permitted("FR",EDS_LICENSE,sample["sourceUrl"]))
     def test_attributed_restricted_zones(self):
         # Owner decision 21 Dec 2026: FI and ES shown with attribution, only when explicitly marked.
         from price_rights import RIGHTS_BASIS,permitted,attributed
@@ -110,7 +110,8 @@ class PublicationPolicy(unittest.TestCase):
     def test_energy_charts_zones_unchanged(self):
         from price_rights import OPEN_ZONES,EDS_ZONES
         self.assertNotIn("SE3",OPEN_ZONES)
-        self.assertFalse(EDS_ZONES&OPEN_ZONES)
+        # Energinet backs up the zones in its dataset (owner decision 19 Dec 2026); each day is judged on its own source.
+        self.assertEqual(EDS_ZONES,{"SE3","SE4","NO2","DK1","DK2","DE-LU"})
         self.assertTrue({"DK1","DK2","NO2","SE4","DE-LU"}<=OPEN_ZONES)
     def test_economic(self):
         d=json.loads((DATA/"economic-reference-v1.json").read_text())
