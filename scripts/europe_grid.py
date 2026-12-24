@@ -9,7 +9,7 @@ Three Energy-Charts v2 endpoints, written to data/europe-grid-v1.json:
 Energy-Charts limits every endpoint to 2 requests a minute per IP (burst 4), so one run cannot read every
 country. Each run spends a bounded time budget and refreshes the countries whose data is oldest; the others keep
 their last good entry with its own fetch time. Nothing is interpolated: hours with a missing quarter, or a missing
-production type, stay blank. Energy-Charts' newest points are sometimes partial (missing types reported as 0), so
+production type that matters (see SMALL_SERIES), stay blank. Energy-Charts' newest points are sometimes partial (missing types reported as 0), so
 the "latest" reading is the newest COMPLETE point, never the newest point. A type can also arrive half reported (some
 plants still missing, so neither empty nor 0); see SHORT.
 
@@ -59,6 +59,13 @@ SHORT_GROUP = 0.04       # and a plant group (not wind or solar) must be this fa
                          # is, the plants are all in and it is the import or demand figure that is late
 SHORT_HOURS = 8          # look back at most this far; if all of it is short, the level itself changed: newest point again
 SHORT_NEEDS_HOURS = 6    # fewer hours than this to compare with: no verdict
+
+# An hour in which one series of a group is missing keeps the sum of the others when the missing one is small for that
+# country, seen against demand. The limit is low, because its output is then left out. Storage may be larger: it is
+# reported only while it gives power back, so a gap normally means that it stood still. Anything larger: the group is blank.
+SMALL_SERIES = 0.01
+SMALL_STORAGE = 0.05
+STORAGE = ("hydro_pumped_storage", "battery")
 
 # ISO 3166 code -> (Energy-Charts country code, name). Great Britain is left out on purpose: Energy-Charts carries
 # only a few GB types since Brexit; GB comes from Elexon (gb_fuel_mix.py).
@@ -232,7 +239,8 @@ def recheck(row: dict) -> dict:
         return row
     f = hours[t]
     return {**row, "latest": {"timeUtc": iso(t), **{k: f[k] for k in ("loadMw", "netImportMw", "renewableShareOfLoadPct")},
-                              "mixMw": {g: f[g + "Mw"] for g in groups}, "missingSeries": []}}
+                              "mixMw": {g: f[g + "Mw"] for g in groups},
+                              "missingSeries": (row.get("hourlyMissing") or {}).get(iso(t), [])}}
 
 
 def project_power(d: dict, ec: str, now: datetime) -> dict:
@@ -270,22 +278,26 @@ def project_power(d: dict, ec: str, now: datetime) -> dict:
     members["other"] += unmapped
     active = {s for s in ids if any(p[1][s] is not None for p in points)}
 
-    def field_values(c):
-        out = {"loadMw": c.get("load"), "netImportMw": c.get("cross_border_electricity_trading"),
-               "renewableShareOfLoadPct": c.get("renewable_share_of_load")}
-        for g, ss in members.items():
-            act = [s for s in ss if s in active]
-            out[g + "Mw"] = None if not act or any(c[s] is None for s in act) else sum(c[s] for s in act)
-        return out
-
-    table = [(t, field_values(c)) for t, c in points]
-    loads = [f["loadMw"] for _, f in table if f["loadMw"]]
+    loads = [c["load"] for _, c in points if c.get("load")]
     median_load = statistics.median(loads) if loads else None
 
     def typical(s):
         vals = [abs(c[s]) for _, c in points if c[s] is not None]
         return statistics.median(vals) if vals else 0.0
 
+    small = {s for s in active if median_load
+             and typical(s) < (SMALL_STORAGE if s in STORAGE else SMALL_SERIES) * median_load}
+
+    def field_values(c):
+        out = {"loadMw": c.get("load"), "netImportMw": c.get("cross_border_electricity_trading"),
+               "renewableShareOfLoadPct": c.get("renewable_share_of_load")}
+        for g, ss in members.items():
+            act = [s for s in ss if s in active]
+            got = [c[s] for s in act if c[s] is not None]
+            out[g + "Mw"] = sum(got) if got and all(c[s] is not None or s in small for s in act) else None
+        return out
+
+    table = [(t, field_values(c)) for t, c in points]
     # Major = a production series whose typical output exceeds 5% of typical load (solar excluded: it is 0 at
     # night). The latest point must have every major series reported and non-zero; a missing MINOR series is
     # allowed there, named in missingSeries, and its group shows the sum of what was reported.
@@ -309,6 +321,9 @@ def project_power(d: dict, ec: str, now: datetime) -> dict:
     if newest:
         c = dict(points)[newest]
         latest = (newest, c, {g: r1(v) for g, v in group_sums(c).items()}, sorted(s for s in gen_active if c[s] is None))
+    gaps = {}
+    for t, c in points:
+        gaps.setdefault(iso(t.replace(minute=0, second=0, microsecond=0)), set()).update(s for s in gen_active if c[s] is None)
     hourly = {}
     per_hour = 60 // minutes
     for t, f in table:
@@ -330,7 +345,10 @@ def project_power(d: dict, ec: str, now: datetime) -> dict:
            # Groups this country reports at all: an absent group is not part of its generation total, while a
            # reported group that is null in an hour makes that hour's total unknown.
            "groupsReported": [g for g in GROUPS if any(s in active for s in members[g])],
-           "latest": None, "hourly": hour_rows[-HOURS:]}
+           "latest": None, "hourly": hour_rows[-HOURS:],
+           # Series missing in an hour, as in latest.missingSeries. Their group is blank, or the sum of the others when
+           # the missing one is small.
+           "hourlyMissing": {r[0]: sorted(gaps[r[0]]) for r in hour_rows[-HOURS:] if gaps[r[0]]}}
     if unmapped:
         out["otherIncludes"] = unmapped
     if latest:
@@ -650,7 +668,8 @@ def merge(previous: dict, fresh: dict, now: datetime) -> dict:
         "units": {"power": "MW", "share": "%", "frequency": "Hz", "installed": "GW"},
         "note": ("Per country. 'latest' is the newest complete point (all reported types present, and generation plus "
                  "net import not far under its usual level against demand); hourly rows are "
-                 "UTC hour-start means of complete hours only, gaps stay null. netImportMw: Energy-Charts sign, "
+                 "UTC hour-start means of complete hours only, gaps stay null; 'hourlyMissing' names the series missing "
+                 "in an hour, whose group is then null, or the sum of the others when the missing one is small. netImportMw: Energy-Charts sign, "
                  "positive = import. Countries are refreshed in rotation (Energy-Charts rate limit); each entry "
                  "carries its own fetchedAt. Great Britain: see gb-fuel-mix-v1.json (Elexon). 'installed': yearly "
                  "installed capacity per group (GW), one country refreshed per run, each about monthly."),
@@ -685,6 +704,8 @@ def validate(d: dict, now: datetime | None = None) -> bool:
                 raise ValueError("europe grid latest time")
             if section == "countries" and not set(row.get("groupsReported") or []) <= set(GROUPS):
                 raise ValueError("europe grid groups")
+            if not set(row.get("hourlyMissing") or {}) <= {r[0] for r in row["hourly"]}:
+                raise ValueError("europe grid hourly missing")
             width = 1 + (len(HOURLY_FIELDS) if section == "countries" else len(row["neighbours"]))
             prev = None
             for r in row["hourly"]:
