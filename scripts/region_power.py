@@ -19,6 +19,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+import norway_wind
+
 NAME = "region-power-v1.json"
 SOURCE = "https://globalenergymonitor.org/projects/global-integrated-power-tracker/"
 # GEM spelling -> Ember spelling where they differ
@@ -89,7 +91,7 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
     ember = json.loads(a.ember.read_text(encoding="utf-8"))
-    countries = build(csv.DictReader(io.StringIO(a.csv.read_text(encoding="utf-8"))), ember)
+    countries = build(norway_wind.checked(csv.DictReader(io.StringIO(a.csv.read_text(encoding="utf-8"))))[0], ember)
     if len(countries) < 150 or "CHN" not in countries or "USA" not in countries:
         raise SystemExit(f"only {len(countries)} countries: refusing a partial file")
     doc = {"schemaVersion": 1, "release": a.release, "source": SOURCE, "license": "CC BY 4.0",
