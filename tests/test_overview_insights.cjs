@@ -88,6 +88,18 @@ test('freshness: no age text when the newest data is within 2 hours', () => {
   assert.strictEqual(f.text, 'Data 14:45 UTC · 3 of 31 countries up to date');   // PL 5 h old counts, RO 7.5 h does not
   assert.strictEqual(f.upToDate, 3);
 });
+test('picture: the time of the data that makes up most of the generation', () => {
+  const rows = [{ t: '2026-12-22T14:45:00Z', mw: 3000 }, { t: '2026-12-22T14:30:00Z', mw: 5000 }, { t: '2026-12-22T01:45:00Z', mw: 60000 }, { t: '2026-12-21T22:00:00Z', mw: 9000 }];
+  const p = I.picture(rows, NOW);
+  assert.deepStrictEqual([p.old, p.at, p.ago], [true, '01:45 UTC', '13 h ago']);          // two fresh small countries do not make it live
+  assert.strictEqual(I.picture([{ t: '2026-12-22T14:30:00Z', mw: 61000 }, ...rows.slice(2)], NOW).old, true);
+  assert.strictEqual(I.picture([{ t: '2026-12-22T14:30:00Z', mw: 70000 }, ...rows.slice(2)], NOW).old, false);
+  assert.strictEqual(I.picture([{ t: '2026-12-21T22:00:00Z', mw: 5 }], NOW).at, '21 Dec, 22:00 UTC');
+  assert.strictEqual(I.picture([], NOW), null); assert.strictEqual(I.picture([{ t: 'x', mw: 5 }, { t: '2026-12-22T14:30:00Z', mw: 0 }], NOW), null);
+});
+test('explain: old figures are not called "right now"', () => {
+  assert.match(I.explain({ ren: 30, groups: {} }, series, 'around 01:45 UTC'), /^Renewables supplied 30 % of the power generated around 01:45 UTC, below/);
+});
 test('freshness: age shown when everything is older than 2 hours', () => {
   const f = I.freshness({ DE: '2026-12-22T11:00:00Z' }, 31, NOW);
   assert.strictEqual(f.text, 'Data 11:00 UTC (4 h ago) · 1 of 31 countries up to date');
