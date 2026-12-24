@@ -56,6 +56,7 @@ on:
       - tests/test_world_where.cjs
       - tests/test_world_change.cjs
       - tests/test_world_change_browser.cjs
+      - tests/test_sim_labels_browser.cjs
       - tests/test_world_where_browser.cjs
       - scripts/nordic_climate.py
       - data/world-map/nordic-climate-v1.json
@@ -182,6 +183,7 @@ jobs:
           node tests/test_sim_real.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_real_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_change_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_labels_browser.cjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:
