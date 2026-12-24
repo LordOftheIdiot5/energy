@@ -17,6 +17,12 @@ on:
       - prices-answer.css
       - portal.js
       - tests/test_prices_answer.cjs
+      - weather-answer.js
+      - weather-answer.css
+      - scripts/weather_demand.py
+      - tests/test_weather_demand.py
+      - tests/test_weather_answer.cjs
+      - tests/test_weather_answer_browser.cjs
       - tests/test_prices_answer_browser.cjs
       - tests/test_overview_headline_browser.cjs
       - tests/test_net_import_browser.cjs
@@ -161,6 +167,8 @@ jobs:
           sleep 1
           node tests/test_overview_insights.cjs
           node tests/test_prices_answer.cjs
+          node tests/test_weather_answer.cjs
+          python3 -m unittest discover -s tests -p "test_weather_demand.py"
           node tests/test_gas_use.cjs
           python3 -m unittest discover -s tests -p "test_gas_use_check.py"
           python3 -m unittest discover -s tests -p "test_gas_use_yearly.py"
@@ -172,6 +180,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_prices_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_prices_answer_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_weather_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_denmark_mix_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_grid_backup_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_headline_browser.cjs
