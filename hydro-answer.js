@@ -79,7 +79,9 @@
       NordlData.load('data/archive/index-v1.json').then(ix => {
         const months = ((ix && ix.partitions) || []).filter(p => p.kind === 'snow-water').map(p => p.path).sort().filter(p => p >= `archive/snow-water/${name(n - 7)}.json`), part = [];
         if (!months.length) { S.snow = null; draw(); return; }
-        const put = i => doc => { part[i] = doc; S.snow = part.filter(Boolean); draw(); }; months.forEach((p, i) => NordlData.load('data/' + p, put(i)).then(put(i)));
+        // shown when every month has answered: a missing month must not look like the start of the series
+        const show = () => { S.snow = part.filter(Boolean); S.snowGone = months.length - S.snow.length; draw(); };
+        Promise.all(months.map((p, i) => NordlData.load('data/' + p, doc => { part[i] = doc; show(); }).then(doc => { part[i] = part[i] || doc; }))).then(show);
       });
     }
   }
@@ -105,8 +107,8 @@ ${gauge(A)}<p class="pa-small">${move} Normal is <a href="${NVE}" rel="noopener 
     const P = snow(S.snow || []);
     if (P.length) { const late = P.map(p => p.last).sort().pop();
       L.push(['Water lying as snow', `${P.map(p => `${esc(p.id === 'Sjusjoen' ? 'Sjusj\u00f8en' : p.id)} <b>${p.now < 10 ? f1(p.now) : Math.round(p.now)} mm</b> (${p.then < 10 ? f1(p.then) : Math.round(p.then)})`).join(', ')}.`,
-        `${day(Date.parse(late))}; in brackets ${day(Date.parse(P[0].first))}, when our series begins. Five points in Norway, not whole areas, and too short a series to call it much or little. Source: NVE, seNorge.${now - Date.parse(late) > 5 * DAY ? ' The newest day is late.' : ''}`]);
-    } else if (S.snow === null || (S.snow && !S.snow.length && NordlData.lost('data/archive/index-v1.json'))) L.push(['Water lying as snow', 'The snow figures could not be loaded.', '']);
+        `${day(Date.parse(late))}; in brackets ${day(Date.parse(P.map(p => p.first).sort()[0]))}${S.snowGone ? '. A month of the series could not be loaded' : ', when our series begins'}. Five points in Norway, not whole areas, and too short a series to call it much or little. Source: NVE, seNorge.${now - Date.parse(late) > 5 * DAY ? ' The newest day is late.' : ''}`]);
+    } else if (S.snow === null || (S.snow && !S.snow.length)) L.push(['Water lying as snow', 'The snow figures could not be loaded.', '']);
     const rain = zones.map(z => [z, W && W[z]]).filter(x => x[1] && num(x[1].precipMm) && !x[1].stale);
     if (rain.length) { const hours = Math.min(...rain.map(x => x[1].precipCoverageHours || 0));
       L.push(['Rain and snow in the forecast', rain.map(([z, w]) => `${z} (${esc(w.place || 'one point')}) <b>${f1(w.precipMm)} mm</b>${num(w.coldPrecipMm) && w.coldPrecipMm >= .05 ? `, ${f1(w.coldPrecipMm)} of it below freezing` : ''}`).join('; ') + '.',
