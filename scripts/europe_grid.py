@@ -10,7 +10,8 @@ Energy-Charts limits every endpoint to 2 requests a minute per IP (burst 4), so 
 country. Each run spends a bounded time budget and refreshes the countries whose data is oldest; the others keep
 their last good entry with its own fetch time. Nothing is interpolated: hours with a missing quarter, or a missing
 production type, stay blank. Energy-Charts' newest points are sometimes partial (missing types reported as 0), so
-the "latest" reading is the newest COMPLETE point, never the newest point.
+the "latest" reading is the newest COMPLETE point, never the newest point. A type can also arrive half reported (some
+plants still missing, so neither empty nor 0); see SHORT.
 
 When Energy-Charts falls hours behind, grid_backup.py adds a "backup" section with the countries that are then shown
 from ENTSO-E; the Energy-Charts rows stay as they are, so nothing from the two sources is mixed in one row.
@@ -50,6 +51,12 @@ KEEP_DAYS = 7            # entries not refreshed for a week are dropped, never s
 HOURS = 24
 INSTALLED_EVERY_DAYS = 30   # installed capacity is published yearly; one country per run, each refreshed monthly
 INSTALLED_KEEP_DAYS = 400
+# Generation plus net import, seen against demand, has a usual level in each country (it is not 1 everywhere: pumping,
+# small plants that are not reported). A newest point this far under the country's own level is half reported. Checked
+# against what the same hours said later, 16 days to 24 Dec 2026: 21 of 894 readings were half reported, 4 with this rule.
+SHORT = 0.12
+SHORT_HOURS = 8          # look back at most this far; if all of it is short, the level itself changed: newest point again
+SHORT_NEEDS_HOURS = 6    # fewer hours than this to compare with: no verdict
 
 # ISO 3166 code -> (Energy-Charts country code, name). Great Britain is left out on purpose: Energy-Charts carries
 # only a few GB types since Brexit; GB comes from Elexon (gb_fuel_mix.py).
@@ -231,8 +238,19 @@ def project_power(d: dict, ec: str, now: datetime) -> dict:
     # allowed there, named in missingSeries, and its group shows the sum of what was reported.
     gen_active = [s for g in GROUPS for s in members[g] if s in active]
     major = {s for s in gen_active if median_load and SERIES_GROUP.get(s) != "solar" and typical(s) > 0.05 * median_load}
-    latest = None
+
+    def balance(c):
+        load, net = c.get("load"), c.get("cross_border_electricity_trading")
+        return (sum(c[s] or 0 for s in gen_active) + net) / load if load and net is not None else None
+
+    levels = [b for _, c in points if (b := balance(c)) is not None]
+    usual = statistics.median(levels) if len(levels) * minutes >= SHORT_NEEDS_HOURS * 60 else None
+    latest = newest = None
+    half_reported = set()
     for t, c in reversed(points):
+        if newest and newest[0] - t > timedelta(hours=SHORT_HOURS):
+            latest, half_reported = newest, set()
+            break
         if c.get("load") is None or median_load is None or c["load"] < 0.5 * median_load:
             continue
         if any(not c[s] for s in major):
@@ -244,11 +262,21 @@ def project_power(d: dict, ec: str, now: datetime) -> dict:
             if act:
                 got = [c[s] for s in act if c[s] is not None]
                 mix[g] = r1(sum(got)) if got else None
-        latest = (t, c, mix, missing)
+        found = (t, c, mix, missing)
+        newest = newest or found
+        level = balance(c)
+        if usual is not None and level is not None and level < usual - SHORT:
+            half_reported.add(t)
+            continue
+        latest = found
         break
+    if latest is None:
+        latest, half_reported = newest, set()
     hourly = {}
     per_hour = 60 // minutes
     for t, f in table:
+        if t in half_reported:   # its generation is not known yet: blank, like any other gap
+            f = {k: v if k in ("loadMw", "netImportMw") else None for k, v in f.items()}
         hourly.setdefault(t.replace(minute=0, second=0, microsecond=0), []).append(f)
     hour_rows = []
     for h in sorted(hourly):
@@ -583,7 +611,8 @@ def merge(previous: dict, fresh: dict, now: datetime) -> dict:
         "schemaVersion": 1, "provider": "Energy-Charts (Fraunhofer ISE)", "sourceUrl": SOURCE, "apiUrl": API,
         "license": LICENSE, "licenseUrl": LICENSE_URL, "attribution": ATTRIBUTION, "collectedAt": iso(now),
         "units": {"power": "MW", "share": "%", "frequency": "Hz", "installed": "GW"},
-        "note": ("Per country. 'latest' is the newest complete point (all reported types present); hourly rows are "
+        "note": ("Per country. 'latest' is the newest complete point (all reported types present, and generation plus "
+                 "net import not far under its usual level against demand); hourly rows are "
                  "UTC hour-start means of complete hours only, gaps stay null. netImportMw: Energy-Charts sign, "
                  "positive = import. Countries are refreshed in rotation (Energy-Charts rate limit); each entry "
                  "carries its own fetchedAt. Great Britain: see gb-fuel-mix-v1.json (Elexon). 'installed': yearly "
