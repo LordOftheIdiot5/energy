@@ -13,7 +13,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       const {p, errors} = await page(width, make(true)); await p.goto(base + 'oil.html#chokepoints', {waitUntil: 'domcontentloaded'}); await p.locator('#pw-note').waitFor({timeout: 30000});
       assert.match(await p.locator('#pw-note').innerText(), /does not mean no traffic.*Kuwait.*1\.20 million.*disagree/s);
       const card = await p.locator('#pw-kpis > *').first().innerText(); assert.match(card, /1 tankers? counted\/day/); assert.match(card, /not the same as no traffic/);
-      assert.match(await p.locator('#pw-month-head').innerText(), /Kuwait, reported crude exports/); assert.ok(await p.locator('#pw-month-rows tr').count() <= 13); assert.match(await p.locator('#drv-rows').innerText(), /Tankers counted in Hormuz[\s\S]*Unsure now/);
+      assert.match(await p.locator('#pw-month-head th').nth(2).innerText(), /Kuwait, reported crude exports/); assert.ok(await p.locator('#pw-month-rows tr').count() <= 13); assert.match(await p.locator('#drv-rows').innerText(), /Tankers counted in Hormuz[\s\S]*Unsure now/);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); assert.ok(parseFloat(await p.locator('#pw-note').evaluate(e => getComputedStyle(e).fontSize)) >= 13);
       if (shots) await p.locator('#chokepoints').screenshot({path: `${shots}/oil-${width}.png`}); assert.deepEqual(errors, []); await p.close();
     }

@@ -108,7 +108,7 @@ function renderPW(pw,doc){
   for(const id of ['port570','port362','port2129']){const p=pw.ports.find(x=>x.id===id);if(p)cols.push([`${p.name.replace(/ \(.*\)$/,'')} exports, t/day`,monthly(p.days,2),0]);}
   const gulf=pw.ports.filter(p=>p.group==='Inside the Gulf');
   if(gulf.length){const sum=new Map();for(const p of gulf)for(const [m,v] of monthly(p.days,2)){sum.set(m,(sum.get(m)||0)+v.avg);}cols.push([`${gulf.length} Gulf terminals, exports, t/day`,new Map([...sum].map(([m,v])=>[m,{avg:v}])),0]);}
-  if(HZ)cols.push(['Kuwait, reported crude exports, thousand barrels/day (JODI)',new Map(Object.entries(HZ.exports).map(([m,v])=>[m,{avg:v}])),0]);
+  if(HZ)cols.splice(1,0,['Kuwait, reported crude exports, thousand barrels/day (JODI)',new Map(Object.entries(HZ.exports).map(([m,v])=>[m,{avg:v}])),0]);
   const head=$('pw-month-head');head.replaceChildren();const hr=E('tr');hr.append(E('th','Month'));for(const c of cols)hr.append(E('th',c[0]));head.append(hr);
   const months=[...new Set(cols.flatMap(c=>[...c[1].keys()]))].filter(m=>!hormuz||m>=hormuz.days[0][0].slice(0,7)).sort().slice(-13);
   const body=$('pw-month-rows');body.replaceChildren();
