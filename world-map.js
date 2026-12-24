@@ -25,6 +25,9 @@
       layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#02060b' } }, { id: 'sat', type: 'raster', source: 'sat' }]
     }
   };
+  // How close the satellite picture can be used: from "soft" on it is coarse and the page says so, from "end" on there is none, instead of one flat colour
+  const SAT = { soft: 8, end: 10.5, dot: 'about 500 m' };
+  BASES.satellite.layers[1].maxzoom = SAT.end; BASES.satellite.layers[0].paint['background-color'] = ['step', ['zoom'], '#02060b', SAT.end, '#16232e'];
   const DEM = { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 12,
     tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
     attribution: 'Elevation: Mapzen Terrain Tiles (AWS Open Data)' };
@@ -542,7 +545,7 @@
   // on a phone the keys and the open credits can meet, sooner with a wide font: the credits fold. When the visitor opens them, a key that they reach steps aside until they are closed
   let asked = false;
   const tidy = () => { const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return;
-    const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
+    const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap, .wm-sat')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
     if (met.length && !asked) line.classList.remove('maplibregl-compact-show');
     keys.forEach(k => { k.style.visibility = asked && met.includes(k) ? 'hidden' : ''; }); };
   const simulated = () => !!(window.NordlSim && NordlSim.on);   // the Simulated map never shows real layers
@@ -718,7 +721,11 @@
   function setBase(b) {
     st.base = b;
     document.querySelectorAll('[data-base]').forEach(x => { const on = x.dataset.base === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-    map.setStyle(BASES[b], { transformStyle: latin });
+    map.setStyle(BASES[b], { transformStyle: latin }); satNote();
+  }
+  function satNote() {
+    const n = $('#wmSat'), z = map.getZoom(), on = st.base === 'satellite' && z >= SAT.soft, none = z >= SAT.end; if (n.hidden === on) n.hidden = !on;
+    const t = none ? 'No satellite picture this close.' : `The satellite picture is coarse here: one dot is ${SAT.dot}.`, s = n.querySelector('span'); if (on && s.textContent !== t) s.textContent = t;
   }
   function setProj(p) {
     st.proj = p;
@@ -755,7 +762,7 @@
     if (q && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(q)) {
       const m = await get(q + 'manifest.json'); if (m) { Object.entries(m.files).forEach(([n, f]) => { f.url = q + n; }); st.tiles = m; }
     }
-    map = new maplibregl.Map({ container: 'wmMap', center: [14, 32], zoom: innerWidth < 760 ? 1.15 : 2.15, hash: 'map', attributionControl: { compact: true }, maxPitch: 70, canvasContextAttributes: { antialias: !phone.matches } });
+    map = new maplibregl.Map({ container: 'wmMap', center: [14, 32], zoom: innerWidth > 760 ? 2.15 : innerHeight > 500 ? 1.15 : 0.75, hash: 'map', attributionControl: { compact: true }, maxPitch: 70, canvasContextAttributes: { antialias: !phone.matches } });
     window.__wm = map;
     if (window.NordlMap3D) NordlMap3D.attach(map, { get, onChange: n => { $('#wm3dNote').hidden = !n; } });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
@@ -774,7 +781,8 @@
     map.setStyle(BASES.dark, { transformStyle: latin });
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
     // The browser may take the graphics away (little memory, a computer that slept) and give them back empty: build the map again, or it stays blank
-    map.on('webglcontextrestored', () => map.setStyle(BASES[st.base], { diff: false, transformStyle: latin }));
+    NordlMapLost.watch(map, () => map.setStyle(BASES[st.base], { diff: false, transformStyle: latin }));
+    map.getContainer().append($('#wmSat')); $('#wmSat button').onclick = () => setBase('relief'); map.on('zoom', satNote);
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     map.on('moveend', () => { cutKey(); map.once('render', cutKey); });      // the key follows the country in view
     setInterval(refreshLive, 600000);
