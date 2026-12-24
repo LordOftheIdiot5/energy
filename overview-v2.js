@@ -66,7 +66,7 @@
   // One format for every layer: [prefix, short unit (map labels), long unit (panels), legend unit, source]
   const FMT = {
     ren: ['', ' %', ' %', '% of generation', 'Energy-Charts (Fraunhofer ISE), Statnett, Elexon'],
-    price: ['€', '', '/MWh', '€/MWh, day-ahead', 'Energy-Charts / SMARD and Nord Pool via Hva koster strømmen'],
+    price: ['€', '', '/MWh', '€/MWh, day-ahead', 'Energy-Charts / SMARD, Energinet, ENTSO-E, Hva koster strømmen and Elpriset just nu'],
     demand: ['', ' GW', ' GW', 'GW', 'Energy-Charts (Fraunhofer ISE), Statnett, Elexon'],
     co2: ['', ' g', ' g/kWh', 'g CO₂ per kWh, estimate', 'Nordl estimate from the generation mix'],
     gas: ['', '', ' GWh', 'GWh per day', 'ENTSOG Transparency Platform, checked against Eurostat and UK government figures'],
@@ -177,19 +177,21 @@
     });
     (en && en.europe || []).forEach(z => {
       if (z.stale || !z.startsUtc) return; const acc = {};
-      // yesterday's day (kept by the collector in previousDay) first, then today's
-      [z.previousDay, z].forEach(d => { if (!d || !Array.isArray(d.startsUtc) || !Array.isArray(d.cents)) return;
+      // yesterday's and tomorrow's day are kept next to today's: playback has its hours, and midnight has a price
+      [z.previousDay, z, z.nextDay].forEach(d => { if (!d || !Array.isArray(d.startsUtc) || !Array.isArray(d.cents)) return;
         d.startsUtc.forEach((t, i) => { const v = d.cents[i]; if (v == null) return; const h = hk(t); (acc[h] = acc[h] || []).push(v * 10); }); });
       zh[z.zone] = zh[z.zone] || {}; Object.entries(acc).forEach(([h, a]) => { zh[z.zone][h] = sum(a) / a.length; });
       zinfo[z.zone] = { zone: z.zone, name: z.name, country: z.country };
     });
     const nz = [];
     (en && en.zones || []).forEach(z => {
-      const t = z.today; if (!t || z.stale || !t.hourStartsUtc || !['NO', 'SE'].includes(z.country)) return;
+      // just after midnight the file can still have yesterday as "today": the stored tomorrow is then the day in force
+      const inForce = d => d && Array.isArray(d.hourStartsUtc) && d.hourStartsUtc.map(hk).includes(nowKey);
+      const t = !inForce(z.today) && inForce(z.tomorrow) ? z.tomorrow : z.today; if (!t || z.stale || !t.hourStartsUtc || !['NO', 'SE'].includes(z.country)) return;
       const i = t.hourStartsUtc.map(hk).indexOf(nowKey);
       if (z.country === 'NO' && i >= 0) nz.push({ zone: z.zone, label: z.label, nok: t.local[i], prevNok: i > 0 ? t.local[i - 1] : null });
       zh[z.zone] = zh[z.zone] || {};
-      [z.yesterday, t].forEach(d => { if (!d || !Array.isArray(d.hourStartsUtc) || !Array.isArray(d.eur)) return;
+      [z.yesterday, t, z.tomorrow].forEach(d => { if (!d || !Array.isArray(d.hourStartsUtc) || !Array.isArray(d.eur)) return;
         d.hourStartsUtc.forEach((s, j) => { if (d.eur[j] != null) zh[z.zone][hk(s)] = d.eur[j] * 1000; }); });
       zinfo[z.zone] = { zone: z.zone, name: (z.country === 'NO' ? 'Norway ' : 'Sweden ') + z.zone, country: z.country, nordic: true };
     });
@@ -424,7 +426,7 @@ ${isEU ? briefPanel() : ''}
   <div class="ov2-bar"><div role="group" aria-label="Map area">${[['europe', 'Europe'], ['world', 'World']].map(([v, n]) => `<button type="button" class="ov2-chip${st.view === v ? ' on' : ''}" data-view="${v}" aria-pressed="${st.view === v}">${n}</button>`).join('')}</div>
   <div role="group" aria-label="Map layer">${layers.map(l => `<button type="button" class="ov2-chip${st.layer === l ? ' on' : ''}" data-layer="${l}" aria-pressed="${st.layer === l}"${l === 'gas' && !st.gas ? ' disabled' : ''}>${LAYERS[l].name}</button>`).join('')}</div>
   ${isEU && window.NordlOutages ? `<div role="group" aria-label="Also on the map"><button type="button" class="ov2-chip${st.showCuts ? ' on' : ''}" data-cuts aria-pressed="${st.showCuts}">Power outages (UK)</button></div>` : ''}</div>
-  <div class="ov2-mapwrap"><div class="ov2-map">${mapSvg()}${legend()}${isEU ? `<div class="ov2-cutzoom">${cutZoom()}</div><div class="ov2-cuts">${cutLine()}</div>` + playbar() : ''}</div><aside class="ov2-side" aria-live="polite">${sidePanel(T)}</aside></div>
+  <div class="ov2-mapwrap"><div class="ov2-map">${mapSvg()}${priceNote()}${legend()}${isEU ? `<div class="ov2-cutzoom">${cutZoom()}</div><div class="ov2-cuts">${cutLine()}</div>` + playbar() : ''}</div><aside class="ov2-side" aria-live="polite">${sidePanel(T)}</aside></div>
 </section>
 ${isEU ? charts(T) : ''}
 <p class="ov2-src">${sources()}</p>
@@ -549,7 +551,8 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
         ['Gas use', v('gas') != null ? fmt(v('gas')) + ' GWh a day' : null], ['Net import', st.hour == null && c && c.netImportMw != null ? fmt(c.netImportMw / 1000, 1) + ' GW' : null]]) +
         (st.hour != null ? `<div class="ov2-tn">${esc(hl(st.d.hours[st.hour]))} UTC</div>` : st.layer === 'gas' ? `<div class="ov2-tn">${esc(v('gas') != null ? 'ENTSOG, ' + gasDay(k) + '. ' + gasShare(k) : gasWhy(k))}</div>` : c && c.time ? `<div class="ov2-tn">${esc(c.src || '')}${ageNote(c.time) ? ' · ' + esc(ageNote(c.time)) : ''}</div>` : '');
     };
-    const card = (k, v) => `<div class="ov2-tt">${esc(nameOf(k))}</div>${v == null ? `<div class="ov2-tn">${isEU && st.layer === 'gas' ? gasLittle(k) || 'Gas use not known' : 'No data for this layer'}</div>` : ''}${detail(k)}`;
+    const gap = zoneMode ? priceGap() : [];
+    const card = (k, v) => `<div class="ov2-tt">${esc(nameOf(k))}</div>${v == null ? `<div class="ov2-tn">${isEU && st.layer === 'gas' ? gasLittle(k) || 'Gas use not known' : gap.some(z => zoneCountry(z) === k) ? st.hour == null ? 'Today\u2019s price has not arrived' : 'No price for this hour' : 'No data for this layer'}</div>` : ''}${detail(k)}`;
     let shapes = '';
     Object.entries(V.countries || {}).forEach(([k, d]) => {
       const v = valueOf(k), on = st.sel === k, gas = isEU && st.layer === 'gas', little = gas && v == null && gasLittle(k);
@@ -559,7 +562,7 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
     const cols = [], prev = st.prevH || {}, tween = !st.anim && !reduceMotion(), nextH = {};
     items.forEach((it, i) => {
       const v = it.v, [x, y] = it.at, k = it.key;
-      const h = Math.max(6, H * (L.max ? Math.min(1, v / vmax) : Math.sqrt(v / vmax)));
+      const h = Math.max(6, H * (L.max ? Math.min(1, v / vmax) : Math.sqrt(Math.max(0, v) / vmax)));
       nextH[k] = h;
       const f = prev[k] != null ? prev[k] / h : 0, tw = tween && Math.abs(f - 1) > .02 ? ` class="ov2-tw" style="--f:${f.toFixed(3)}"` : '';
       const tipHtml = zoneMode ? `<div class="ov2-tt">${esc(it.name)}</div>${tipRows([['Day-ahead price', val('price', v, true)], ['Hour', hl(hKey) + ' UTC']])}` : card(k, v);
@@ -617,6 +620,19 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
 <rect x="-40" y="${-pad - 40}" width="1080" height="${V.h + pad + 80}" fill="url(#ov2sea)"/>
 <path d="${V.land}" fill="#0a1824" stroke="#1d3a4e" stroke-width=".8" transform="translate(0 5)"/><path d="${V.land}" fill="url(#ov2land)" stroke="#3a6782" stroke-width=".7"/>
 ${shapes}<path d="${V.borders}" fill="none" stroke="#2f566e" stroke-width=".7" pointer-events="none"/>${arcs}${cols.map(c => c.svg).join('')}<g class="ov2-cutdots">${cutDots()}</g>${sel}<g pointer-events="none">${labels}</g></svg>`;
+  }
+  // Bidding zones the map has a place for, but no price at the hour shown. They stay grey; an older price is never used.
+  const zoneCountry = z => z === 'DE-LU' ? 'DE' : z.slice(0, 2);
+  const zoneName = z => (st.d.zinfo[z] || {}).name || (((st.en && st.en.europe) || []).find(r => r.zone === z) || {}).name || NAMES[zoneCountry(z)] || z;
+  function priceGap() {
+    const h = st.hour != null ? st.d.hours[st.hour] : st.d.nowKey;
+    return Object.keys(st.geo.europe.zones || {}).filter(z => !st.d.zh[z] || st.d.zh[z][h] == null);
+  }
+  function priceNote() {
+    if (st.view !== 'europe' || st.layer !== 'price') return '';
+    const gap = priceGap(), all = Object.keys(st.geo.europe.zones || {}).length; if (!gap.length) return '';
+    const names = gap.length > 8 ? `${gap.length} of ${all} price zones` : gap.map(zoneName).join(', ');
+    return `<p class="ov2-pricegap">${st.hour == null ? `Today\u2019s price has not arrived for ${esc(names)}. ${gap.length > 1 ? 'They stay' : 'It stays'} grey until it does.` : `No price for this hour for ${esc(names)}.`}</p>`;
   }
   function legend() {
     const l = st.layer, L = LAYERS[l], F = FMT[l], b = L.bins, dd = b.some(x => x % 1) ? 1 : 0, n = x => F[0] + fmt(x, dd);

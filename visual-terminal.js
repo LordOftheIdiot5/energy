@@ -125,10 +125,12 @@ function weatherDrivers(key,d){
 const europeanRoomZones=new Set(Object.values(roomZones).flat());
 const regionalSample=key=>key==='region:World'||key==='region:Europe';
 // Same rights gates as scripts/price_rights.py: open Energy-Charts CC BY zones, restricted Energy-Charts zones the
-// owner approved for attributed display (rightsBasis set), or the explicit Energi Data Service allowlist.
-const edsZones=new Set(['SE3']),attributedZones=new Set(['FI','ES']);
+// owner approved for attributed display (rightsBasis set), the explicit Energi Data Service allowlist, or ENTSO-E
+// prices marked for attributed display.
+const edsZones=new Set(['SE3','SE4','NO2','DK1','DK2','DE-LU']),attributedZones=new Set(['FI','ES']);
 function openPriceRow(z){
  if(z.sourceUrl.startsWith('https://api.energy-charts.info/'))return typeof z.licenseInfo==='string'&&(z.licenseInfo.includes('CC BY 4.0')||attributedZones.has(z.zone)&&typeof z.rightsBasis==='string'&&z.rightsBasis.startsWith('Source: Energy-Charts.info'));
+ if(z.sourceUrl==='https://stocks.nordl.dev/data/entsoe-prices-v1.json')return typeof z.rightsBasis==='string'&&z.rightsBasis.startsWith('Source: ENTSO-E Transparency Platform.');
  return edsZones.has(z.zone)&&z.sourceUrl.startsWith('https://api.energidataservice.dk/dataset/DayAheadPrices?')&&typeof z.licenseInfo==='string'&&z.licenseInfo.startsWith('Source: Energinet.');
 }
 function scopedMarketSeries(key,doc,series){
