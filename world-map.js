@@ -732,11 +732,20 @@
     // the country at a place, from the outlines themselves: its cover can be drawn seconds later than the smaller areas
     const inRing = (ring, x, y) => ring.reduce((n, [a, b], i) => { const [c, d] = ring[(i || ring.length) - 1]; return (b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a ? !n : n; }, false);
     const countryAt = ({ lng, lat }) => st.on.has('large') && st.json.large ? st.json.large.data.features.find(f => f.properties.is === 'cover' && (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).some(([out, ...holes]) => inRing(out, lng, lat) && !holes.some(h => inRing(h, lng, lat)))) : null;
+    // For a moment after the map has moved, MapLibre still answers with the places where the marks stood before. So a power cut or a large plant is
+    // looked up in its own data, where it stands now; and an answer with a mark that is no longer there is not used.
+    const off = (at, q) => { const c = map.project(at); return Math.hypot(c.x - q.x, c.y - q.y); }, isMark = f => !!OUT[f.layer.id];
+    const markAt = e => { const z = map.getZoom(), size = z < 5 ? .45 + .55 * Math.max(0, z - 1) / 4 : 1 + .5 * Math.min(5, z - 5) / 5, here = e.lngLat.wrap(); let best = null, d = 4 + 6.6 * size;
+      Object.keys(OUT).forEach(id => { const l = map.getLayer(id); if (!l || !st.on.has(id) || !st.json[id] || z < (l.minzoom || 0) || z >= (l.maxzoom || 24)) return;
+        st.json[id].data.features.forEach(f => { if (f.geometry.type !== 'Point' || here.distanceTo(new maplibregl.LngLat(...f.geometry.coordinates)) > 2e6) return;      // not one behind the globe
+          const n = off(f.geometry.coordinates, e.point); if (n <= d) { d = n; best = { layer: { id, type: 'symbol' }, properties: f.properties, geometry: f.geometry }; } }); });
+      return best; };
+    const onTop = f => f.layer.type !== 'fill' && ABOVE.slice(1).includes(f.layer.id.split('-')[0]);      // drawn as high as the marks, or higher
     map.on('click', e => {
       if (simulated()) return;
       const solid = window.NordlMap3D && NordlMap3D.hit(e.point); if (solid) { showInfo(solid); return; }
-      const layers = clickable(), near = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers });
-      let f = near.find(sure), country = null;
+      const layers = clickable(), near = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers }).filter(f => !isMark(f) || off(f.geometry.coordinates, e.point) < 40);
+      let f = near.find(sure), country = null; if (!f || !onTop(f)) f = markAt(e) || f;
       if (!f || f.layer.type === 'fill') { const at = map.queryRenderedFeatures(e.point, { layers }); f = at.find(sure) || at[0] || f || near[0]; if (f && sure(f)) country = countryAt(e.lngLat.wrap()); }
       if (f) showInfo(f, country);
     });
