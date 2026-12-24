@@ -13,7 +13,8 @@
   const long = p => p.slice(1).reduce((t, q, i) => t + F.km(p[i], q), 0);
   const LANDS = 'data/world-map/real-countries-v1.json', FILE = land => `data/world-map/real-${land.toLowerCase()}-v1.json`;
   // a set is known by its land: '' for the Nordic countries, else two letters. index: which countries there are; wanted: the lands that copies in a plan came from
-  const sets = new Map(), wanted = new Set(), asked = new Map();
+  // absent: the lands that failed to load the last time they were asked for
+  const sets = new Map(), wanted = new Set(), asked = new Map(), absent = new Set();
   let all = null, small = null, index = null;      // small: Norway's small hydro plants, null while they are not here
 
   // things kept in squares of about 3 km, so that the ones near a place are found quickly
@@ -88,7 +89,7 @@
     return asked.get(land);
   }
   // without lands: those that the copies in the plan came from
-  const load = (get, lands = wanted.size ? [...wanted] : ['']) => Promise.all(lands.map(l => l ? country(get, l) : north(get))).then(ok => ok.every(Boolean));
+  const load = (get, lands = wanted.size ? [...wanted] : ['']) => Promise.all(lands.map(l => (l ? country(get, l) : north(get)).then(ok => { ok ? absent.delete(l) : absent.add(l); return ok; }, e => { absent.add(l); throw e; }))).then(ok => ok.every(Boolean));
   const list = get => index ? Promise.resolve(true) : Promise.resolve().then(() => get(LANDS)).then(d => {
     if (!d || d.schemaVersion !== 1 || !Array.isArray(d.countries)) return false;
     index = d.countries.map(c => { const xs = c.rings.flatMap(r => r.map(q => q[0])), ys = c.rings.flatMap(r => r.map(q => q[1])); return { ...c, land: c.nordic ? '' : c.code, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; }); return true;
@@ -111,7 +112,7 @@
     return `About ${s.all}% of ${c.name}’s installed power is on this map${gone ? `; ${gone} is missing` : ''}.`;
   }
   const share = (x, y) => { const l = index && where(x, y); return l ? about(index.find(c => c.land === l)) : ''; };      // for the answer about a place, on the page and in the report
-  const nameOf = land => land ? ((index || []).find(c => c.land === land) || { name: land }).name : 'the Nordic countries';
+  const nameOf = land => land ? ((index || []).find(c => c.land === land) || { name: new Intl.DisplayNames(['en'], { type: 'region' }).of(land) }).name : 'the Nordic countries';
   const get = id => { const m = /^([a-z]+)(\d+)$/.exec(id || ''); return all && m && Object.hasOwn(OF, m[1]) ? all[m[1]][+m[2]] || null : null; };
 
   // the name a person sees; a line has none in our data, so it is named by where it ends
@@ -260,6 +261,7 @@
   }
   function panel() {
     const box = document.querySelector('[data-here]'); if (!box) return;
+    const unsure = busy || !absent.size ? [] : [...absent].filter(l => !sets.has(l) && [...NordlSim.items, ...NordlSim.links].some(x => x.real && (x.real.land || '') === l));
     const wrong = corrections(sim.added()); wrong.forEach(({ t, x }) => newer.set(x.real.was, t));
     const key = wrong.map(({ x }) => x.id).join(); if (key && key !== noted) queueMicrotask(() => api.status(`The map has a corrected number for ${wrong.length === 1 ? 'a line' : wrong.length + ' lines'} in your plan. See Build.`)); noted = key;      // after the plan is open: opening it clears the message
     const e = api.esc, held = box.contains(document.activeElement) ? document.activeElement.dataset : null, c = map.getCenter(), away = t => t.of === 'line' ? F.off(t.path, c.lng, c.lat) : F.km([c.lng, c.lat], [t.lon, t.lat]), count = view ? view.plant.length + view.station.length + view.line.length : 0;
@@ -268,7 +270,7 @@
     box.innerHTML = `<button type="button" class="wm-btn wm-herebtn${on ? ' on' : ''}" data-real="show" aria-pressed="${on}" aria-busy="${busy}">${busy ? 'Loading…' : on ? 'Hide what’s here' : 'Show what’s here'}</button>
       ${wrong.map(({ t, x }) => `<div class="wm-note" data-corrected="${x.id}"><b>${e(title(t))}</b>, in your plan: the map has a corrected number for this line, ${t.circuits} instead of ${x.real.was.circuits}. The other circuits on the same masts run at ${t.shared.kvs.join(' and ')} kV.<div class="wm-acts"><button type="button" class="wm-btn" data-correct="${x.id}">Use ${circuitWord(t.circuits)}</button></div></div>`).join('')}${wrong.length > 1 ? `<button type="button" class="wm-btn" data-correct="all">Use the corrected number for all ${wrong.length}</button>` : ''}
       <p class="wm-note" role="status">${failed ? `${missed ? `The real data for ${e(missed)}` : 'The real data'} could not load. Press the button to try again.` : coming ? `Loading ${e(nameOf(coming))}${weight(coming)}. On a slow line this can take a while. You can go on using the map.` : !on || busy ? 'See the real plants, substations and lines, and add them to your plan.' : waits ? `What is in ${nameOf(middle())} is not loaded yet.` : count ? 'Press a real thing on the map, or pick one from a list below.' : outside() ? `We have no data here yet. This works in ${works()} so far. Move the map there.` : 'Nothing in our data in this view. That does not mean nothing is there.'}</p>
-      ${rest.map(l => `<button type="button" class="wm-btn wm-herebtn" data-real-more="${l}">Show ${e(nameOf(l))} too${weight(l)}</button>`).join('')}${missed && !failed ? `<p class="wm-note" role="status">${e(missed[0].toUpperCase() + missed.slice(1))} did not load. Press the button to try again.</p>` : ''}
+      ${unsure.map(l => `<div class="wm-note" role="status" data-real-absent="${l}">The real data for ${e(nameOf(l))} did not load, so we could not check the real things from there in your plan.<div class="wm-acts"><button type="button" class="wm-btn" data-real-more="${l}">Try again</button></div></div>`).join('')}${rest.filter(l => !unsure.includes(l)).map(l => `<button type="button" class="wm-btn wm-herebtn" data-real-more="${l}">Show ${e(nameOf(l))} too${weight(l)}</button>`).join('')}${missed && !failed && !unsure.some(l => nameOf(l) === missed) ? `<p class="wm-note" role="status">${e(missed[0].toUpperCase() + missed.slice(1))} did not load. Press the button to try again.</p>` : ''}
       ${here.filter(about).map(c => `<p class="wm-note" data-real-share="${c.code}">${e(about(c))} <em class="wm-kind-calculated">Calculated</em></p>`).join('')}
       ${on && view && count ? Object.entries(OF).map(([of, name]) => { const l = view[of]; if (!l.length) return ''; const top = opened.has(of) ? l.map(t => [away(t), t]).sort((p, q) => p[0] - q[0]).slice(0, LIST).map(x => x[1]) : [];
         return `<details data-real-of="${of}"${opened.has(of) ? ' open' : ''}><summary>${name}<span class="wm-n">${api.fmt(l.length)}</span></summary>${top.map(t => `<button type="button" class="wm-item" data-real="${t.id}"><span>${e(title(t))}<small>Real · ${e(sub(t))}</small></span></button>`).join('')}${l.length > LIST ? `<p class="wm-src">The ${LIST} nearest to the middle of the map. Zoom in or move the map for others.</p>` : ''}</details>`; }).join('') : ''}
