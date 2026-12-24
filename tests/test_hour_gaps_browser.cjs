@@ -36,7 +36,7 @@ const hour = h => new Date(Math.floor(Date.now() / 3600e3 - h) * 3600e3).toISOSt
         assert.doesNotMatch(why, /average/, label); assert.match(await lineNote(), /^Only 2 of 4 countries .* 49 % of the generation shown now\. That is too little/, label);
         assert.equal(await p.locator('#ov2 .ov2-chart[aria-label^="Renewable share over the last"]').count(), 0, label);
       } else {
-        assert.match(why, /right now\. In the 3 countries with figures for every hour it is 48 %, close to their 24-hour average of 47 %/, label);
+        assert.match(why, /right now; in the 3 countries with figures for every hour it is 48 %, close to their 24-hour average of 47 %/, label);
         assert.match(await lineNote(), /^The same 3 of 4 countries in every hour, with 83 % of the generation shown now\. Not in it.*: Norway\.$/, label);
         assert.match(kpis, /share of generation now; line = 3 countries/, label);
       }

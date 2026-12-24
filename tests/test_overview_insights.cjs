@@ -55,7 +55,7 @@ test('sameCountries: whole in every hour, share of the generation, and the large
 });
 test('explain: a line without every country is compared with its own countries, or not at all', () => {
   const same = { n: 24, enough: true, ren: 43, groups: { wind: 52000, solar: 15000 } }, now = { ren: 70, groups: { wind: 90000, solar: 15000 } };
-  assert.match(I.explain(now, series, '', same), /^Renewables supply 70 % of the power generated right now\. In the 24 countries with figures for every hour it is 43 %, close to their 24-hour average of 4\d %\.$/);
+  assert.match(I.explain(now, series, '', same), /^Renewables supply 70 % of the power generated right now; in the 24 countries with figures for every hour it is 43 %, close to their 24-hour average of 4\d %\.$/);
   assert.strictEqual(I.explain(now, series, '', { ...same, enough: false }), 'Renewables supply 70 % of the power generated right now.');
 });
 test('markers: name the countries when the line is not all of Europe', () => {

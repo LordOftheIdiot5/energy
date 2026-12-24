@@ -63,7 +63,7 @@
     let first = when ? `Renewables supplied ${r0(now.ren)} % of the power generated ${when}` : `Renewables supply ${r0(now.ren)} % of the power generated right now`;
     if (same && !same.enough) return first + '.';
     if (avg != null && S.length >= 6) {
-      if (same && num(same.ren)) first += `. In the ${same.n} countries with figures for every hour it ${when ? 'was' : 'is'} ${r0(same.ren)} %`;
+      if (same && num(same.ren)) first += `; in the ${same.n} countries with figures for every hour it ${when ? 'was' : 'is'} ${r0(same.ren)} %`;
       first += `, ${dir === 0 ? 'close to' : dir > 0 ? 'above' : 'below'} ${same ? 'their' : 'the'} ${S.length}-hour average of ${r0(avg)} %`;
     }
     first += '.';
