@@ -13,6 +13,16 @@ const look = (p, center, zoom) => p.evaluate(([center, zoom]) => { window.__wm.j
 const choose = async (p, k, v) => { await p.evaluate(() => { document.querySelector('.wm-more[data-group="more-cuthistory"]').open = true; }); await p.locator(`[data-hist=${k}]`).selectOption(v); };
 // the page folds the credits when the map has loaded; without tiles that never happens, so do it here for the pictures
 const fold = p => p.evaluate(() => document.querySelectorAll('.maplibregl-ctrl-attrib').forEach(a => a.classList.remove('maplibregl-compact-show')));
+// what of the colour key is hidden by the source line or below the window, with the measured places
+const hidden = p => p.evaluate(() => { const l = document.querySelector('.maplibregl-ctrl-attrib').getBoundingClientRect(), n = Math.round; return ['.hist-title', '.hist-none', '.hist-steps', '.maplibregl-ctrl-scale'].flatMap(s => {
+  const e = document.querySelector(s); if (!e) return [`${s} is missing`]; const r = e.getBoundingClientRect();
+  return r.bottom > innerHeight || (r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top) ? [`${s} ${n(r.top)} to ${n(r.bottom)}, source line ${n(l.top)} to ${n(l.bottom)}, window ${innerHeight}`] : []; }); });
+// the page moves the key with the next frame it draws, and a slow machine can take longer than any fixed pause for that: wait for it, then it must stay clear
+const keyClear = async (p, what) => {
+  const t = Date.now(); let bad; while ((bad = await hidden(p)).length && Date.now() - t < 10000) await p.waitForTimeout(50);
+  const took = Date.now() - t; assert.deepEqual(bad, [], `${what}: still hidden after ${took} ms`); if (took > 300) console.log(`${what}: clear after ${took} ms`);
+  await p.waitForTimeout(300); assert.deepEqual(await hidden(p), [], `${what}: hidden again`);
+};
 const sheet = (p, phone) => phone ? p.locator('.wm-panel-toggle').click() : null;
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -30,10 +40,11 @@ const sheet = (p, phone) => phone ? p.locator('.wm-panel-toggle').click() : null
         await p.setViewportSize({ width: size[0], height: size[1] }); await look(p, center, zoom);
         for (const open of [true, false]) {
           await p.evaluate(open => document.querySelectorAll('.maplibregl-ctrl-attrib').forEach(a => a.classList.toggle('maplibregl-compact-show', open)), open);
-          const covered = () => p.evaluate(() => ['.hist-title', '.hist-none', '.hist-steps', '.maplibregl-ctrl-scale'].filter(s => { const e = document.querySelector(s); if (!e) return true; const r = e.getBoundingClientRect();
-            if (r.bottom > innerHeight) return true; const l = document.querySelector('.maplibregl-ctrl-attrib').getBoundingClientRect(); return r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top; }));
-          await p.waitForTimeout(300); assert.deepEqual(await covered(), [], `${size}, source line ${open ? 'open' : 'folded'}`);
+          await keyClear(p, `${size}, source line ${open ? 'open' : 'folded'}`);
           if (shots && size[0] === 1200 && open) await p.screenshot({ path: `${shots}/key-open-${zoom}.png` });
+          // the open line gets more rows without the map moving: a wide, large font
+          if (size[0] === 1200 && open) { const wide = await p.addStyleTag({ content: '.maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib * { font: 20px Verdana, "DejaVu Sans", sans-serif !important; }' });
+            await keyClear(p, `${size}, source line in a large font`); await wide.evaluate(e => e.remove()); await keyClear(p, `${size}, source line in its own font again`); }
         }
       }
       if (!phone) { await p.setViewportSize({ width, height: 844 }); await look(p, [16.5, 62.4], 3.9); await fold(p); await p.waitForTimeout(500); }
