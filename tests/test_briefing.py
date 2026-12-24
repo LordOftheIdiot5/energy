@@ -152,6 +152,17 @@ class Gas(unittest.TestCase):
         self.assertIn("LNG into Europe at 400 GWh a day, 33% below normal", s["title"])
         self.assertIn("provisional", s["detail"])
 
+    def test_lng_day_that_is_not_complete_is_not_a_fall(self):
+        day = lambda i: (TODAY - timedelta(days=i)).isoformat()
+        country = lambda **more: {"rows": [[day(i), 300.0 if i > 2 else 60.0] for i in range(2, 30)], **more}
+        f = {"rowFields": ["gasDay", "lng"], "attribution": "ENTSOG TP", "sourceUrl": "https://transparency.entsog.eu/",
+             "collectedAt": day(1) + "T08:00:00+00:00", "countries": {"FR": country(), "ES": country()}}
+        self.assertEqual(b.lng_story(f, NOW)["value"], 600.0)      # still filling up
+        f["collectedAt"] = day(0) + "T01:00:00+00:00"
+        self.assertEqual(b.lng_story(f, NOW)["value"], 120.0)      # complete: a true fall
+        f["countries"]["FR"]["incomplete"] = {day(2): ["lng"]}
+        self.assertEqual(b.lng_story(f, NOW)["value"], 600.0)      # an operator is missing
+
 
 class Oil(unittest.TestCase):
     def brent(self, last_day, last):

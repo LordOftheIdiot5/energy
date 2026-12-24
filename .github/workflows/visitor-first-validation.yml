@@ -21,8 +21,17 @@ on:
       - world-map-3d.js
       - world-map-data.js
       - outages-now.js
+      - outage-history.js
+      - data/outage-history-v1.json
+      - tests/test_outage_history_map.cjs
+      - tests/test_outage_history_browser.cjs
       - data/world-map/uk-grid-areas-v1.json
       - tests/test_outages_now.cjs
+      - outages-large.js
+      - data/world-map/europe-countries-v1.json
+      - tests/test_outages_large.cjs
+      - tests/fixtures/outages-large-sample.json
+      - tests/test_outages_large_browser.cjs
       - tests/test_outages_maps_browser.cjs
       - world-map.css
       - tests/test_world_map_browser.cjs
@@ -72,6 +81,19 @@ on:
       - data/europe-large-plants-v1.json
       - overview-v2.css
       - overview-world.js
+      - gas-use.js
+      - data/gas-use-check-v1.json
+      - scripts/gas_use_check.py
+      - scripts/gas_use_yearly.py
+      - data/gas-use-yearly-v1.json
+      - tests/test_gas_use_yearly.py
+      - scripts/entsog_flows.py
+      - scripts/briefing.py
+      - tests/test_gas_use.cjs
+      - tests/test_gas_use_check.py
+      - tests/test_gas_use_browser.cjs
+      - tests/test_entsog_flows.py
+      - tests/test_briefing.py
       - data/geo-views-v1.json
       - .github/workflows/visitor-first-validation.yml
   workflow_dispatch:
@@ -102,6 +124,12 @@ jobs:
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
           sleep 1
           node tests/test_overview_insights.cjs
+          node tests/test_gas_use.cjs
+          python3 -m unittest discover -s tests -p "test_gas_use_check.py"
+          python3 -m unittest discover -s tests -p "test_gas_use_yearly.py"
+          python3 -m unittest discover -s tests -p "test_entsog_flows.py"
+          python3 -m unittest discover -s tests -p "test_briefing.py"
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_gas_use_browser.cjs
           python3 -m unittest discover -s tests -p test_region_power.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_prices_browser.cjs
@@ -117,7 +145,11 @@ jobs:
           python3 -m unittest discover -s tests -p test_publication_policy.py
           python3 -m unittest discover -s tests -p test_nordic_grid_capacity.py
           node tests/test_outages_now.cjs
+          node tests/test_outages_large.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_large_browser.cjs
+          node tests/test_outage_history_map.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_maps_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outage_history_browser.cjs
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs

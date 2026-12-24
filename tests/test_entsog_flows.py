@@ -72,6 +72,33 @@ class EntsogFlows(unittest.TestCase):
         self.assertIsNone(de["imports"])
         self.assertEqual(dict(zip(d["rowFields"], d["countries"]["DE"]["rows"][0]))["imports"], 1500.0)
 
+    def month(self, change=lambda day, rows: rows):
+        out = []
+        for i in range(1, 21):
+            day = f"2026-12-{i:02d}"
+            big = {**row("UK", day, "Distribution", "exit", 1900e6), "operatorKey": "BIG"}
+            small = {**row("UK", day, "Final Consumers", "exit", 2e6 if i % 2 else 0), "operatorKey": "SMALL"}
+            store = {**row("UK", day, "Storage", "entry", 0 if i > 5 else 50e6), "operatorKey": "STORE"}
+            out += change(day, [big, small, store])
+        return e.validate(self.doc(out))["countries"]["UK"]["incomplete"]
+
+    def test_missing_operator_is_marked(self):
+        last = "2026-12-20"
+        self.assertEqual(self.month(), {})      # a store at rest and a small user at zero are not gaps
+        self.assertEqual(self.month(lambda d, r: r[1:] if d == last else r), {last: ["distribution"]})
+        zero = lambda d, r: [{**r[0], "value": 0}, *r[1:]] if d == last else r
+        self.assertEqual(self.month(zero), {last: ["distribution"]})   # ENTSOG shows some missing reports as 0
+        self.assertEqual(self.month(lambda d, r: r[:2] if d == last else r), {last: ["storageWithdrawal"]})
+        self.assertEqual(self.doc()["countries"]["DE"]["incomplete"], {})   # two days are too few to know what is usual
+
+    def test_incomplete_is_checked(self):
+        d = self.doc()
+        d["countries"]["DE"]["incomplete"] = {"2026-12-20": ["other"]}
+        with self.assertRaises(ValueError):
+            e.validate(d)
+        del d["countries"]["DE"]["incomplete"]     # files from before the mark existed stay valid
+        e.validate(d)
+
     def test_refusals(self):
         with self.assertRaises(ValueError):
             e.project([], NOW)
