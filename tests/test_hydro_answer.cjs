@@ -9,11 +9,14 @@ const base = Array.from({ length: 31 }, (_, i) => 50 + i);   // 1996 to 2026 wit
   const high = say([...base, 90]); assert.equal(high[0], 'Highest of 32 years'); assert.match(high[1], /The highest before was 80\.0 % in 2025\./);
   // two years that read the same with one decimal are both named
   assert.match(say([45.56, 45.64, ...base.slice(2), 44.5])[1], /45\.6 % in 1995 and 1996/);
-  assert.equal(kind([...base, 53.5]), 'low'); assert.match(say([...base, 53.5])[1], /The 5th lowest of 32 years for week 51\. Last lower: 53\.0 % in 1998/);
-  assert.equal(kind([...base, 78.5]), 'high'); assert.match(say([...base, 78.5])[1], /The 3rd highest of 32 years.*Last higher: 80\.0 % in 2025/);
-  assert.equal(kind([...base, 65.5]), 'normal'); assert.match(say([...base, 65.5])[1], /16 of 31 earlier years were lower in week 51, 15 were higher/);
-  assert.equal(kind(Array(20).fill(60)), 'normal', 'the same figure every year is neither lowest nor highest');
-  assert.equal(kind([...base.map(() => 60), 60]), 'normal');
+  // the third lowest is unusual, the fourth is not; its place is still said
+  assert.deepEqual(say([...base, 51.5]), ['Unusually low', 'The 3rd lowest of 32 years for week 51. Last lower: 51.0 % in 1996.']);
+  assert.deepEqual(say([...base, 52.5]), ['Within the usual range', 'The 4th lowest of 32 years for week 51. Last lower: 52.0 % in 1997.']);
+  assert.deepEqual(say([...base, 77.5]), ['Within the usual range', 'The 4th highest of 32 years for week 51. Last higher: 80.0 % in 2025.']);
+  assert.equal(say([...base, 78.5])[0], 'Unusually high'); assert.match(say([...base, 78.5])[1], /The 3rd highest of 32 years.*Last higher: 80\.0 % in 2025/);
+  assert.equal(say([...base, 65.5])[0], 'Within the usual range'); assert.match(say([...base, 65.5])[1], /16 of 31 earlier years were lower in week 51, 15 were higher/);
+  assert.equal(kind(Array(20).fill(60)), 'range', 'the same figure every year is neither lowest nor highest');
+  assert.equal(kind([...base.map(() => 60), 60]), 'range');
   assert.equal(H.place(years([50, 60, 70]), 2026), null, 'too few years: no verdict'); assert.match(H.placeText(null, 51)[1], /Too few/);
   assert.equal(H.place(years([...base, 40]), 2030), null, 'no figure for the year: no verdict');
 }
