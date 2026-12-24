@@ -1,0 +1,61 @@
+// Large outages in Europe as a layer on the infrastructure map (map.html). The committed file is answered here, dated now or too old,
+// so that the test does not depend on the day.
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = process.env.OUTAGE_SHOTS;
+const sample = require('../data/outages-large-v1.json'), made = Date.parse(sample.generatedAt);
+const moved = (ago) => { const by = Date.now() - ago - made, t = v => v && Date.parse(v) < Date.parse('2090-01-01') ? new Date(Date.parse(v) + by).toISOString() : v;
+  return {...sample, generatedAt: t(sample.generatedAt), outages: sample.outages.map(o => ({...o, start: t(o.start), end: t(o.end)}))}; };
+const placed = new Set(sample.outages.filter(o => o.plantRef && Date.parse(o.start) <= made && Date.parse(o.end) > made).map(o => o.plantRef)).size;
+(async () => {
+  const browser = await chromium.launch({args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
+  try {
+    for (const width of [1200, 390]) {
+      const p = await browser.newPage({viewport: {width, height: 900}, reducedMotion: 'reduce'}), errors = []; let asked = 0;
+      p.on('pageerror', e => errors.push(String(e)));
+      let answer = () => moved(1000);
+      await p.route('**/data/outages-large-v1.json*', r => { asked++; const d = answer(); return d ? r.fulfill({json: d}) : r.fulfill({status: 404, body: ''}); });
+      const ready = () => p.waitForFunction(() => window.__wm && document.querySelector('[data-reset]'), null, {timeout: 60000});
+      const row = p.locator('.wm-row[data-on=large]'), key = p.locator('.large-onmap'), info = p.locator('#wmInfo');
+      const seen = () => key.evaluate(k => { const r = k.getBoundingClientRect(); k.style.pointerEvents = 'auto'; const free = [4, r.height / 2, r.height - 4].every(y => k.contains(document.elementFromPoint(r.left + 14, r.top + y))); k.style.pointerEvents = '';
+        return free && r.width > 50 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; });
+      await p.goto(base + 'map.html?layers=price#map=3.4/51/13'); await ready();
+      assert.equal(asked, 0, 'not read until asked for'); assert.ok(!await p.evaluate(() => !!window.__wm.getLayer('large')), 'off at the start');
+      if (width < 760) await p.locator('.wm-panel-toggle').click();
+      await p.locator('[data-view=large]').click();
+      await p.waitForFunction(() => window.__wm.getLayer('large') && window.__wm.queryRenderedFeatures({layers: ['large']}).length > 0, null, {timeout: 60000});
+      const told = await row.innerText();
+      assert.match(told, new RegExp(`Large outages in Europe ${placed}[^0-9]`)); assert.match(told, /with a unit out, as of [\s\S]*closed or long-term[\s\S]*No source: [\s\S]*Great Britain/); assert.ok(!/no outages(?! reported)/i.test(told));
+      // the lists: lines by border, and units without a place
+      const fold = p.locator('.wm-more[data-group=more-large]'); await fold.locator('summary').click();
+      const lists = await fold.innerText(); assert.match(lists, /Lines between countries[\s\S]*Germany\/Luxembourg – Poland[\s\S]*lines are not drawn[\s\S]*Units without a sure place[\s\S]*Italy: \d+/);
+      if (shots) await p.screenshot({path: `${shots}/large-lists-${width}.png`});
+      await fold.locator('summary').click();
+      if (width < 760) await p.locator('.wm-panel-toggle').click();
+      assert.match(await key.innerText(), /large plants with a unit out[\s\S]*closed or long-term[\s\S]*grey = not known/); assert.ok(await seen(), 'the key is in full view');
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scroll');
+      if (shots) await p.screenshot({path: `${shots}/large-map-${width}.png`});
+      // a press: a plant, a country without a source, a country that was read
+      const press = async (ll, layers, zoom, says) => {
+        await p.evaluate(([c, z]) => window.__wm.jumpTo({center: c, zoom: z}), [ll, zoom]);
+        await p.waitForFunction(([c, l]) => window.__wm.queryRenderedFeatures(window.__wm.project(c), {layers: l}).length, [ll, layers], {timeout: 60000});
+        await p.mouse.click(...await p.evaluate(c => { const m = window.__wm, b = m.getCanvas().getBoundingClientRect(), q = m.project(c); return [q.x + b.x, q.y + b.y]; }, ll));
+        await p.locator('#wmInfo h2', {hasText: says}).waitFor({timeout: 20000}); return info.innerText(); };
+      const one = sample.outages.find(o => o.plantRef && o.kind === 'fault' && Date.parse(o.start) <= made && Date.parse(o.end) > made);
+      const plant = await press([one.lon, one.lat], ['large'], 8, ''); assert.match(plant, /MW out, since [\s\S]*each line is one message[\s\S]*Source: Large outages: ENTSO-E Transparency Platform/); assert.ok(plant.includes(one.name.replace(/ +/g, ' ')));
+      if (shots) await p.screenshot({path: `${shots}/large-plant-${width}.png`});
+      assert.match(await press([-1.5, 52.6], ['large-gap'], 6, 'Great Britain'), /no source: we don’t know/);
+      assert.match(await press([12.9, 43.1], ['large-cover'], 6, 'Italy'), /Units without a sure place[\s\S]*MW out/);
+      // both outage layers at once: two keys, neither on top of the other
+      if (width > 760) { await p.goto(base + 'map.html?layers=outages,large#map=4/52/5'); await ready(); await key.waitFor(); await p.locator('.cut-onmap').waitFor();
+        const [a, b] = [await p.locator('.cut-onmap').boundingBox(), await key.boundingBox()]; assert.ok(a.y + a.height <= b.y || b.y + b.height <= a.y || a.x + a.width <= b.x, 'the keys stand apart'); }
+      for (const [why, a] of [['too old', () => moved(7 * 3600e3)], ['no answer', () => null]]) {
+        answer = a; await p.goto(base + 'map.html?layers=large&x=' + why.length); await ready(); await key.waitFor({timeout: 30000});
+        assert.match(await row.evaluate(e => e.textContent), /don’t know right now/, why); assert.equal(await row.locator('.wm-n').count(), 0, 'no "0" for not known'); assert.match(await key.innerText(), /don’t know right now[\s\S]*grey = not known/, why); assert.ok(await seen());
+        await p.waitForFunction(() => window.__wm.getSource('large')); assert.equal(await p.evaluate(() => window.__wm.queryRenderedFeatures({layers: ['large', 'large-cover']}).length), 0, why);
+      }
+      assert.deepEqual(errors, []); await p.close();
+    }
+    console.log('Large outages: marks, details, lists and key on the infrastructure map; grey without a source; old or missing data says so');
+  } finally { await browser.close(); }
+})().catch(e => { console.error(String(e.stack || e).slice(0, 2500)); process.exit(1); });
