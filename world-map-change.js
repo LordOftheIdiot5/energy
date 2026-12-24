@@ -1,15 +1,18 @@
-/* Before and after: what a visitor's change to a real thing on the Simulated map leads to. No drawing here, so it can be tested on its own.
+/* Before and after: what a visitor's change to a real thing on the Simulated map leads to. Nothing here touches the page, so it can be tested on its own;
+   html() at the end gives the text for the details panel of world-map-sim.js.
    The answer comes first in one sentence, then why, then the proof. The methods are those of world-map-result.js, which must be loaded first.
    Every figure is measured (from a source), calculated, estimated (a rule of thumb) or not known; the visitor's own numbers are 'yours'.
    An unknown size gives an unknown answer, never 0. No effect on price is claimed, nor whether the grid holds: the load on real lines is
    not known. No station or line is named, so no list of weak points can come out of this.
 
    in:  changes [{ id, of: 'plant'|'station'|'line', state: 'same'|'changed'|'closed', gone, was, now, source, date }], from NordlSim.changes()
-          plant { kind, name, mw } · station { name, kvs, mva } · line { type, kv, circuits, km }; now is null when closed; null in a field = not known
+          plant { kind, name, mw } · station { name, kvs, mva } · line { type, kv, circuits, km, pieces }; now is null when closed; null in a field = not known.
+          A real line with 1 circuit has 1, or the map does not say
           gone: the real thing is no longer in its source, so "before" may be out of date
         c { climate, country(change) -> name as in the climate file, energy(change) -> { gwh, year, source } or null, fmt(value, decimals) }; all but fmt may be left out
-   out: { answer, why: [..], open: [..], total: [row], changes: [{ id, of, title, answer, why: [..], rows: [row], facts: [[what, value, kind, from]] }] }
-          row { id, title, unit, before: { v, kind }, after: { v, kind }, diff: { v, kind }, from }; v is null and kind 'not known' when it is not known
+   out: { answer, why: [..], open: [..], total: [row], changes: [{ id, of, title, calculated, answer, why: [..], rows: [row], facts: [[what, value, kind, from]] }] }
+          calculated: false when no difference could be worked out
+          row { id, title, unit, line, before: { v, kind, text }, after: { v, kind, text }, diff: { v, kind, text }, from }; v is null and kind 'not known' when it is not known
         A row that does not belong to a thing (the yearly energy of a line) is not there. That is not the same as not known. */
 (function (root) {
   'use strict';
@@ -17,8 +20,8 @@
   // plants that make power, their fuel in the climate file (the same as in world-map-result.js) and their name in a sentence
   const PLANT = { turbine: ['wind', 'wind farm'], offshore: ['wind', 'offshore wind farm'], solar: ['solar', 'solar park'], hydro: ['hydro', 'hydro plant'], nuclear: ['nuclear', 'nuclear plant'], smr: ['nuclear', 'plant with small reactors'],
     gas: ['gas', 'gas plant'], coal: ['coal', 'coal plant'], bio: ['bioenergy', 'bioenergy plant'], geothermal: [null, 'geothermal plant'], tidal: [null, 'tidal power plant'] };
-  const WIRE = { line: 'power line', cable: 'power cable', sea: 'sea cable', dc: 'HVDC cable' }, ROWS = ['energy', 'climate', 'carry', 'yard', 'lose', 'land'];
-  const TITLE = { energy: ['Power it makes', 'GWh a year'], climate: ['CO₂ over its whole life', 'tonnes a year'], carry: ['What ordinary wires of that kind can carry', 'MW'], yard: ['Transformers', 'MVA'], lose: ['Lost in the wires', 'MW'], land: ['Kept clear of forest under overhead wires', 'hectares'] };
+  const WIRE = { line: 'power line', cable: 'power cable', sea: 'sea cable', dc: 'HVDC cable' }, ROWS = ['energy', 'climate', 'carry', 'yard', 'lose', 'land', 'ground'];
+  const TITLE = { energy: ['Power it makes', 'GWh a year'], climate: ['CO₂ over its whole life', 'tonnes a year'], carry: ['What ordinary wires of that kind can carry', 'MW'], yard: ['Transformers', 'MVA'], lose: ['Lost in the wires', 'MW'], land: ['Kept clear of forest under overhead wires', 'hectares'], ground: ['Land it takes', 'hectares'] };
   const has = v => typeof v === 'number' && Number.isFinite(v) && v > 0, val = (v, kind) => v == null || !Number.isFinite(v) ? NONE : { v, kind }, known = x => x.v !== null;
   const RANK = [M, C, E], weaker = (...k) => RANK[Math.max(...k.map(x => RANK.indexOf(x === Y ? C : x)))];      // a sum is no surer than its least sure part
   const zero = { v: 0, kind: C };      // only for a thing the visitor has closed
@@ -53,24 +56,27 @@
     const k = c.climate && c.climate.countries[land], d = known(e0) && known(e1) ? e1.v - e0.v : null;
     if (k && d) why.push(`That is ${say(Math.abs(d) / (k.demandTwh * 1000) * 100)}% of the power ${land} used in ${k.year}.`);
     if (d < 0) why.push('What would make the power instead is not known. The CO₂ here is only this plant’s own.');
-    return { rows: [row('energy', e0, e1, 'Size × 8,760 hours × share of the year at full power'), row('climate', g0, g1, 'GWh × grams per kWh, over the whole life of the plant'), row('land', NONE, NONE, 'Not in our data')], facts, why };
+    if (d < 0 && known(g0)) why.push('A part of that CO₂ came from building the plant, and closing it does not undo that.');
+    return { rows: [row('energy', e0, e1, 'Size × 8,760 hours × share of the year at full power'), row('climate', g0, g1, 'GWh × grams per kWh, over the whole life of the plant'), row('ground', NONE, NONE, 'Not in our data')], facts, why };
   }
 
   // ------------------------------------------------------------------ one line
   function line(x, c, say) {
     const { was, now } = x, facts = [], why = [], fits = l => l && WIRE[l.type] && has(l.kv);
-    const can = l => fits(l) && has(l.circuits) ? val(R.cap(l.type, l.kv) * l.circuits, C) : NONE, guess = l => l.type === 'dc' || ((l.type === 'cable' || l.type === 'sea') && l.kv >= 200);
-    const carry = l => { const v = can(l); return known(v) && guess(l) ? { ...v, kind: E } : v; }, c0 = carry(was), c1 = now ? carry(now) : zero;
+    // which wires a real line has is not in our data, so all of this is an estimate from ordinary ones
+    const carry = l => fits(l) && has(l.circuits) ? val(R.cap(l.type, l.kv) * l.circuits, E) : NONE, c0 = carry(was), c1 = now ? carry(now) : zero;
     // the real load is not known. Both are compared with the same power: as much as the smaller of the two can carry
     const at = now ? known(c0) && known(c1) ? Math.min(c0.v, c1.v) : null : known(c0) ? c0.v : null;
-    const lose = l => at !== null && has(l.km) ? val(R.lost(l.type, l.kv, l.circuits, l.km, at), guess(l) ? E : C) : NONE;
+    const lose = l => at !== null && has(l.km) ? val(R.lost(l.type, l.kv, l.circuits, l.km, at), E) : NONE;
     const l0 = lose(was), l1 = now ? lose(now) : zero, clear = l => WIRE[l.type] && has(l.km) && (l.type !== 'line' || has(l.kv)) ? val(R.strip(l.type, l.kv) * l.km / 10, E) : NONE;
     const words = l => `${has(l.circuits) ? `${l.circuits} × ` : ''}${has(l.kv) ? `${l.kv} kV ` : 'voltage not known, '}${WIRE[l.type] || 'connection'}, ${has(l.km) ? `${say(l.km)} km` : 'length not known'}`, whole = l => fits(l) && has(l.circuits) && has(l.km);
-    facts.push(['Before', words(was), whole(was) ? M : U, x.source || 'Source not given']); if (now) facts.push(['After', words(now), Y, 'Your own choice']);
-    if (at !== null) facts.push(['Losses are compared at', `${say(at)} MW`, C, 'As much as the smaller of the two can carry. The real load is not known']);
+    facts.push(['Before', words(was), !whole(was) ? U : was.circuits === 1 ? E : M, x.source || 'Source not given']); if (now) facts.push(['After', words(now), Y, 'Your own choice']);
+    if (at !== null) facts.push(['Losses are compared at', `${say(at)} MW`, E, 'As much as the smaller of the two can carry. The real load is not known']);
     facts.push(['Wires', 'ordinary for the voltage', E, 'pandapower’s standard types, planned at 85%. The real wires can be thicker or thinner']);
     if (!known(c0) || !known(c1)) why.push('The voltage or the number of circuits is not in our source, so what it can carry is not known.');
     else why.push('This is what ordinary wires of that voltage can carry, not a measured limit of this line.');
+    if (was.circuits === 1) why.push('The map says 1 circuit, and it also says 1 when it does not know. With more circuits the line carries more than this.');
+    if (was.pieces > 1) why.push(`The line is pieced together from ${was.pieces} pieces of map data, so its length can be longer or shorter than this.`);
     if (at !== null && !(known(l0) && known(l1))) why.push('The length is not known, so neither is the loss.');
     if (!now) why.push('Which way the power would go instead, and what is lost there, is not known.');
     else if (known(l0) && known(l1) && l0.v !== l1.v) why.push(`Carrying the same ${say(at)} MW, it would lose ${say(l1.v)} MW instead of ${say(l0.v)} MW.`);
@@ -87,7 +93,7 @@
     if (has(was.mva) || (now && has(now.mva))) facts.push(['Size of the transformers', 'your own number', Y, 'We hold no figure for real substations']);
     if (!known(m0) || !known(m1)) why.push('How large the transformers in a real substation are is not in our source, so the difference is not known.');
     if (!now) why.push('Which lines and customers depend on it, and where the power would go instead, is not known.');
-    return { rows: [row('yard', m0, m1, 'Your own numbers'), row('land', NONE, NONE, 'Not in our data')], facts, why };
+    return { rows: [row('yard', m0, m1, 'Your own numbers'), row('ground', NONE, NONE, 'Not in our data')], facts, why };
   }
 
   // ------------------------------------------------------------------ in words
@@ -114,6 +120,13 @@
   const TITLES = { plant: x => x.was.name || 'Plant', station: () => 'Substation', line: x => (WIRE[x.was.type] || 'connection').replace(/^./, s => s.toUpperCase()) }, HOW = { plant, station, line };
   const OPEN = ['The price of power', 'Whether the grid holds: the load on real lines is not known', 'What it costs to build or take down', 'Permits, noise and wildlife'];
 
+  // each figure of a row in words, and the row in one line
+  function put(r, say) {
+    const n = v => r.id === 'climate' ? co2(v, say) : say(Math.abs(v)), tell = x => ({ ...x, text: known(x) ? `${n(x.v)} ${r.unit}` : 'Not known' }), d = r.diff.v, more = d > 0 ? 'more' : 'less', same = d !== null && Math.abs(d) < 1e-9;
+    const [b, a] = [r.before, r.after], line = !known(b) && !known(a) ? 'Not known' : same ? `No change: ${n(a.v)} ${r.unit}` : known(b) && known(a) ? `From ${n(b.v)} to ${n(a.v)} ${r.unit}` : known(a) ? a.v === 0 ? 'How much is gone is not known' : `Not known before, then ${n(a.v)} ${r.unit}` : `${n(b.v)} ${r.unit} before, then not known`;
+    return { ...r, line, before: tell(b), after: tell(a), diff: { ...r.diff, text: d === null ? 'Not known' : same ? 'None' : `${n(d)} ${r.unit} ${more}` } };
+  }
+
   function explain(changes, c = {}) {
     // three figures at most: more would look surer than it is
     const say = v => { const r = +v.toPrecision(3), a = Math.abs(r), n = a >= 100 || Number.isInteger(r) ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : Math.min(6, 2 - Math.floor(Math.log10(a))); return c.fmt ? c.fmt(r, n) : r.toLocaleString('en-GB', { maximumFractionDigits: n }); };
@@ -121,14 +134,14 @@
       const y = { ...x, now: x.state === 'closed' ? null : x.now }, r = HOW[x.of](y, c, say);
       if (x.gone) r.why.push('It is no longer in the newest version of its source, so the figures before may be out of date.');
       if (x.date) r.facts.push(['Data from', x.date, M, x.source || 'Source not given']);
-      return { id: x.id, of: x.of, title: TITLES[x.of](y), answer: sentence(y, r.rows, say), why: r.why, rows: r.rows, facts: r.facts };
+      return { id: x.id, of: x.of, title: TITLES[x.of](y), calculated: r.rows.some(z => known(z.diff)), answer: sentence(y, r.rows, say), why: r.why, rows: r.rows.map(z => put(z, say)), facts: r.facts };
     });
     // together: only what can be added. One unknown part makes the sum unknown. Capacities and losses of lines in different places are not added
     const total = ['energy', 'climate'].map(id => {
       const rows = list.map(x => get(x.rows, id)).filter(Boolean); if (!rows.length) return null;
       const add = k => rows.every(r => known(r[k])) ? { v: rows.reduce((t, r) => t + r[k].v, 0), kind: weaker(C, ...rows.map(r => r[k].kind)) } : NONE;
       return { ...row(id, add('before'), add('after'), 'The sum of the plants'), title: id === 'energy' ? 'Power they make' : 'CO₂ over their whole life', of: rows.length, unknown: rows.filter(r => !known(r.diff)).length };
-    }).filter(Boolean);
+    }).filter(Boolean).map(r => put(r, say));
     if (!list.length) return { answer: 'Nothing real is changed yet.', why: [], open: [], total: [], changes: [] };
     if (list.length === 1) return { answer: list[0].answer, why: list[0].why, open: OPEN, total: [], changes: list };
     const [e, g] = [total.find(t => t.id === 'energy'), total.find(t => t.id === 'climate')], rest = list.filter(x => x.of !== 'plant').length, why = [];
@@ -141,5 +154,19 @@
     return { answer, why, open: OPEN, total, changes: list };
   }
 
-  root.NordlChange = { explain, PLANT, ROWS };
+  // ------------------------------------------------------------------ the text for the details panel
+  // r: from explain() with the one change; all: from explain() with every change in the plan; e: escapes text; opened: the ids that are unfolded
+  const WORD = { [M]: 'Measured', [C]: 'Calculated', [E]: 'Estimated', [Y]: 'Yours', [U]: 'Not known' }, mark = k => `<em class="wm-kind-${k === U ? 'unknown' : k}">${WORD[k]}</em>`;
+  function html(r, all, e, opened = new Set()) {
+    const x = r.changes[0]; if (!x) return '';
+    const together = all && all.changes.length > 1 && all.total.some(t => t.of > 1) ? `<p class="wm-src"><b>All your changes to real plants:</b> ${e(all.answer)}${known(all.total[0].diff) ? ' Estimated.' : ''}</p>` : '';
+    if (!x.calculated) return `<p class="wm-src">The effect of this change is not calculated yet. ${x.why.map(e).join(' ')}</p>${together}`;
+    const fold = (id, head, body) => `<details class="wm-res" data-row="${id}"${opened.has(id) ? ' open' : ''}><summary>${head}</summary>${body}</details>`, cell = (n, f) => `<dt>${n}</dt><dd>${known(f) ? e(f.text) + ' ' : ''}${mark(f.kind)}</dd>`;
+    return `<h3>Before and after</h3><p class="wm-verdict" role="status"><span><b>${e(x.answer)}</b> ${mark((x.rows.find(w => known(w.diff)) || x.rows[0]).diff.kind)}</span></p>
+      ${x.rows.map(w => fold('change-' + w.id, `<span><b>${e(w.title)}</b>${e(w.line)}${known(w.diff) ? ' ' + mark(w.diff.kind) : ''}</span>`, `<dl>${cell('Before', w.before)}${cell('After', w.after)}${cell('Difference', w.diff)}</dl><p>${e(w.from)}.</p>`)).join('')}
+      ${fold('change-why', '<span><b>Why, and what we do not know</b></span>', x.why.map(t => `<p>${e(t)}</p>`).join('') + `<p><b>Not worked out here:</b> ${r.open.map(e).join('; ')}.</p>`)}
+      ${fold('change-proof', '<span><b>Where the numbers come from</b></span>', `<dl>${x.facts.map(f => `<dt>${e(f[0])}</dt><dd>${f[1] === U ? '' : e(f[1]) + ' '}${mark(f[2])}</dd>`).join('')}</dl><ul>${[...new Set(x.facts.map(f => f[3]))].map(t => `<li>${e(t)}</li>`).join('')}</ul>`)}${together}`;
+  }
+
+  root.NordlChange = { explain, html, PLANT, ROWS };
 })(typeof window === 'undefined' ? globalThis : window);

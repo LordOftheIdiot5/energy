@@ -405,7 +405,7 @@
         : line ? `<div class="wm-form"><label>Voltage<select data-r="kv">${volts.map(v => `<option value="${v}"${v === x.kv ? ' selected' : ''}>${v} kV</option>`).join('')}</select></label><label>Circuits<input data-r="circuits" type="number" min="1" max="40" step="1" value="${x.circuits}"></label></div>` : `<div class="wm-form"><label>Size, MVA (your number)<input data-r="size" type="number" min="0" step="any" inputmode="decimal" value="${x.size ?? ''}" placeholder="Not known"></label></div><p class="wm-src">We do not know its real size. You can type your own number.</p>`}
       ${faultList(faultsOf(id))}
       ${done()}<div class="wm-acts">${s === 'same' ? '' : '<button type="button" class="wm-btn wm-build" data-r="back">Put back as it is</button>'}${closed ? '' : `<button type="button" class="wm-btn" data-r="close">${away}</button>`}<button type="button" class="wm-btn" data-r="out">Take out of my plan</button></div>
-      ${s === 'same' ? '' : '<p class="wm-src">The effect of this change is not calculated yet.</p>'}
+      ${s === 'same' ? '' : '<section class="wm-result" data-effect><p class="wm-src">Working out what this leads to…</p></section>'}
       <h3>As it really is</h3>${L.facts(L.original(of, w, kinds), e)}
       ${line ? `<p class="wm-src">Ordinary wires at ${w.kv} kV carry about ${number(Math.round(R.cap(w.type, w.kv) * w.circuits))} MW (estimated). How much of that is free is not known. ${L.pieced(w.pieces)}</p>` : plant ? '<p class="wm-src">How it is connected to the grid today is not in our data.</p>' : ''}
       <p class="wm-src">Source: ${e(x.real.source)}${x.real.date ? `, data of ${e(x.real.date)}` : ''}. Measured means read from this source.${L.gone(x, pathOf(x)) ? ' <b>We can no longer find it for certain in our data.</b> These are the values saved in your plan.' : ''}</p>
@@ -419,7 +419,16 @@
     on_('back', 'onclick', () => set(putBack)); on_('close', 'onclick', () => set(t => { t.closed = true; })); on_('out', 'onclick', () => takeOut(self()));
     box.querySelectorAll('[data-from]').forEach(b => b.onclick = () => startJoining(b.dataset.from, x.id));
     box.querySelectorAll('[data-link]').forEach(b => b.onclick = () => { select(b.dataset.link); fit(path(link(b.dataset.link))); });
-    fixes(box);
+    fixes(box); if (s !== 'same') effect(box.querySelector('[data-effect]'), id);
+  }
+  // before and after a change to a real thing, worked out by world-map-change.js
+  const changes = () => copies().map(x => plain(L.entry(x, pathOf(x))));
+  async function effect(at, id) {
+    const [ok, c] = await Promise.all([NordlFind.load(api.get).catch(() => false), loadClimate().catch(() => null)]); if (!on || !at.isConnected) return;
+    const land = v => { const i = ok && item(v), a = i && NordlFind.area(i.lon, i.lat); return a ? a.country : null; };
+    const all = changes(), given = { climate: c, country: v => land(v.id), fmt: api.fmt }, X = window.NordlChange;
+    at.innerHTML = X.html(X.explain(all.filter(v => v.id === id), given), X.explain(all, given), api.esc, opened);
+    at.querySelectorAll('details').forEach(d => { d.ontoggle = () => { d.open ? opened.add(d.dataset.row) : opened.delete(d.dataset.row); }; });
   }
   // with copies of real things in the build: is each of them still in our data?
   function known() { if (copies().length) L.load(api.get).then(() => { if (on && !drag) { panel(); const x = item(chosen) || link(chosen); if (x && x.real && !$('#wmInfo').contains(document.activeElement)) info(); } }).catch(() => {}); }
@@ -467,10 +476,11 @@
   let climate = null, asking = 0;
   const allowed = () => { try { return localStorage.getItem(NATURE) === '1'; } catch { return !!allowed.now; } };
   const allow = () => { allowed.now = true; try { localStorage.setItem(NATURE, '1'); } catch { /* only for this visit then */ } };
+  const loadClimate = () => climate || (climate = api.get('data/world-map/nordic-climate-v1.json').then(d => { if (!d || d.schemaVersion !== 1) { climate = null; return null; } return d; }));
   async function facts() {
     const F = NordlFind, room = F.loadRoom(api.get).catch(() => false);
     const [ok, energy, c] = await Promise.all([F.load(api.get), F.energy ? F.energy : (F.energy = api.get('data/energy.json').then(d => { if (!d) F.energy = null; else setTimeout(() => { F.energy = null; }, 600000); return d; })),
-      climate || (climate = api.get('data/world-map/nordic-climate-v1.json').then(d => { if (!d || d.schemaVersion !== 1) { climate = null; return null; } return d; }))]);
+      loadClimate()]);
     await room; return { ok, energy, climate: c };
   }
   // the real grid near a site, without the substations the visitor took away
@@ -656,5 +666,5 @@
     if (new URLSearchParams(location.search).get('map') === 'simulated') set(true);
   }
   const plain = v => JSON.parse(JSON.stringify(v));
-  window.NordlSim = { attach, add() { add(); if (window.NordlWhere) NordlWhere.add(); }, set, place, read, get on() { return on; }, get items() { return plain(items); }, get links() { return plain(links); }, get found() { return found && plain(found.r); }, changes: () => copies().map(x => plain(L.entry(x, pathOf(x)))), /* the real things in the build: { id, of, state, gone, was, now, source, date } */ get faults() { check(); return plain(checked.faults); }, get result() { return last && plain(last); }, deselect() { L.forget(); chosen = null; found = nature = null; if (on) { draw(); panel(); } }, KINDS: KINDS.map(k => k.kind) };
+  window.NordlSim = { attach, add() { add(); if (window.NordlWhere) NordlWhere.add(); }, set, place, read, get on() { return on; }, get items() { return plain(items); }, get links() { return plain(links); }, get found() { return found && plain(found.r); }, changes, /* the real things in the build: { id, of, state, gone, was, now, source, date } */ get faults() { check(); return plain(checked.faults); }, get result() { return last && plain(last); }, deselect() { L.forget(); chosen = null; found = nature = null; if (on) { draw(); panel(); } }, KINDS: KINDS.map(k => k.kind) };
 })();

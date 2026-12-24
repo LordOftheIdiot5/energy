@@ -15,13 +15,13 @@ const one = (...a) => N.explain([change(...a)], c), rows = r => Object.fromEntri
   assert.deepEqual(kinds(q.energy), ['estimated', 'estimated', 'estimated']);
   assert.equal(r.answer, 'Test Hill would make about 131 GWh more a year, and its CO₂ would rise by about 1,310 tonnes a year.');
   assert.ok(r.why.some(w => /0\.131% of the power Norway used in 2025/.test(w)));      // 131.4 of 100,000 GWh
-  assert.deepEqual(v(q.land), [null, null, null]); assert.equal(q.land.diff.kind, 'not known');
+  assert.deepEqual(v(q.ground), [null, null, null]); assert.equal(q.ground.diff.kind, 'not known'); assert.equal(q.energy.line, 'From 263 to 394 GWh a year'); assert.equal(q.energy.diff.text, '131 GWh a year more'); assert.equal(q.ground.line, 'Not known');
 }
 { // a gas plant of 400 MW closed: 400 × 8.76 × 50% = 1,752 GWh and 1,051,200 tonnes gone. What replaces it is not claimed
   const r = one('plant', { kind: 'gas', name: 'Test Bay', mw: 400 }, null), q = rows(r);
   v(q.energy).forEach((x, i) => near(x, [1752, 0, -1752][i], 1e-9)); near(q.climate.diff.v, -1051200, 1e-3);
   assert.equal(r.answer, 'Without Test Bay, about 1,750 GWh a year is no longer made, and its CO₂ would fall by about 1.05 million tonnes a year.');
-  assert.ok(r.why.some(w => /What would make the power instead is not known/.test(w)));
+  assert.ok(r.why.some(w => /What would make the power instead is not known/.test(w)) && r.why.some(w => /closing it does not undo that/.test(w))); assert.equal(q.climate.line, 'From 1.05 million to 0 tonnes a year');
 }
 { // gas becomes wind: 1,752 GWh at 600 g, then 1,051.2 GWh at 10 g
   const q = rows(one('plant', { kind: 'gas', name: 'A', mw: 400 }, { kind: 'turbine', name: 'A', mw: 400 })); near(q.energy.diff.v, -700.8, 1e-9); near(q.climate.diff.v, 10512 - 1051200, 1e-3);
@@ -44,13 +44,17 @@ const one = (...a) => N.explain([change(...a)], c), rows = r => Object.fromEntri
 }
 { // a 132 kV line of 50 km with one circuit gets a second: 186.6 MW, then 373.1. At the same 186.6 MW the loss halves
   const was = { type: 'line', kv: 132, circuits: 1, km: 50 }, r = one('line', was, { ...was, circuits: 2 }), q = rows(r), can = .85 * Math.sqrt(3) * 132 * .96, lost = can * can / (132 * 132) * .059 * 50;
-  v(q.carry).forEach((x, i) => near(x, [can, 2 * can, can][i], 1e-9)); v(q.lose).forEach((x, i) => near(x, [lost, lost / 2, -lost / 2][i], 1e-9)); assert.deepEqual(kinds(q.carry), ['calculated', 'calculated', 'calculated']);
+  v(q.carry).forEach((x, i) => near(x, [can, 2 * can, can][i], 1e-9)); v(q.lose).forEach((x, i) => near(x, [lost, lost / 2, -lost / 2][i], 1e-9)); assert.deepEqual(kinds(q.carry), ['estimated', 'estimated', 'estimated']); assert.equal(q.land.line, 'No change: 150 hectares'); assert.ok(r.why.some(w => /also says 1 when it does not know/.test(w)));
   near(lost, 5.89, .01); assert.deepEqual(v(q.land), [150, 150, 0]);      // 50 km × 30 m, on the same pylons
   assert.equal(r.answer, 'This power line could carry about 373 MW instead of 187 MW.');
 }
 { // to 420 kV: 40 m instead of 30 m over 50 km is 50 hectares more; the loss is compared at what the old one can carry
   const q = rows(one('line', { type: 'line', kv: 132, circuits: 1, km: 50 }, { type: 'line', kv: 420, circuits: 1, km: 50 })), can = R.cap('line', 132);
   assert.deepEqual(v(q.land), [150, 200, 50]); near(q.lose.after.v, can * can / (420 * 420) * .0295 * 50, 1e-9); assert.equal(q.land.diff.kind, 'estimated');
+}
+{ // two circuits are said by the map; a line pieced together says so
+  const r = one('line', { type: 'line', kv: 132, circuits: 2, km: 50, pieces: 3 }, null); assert.ok(!r.why.some(w => /also says 1/.test(w)) && r.why.some(w => /from 3 pieces/.test(w))); assert.equal(r.changes[0].facts[0][2], 'measured');
+  assert.equal(one('line', { type: 'line', kv: 132, circuits: 1, km: 50 }, null).changes[0].facts[0][2], 'estimated');
 }
 { // under the ground: no strip under overhead wires, and the digging is named as not counted. From 200 kV the cable figures are our estimate
   const r = one('line', { type: 'line', kv: 300, circuits: 1, km: 10 }, { type: 'cable', kv: 300, circuits: 2, km: 10 }), q = rows(r); assert.deepEqual(v(q.land), [40, 0, -40]); assert.equal(q.carry.after.kind, 'estimated'); assert.ok(r.why.some(w => /Digging/.test(w)));
@@ -79,6 +83,14 @@ const one = (...a) => N.explain([change(...a)], c), rows = r => Object.fromEntri
   let r = N.explain([wind, gas, wire], c); near(r.total[0].diff.v, -1620.6, 1e-9); near(r.total[1].diff.v, 1314 - 1051200, 1e-3); assert.equal(r.answer, 'Together, the plants you changed would make about 1,620 GWh less a year, and their CO₂ would fall by about 1.05 million tonnes a year.'); assert.equal(r.total.length, 2); assert.ok(r.why.some(w => /not added together/.test(w)));
   r = N.explain([wind, gas, blank], c); assert.equal(r.total[0].diff.v, null); assert.equal(r.total[0].unknown, 1); assert.match(r.answer, /not known: one plant has no known figure/);
   r = N.explain([wire, wire], c); assert.deepEqual(r.total, []); assert.match(r.answer, /2 parts of the grid/);
+}
+{ // the panel: the answer first, every figure with its label; where nothing could be worked out it says so, and names in the data cannot add anything to the page
+  const esc = s => String(s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]), page = (list, all) => N.html(N.explain(list, c), N.explain(all || list, c), esc);
+  const wind = change('plant', { kind: 'turbine', name: '<img src=x>', mw: 100 }, { kind: 'turbine', name: '<img src=x>', mw: 150 }), gas = change('plant', { kind: 'gas', name: 'B', mw: 400 }, null), yard = change('station', { name: 'Y', kvs: [132], mva: null }, { name: 'Y', kvs: [132], mva: 50 }), blank = change('plant', { kind: 'gas', name: 'B', mw: null }, null);
+  let t = page([wind]); assert.ok(t.indexOf('would make about 131 GWh more') < t.indexOf('Difference') && t.includes('Estimated') && !t.includes('<img') && !t.includes('not calculated yet') && !t.includes('All your changes')); assert.doesNotMatch(t, /undefined|null|NaN|€/);
+  assert.match(page([wind], [wind, gas]), /All your changes to real plants:.* 1,620 GWh less a year/);
+  for (const x of [yard, blank]) { t = page([x]); assert.match(t, /The effect of this change is not calculated yet\. .*not in our source/); assert.ok(!t.includes('Before and after')); assert.doesNotMatch(t, /undefined|null|NaN/); }
+  assert.equal(N.html(N.explain([], c), null, esc), '');
 }
 { // nothing changed, broken input, and a thing that has left its source
   for (const x of [[], null, undefined, [{}], [null], [change('plant', { kind: 'gas', mw: 1 }, { kind: 'gas', mw: 1 }, { state: 'same' })], [change('ship', {}, {})]]) assert.equal(N.explain(x, c).answer, 'Nothing real is changed yet.');
