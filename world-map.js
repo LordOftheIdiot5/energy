@@ -751,6 +751,9 @@
     { const line = document.querySelector('.maplibregl-ctrl-attrib'), left = document.querySelector('.maplibregl-ctrl-bottom-left');
       if (line) line.addEventListener('click', () => { asked = line.classList.contains('maplibregl-compact-show'); tidy(); });
       if (line && left && typeof ResizeObserver === 'function') { const watch = new ResizeObserver(tidy); [line, left, map.getContainer()].forEach(x => watch.observe(x)); } }
+    // MapLibre sizes itself again 50 ms after a change, with the room it finds at that moment. When the details close and the list opens just around it, that is the
+    // full height, and the browser reports no change afterwards because the room is half again: look once more in the next frame
+    map.on('resize', () => requestAnimationFrame(() => { const c = map.getCanvas(), b = map.getContainer(); if (b.clientWidth && b.clientHeight && (c.clientWidth !== b.clientWidth || c.clientHeight !== b.clientHeight)) { map.resize(); map.triggerRepaint(); } }));
     // desktop starts with the credits folded; a phone shows them until the map is first moved
     if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
     map.setStyle(BASES.dark, { transformStyle: latin });
