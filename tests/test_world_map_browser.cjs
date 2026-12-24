@@ -59,16 +59,20 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.deepEqual(asked.filter(u => /\/data\/(?!world-map\/tiles-v1)/.test(u)), [], 'no layer data before it is asked for');
       assert.ok(asked.filter(u => /\/fonts\//.test(u)).length <= 5, 'fonts ' + asked.filter(u => /\/fonts\//.test(u)).length);
       if (width < 760) await p.locator('.wm-panel-toggle').click();
-      // ready-made views add up and come off again, all can be cleared, one can be removed, and the device remembers it
+      // a ready-made view takes the place of the one before; what the visitor ticked stays; all can be cleared, one can be removed, and the device remembers it
       const view = v => p.locator(`[data-view=${v}]`), pressed = () => p.locator('[data-view][aria-pressed=true]').evaluateAll(b => b.map(x => x.dataset.view));
-      await view('grid').click(); await view('weather').click(); assert.deepEqual((await mine()).sort(), ['grid', 'plants', 'price', 'snow', 'stations', 'weather']); assert.deepEqual(await pressed(), ['grid', 'weather']);
-      await view('market').click(); await view('grid').click(); assert.deepEqual((await mine()).sort(), ['flows', 'grid', 'price', 'snow', 'weather'], 'the lines stay: prices and flows show them too'); assert.deepEqual(await pressed(), ['market', 'weather']);
+      const tick = id => p.evaluate(id => { const c = document.querySelector(`[data-layer=${id}]`); c.checked = !c.checked; c.onchange(); }, id);
+      await view('grid').click(); assert.deepEqual((await mine()).sort(), ['grid', 'plants', 'stations']); await view('weather').click(); assert.deepEqual((await mine()).sort(), ['price', 'snow', 'weather'], 'the grid is gone'); assert.deepEqual(await pressed(), ['weather']);
+      for (const v of ['oil', 'water', 'market']) await view(v).click(); assert.deepEqual((await mine()).sort(), ['flows', 'grid', 'price'], 'only the last view'); assert.deepEqual(await pressed(), ['market']);
+      await tick('dc'); await tick('dams'); await view('weather').click(); assert.deepEqual((await mine()).sort(), ['dams', 'dc', 'price', 'snow', 'weather'], 'ticked layers stay'); await view('weather').click(); assert.deepEqual((await mine()).sort(), ['dams', 'dc'], 'pressed again it goes away');
+      await tick('canals'); await tick('waterworks'); assert.deepEqual(await pressed(), ['water']); await view('water').click(); assert.deepEqual(await mine(), ['dc'], 'a view ticked together can be pressed away too');
+      await tick('dc'); await view('market').click();
       // a press still counts when a layer arrives, and the list is due to be rebuilt, between press and release
       // the list is rebuilt whenever a layer arrives, and a button that is just being replaced has no place: ask again
       let box = null; for (let i = 0; i < 100 && !(box = await view('grid').boundingBox()); i++) await p.waitForTimeout(50); assert.ok(box, 'the button of the ready-made view is there');
       await p.mouse.move(box.x + 20, box.y + 10); await p.mouse.down();
       await p.evaluate(() => { const c = document.querySelector('[data-layer=stations]'); c.checked = true; c.onchange(); }); await p.waitForTimeout(150); await p.mouse.up(); await p.waitForTimeout(100);
-      assert.deepEqual((await pressed()).sort(), ['grid', 'market', 'weather'], 'the press was not lost');
+      assert.deepEqual(await pressed(), ['grid'], 'the press was not lost');
       await p.locator('[data-clear]').click(); assert.deepEqual(await mine(), []); assert.equal(await p.locator('[data-clear]').count(), 0); assert.deepEqual(await pressed(), []);
       await view('market').click(); await p.waitForFunction(() => window.__wm.getLayer('price') && window.__wm.getLayer('flows'), null, {timeout: 30000});
       assert.deepEqual((await mine()).sort(), ['flows', 'grid', 'price']); assert.equal(await p.locator('[data-view=market]').getAttribute('aria-pressed'), 'true');
