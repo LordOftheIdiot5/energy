@@ -130,6 +130,18 @@
       ${bad.length ? `<p>Not known: ${esc(bad.map(l => `${zoneName(l.from)} – ${zoneName(l.to)}`).join('; '))}.</p>` : ''}<p>The data does not say where a line runs, so lines are not drawn.${readIn(d.coverage.lines) == null ? '' : ' Borders that are not listed have no outages reported, or no source.'}</p>
       ${withPlants(d) ? `<h3>Units without a sure place, now or announced</h3>${d.unplaced.length ? `<ul>${[...d.unplaced].sort((a, b) => b.units - a.units).map(u => `<li>${esc(u.country ? nameOf(u.country) : zoneName(u.zone))}: ${fmt(u.units)}</li>`).join('')}</ul>` : readIn(d.coverage.plants) == null ? '<p>We don’t know right now.</p>' : '<p>None.</p>'}` : ''}</div>`;
   }
+  // on a wide screen this key stands under the UK key, however tall that is in the visitor's font, or beside it when there is no room below
+  let watch = null;
+  function stand(place) {
+    const box = place.querySelector('.large-onmap'), cut = place.querySelector('.cut-onmap'), low = place.querySelector('.hist-onmap'); if (!box) return;
+    let top = '', left = '';
+    if (cut && getComputedStyle(box).position === 'fixed') { const a = cut.getBoundingClientRect(), floor = low ? low.getBoundingClientRect().top : innerHeight - 100;
+      if (a.bottom + 8 + box.offsetHeight + 8 <= floor) top = `${Math.ceil(a.bottom + 8)}px`; else left = `${Math.ceil(a.right + 8)}px`; }
+    if (box.style.top !== top) box.style.top = top; if (box.style.left !== left) box.style.left = left;
+    if (typeof ResizeObserver !== 'function') return;
+    if (!watch) { watch = new ResizeObserver(() => stand(place)); watch.observe(place.parentElement); }
+    [box, cut, low].forEach(e => e && watch.observe(e));
+  }
   function mapKey(map, on, d, now) {
     const place = map && map.getContainer().querySelector('.maplibregl-ctrl-bottom-left'); if (!place) return;
     let box = place.querySelector('.large-onmap'); if (!on) { if (box) box.remove(); return; }
@@ -138,12 +150,13 @@
     const where = known && readIn(all ? d.coverage.plants : d.coverage.lines), none = (all ? 'Large plants: ' : 'Lines between countries: ') + (where == null ? 'we don’t know right now' : 'no outages reported' + where);
     const title = all ? (n ? many(n, 'large plant', 'large plants') + ' with a unit out' : none) : b ? `Lines out on ${many(b, 'border', 'borders')}` : none;
     box.innerHTML = known ? `<b>${title}</b>${key(all && where != null, 'grey = not known')}` : '<b>Large outages: we don’t know right now</b><span class="large-key"><i class="large-none"></i>grey = not known</span>';
+    stand(place); requestAnimationFrame(() => stand(place));      // again when the other keys have taken their place
   }
   if (typeof document !== 'undefined') { const s = document.createElement('style');
     s.textContent = `.large-key{display:inline-block;margin-right:12px;white-space:nowrap}.large-key i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;box-sizing:border-box;border:1px solid #06101a}.large-key .large-fault{background:${COLORS.fault};border-radius:50%}.large-key .large-planned{background:${COLORS.planned};transform:rotate(45deg) scale(.85)}.large-key .large-closed{background:${COLORS.closed}}.large-key .large-live{background:${COLORS.live}44;border-color:${COLORS.live}}.large-key .large-none{background:repeating-linear-gradient(135deg,${COLORS.none} 0 1.5px,transparent 1.5px 4px);border-color:${COLORS.none}}
 .large-line{display:block;font-size:1.12em;color:#eaf3ff}.large-keys{display:block;margin:3px 0}.large-lists h3{margin:8px 0 4px;font-size:13px}.large-lists ul{margin:0;padding:0;list-style:none}.large-lists li{margin:0 0 6px}.large-lists li span{display:block}.large-lists p{margin:4px 0}
 .wm-info dt.wm-wide,.wm-info dd.wm-wide{grid-column:1/-1}.wm-info dt.wm-wide{margin-top:7px;color:#eaf3ff;font-weight:600}.wm-info dd.wm-wide{overflow-wrap:break-word}
-.large-onmap{clear:both;margin:6px 0 0 10px;padding:6px 9px;width:max-content;max-width:190px;border-radius:9px;background:rgba(9,20,31,.88);color:#dbe7f1;font:12px/1.55 system-ui,sans-serif;pointer-events:none}.large-onmap b,.large-onmap .large-key{display:block;margin:0}@media (min-width:761px){.large-onmap{position:fixed;top:66px;left:384px;margin:0}.cut-onmap~.large-onmap{top:184px}}`;
+.large-onmap{clear:both;margin:6px 0 0 10px;padding:6px 9px;width:max-content;max-width:190px;border-radius:9px;background:rgba(9,20,31,.88);color:#dbe7f1;font:12px/1.55 system-ui,sans-serif;pointer-events:none}.large-onmap b,.large-onmap .large-key{display:block;margin:0}@media (min-width:761px){.large-onmap{position:fixed;top:66px;left:384px;margin:0}}`;
     document.head.append(s); }
   const api = { URL, COLORS, KINDS, LAYERS, MAX_AGE, usable, load, rows, placed, borders, covered, summary, credit, layer, addLayers, details, when, key, html, lists, fold, mapKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NordlLargeOutages = api;
