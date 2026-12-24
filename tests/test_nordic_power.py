@@ -39,6 +39,11 @@ class Grid(unittest.TestCase):
     @unittest.skipUnless(__import__("importlib").util.find_spec("shapely"), "shapely is only needed to build the file")
     def test_what_is_left_out(self):
         point, line = {"type": "Point", "coordinates": [10, 60]}, {"type": "LineString", "coordinates": [[10, 60], [10.1, 60.1], [10.3, 60.1]]}
+        # real tags: Seinäjoki-Tuovila in Finland, the line at Trige in Denmark, Flesaker-Mjøndalen in Norway
+        real = [self.row("line", v, {"type": "LineString", "coordinates": [[10, 60 + i], [10.1, 60 + i]]}, cables=c, circuits=n) for i, (v, c, n) in enumerate((("400000;110000", "6", None), ("400000;150000;150000", "9", "3"), ("132000;55000;132000", "8", "3")))]
+        _, l, shared = np.grid(real, lambda x, y: True)
+        self.assertEqual([x[0:3:2] for x in l], [[132, 2], [400, 1], [400, 1]], "only the circuits at the highest voltage")
+        self.assertEqual(shared, [[0, "55", 1], [1, "110", 1], [2, "150", 1]])
         s, l, _ = np.grid([self.row("substation", "132000", point, name="A"), self.row("substation", "22000", point), self.row("substation", "132000", point, kind="industrial"),
                         self.row("substation", "132000", point, kind="traction"), self.row("power_line", "300000", line), self.row("cable", "450000", line), self.row("power_line", "132000", line, frequency="16.7"),
                         self.row("cable", "350000", line)], lambda x, y: True)
