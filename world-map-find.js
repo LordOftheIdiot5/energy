@@ -105,9 +105,10 @@
   }
   const CODE = { Norway: 'NO', Sweden: 'SE', Finland: 'FI', Denmark: 'DK' };
   function supply(energy, country, now = Date.now()) {
-    const g = energy && energy.grid, c = g && g.byCountry && g.byCountry[CODE[country]]; if (!c || !(c.consumption > 0)) return null;
+    const g = energy && energy.grid, c = g && g.byCountry && g.byCountry[CODE[country]]; if (!c || !(c.consumption > 0) || (country === 'Denmark' && !g.denmark)) return null;   // Statnett's Danish production stands still
     const mix = Object.entries(c).filter(([k, v]) => k !== 'consumption' && v > 0).sort((a, b) => b[1] - a[1]), makes = mix.reduce((t, m) => t + m[1], 0); if (!makes) return null;
-    return { makes, uses: c.consumption, top: mix.slice(0, 2).map(([k, v]) => [k, v / makes]), hours: (now - Date.parse(g.checkedAt)) / 3600e3, source: g.source };
+    const at = g.since && g.since[CODE[country]] || g.checkedAt;
+    return { makes, uses: c.consumption, top: mix.slice(0, 2).map(([k, v]) => [k, v / makes]), hours: (now - Date.parse(at)) / 3600e3, source: country === 'Denmark' && g.denmark ? g.denmark.source : g.source };
   }
   const water = (energy, zone) => { const r = energy && energy.reservoirs, z = r && r.zones && r.zones[zone]; return z && z.fill > 0 ? { fill: z.fill * 100, normal: z.normal > 0 ? z.normal * 100 : null, week: r.week } : null; };
 
