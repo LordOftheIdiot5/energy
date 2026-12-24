@@ -2,14 +2,16 @@
  * explain()     one or two sentences on why the renewable share is where it is now
  * markers()     notable hours of the last 24 (solar and wind peaks, most and least renewable hour, flow reversals,
  *               the largest single flow, price highs and lows, negative prices) for the playback bar
- * freshness()   "Data 14:45 UTC · 27 of 31 countries up to date" (age shown only when older than 2 hours; "up to date" = newest value at most 7 hours old)
+ * freshness()   "Data 14:45 UTC · 27 of 31 countries from the last 7 hours" (age shown only when older than 2 hours)
+ * picture()     the time most of the generation shown is from, and whether that is too old to be called "right now"
  * frequency()   grid frequency summary (Hz, deviation in mHz, last 30 minutes, one-line meaning)
  * utilisation() output now / installed capacity per fuel, for Europe and per country
  * plantsNow()   large plants with an ESTIMATED output: installed MW x that fuel's utilisation in that country now
  * Works in the browser (window.OvInsights) and in node (module.exports) so the templates are unit-tested. */
 (function (g) {
   'use strict';
-  const AGE_NOTE_MS = 2 * 3600e3, UP_TO_DATE_MS = 7 * 3600e3;   // age note after 2 h; a country counts as up to date for 7 h (ENTSO-E data arrives 2-6 h late)
+  // Two limits. 2 hours: age notes, LIVE and "right now". 7 hours: a country counts as reporting (ENTSO-E data arrives 2-6 h late)
+  const FRESH_HOURS = 2, REPORT_HOURS = 7, AGE_NOTE_MS = FRESH_HOURS * 3600e3;
   const hk = t => { const d = new Date(t); return isNaN(d) ? '' : d.toISOString().slice(0, 13); };
   const hl = k => k.slice(11, 13) + ':00';
   const num = v => v != null && isFinite(v);
@@ -20,13 +22,13 @@
   const eur = v => (v < 0 ? '−€' : '€') + r0(Math.abs(v));
 
   /* ---------- 1. Why it's like this ---------- */
-  // now: { ren (% of generation), groups: { wind, solar, ... } in MW }; series: hourly [{ h, ren, groups }]
-  function explain(now, series) {
+  // now: { ren (% of generation), groups: { wind, solar, ... } in MW }; series: hourly [{ h, ren, groups }]; when: "at 01:45 UTC" when the figures are old
+  function explain(now, series, when) {
     if (!now || !num(now.ren) || !Array.isArray(series)) return '';
     const S = series.filter(s => s && num(s.ren));
     const avg = mean(S.map(s => s.ren));
     const d = avg == null ? 0 : now.ren - avg, dir = avg == null || Math.abs(d) < 3 ? 0 : d > 0 ? 1 : -1;
-    let first = `Renewables supply ${r0(now.ren)} % of the power generated right now`;
+    let first = when ? `Renewables supplied ${r0(now.ren)} % of the power generated ${when}` : `Renewables supply ${r0(now.ren)} % of the power generated right now`;
     if (avg != null && S.length >= 6) first += dir === 0 ? `, close to the ${S.length}-hour average of ${r0(avg)} %` : `, ${dir > 0 ? 'above' : 'below'} the ${S.length}-hour average of ${r0(avg)} %`;
     first += '.';
     const G = now.groups || {}, reasons = [];
@@ -115,10 +117,22 @@
     now = now == null ? Date.now() : now;
     const t = Object.values(times || {}).map(x => Date.parse(x)).filter(isFinite);
     if (!t.length) return null;
-    const newest = Math.max(...t), up = t.filter(x => now - x <= UP_TO_DATE_MS).length, age = now - newest;
+    const newest = Math.max(...t), up = t.filter(x => now - x <= REPORT_HOURS * 3600e3).length, age = now - newest;
     const hm = new Date(newest).toISOString().slice(11, 16);
     const ago = age > AGE_NOTE_MS ? ` (${age < 48 * 3600e3 ? Math.round(age / 3600e3) + ' h' : Math.round(age / 864e5) + ' days'} ago)` : '';
-    return { newest, upToDate: up, of, text: `Data ${hm} UTC${ago} · ${up} of ${of} countries up to date` };
+    return { newest, upToDate: up, of, text: `Data ${hm} UTC${ago} · ${up} of ${of} countries from the last ${REPORT_HOURS} hours` };
+  }
+
+  // rows: [{ t: iso time of a country's figures, mw: its generation }]. The time is that of the data, never of the file:
+  // half of the generation shown is from this time or older. Past the 2-hour age rule it is not "right now" any more.
+  function picture(rows, now) {
+    now = now == null ? Date.now() : now;
+    const R = (rows || []).map(r => [Date.parse(r.t), r.mw]).filter(r => isFinite(r[0]) && r[1] > 0).sort((a, b) => b[0] - a[0]);
+    if (!R.length) return null;
+    const half = R.reduce((a, r) => a + r[1], 0) / 2; let sum = 0;
+    const t = R.find(r => (sum += r[1]) >= half)[0], d = new Date(t), age = now - t;
+    const day = d.toISOString().slice(0, 10) === new Date(now).toISOString().slice(0, 10) ? '' : d.toUTCString().slice(5, 11).replace(/^0/, '') + ', ';
+    return { t, old: age > AGE_NOTE_MS, at: day + d.toISOString().slice(11, 16) + ' UTC', ago: age < 48 * 3600e3 ? Math.round(age / 3600e3) + ' h ago' : Math.round(age / 864e5) + ' days ago' };
   }
 
   /* ---------- 3. Grid frequency ---------- */
@@ -167,6 +181,6 @@
       .filter(function (p) { const k = p.country + p.fuel; this[k] = (this[k] || 0) + 1; return this[k] <= 2; }, {}).slice(0, n || 8);
   }
 
-  const api = { explain, markers, pickChips, freshness, frequency, utilisation, plantsNow, FUELS };
+  const api = { FRESH_HOURS, REPORT_HOURS, explain, markers, pickChips, freshness, picture, frequency, utilisation, plantsNow, FUELS };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.OvInsights = api;
 })(typeof window !== 'undefined' ? window : this);

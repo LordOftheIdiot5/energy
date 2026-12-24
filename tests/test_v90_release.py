@@ -15,9 +15,13 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse(eur_mwh("NOK/MWh"))
         d=json.loads((ROOT/"data/energy.json").read_text())
         # FI and ES appear only as attributed display rows (owner decision 21 Dec 2026), never as open CC BY rows.
-        from price_rights import RIGHTS_BASIS,ATTRIBUTED_ZONES
+        # Their price can come from Energy-Charts or, as the backup, from ENTSO-E. Each source must carry its own credit.
+        from price_rights import RIGHTS_BASIS,ATTRIBUTED_ZONES,ATTRIBUTED_SOURCE,ENTSOE_BASIS,ENTSOE_SOURCE
+        credit={ATTRIBUTED_SOURCE:RIGHTS_BASIS,ENTSOE_SOURCE:ENTSOE_BASIS}
         for x in d["europe"]:
-            if x["zone"] in ATTRIBUTED_ZONES:self.assertEqual(x.get("rightsBasis"),RIGHTS_BASIS)
+            if x["zone"] in ATTRIBUTED_ZONES:
+                self.assertIn(x.get("priceSource"),credit)
+                self.assertEqual(x.get("rightsBasis"),credit[x["priceSource"]])
         self.assertFalse(permitted("FI","The data provided herein is for private and internal use only."))
     def test_catalog_and_pagination(self):
         root=ROOT/"data";ids=catalog(root)
