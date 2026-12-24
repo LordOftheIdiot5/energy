@@ -13,7 +13,7 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav?.classList.contains('open')){closeMenu();menu?.focus();}});
   document.addEventListener('pointerdown',e=>{if(nav?.classList.contains('open')&&!nav.contains(e.target)&&!menu?.contains(e.target))closeMenu();});
   const links=[...document.querySelectorAll('.en-link[href^="#"]')];
-  function active(id){links.forEach(a=>{const on=a.getAttribute('href')==='#'+id;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});}
+  function active(id){links.forEach(a=>{const on=a.getAttribute('href')==='#'+(id==='day'?'prices':id);a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});}
   links.forEach(a=>a.addEventListener('click',()=>{active(a.hash.slice(1));closeMenu();}));
   window.addEventListener('hashchange',()=>active(location.hash.slice(1)||'overview'));
   active(location.hash.slice(1)||'overview');
