@@ -13,6 +13,7 @@ Needs openpyxl and pypdf. Run by hand once a year; no workflow runs it.
 import argparse, io, json, re, statistics, sys, time, unicodedata, urllib.parse, urllib.request, zipfile
 from pathlib import Path
 import outage_history_norway as norway
+import outage_history_norway_companies as companies
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data/outage-history-v1.json"
@@ -43,6 +44,7 @@ SOURCES = [
 ]
 DEFINITIONS = {
     "no-long-all": "Norway: cuts over 3 minutes, announced and unannounced, extreme weather included, per customer. New reporting rules from 2019.",
+    "no-long-all-company": "Norway, per grid company: cuts over 3 minutes, announced and unannounced, extreme weather included, per customer of the company. Names as in the year's report; a company that merged or changed name starts a new series.",
     "no-long-all-before-2019": "Norway: cuts over 3 minutes, announced and unannounced, extreme weather included, per customer. Older reporting rules: NVE says years before 2019 are not directly comparable with later ones.",
     "se-long-unplanned": "Sweden: unannounced cuts over 3 minutes, from faults in the local grid and the grids above it, per customer.",
     "fi-mv-unplanned": "Finland: lasting unplanned cuts from faults in the medium-voltage grid only, weighted by the customers' yearly energy, not by number of customers. Hours in the source, minutes here.",
@@ -94,6 +96,11 @@ def norwegian():
     out = [row("NO", "Norway", "NO", "country", y, m, t, "no-long-all-before-2019", "nve-2018", e) for y, t, m, e in norway.OLDER]
     for year, code, name, times, minutes, _, planned, unplanned in norway.rows():
         out.append(row("NO-" + code if code else "NO", name, "NO", "county" if code else "country", year, minutes, times, "no-long-all", "nve", planned + unplanned))
+    companies.check()
+    for year, name, times, minutes, *_ in companies.rows():
+        if name:
+            ident = "NO-company-" + slug(name.lower().replace("ø", "o").replace("æ", "ae"))
+            out.append(row(ident, name, "NO", "grid company", year, minutes, times, "no-long-all-company", "nve"))
     return out
 
 
@@ -322,7 +329,7 @@ def findings(d):
             if r["definition"] == definition and r["level"] == level and r[field] is not None:
                 out.setdefault((r["id"], r["name"]), {})[r["year"]] = r[field]
         return out
-    for definition, level in (("no-long-all", "county"), ("se-long-unplanned", "municipality"), ("fi-mv-unplanned", "grid company"), ("us-all", "state"),
+    for definition, level in (("no-long-all", "county"), ("no-long-all-company", "grid company"), ("se-long-unplanned", "municipality"), ("fi-mv-unplanned", "grid company"), ("us-all", "state"),
                               ("us-normal", "state"), ("ceer-unplanned-all", "country"), ("ceer-unplanned-normal", "country")):
         for field in ("minutes", "times"):
             s = series(definition, level, field)

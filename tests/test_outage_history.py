@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import build_public_site as B  # noqa: E402
 import outage_history as O  # noqa: E402
 import outage_history_norway as N  # noqa: E402
+import outage_history_norway_companies as NC  # noqa: E402
 
 
 class OutageHistory(unittest.TestCase):
@@ -127,6 +128,28 @@ class OutageHistory(unittest.TestCase):
                 N.check()
         finally:
             N.YEARS[2025] = good
+
+    def test_copied_norwegian_companies(self):
+        NC.check()
+        national = {r[0]: r[3:6] for r in N.rows() if not r[1]}
+        for year, name, times, minutes, _, per_cut, _ in NC.rows():
+            if not name:        # the average printed under the company table is the one under the county table
+                self.assertEqual((times, minutes, per_cut), national[year])
+        good = NC.YEARS[2025]
+        try:
+            for wrong in (good.replace("1226.9", "1262.9"), good + "\nX|1.0|1.0|1.0|1.0|1.0", good.replace("BKK AS", "ALUT AS")):
+                NC.YEARS[2025] = wrong
+                with self.assertRaises(ValueError):
+                    NC.check()
+        finally:
+            NC.YEARS[2025] = good
+
+    def test_norwegian_companies_in_the_file(self):
+        rows = [r for r in self.d["areas"] if r["definition"] == "no-long-all-company"]
+        self.assertEqual([sum(r["year"] == y for r in rows) for y in range(2019, 2026)], [105, 99, 96, 91, 86, 85, 80])
+        self.assertEqual(len({r["id"] for r in rows}), len({r["name"] for r in rows}))        # no two names share a code
+        self.assertEqual({(r["level"], r["geo"], r["source"]) for r in rows}, {("grid company", None, "nve")})
+        self.assertEqual(self.pick("NO-company-roros-e-verk-nett-as", 2025, "no-long-all-company")["minutes"], 1226.9)
 
     def test_validator_refuses(self):
         for change in (dict(minutes=-1), dict(minutes=True), dict(source="x"), dict(definition="x"), dict(year=1900), dict(minutes=None, times=None)):
