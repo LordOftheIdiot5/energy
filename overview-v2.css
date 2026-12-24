@@ -208,3 +208,7 @@ body.reduced .ov2-tw{animation:none}
 .ov2-plants b{grid-column:2;grid-row:1}.ov2-plants b span{font:400 11px Inter,sans-serif;color:var(--ov2-dim)}
 @media (max-width:640px){.ov2-urow{grid-template-columns:92px 1fr 40px}.ov2-plants li{grid-template-columns:1fr 120px}.ov2-why{font-size:14px}}
 .ov2-cutsvg{display:block;width:100%;height:auto}
+/* Light theme: the heading, its lines and the sources lie on the light page itself; the cards stay dark and keep their own colours. */
+body[data-theme=light] .ov2-title{color:var(--ink)}
+body[data-theme=light] .ov2-lede{color:#2c3d57}
+body[data-theme=light] :is(.ov2-eyebrow,.ov2-fresh,.ov2-static>.ov2-src){color:var(--muted)}

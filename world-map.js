@@ -93,7 +93,7 @@
       { id: 'weather', name: 'Temperature and wind', kind: 'json', url: 'data/energy.json', color: '#ffd166', live: true, note: 'Forecast for this hour in nine cities. The pointer shows where the wind blows to' },
       { id: 'snow', name: 'Snow water, five mountain points', kind: 'json', url: 'data/weather-geography-v1.json', color: '#ffffff', live: true, note: 'Modelled mm of water in the snow at single points' }] }
   ];
-  // ready-made sets of layers that add up; one that covers part of the world also moves the map there when it is looking elsewhere
+  // ready-made sets of layers; one takes the place of the one before. One that covers part of the world also moves the map there when it is looking elsewhere
   const VIEWS = [
     { id: 'grid', name: 'Power grid', layers: ['grid', 'stations', 'plants'] },
     { id: 'market', name: 'Prices and flows', layers: ['grid', 'flows', 'price'], area: [-11, 35, 32, 71], at: [11, 53], z: 3.3 },
@@ -225,7 +225,8 @@
       if (c != null) rows.push([z.zone, z.name, c * 10, z.priceSource]); });
     (d.zones || []).forEach(z => { if (z.stale || !ZONES[z.zone]) return; const n = z.today, y = z.yesterday, c = (n ? pick(n.hourStartsUtc, n.eur) : null) ?? (t != null && y ? pick(y.hourStartsUtc, y.eur) : null);
       if (c != null) rows.push([z.zone, z.label, c * 1000, z.displaySource]); });
-    return fc(rows.map(([zone, name, eur, src]) => pt(ZONES[zone], { name: zone + (name ? ' · ' + name : ''), zone, eur: Math.round(eur), label: '€' + Math.round(eur), src, time: t == null ? 'this hour' : hourText(t) })));
+    // some zones come from two sources: one price each, the later one, or two numbers stand on each other
+    return fc([...new Map(rows.map(r => [r[0], r])).values()].map(([zone, name, eur, src]) => pt(ZONES[zone], { name: zone + (name ? ' · ' + name : ''), zone, eur: Math.round(eur), label: '€' + Math.round(eur), src, time: t == null ? 'this hour' : hourText(t) })));
   }
   const hourText = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + ', ' + new Date(t).toISOString().slice(11, 16) + '–' + new Date(t + 3600e3).toISOString().slice(11, 16) + ' UTC';
   // what a layer shows at the selected time (st.at = null: the latest)
@@ -238,7 +239,7 @@
 
   // ------------------------------------------------------------------ state
   const START = CAT.flatMap(g => g.items).filter(i => i.on).map(i => i.id), KEEP = 'nordl-map-layers';
-  const st = { open: new Set(), base: 'dark', proj: 'globe', on: new Set(START), json: {}, tiles: null,
+  const st = { open: new Set(), base: 'dark', proj: 'globe', on: new Set(START), own: new Set(), json: {}, tiles: null,
     minKv: 0, types: new Set(TYPES.map(t => t[0])), statuses: new Set(['operating', 'construction']), minMw: 0, nveGrid: 'all', at: null, info: null };
   let map;
 
@@ -325,8 +326,11 @@
       map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#06101a' } });
     } else if (id === 'price') {
       map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': ['interpolate', ['linear'], ['get', 'eur'], 0, '#3ddbb0', 80, '#ffd166', 160, '#ff8a3d', 260, '#ff4d6d'],
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3.5, 3.5, 9, 6, 15], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.92 } });
-      map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-allow-overlap': true },
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3.5, 3.5, 7, 6, 8], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.92 } });
+      // closer, the price stands on a plate in its own colour that is as wide as the text; the circle is under it
+      PLATES.forEach(eur => { if (!map.hasImage('price-' + eur)) map.addImage('price-' + eur, pricePlate(eur), { pixelRatio: 2, stretchX: [[18, 22]], stretchY: [[18, 22]], content: [10, 6, 30, 34] }); });
+      map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 3.4, 11, 6, 13], 'text-allow-overlap': true, 'icon-allow-overlap': true,
+        'icon-image': ['concat', 'price-', ['to-string', ['*', 20, ['round', ['/', ['max', 0, ['min', 260, ['get', 'eur']]], 20]]]]], 'icon-text-fit': 'both', 'icon-text-fit-padding': [0, 1, 0, 1], 'symbol-z-order': 'source' },
         paint: { 'text-color': '#06101a' } });
     } else if (id === 'cuthistory') {
       NordlOutageHistory.addLayers(map, id);
@@ -403,6 +407,13 @@
     }
     orderLayers();
   }
+  // the plates under the prices: one for every 20 €/MWh, in the colours of the circles
+  const PLATES = Array.from({ length: 14 }, (_, i) => i * 20);
+  function pricePlate(eur) {
+    const S = [[0, 61, 219, 176], [80, 255, 209, 102], [160, 255, 138, 61], [260, 255, 77, 109]], i = Math.max(1, S.findIndex(x => x[0] >= eur)), [a, b] = [S[i - 1], S[i]], t = (eur - a[0]) / (b[0] - a[0]);
+    const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.beginPath(); x.roundRect(2, 2, 36, 36, 15);
+    x.fillStyle = `rgb(${[1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * t)).join(',')})`; x.fill(); x.lineWidth = 3; x.strokeStyle = '#06101a'; x.stroke(); return x.getImageData(0, 0, 40, 40);
+  }
   function plateImage() {   // dark rounded plate behind the weather numbers, so flow lines do not cross them out
     const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d');
     x.beginPath(); x.roundRect(1, 1, 38, 38, 12); x.fillStyle = 'rgba(6,16,26,.88)'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = 'rgba(200,220,240,.35)'; x.stroke();
@@ -474,12 +485,18 @@
     phone.addEventListener('change', place); place();
   }
   const viewOn = v => v.layers.every(id => st.on.has(id));
+  // the layers after a press on a view: it replaces whatever a view shows; what the visitor ticked (st.own), or no view has, stays. Pressed again it goes away
+  function pressView(v) {
+    const inView = new Set(VIEWS.flatMap(x => x.layers)), kept = [...st.on].filter(id => st.own.has(id) || !inView.has(id));
+    if (!viewOn(v)) return new Set([...kept, ...v.layers]);
+    const rest = [...st.on].filter(id => !v.layers.includes(id) || st.own.has(id)); return new Set(v.layers.every(id => rest.includes(id)) ? rest.filter(id => !v.layers.includes(id)) : rest);
+  }
   const LAYER_IDS = { flows: ['flows-case', 'flows-unsure', 'flows', 'flows-arrow', 'flows-label'], reservoirs: ['reservoirs', 'reservoirs-label'], grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'],
     weather: ['weather', 'weather-arrow', 'weather-label'], snow: ['snow', 'snow-label'], catchments: ['catchments', 'catchments-edge'], magasin: ['magasin', 'magasin-edge'], outages: NordlOutages.LAYERS, large: NordlLargeOutages.LAYERS, cuthistory: NordlOutageHistory.LAYERS, nvegrid: ['nvegrid-credit', 'nve-grid-national-image', 'nve-published-grid-overlay'] };
   // the visitor's own choice: remembered on this device only
   async function setLayers(next) {
     const fresh = [...next].filter(id => !st.on.has(id));
-    st.on = next; try { localStorage.setItem(KEEP, JSON.stringify([...next])); } catch { /* storage is off */ }
+    st.on = next; st.own.forEach(id => { if (!next.has(id)) st.own.delete(id); }); try { localStorage.setItem(KEEP, JSON.stringify([...next])); } catch { /* storage is off */ }
     renderPanel(); applyVisibility();
     for (const id of fresh) await ensureJson(id);
     applyVisibility(); renderPanel();
@@ -554,21 +571,17 @@
       + (st.tiles ? `<p class="wm-note">Grid: OpenStreetMap via Overture ${esc(st.tiles.grid.release)} · Plants: GEM ${esc(st.tiles.plants.release)} (${fmt(st.tiles.plants.plants)} plants)</p>` : '');
     timeBar();
     $('#wmLayers').querySelectorAll('[data-layer]').forEach(c => c.onchange = async () => {
-      const next = new Set(st.on); if (c.checked) next.add(c.dataset.layer); else next.delete(c.dataset.layer); await setLayers(next);
+      const next = new Set(st.on); if (c.checked) { next.add(c.dataset.layer); st.own.add(c.dataset.layer); } else next.delete(c.dataset.layer); await setLayers(next);
     });
     $('#wmLayers').querySelectorAll('[data-remove]').forEach(b => b.onclick = () => { const next = new Set(st.on); next.delete(b.dataset.remove); setLayers(next); });
     $('#wmLayers').querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
       const v = VIEWS.find(x => x.id === b.dataset.view), c = map.getCenter(), a = v.area;
-      const next = new Set(st.on), off = viewOn(v);
-      // pressed again it takes its own layers away, but not those another pressed view also shows
-      const others = new Set(VIEWS.filter(x => x !== v && viewOn(x)).flatMap(x => x.layers));
-      v.layers.forEach(id => { if (!off) next.add(id); else if (!others.has(id)) next.delete(id); });
-      setLayers(next);
+      const off = viewOn(v); setLayers(pressView(v));
       if (!off && a && (c.lng < a[0] || c.lat < a[1] || c.lng > a[2] || c.lat > a[3] || map.getZoom() < 2.4)) map.flyTo({ center: v.at, zoom: v.z, essential: false });
     });
     $('#wmLayers').querySelectorAll('.wm-group, .wm-more').forEach(d => d.ontoggle = () => { d.open ? st.open.add(d.dataset.group) : st.open.delete(d.dataset.group); });
     const clear = $('#wmLayers [data-clear]'); if (clear) clear.onclick = () => { setLayers(new Set()); $('#wmLayers [data-view]').focus({ preventScroll: true }); };
-    $('#wmLayers [data-reset]').onclick = () => { setLayers(new Set(START)); try { localStorage.removeItem(KEEP); } catch { /* storage is off */ } };
+    $('#wmLayers [data-reset]').onclick = () => { st.own.clear(); setLayers(new Set(START)); try { localStorage.removeItem(KEEP); } catch { /* storage is off */ } };
     $('#wmLayers [data-copy]').onclick = async e => {
       const b = e.currentTarget, u = location.origin + location.pathname + '?layers=' + [...st.on].join(',') + location.hash;
       try { await navigator.clipboard.writeText(u); b.textContent = 'Link copied'; } catch { prompt('Copy this link', u); }
@@ -726,7 +739,7 @@
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     map.on('moveend', () => { cutKey(); map.once('render', cutKey); });      // the key follows the country in view
     setInterval(refreshLive, 600000);
-    const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', 'flows-unsure', 'weather-label', 'snow-label', 'outages-area', 'outages-cover', 'outages-gap', 'large-cover', 'large-gap', ...Object.keys(st.json)].filter(l => map.getLayer(l));
+    const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'price-label', 'flows-arrow', 'flows-unsure', 'weather-label', 'snow-label', 'outages-area', 'outages-cover', 'outages-gap', 'large-cover', 'large-gap', ...Object.keys(st.json)].filter(l => map.getLayer(l));
     // What a press opens: a mark or line near the finger, else the area under it. A whole country comes last, and stays reachable below the smaller area's details.
     const whole = f => ['large-cover', 'large-gap'].includes(f.layer.id), sure = f => !whole(f);
     // the country at a place, from the outlines themselves: its cover can be drawn seconds later than the smaller areas
