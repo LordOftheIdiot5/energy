@@ -52,9 +52,11 @@ HOURS = 24
 INSTALLED_EVERY_DAYS = 30   # installed capacity is published yearly; one country per run, each refreshed monthly
 INSTALLED_KEEP_DAYS = 400
 # Generation plus net import, seen against demand, has a usual level in each country (it is not 1 everywhere: pumping,
-# small plants that are not reported). A newest point this far under the country's own level is half reported. Checked
+# small plants that are not reported). A newest point this far under the country's own level may be half reported. Checked
 # against what the same hours said later, 16 days to 24 Dec 2026: 21 of 894 readings were half reported, 4 with this rule.
-SHORT = 0.12
+SHORT = 0.08
+SHORT_GROUP = 0.04       # and a plant group (not wind or solar) must be this far, of demand, under its last 8 hours: when none
+                         # is, the plants are all in and it is the import or demand figure that is late
 SHORT_HOURS = 8          # look back at most this far; if all of it is short, the level itself changed: newest point again
 SHORT_NEEDS_HOURS = 6    # fewer hours than this to compare with: no verdict
 
@@ -243,6 +245,17 @@ def project_power(d: dict, ec: str, now: datetime) -> dict:
         load, net = c.get("load"), c.get("cross_border_electricity_trading")
         return (sum(c[s] or 0 for s in gen_active) + net) / load if load and net is not None else None
 
+    def group_fell(t, c):
+        before = [b for at, b in points if timedelta(0) < t - at <= timedelta(hours=SHORT_HOURS)]
+        for g in GROUPS:
+            if g in ("solar", "windOnshore", "windOffshore"):
+                continue
+            act = [s for s in members[g] if s in active]
+            if act and before and (statistics.median(sum(b[s] or 0 for s in act) for b in before)
+                                   - sum(c[s] or 0 for s in act)) > SHORT_GROUP * c["load"]:
+                return True
+        return False
+
     levels = [b for _, c in points if (b := balance(c)) is not None]
     usual = statistics.median(levels) if len(levels) * minutes >= SHORT_NEEDS_HOURS * 60 else None
     latest = newest = None
@@ -265,7 +278,7 @@ def project_power(d: dict, ec: str, now: datetime) -> dict:
         found = (t, c, mix, missing)
         newest = newest or found
         level = balance(c)
-        if usual is not None and level is not None and level < usual - SHORT:
+        if usual is not None and level is not None and level < usual - SHORT and group_fell(t, c):
             half_reported.add(t)
             continue
         latest = found

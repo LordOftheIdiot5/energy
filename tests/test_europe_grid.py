@@ -147,6 +147,15 @@ class Projection(unittest.TestCase):
         self.assertEqual(p["latest"]["timeUtc"], "2026-12-21T06:45:00Z")
         self.assertEqual(p["latest"]["mixMw"]["gas"], 3000.0)
 
+    def test_a_late_import_figure_does_not_hold_back_good_generation(self):
+        # Sweden: every plant is in, but the trade figure is not up to date yet
+        def tail(d):
+            for p in d[-6:]:
+                p["values"]["cross_border_electricity_trading"] = -6000.0
+        p = g.project_power(power(tail=tail), "de", NOW)
+        self.assertEqual(p["latest"]["timeUtc"], "2026-12-21T06:45:00Z")
+        self.assertIsNotNone(p["hourly"][-1][1 + g.HOURLY_FIELDS.index("gasMw")])
+
     def test_a_lasting_change_of_level_is_not_held_back(self):
         def tail(d):
             for p in d[-40:]:                                # ten hours, longer than SHORT_HOURS
