@@ -55,10 +55,10 @@ const hist = file('hydro-v1.json'), norm = file('hydro-normal-v1.json'), f1 = v 
       const {p, ctx, text} = await open(390, '#hydro', {route: {'**/archive/snow-water/2026-11.json*': r => r.fulfill({status: 404})}}); await p.waitForFunction(() => /Water lying as snow/.test(document.querySelector('#haWhy').innerText), null, {timeout: 45000});
       assert.match(await text('#haWhy'), /A month of the series could not be loaded/); assert.doesNotMatch(await text('#haWhy'), /series begins/); await ctx.close();
     }
-    { // a figure in the middle of the years is within the usual range, and old figures say so
+    { // a figure in the middle of the years is normal, and old figures say so
       const y = {...norm, norway: norm.norway.filter(r => r.year < 2026 || r.week <= 40).map(r => (r.year === 2026 && r.week === 40 ? {...r, fill_pct: norm.rows.find(n => n.zone === 'NO' && n.week === 40).median_pct} : r))};
       const {p, ctx, text} = await open(390, '#hydro', {route: {'**/data/hydro-normal-v1.json*': r => r.fulfill({json: y})}}); await p.locator('#haAnswer .pa-big').waitFor({timeout: 45000});
-      assert.match(await text('#haAnswer'), /Within the usual range/); assert.match(await text('#haAnswer'), /days old/); await ctx.close();
+      assert.match(await text('#haAnswer'), /Normal for the time of year/); assert.match(await text('#haAnswer'), /days old/); await ctx.close();
     }
     console.log('PASS hydro page');
   } finally { await browser.close(); }

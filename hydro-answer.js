@@ -14,28 +14,25 @@
   const monday = (y, w) => { const d = new Date(Date.UTC(y, 0, 4)); return d.getTime() - ((d.getUTCDay() + 6) % 7) * DAY + (w - 1) * 7 * DAY; };
   const sunday = (y, w) => monday(y, w) + 6 * DAY;
 
-  // This year's figure among the same week of every year. rows: [{ year, v }]. The three lowest and the three
-  // highest are "unusually" low or high, the rest is "within the usual range"; "normal" is only NVE's middle value.
-  // ref: the years to name (for the lowest: the lowest before it). In the outer quarters the place itself is said too.
+  // This year's figure among the same week of every year. rows: [{ year, v }]. The lowest and the highest quarter of the years are
+  // "low" and "high", the half between them is "normal". ref: the years to name (for the lowest: the lowest before it).
   function place(rows, year) {
     const me = rows.find(r => r.year === year), old = rows.filter(r => r.year < year); if (!me || old.length < 10) return null;
     const lower = old.filter(r => r.v < me.v), higher = old.filter(r => r.v > me.v), n = old.length + 1, quarter = Math.floor(n / 4);
     const same = v => old.filter(r => f1(r.v) === f1(v)).map(r => r.year).sort((a, b) => a - b), pick = (list, best) => { const v = best(...list.map(r => r.v)); return { v, years: same(v) }; };
     const newest = list => { const r = list.slice().sort((a, b) => b.year - a.year)[0]; return { v: r.v, years: [r.year] }; };
-    const kind = !lower.length && higher.length ? 'lowest' : !higher.length && lower.length ? 'highest' : lower.length < 3 && lower.length < higher.length ? 'low' : higher.length < 3 && higher.length < lower.length ? 'high' : 'range';
-    const side = kind !== 'range' ? kind : lower.length < quarter && lower.length < higher.length ? 'low' : higher.length < quarter && higher.length < lower.length ? 'high' : 'middle';
-    return { kind, side, n, lower: lower.length, higher: higher.length, from: Math.min(...rows.map(r => r.year)),
-      ref: kind === 'lowest' ? pick(old, Math.min) : kind === 'highest' ? pick(old, Math.max) : side === 'low' ? newest(lower) : side === 'high' ? newest(higher) : null };
+    const kind = !lower.length && higher.length ? 'lowest' : !higher.length && lower.length ? 'highest' : lower.length < quarter && lower.length < higher.length ? 'low' : higher.length < quarter && higher.length < lower.length ? 'high' : 'normal';
+    return { kind, n, lower: lower.length, higher: higher.length, from: Math.min(...rows.map(r => r.year)),
+      ref: kind === 'lowest' ? pick(old, Math.min) : kind === 'highest' ? pick(old, Math.max) : kind === 'low' ? newest(lower) : kind === 'high' ? newest(higher) : null };
   }
   function placeText(p, week) {
     if (!p) return ['', 'Too few earlier years to compare with.'];
     const y = p.n + ' years', r = p.ref && `${f1(p.ref.v)} % in ${and(p.ref.years)}`;
-    const low = `The ${nth(p.lower + 1)} lowest of ${y} for week ${week}. Last lower: ${r}.`, high = `The ${nth(p.higher + 1)} highest of ${y} for week ${week}. Last higher: ${r}.`;
     return { lowest: [`Lowest of ${y}`, `Never this low in week ${week} since ${p.from}. The lowest before was ${r}.`],
       highest: [`Highest of ${y}`, `Never this high in week ${week} since ${p.from}. The highest before was ${r}.`],
-      low: ['Unusually low', low],
-      high: ['Unusually high', high],
-      range: ['Within the usual range', p.side === 'low' ? low : p.side === 'high' ? high : `${p.lower} of ${p.n - 1} earlier years were lower in week ${week}, ${p.higher} were higher.`] }[p.kind];
+      low: ['Low for the time of year', `The ${nth(p.lower + 1)} lowest of ${y} for week ${week}. Last lower: ${r}.`],
+      high: ['High for the time of year', `The ${nth(p.higher + 1)} highest of ${y} for week ${week}. Last higher: ${r}.`],
+      normal: ['Normal for the time of year', `${p.lower} of ${p.n - 1} earlier years were lower in week ${week}, ${p.higher} were higher.`] }[p.kind];
   }
   // One area: the newest week, NVE's normal for that week, its place among the years, and how the week's change compares
   function area(code, hist, norm) {
@@ -94,7 +91,7 @@
   function answer(A) {
     const name = S.area === 'NO' ? 'Norway' : AREA[S.area].join(', '), where = `<h2 id="haTitle">Water in the reservoirs: ${esc(name)}</h2>`, need = S.area === 'NO' ? [S.norm, NORM] : [S.hist, HIST];
     if (!A) return where + (need[0] === null || NordlData.lost(need[1]) ? '<p class="pa-miss"><b>The reservoir figures could not be loaded.</b> They exist, but did not reach this page.</p><button type="button" class="pa-again" data-load-again>Try again</button>' : '<p class="sub">Loading the reservoir figures\u2026</p>');
-    const [title, text] = placeText(A.place, A.week), k = A.place ? A.place.kind : 'range', dev = A.normal == null ? null : A.fill - A.normal, old = Math.floor((Date.now() - sunday(A.year, A.week)) / DAY);
+    const [title, text] = placeText(A.place, A.week), k = A.place ? A.place.kind : 'normal', dev = A.normal == null ? null : A.fill - A.normal, old = Math.floor((Date.now() - sunday(A.year, A.week)) / DAY);
     const others = S.area !== 'NO' || !S.hist ? [] : Object.keys(AREA).slice(1).map(c => area(c, S.hist, S.norm)).filter(x => x && x.place && x.year === A.year && x.week === A.week && /est$/.test(x.place.kind));
     const move = A.change == null ? '' : `${Math.abs(A.change) < .05 ? 'Unchanged' : (A.change < 0 ? 'Down ' : 'Up ') + f1(Math.abs(A.change)) + ' points'} in a week${A.usual == null ? '' : `; the middle change in week ${A.week} over the last ${A.usualYears} years is ${A.usual < 0 ? 'down' : 'up'} ${f1(Math.abs(A.usual))}`}.`;
     return `${where}<p class="pa-when">Week ${A.week}, to ${day(sunday(A.year, A.week), { weekday: 'long' })}${old > 16 ? ` \u00b7 <b>${old} days old</b>` : ''}</p>
