@@ -151,7 +151,7 @@
       <div class="pm-scale" style="background:linear-gradient(90deg,${SEQ.map(s => s[1]).join(',')})" aria-hidden="true"></div>
       <div class="pm-scale-lab"><span>0 %</span><span>${R.live ? (cs.some(c => c.live && c.live.at) && !cs.some(c => c.live && c.live.at && isOld(c.live.at)) ? 'Renewable share of generation now' : 'Renewable share, latest figures') : 'Wind + solar share, latest year'}</span><span>100 %</span></div>
       <div class="pm-keys"><span class="pm-key"><span class="pm-sw" style="background:${NONE}"></span>No data</span></div>`];
-    L.push(`<label class="pm-layer"><input type="checkbox" data-layer="plants" ${st.layers.plants ? 'checked' : ''}> Power plants <small>${R.live ? '≥ 250 MW, GEM 2026' : '≥ ' + R.plantsMinMw + ' MW, WRI 2021 snapshot'}</small></label>
+    L.push(`<label class="pm-layer"><input type="checkbox" data-layer="plants" ${st.layers.plants ? 'checked' : ''}> Power plants <small>${R.live ? '≥ 250 MW, GEM 2026' : '≥ ' + R.plantsMinMw + ' MW, from a 2021 list; may hold closed plants'}</small></label>
       <div class="pm-keys">${Object.keys(FUEL).filter(f => f !== 'other').map(f => `<span class="pm-key"><span class="pm-sw" style="background:${FUEL[f][1]}"></span>${FUEL[f][0]}</span>`).join('')}</div>`);
     const flowAt = R.live ? oldest(D.eu.flows.map(x => x.at)) : null;
     if (R.live) L.push(`<label class="pm-layer"><input type="checkbox" data-layer="flows" ${st.layers.flows ? 'checked' : ''}> Cross-border flows${flowAt && !isOld(flowAt) ? ' now' : ''} <small>GW${!flowAt ? ', no figures from the last 7 hours' : isOld(flowAt) ? ', oldest ' + ageNote(flowAt) : ''}</small></label>
@@ -174,12 +174,14 @@
     // what is missing here
     const miss = R.live ? ['Live data for countries outside the ENTSO-E area (UK figures are on the GB pages)', 'Power lines and substations (on the world infrastructure map)']
       : ['Live generation mix', 'Day-ahead prices', 'Cross-border flows', 'Grid frequency'].concat(R.us ? [] : ['Demand'], ['Power lines and substations (on the world infrastructure map)']);
+    if (!R.live && st.data.wri) miss.unshift(...[NordlClosedPlants.note({ release: st.data.wri.release, closed: drawnHere(st.data.wri.closed) }).replace(/^Left out: |[.]$/g, ''), 'Closed plants in other countries cannot be told apart: the list is from 2021'].filter(Boolean));
     $('pmMissing').innerHTML = miss.map(m => `<li>${esc(m)}</li>`).join('');
     const src = ['<a href="https://globalenergymonitor.org/projects/global-integrated-power-tracker/">Global Energy Monitor</a> (capacity' + (R.live ? ', plants' : '') + ', CC BY 4.0)',
       '<a href="https://ember-energy.org/">Ember</a> (wind and solar share, CC BY 4.0)'];
     if (R.live) src.push('<a href="https://www.energy-charts.info/">Energy-Charts</a> (generation mix, flows, frequency, CC BY 4.0)', 'day-ahead prices as on the Overview');
     else src.push('<a href="https://datasets.wri.org/datasets/global-power-plant-database">WRI Global Power Plant Database</a> (plants, 2021 snapshot, CC BY 4.0)');
     if (R.us) src.push('<a href="https://www.eia.gov/electricity/gridmonitor/">EIA-930</a> (US demand and generation)');
+    if (!R.live && st.data.wri && st.data.wri.release) src.push(`<a href="https://www.eia.gov/electricity/data/eia860m/">EIA-860M</a> (closed US plants, ${esc(st.data.wri.release)})`);
     $('pmSources').innerHTML = 'Sources: ' + src.join(' · ') + '. Country markers sit at the middle of each country\'s plants; they are not facility locations.';
   }
   const name = cc => { const c = st.byCode2[cc]; return c ? c.name : cc; };
@@ -192,6 +194,11 @@
       return { type: 'Feature', geometry: { type: 'Point', coordinates: c.at }, properties: { code: c.code, name: c.name, gw: tot, colour: colourFor(s), share: s == null ? -1 : s } };
     }) };
   }
+  // of the 2021 archive: large enough for this region's map, and in one of its countries
+  function drawnHere(rows) {
+    const codes = new Set(st.countries.map(c => c.code));
+    return (rows || []).filter(p => p.geometry && p.capacity_mw >= R.plantsMinMw && (R.key === 'world' || codes.has(p.country)));
+  }
   function plantGeo() {
     const D = st.data, f = [];
     if (R.live && D.lp) (D.lp.rows || []).forEach(r => {
@@ -201,12 +208,9 @@
       f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { name: p.name, mw: p.mw, fuel: fu, colour: FUEL[fu][1], src: 'GEM 2026-09' } });
     });
     else if (D.wri) {
-      const codes = new Set(st.countries.map(c => c.code));
-      (D.wri.rows || []).forEach(p => {
-        if (!p.geometry || !(p.capacity_mw >= R.plantsMinMw)) return;
-        if (R.key !== 'world' && !codes.has(p.country)) return;
+      drawnHere(D.wri.rows).forEach(p => {
         const fu = WRI_FUEL[p.fuel] || 'other';
-        f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: p.geometry }, properties: { name: p.name, mw: p.capacity_mw, fuel: fu, colour: FUEL[fu][1], src: 'WRI 2021' } });
+        f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: p.geometry }, properties: { name: p.name, mw: p.capacity_mw, fuel: fu, colour: FUEL[fu][1], src: 'WRI 2021. ' + (p.country === 'USA' && D.wri.release ? 'Not listed as closed by EIA (' + D.wri.release + ').' : 'It may have closed since.') } });
       });
     }
     return { type: 'FeatureCollection', features: f };
@@ -292,7 +296,7 @@
     const [rp, ember, eg, en, lp, us, wri] = await Promise.all(want);
     if (!rp) { $('pmStatus').textContent = 'Capacity data could not be loaded; try again later.'; }
     const em = emberLatest(ember);
-    st.data = { rp: rp || {}, eg, en, lp, us, wri, eu: R.live ? europeLive(eg, en, now) : { flows: [], live: {} } };
+    st.data = { rp: rp || {}, eg, en, lp, us, wri: wri ? await NordlClosedPlants.open(wri) : null, eu: R.live ? europeLive(eg, en, now) : { flows: [], live: {} } };
     // Energy-Charts uses two-letter codes; GEM/Ember use three-letter ones
     const A2 = { AUT: 'AT', BIH: 'BA', BEL: 'BE', BGR: 'BG', CHE: 'CH', CZE: 'CZ', DEU: 'DE', DNK: 'DK', EST: 'EE', ESP: 'ES', FIN: 'FI', FRA: 'FR', GRC: 'GR',
       HRV: 'HR', HUN: 'HU', IRL: 'IE', ITA: 'IT', LTU: 'LT', LUX: 'LU', LVA: 'LV', MKD: 'MK', NLD: 'NL', NOR: 'NO', POL: 'PL', PRT: 'PT', ROU: 'RO', SRB: 'RS',
@@ -313,6 +317,7 @@
     const map = st.map = new maplibregl.Map({ container: 'pmMap', style: 'https://tiles.openfreemap.org/styles/dark',
       ...(R.globe ? { center: innerWidth < 760 ? [20, 30] : [-5, 25], zoom: innerWidth < 760 ? 1.1 : 2.1 } : { bounds: R.bounds }),
       fitBoundsOptions: { padding: innerWidth < 760 ? { top: 100, bottom: Math.round(innerHeight * 0.5), left: 10, right: 10 } : { top: 70, bottom: 30, left: 390, right: 30 } }, attributionControl: { compact: true }, renderWorldCopies: false });
+    window.__pm = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     map.on('style.load', () => { try { map.setProjection({ type: R.globe ? 'globe' : 'mercator' }); } catch {} });
     map.on('load', () => { addLayers(); $('pmStatus').textContent = ''; document.body.dataset.ready = '1'; });

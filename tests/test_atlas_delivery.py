@@ -21,7 +21,7 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):verify("https://example.invalid",reader)
     def test_no_partial_public_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp);(p/"data").mkdir();(p/"data/global-plants-wri-v130.json").write_text("{}")
+            p=Path(tmp);(p/"data").mkdir();(p/"data/global-plants-wri-v130.json").write_text('{"source_sha256":"x","source_rows":0,"rows":[]}');(p/"data/closed-us-plants-v1.json").write_text('{"wri_source_sha256":"x","rows":[]}')
             with patch("stage_atlas_delivery.build",side_effect=ValueError("failed encoding")):
-                with self.assertRaises(ValueError):stage(p)
+                with self.assertRaisesRegex(ValueError,"failed encoding"):stage(p)
             self.assertFalse((p/"data/atlas-tiles").exists())

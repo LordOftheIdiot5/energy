@@ -276,8 +276,8 @@ function roomTrend(host,series,unit){
 function headlineCard(r){const a=el('article');a.className='room-reading room-kpi';const v=el('strong'),parts=splitReading(r.value),num=el('span',parts.num);num.className='room-kpi-num';v.append(num);if(parts.unit){const u=el('span',parts.unit);u.className='room-kpi-unit';v.append(u);}else v.classList.add('room-kpi-text');const meta=el('span');meta.className='room-kpi-meta';if(r.time){meta.append(el('time',r.time),' · ');}meta.append(r.note);a.append(el('small',r.label),v,meta);return a;}
 // Share the atlas promise. Count records once, independently of viewport and filters.
 let plantCounts=new Map();
-window.NordlData.when(['overview'],()=>window.NordlData.json('data/global-plants-wri-v130.json').then(doc=>{
- plantCounts=plantCoverage(doc);
+window.NordlData.when(['overview'],()=>window.NordlData.json('data/global-plants-wri-v130.json').then(async doc=>{
+ plantCounts=plantCoverage({...doc,rows:(await window.NordlClosedPlants.open(doc)).rows});
  updatePlantLinks();
 }).catch(()=>{}));
 function updatePlantLinks(){
