@@ -44,4 +44,15 @@ class GBFuel(unittest.TestCase):
             with self.assertRaises(ValueError):g.refresh(p,lambda:b"{}",NOW)
             with self.assertRaises(ValueError):g.refresh(p,lambda:fixture(datetime(2026,12,13,17,0,tzinfo=timezone.utc)),NOW)
             self.assertEqual((p/g.NAME).read_bytes(),old)
+    def test_earlier_half_hours_are_kept_up_to_36_hours(self):
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td);day=timedelta(hours=1)
+            g.refresh(p,lambda:fixture(datetime(2026,12,13,0,30,tzinfo=timezone.utc)),NOW-18*day)
+            d=g.refresh(p,lambda:fixture(),NOW);t=[g.utc(r["startUtc"]) for r in d["rows"]]
+            self.assertEqual(len(t),72);self.assertEqual(t,[t[-1]-g.STEP*n for n in range(71,-1,-1)])           # 36 hours in a row
+            self.assertEqual(d["rows"][-47:],g.project(fixture(),NOW)["rows"])                                   # Elexon's own answer is untouched
+            self.assertIn("Half-hours before 2026-12-12T19:30:00Z are kept",d["note"]);self.assertTrue(g.validate(d,NOW))
+            self.assertEqual(g.refresh(p,lambda:fixture(),NOW)["rows"],d["rows"])                                # again: nothing grows or doubles
+            holed=json.loads(fixture());del holed[5]
+            self.assertEqual(len(g.refresh(p,lambda:json.dumps(holed).encode(),NOW)["rows"]),71)                # a half-hour Elexon withdraws stays out
 if __name__=="__main__":unittest.main()

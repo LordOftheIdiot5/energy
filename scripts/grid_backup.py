@@ -23,7 +23,7 @@ PROVIDER = "ENTSO-E Transparency Platform"
 SOURCE_URL = "https://transparency.entsoe.eu/"
 ATTRIBUTION = "Source: ENTSO-E Transparency Platform"
 MAX_BYTES = 4_000_000
-HOURS = 24
+HOURS = 36            # the source file holds 24; earlier hours are kept from our own last file, since countries start and end hours apart
 TAKE_OVER_HOURS = 3   # the backup steps in when its newest hour is this much newer than Energy-Charts'
 GIVE_BACK_HOURS = 1   # and steps out once Energy-Charts is no more than this behind: no jumping back and forth
 KEEP_HOURS = 72       # the page shows nothing older either
@@ -147,6 +147,16 @@ def project(doc: dict, code: str, groups: list, fields: list, now: datetime) -> 
     return out
 
 
+def keep_earlier(row: dict, old: dict | None) -> dict:
+    """The new row with the old row's hours from before it. Only hours older than everything the source still gives:
+    an hour it now leaves out was corrected or found incomplete, and does not come back from our file."""
+    if not old or not old.get("hourly") or old.get("area") != row.get("area"):
+        return row
+    first, limit = row["hourly"][0][0], _t(row["hourly"][-1][0]) - timedelta(hours=HOURS - 1)
+    earlier = [r for r in old["hourly"] if r[0] < first and _t(r[0]) >= limit and len(r) == len(row["hourly"][0])]
+    return {**row, "hourly": earlier + row["hourly"]}
+
+
 def choose(main: dict, previous: dict, doc: dict | None, groups: list, fields: list, now: datetime) -> dict:
     """The countries that are shown from the backup now. `main`: Energy-Charts' rows; `previous`: last run's answer."""
     before = (previous or {}).get("countries") or {}
@@ -161,6 +171,8 @@ def choose(main: dict, previous: dict, doc: dict | None, groups: list, fields: l
         old = before.get(code)
         if old and (row is None or row["latest"]["timeUtc"] < old["latest"]["timeUtc"]):
             row = old   # an unreadable file, or one that lost an hour, never takes the clock back
+        elif row is not None:
+            row = keep_earlier(row, old)
         if row is None or now - _t(row["latest"]["timeUtc"]) > timedelta(hours=KEEP_HOURS):
             continue
         first = ((main or {}).get(code) or {}).get("latest")
