@@ -100,7 +100,9 @@ class Land:
         return (self.names[i[0]], True) if len(i) else (None, True)
 
     def rings(self, code: str) -> list:
-        return nordic.outline(self.whole[code], 0.03)
+        """Outer rings to about a kilometre, coarser for the Nordic coasts, without small islands: only to tell which country a view is over."""
+        parts = sorted(getattr(self.whole[code], "geoms", [self.whole[code]]), key=lambda p: -p.area)
+        return [[[round(x, 2), round(y, 2)] for x, y in p.simplify(0.06 if code in NORDIC else 0.02).exterior.coords] for i, p in enumerate(parts) if i == 0 or p.area > 0.02]
 
 
 def grid_of(found: list[dict], land: Land, nordic_file: dict) -> dict:
