@@ -84,9 +84,9 @@ test('pickChips: the most notable six, in time order', () => {
 
 const NOW = Date.parse('2026-12-22T15:00:00Z');
 test('freshness: no age text when the newest data is within 2 hours', () => {
-  const f = I.freshness({ DE: '2026-12-22T14:45:00Z', FR: '2026-12-22T14:30:00Z', PL: '2026-12-22T12:50:00Z', RO: '2026-12-22T10:00:00Z' }, 31, NOW);
-  assert.strictEqual(f.text, 'Data 14:45 UTC · 2 of 31 countries from the last 2 hours');   // PL 2 h 10 min and RO 5 h do not count
-  assert.strictEqual(f.upToDate, 2);
+  const f = I.freshness({ DE: '2026-12-22T14:45:00Z', FR: '2026-12-22T14:30:00Z', PL: '2026-12-22T12:50:00Z', RO: '2026-12-22T10:00:00Z', BG: '2026-12-22T07:45:00Z' }, 31, NOW);
+  assert.strictEqual(f.text, 'Data 14:45 UTC · 4 of 31 countries from the last 7 hours');   // RO, 5 h, counts; BG, 7 h 15 min, does not
+  assert.strictEqual(f.upToDate, 4);
 });
 test('picture: the time of the data that makes up most of the generation', () => {
   const rows = [{ t: '2026-12-22T14:45:00Z', mw: 3000 }, { t: '2026-12-22T14:30:00Z', mw: 5000 }, { t: '2026-12-22T01:45:00Z', mw: 60000 }, { t: '2026-12-21T22:00:00Z', mw: 9000 }];
@@ -102,7 +102,7 @@ test('explain: old figures are not called "right now"', () => {
 });
 test('freshness: age shown when everything is older than 2 hours', () => {
   const f = I.freshness({ DE: '2026-12-22T11:00:00Z' }, 31, NOW);
-  assert.strictEqual(f.text, 'Data 11:00 UTC (4 h ago) · 0 of 31 countries from the last 2 hours');
+  assert.strictEqual(f.text, 'Data 11:00 UTC (4 h ago) · 1 of 31 countries from the last 7 hours');
   assert.strictEqual(I.freshness({}, 31, NOW), null);
 });
 

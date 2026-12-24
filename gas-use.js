@@ -9,6 +9,9 @@
 // A country without a daily figure may still be known to use no gas, or very little: only from Eurostat's yearly figures
 // (scripts/gas_use_yearly.py, data/gas-use-yearly-v1.json), never because a feed is empty, missing or old. Yearly amounts are
 // only told in words; they never enter `value`, the totals or the list of highest and lowest.
+// Between the two stands `monthly`: the average per day over one of the newest finished months (scripts/gas_use_monthly.py,
+// data/gas-use-monthly-v1.json). Also kept out of `value`, the totals and the lists. The order for a country is: daily, known to use
+// no gas or very little, monthly, not known. (No gas comes before monthly: a month of a country that uses 2 % says less.)
 (function (root) {
   'use strict';
   const SETTLE_H = 12, MAX_AGE_D = 5, LOW = .5, USUAL = .8;
@@ -34,7 +37,7 @@
     return { usual, days: out };
   }
 
-  function model(flows, check, now, yearly) {
+  function model(flows, check, now, yearly, monthly) {
     if (!flows || !flows.countries || !Array.isArray(flows.rowFields) || !check || !check.countries) return null;
     now = now || Date.now();
     const at = { fields: flows.rowFields.slice(1) }, got = Date.parse(flows.collectedAt), C = {};
@@ -55,13 +58,23 @@
     const year = new Date(now).getUTCFullYear(), Y = yearly && yearly.countries || {};
     Object.entries(Y).forEach(([k, y]) => {
       const o = C[k] || (C[k] = { code: k, name: y.name, day: null, value: null, calculated: false, byDay: {}, share: null, why: `ENTSOG\u2019s daily figures have no gas use for ${y.name}.` });
-      if (o.value != null || !(year - y.year <= yearly.maxYears)) return;
+      if (o.value != null) return;
+      if (!(year - y.year <= yearly.maxYears)) { o.why += ` The newest yearly figure is from ${y.year}, too old to use.`; return; }
       const amount = y.gwh >= 9950 ? Math.round(y.gwh / 1000) + ' TWh' : (y.gwh / 1000).toFixed(1) + ' TWh', own = y.energyIndustryPct > 50 ? ` ${y.energyIndustryPct} % of it was used by the energy industry itself, for example to produce oil and gas.` : '';
       const share = `${y.sharePct} % of all the energy ${o.name} used`, note = y.note ? ' ' + y.note : '';
       if (!o.share && (y.state === 'none' || y.state === 'little')) {
         o.little = y.state; o.year = y.year;
         o.why = (y.state === 'none' ? `None used, imported or produced in ${y.year}.` : `${amount} in the whole of ${y.year}, ${share}.${own}`) + ` Yearly figure from Eurostat.${note}`;
       } else if (y.gwh > 0) o.why += ` In the whole of ${y.year} it was ${amount}, ${share} (Eurostat, yearly).${own}${note}`;
+    });
+    // Monthly: only a country whose months add up to its official year, and only a month that is still recent
+    Object.entries(monthly && monthly.countries || {}).forEach(([k, m]) => {
+      const o = C[k] || (C[k] = { code: k, name: m.name, day: null, value: null, calculated: false, byDay: {}, share: null, why: `ENTSOG\u2019s daily figures have no gas use for ${m.name}.` });
+      if (o.value != null || o.little) return;
+      const S = monthly.sources[m.source], [y, q] = m.month.split('-').map(Number), n = new Date(now), age = n.getUTCFullYear() * 12 + n.getUTCMonth() - (y * 12 + q - 1);
+      if (!m.trusted) { o.why += ` There are monthly figures, but they do not fit the official yearly figure${Object.keys(m.yearCheck).length ? ` (${Object.entries(m.yearCheck).sort().reverse().slice(0, 2).map(([a, r]) => `${Math.round(r * 100)} % in ${a}`).join(', ')})` : ''}, so we do not show them.`; return; }
+      if (age < 1 || age > monthly.maxMonths) { o.why += ` The newest monthly figure is from ${month(m.month)}, too old to show as current.`; return; }
+      o.monthly = { value: m.gwhPerDay, month: m.month, source: S.short, estimated: m.estimated, text: `average per day in ${month(m.month)}, ${S.short}${m.estimated ? ' (estimated)' : ''}` };
     });
     // LNG and storage may truly drop from one day to the next, so there `incomplete` decides alone when the file has it.
     // Supply for Europe: only days on which every country that normally reports supply is complete
@@ -77,11 +90,12 @@
     const supply = last && recent(last.d) ? Object.assign({}, last, { n: per.length, top: per.map(c => ({ name: c.name, lng: c.row(last.d).lng || 0 })).filter(x => x.lng > 0).sort((a, b) => b.lng - a.lng).slice(0, 4) }) : null;
     const shown = Object.values(C).filter(c => c.value != null), D = shown.map(c => c.day).sort(), trusted = Object.values(C).filter(c => !c.never && c.share != null);
     return { C, supply, series, days, total: sum(shown.map(c => c.value)), n: shown.length, of: Object.keys(C).length, first: D[0] || null, last: D[D.length - 1] || null,
-      grey: Object.values(C).filter(c => c.value == null && !c.little).map(c => c.code), little: Object.values(C).filter(c => c.little).map(c => c.code), checkedAt: check.checkedAt, attribution: flows.attribution,
+      grey: Object.values(C).filter(c => c.value == null && !c.little && !c.monthly).map(c => c.code), monthly: Object.values(C).filter(c => c.monthly).map(c => c.code), little: Object.values(C).filter(c => c.little).map(c => c.code), checkedAt: check.checkedAt, attribution: flows.attribution,
       usedOn: d => trusted.length && trusted.every(c => c.byDay[d] != null) ? sum(trusted.map(c => c.byDay[d])) : null, trusted: trusted.length, never: Object.values(C).filter(c => c.never).map(c => c.name) };
   }
+  const month = m => new Date(m + '-15T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const LITTLE = { none: 'Uses no gas', little: 'Uses very little gas' };
   const range = m => !m || !m.first ? '' : m.first === m.last ? `Gas day ${nice(m.last)}` : `Gas days ${nice(m.first)} to ${nice(m.last)}`;
-  const api = { SETTLE_H, MAX_AGE_D, LITTLE, YEARLY: 'data/gas-use-yearly-v1.json', model, range, nice, CHECK: 'data/gas-use-check-v1.json', FLOWS: 'data/entsog-gas-flows-v1.json' };
+  const api = { SETTLE_H, MAX_AGE_D, LITTLE, YEARLY: 'data/gas-use-yearly-v1.json', MONTHLY: 'data/gas-use-monthly-v1.json', model, range, nice, CHECK: 'data/gas-use-check-v1.json', FLOWS: 'data/entsog-gas-flows-v1.json' };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NordlGasUse = api;
 })(typeof window === 'undefined' ? globalThis : window);
