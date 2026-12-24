@@ -25,10 +25,12 @@ on:
       - scripts/norway_small_hydro.py
       - scripts/europe_real.py
       - scripts/norway_wind.py
+      - scripts/plant_doubts.py
       - tests/test_nordic_power.py
       - tests/test_nordic_grid_capacity.py
       - tests/test_norway_small_hydro.py
       - tests/test_norway_wind.py
+      - tests/test_plant_doubts.py
       - tests/test_europe_real.py
       - tests/test_europe_real.cjs
       - data/world-map/nordic-power-v1.json
@@ -65,6 +67,7 @@ jobs:
           python -m unittest discover -s tests -p test_europe_real.py
           node tests/test_europe_real.cjs
           python -m unittest discover -s tests -p test_norway_wind.py
+          python -m unittest discover -s tests -p test_plant_doubts.py
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
@@ -145,6 +148,7 @@ jobs:
           python -m unittest discover -s tests -p test_europe_real.py
           node tests/test_europe_real.cjs
           python -m unittest discover -s tests -p test_norway_wind.py
+          python -m unittest discover -s tests -p test_plant_doubts.py
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs

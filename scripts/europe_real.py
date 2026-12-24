@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gem_power_plants as gem  # noqa: E402
+import plant_doubts  # noqa: E402
 import nordic_power as nordic  # noqa: E402
 from world_grid_extract import ATTRIBUTION  # noqa: E402
 
@@ -189,7 +190,7 @@ def main(argv=None) -> int:
         d = {"schemaVersion": 1, "generated": stamp, "country": two, "name": name,
              "sources": {"grid": f"{ATTRIBUTION} ({release})", "gridLicense": nordic_file["sources"]["gridLicense"], "plants": gem.attribution(gem_release), "plantsLicense": gem.LICENSE},
              "stationFields": nordic_file["stationFields"], "plantFields": ["lon", "lat", "type", "mw", "name", "1 place roughly known, 2 at sea"], "lineFormat": nordic_file["lineFormat"], "sharedFormat": nordic_file["sharedFormat"],
-             "stations": stations, "lines": lines, "shared": shared, "plants": plants[c]}
+             "stations": stations, "lines": lines, "shared": shared, "plants": plants[c], "plantNotes": plant_doubts.said(plants[c])}
         short = [f"{k} {len(d[k])}" for k, n in LEAST.items() if len(d[k]) < n]
         if short or c not in known:
             raise SystemExit(f"Too little for {name}: {', '.join(short) or 'no installed power'}. The published files are kept.")
