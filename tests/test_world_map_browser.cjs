@@ -4,6 +4,24 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
+const HOUR = 3600e3;
+// The time bar follows the published file, so this works out what it must offer from that file, by the rule written above flowHistory() in
+// world-map.js: hours of the last 27, only those that at least half as many borders reported as in the fullest hour, and the newest 24 of them.
+function offered(eg, now) {
+  const borders = new Map(), newest = [];
+  for (const [country, f] of Object.entries(eg.flows)) {
+    let last = -Infinity;
+    for (const [time, ...values] of f.hourly || []) values.forEach((mw, i) => {
+      const to = f.neighbours[i] && f.neighbours[i].code; if (!to || mw == null) return; const t = Date.parse(time);
+      if (!borders.has(t)) borders.set(t, new Set()); borders.get(t).add([country, to].sort().join('-')); last = Math.max(last, t);
+    });
+    newest.push(last);
+  }
+  const fullest = Math.max(0, ...[...borders.values()].map(b => b.size)), recent = h => newest.filter(t => now - t < h * HOUR).length * 2 >= newest.length;
+  return { hours: [...borders].filter(([t, b]) => t > now - 27 * HOUR && b.size * 2 >= fullest).map(([t]) => t).sort((a, b) => a - b).slice(-24),
+    fresh: recent(6),       // at least half of the countries have an hour from the last 6 hours: then the source is not behind
+    drawn: recent(71) };    // the live lines are drawn for up to 72 hours
+}
 (async () => {
   const browser = await chromium.launch({args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
   // On a phone no control may cover another: header, style bar, scale, zoom buttons, attribution and the open sheet.
@@ -83,6 +101,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem('nordl-map-layers'))).sort(), ['grid', 'price']);
       if (width < 760) await p.locator('.wm-panel-toggle').click();
       await p.locator('[data-reset]').click(); assert.deepEqual(await mine(), ['grid', 'plants']); assert.equal(await p.evaluate(() => localStorage.getItem('nordl-map-layers')), null);
+      const opened = Date.now();
       await p.goto(base + 'map.html?layers=grid,stations,plants,flows,price');
       await p.waitForFunction(() => window.__wm && window.__wm.isStyleLoaded() && window.__wm.getLayer('price'), null, {timeout: 60000});
       assert.equal((await p.evaluate(() => window.__wm.getProjection())).type, 'globe');
@@ -116,17 +135,25 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       // live power flows: on by default, each border once, real direction and time, one arrow per line
       await p.waitForFunction(() => window.__wm.getLayer('flows') && window.__wm.getLayer('flows-arrow'), null, {timeout: 30000});
       const flows = await p.evaluate(() => { const s = window.__wm.getStyle().sources; return {rows: s.flows.data.features.map(f => ({...f.properties, a: f.geometry.coordinates[0], b: f.geometry.coordinates.at(-1)})), mid: s['flows-mid'].data.features.length}; });
-      assert.ok(flows.rows.length > 30, 'flows ' + flows.rows.length); assert.equal(flows.mid, flows.rows.length);
+      const eg = await read('europe-grid-v1.json'); assert.ok(flows.rows.length > (offered(eg, Date.now()).drawn ? 30 : 0), 'flows ' + flows.rows.length); assert.equal(flows.mid, flows.rows.length);
       assert.equal(new Set(flows.rows.map(f => [f.from, f.to].sort().join('-'))).size, flows.rows.length, 'a border is drawn once');
       assert.ok(flows.rows.every(f => f.flow >= 0 && f.time.endsWith('UTC') && ['Statnett', 'Energy-Charts'].includes(f.src)));
       let en = await read('energy.json');
       const nordic = en.grid.flows.filter(f => f.from !== 'EN' && f.to !== 'EN' && f.mw > 0);
       if (Date.now() - Date.parse(en.grid.checkedAt) < 71 * 3600e3) for (const f of nordic) assert.ok(flows.rows.some(r => r.from === f.from && r.to === f.to && r.flow === Math.round(f.mw)), f.from + ' to ' + f.to);
       // flow history: every offered hour equals the published hourly means, prices follow, and "Latest" returns to the live view
-      const eg = await read('europe-grid-v1.json'), bar = p.locator('#wmTime'), slide = bar.locator('input');
+      const bar = p.locator('#wmTime'), slide = bar.locator('input');
       const shown = () => p.evaluate(() => { const s = window.__wm.getStyle().sources; return {flows: s.flows.data.features.map(f => f.properties), mid: s['flows-mid'].data.features.length, prices: s.price.data.features.map(f => f.properties)}; });
       const setHour = v => slide.evaluate((e, x) => { e.value = x; e.dispatchEvent(new Event('input', {bubbles: true})); }, String(v));
-      await bar.waitFor(); const n = Number(await slide.getAttribute('max')); assert.ok(n >= 12 && n <= 24, 'hours ' + n);
+      const then = offered(eg, opened), due = offered(eg, Date.now()), counts = [then.hours.length, due.hours.length];   // two counts only when an hour ended in between
+      if (due.fresh) assert.ok(due.hours.length >= 12, `the source is fresh, but the file holds only ${due.hours.length} hours`);
+      let kept = null, n = 0;
+      if (!(await bar.isVisible())) {   // with fewer than two hours there is nothing to slide between
+        assert.ok(Math.min(...counts) < 2, `the time bar is hidden, but the file holds ${due.hours.length} hours`);
+        console.log(`Time bar ${width}: hidden, as it should be with ${due.hours.length} hours in the file. Its steps are skipped`);
+      } else {
+      n = Number(await slide.getAttribute('max')); assert.ok(n >= 2 && n <= 24 && counts.includes(n), `hours ${n}, the file holds ${due.hours.length}`);
+      console.log(`Time bar ${width}: ${n} hours, as in the file${due.fresh ? '' : '. The source is behind'}`);
       if (width >= 760) await clear(p, 'time bar', ['time bar', 'zoom', 'panel']);
       else assert.ok(await p.evaluate(() => document.querySelector('#wmPanel').contains(document.querySelector('#wmTime'))), 'on a phone the time bar is in the sheet');
       const live = await shown();
@@ -149,14 +176,17 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       }
       await bar.locator('[data-latest]').click();
       assert.deepEqual((await shown()).flows, live.flows); assert.equal(await bar.locator('b').innerText(), 'Latest measured');
-      await bar.locator('[data-play]').click(); const first = await bar.locator('b').innerText();
-      await p.waitForFunction(t => document.querySelector('#wmTime b').textContent !== t, first, {timeout: 5000});
-      await bar.locator('[data-play]').click(); const paused = await bar.locator('b').innerText();
-      await p.waitForTimeout(1500); assert.equal(await bar.locator('b').innerText(), paused, 'pause holds the hour');
+      if (n >= 8) {   // an hour a second: with fewer, playing can end before the pause is pressed
+        await bar.locator('[data-play]').click(); const first = await bar.locator('b').innerText();
+        await p.waitForFunction(t => document.querySelector('#wmTime b').textContent !== t, first, {timeout: 5000});
+        await bar.locator('[data-play]').click(); const paused = await bar.locator('b').innerText();
+        await p.waitForTimeout(1500); assert.equal(await bar.locator('b').innerText(), paused, 'pause holds the hour');
+      } else console.log(`Time bar ${width}: too few hours to test playing`);
       await p.locator('[data-layer=flows]').uncheck(); assert.ok(await bar.isHidden());
       assert.ok((await shown()).prices.every(q => q.time === 'this hour'), 'without flows the prices are live again');
       await p.locator('[data-layer=flows]').check(); await bar.waitFor(); await setHour(n - 2);   // stays selected through the base map change below
-      const kept = await bar.locator('b').innerText();
+      kept = await bar.locator('b').innerText();
+      }
       // reservoir levels: the published percentages, off until switched on
       assert.ok(!(await p.locator('[data-layer=reservoirs]').isChecked()));
       await p.locator('[data-layer=reservoirs]').check();
@@ -250,7 +280,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       }
       await p.locator('[data-base=satellite]').click();
       await p.waitForFunction(() => window.__wm.isStyleLoaded() && window.__wm.getLayer('sat') && window.__wm.getLayer('dams') && window.__wm.getLayer('price') && window.__wm.getLayer('flows-arrow') && window.__wm.hasImage('flow-arrow') && window.__wm.getLayer('topo') && window.__wm.getLayer('weather-arrow') && window.__wm.hasImage('wind-pointer'), null, {timeout: 30000});
-      assert.ok((await shown()).flows.every(f => f.time.startsWith(kept)), 'a base map change keeps the chosen hour');
+      if (kept) assert.ok((await shown()).flows.every(f => f.time.startsWith(kept)), 'a base map change keeps the chosen hour');
       await p.locator('[data-proj=mercator]').click();
       assert.equal((await p.evaluate(() => window.__wm.getProjection())).type, 'mercator');
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -259,7 +289,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.unrouteAll({behavior: 'ignoreErrors'});   // tiles still loading are dropped
       await p.close();
     }
-    console.log('World map: globe, 9 layer groups, dams, weather and Norwegian layers, 24-hour flow history, search fly-to, satellite + flat switch, phone panel; no page errors');
+    console.log('World map: globe, 9 layer groups, dams, weather and Norwegian layers, flow history, search fly-to, satellite + flat switch, phone panel; no page errors');
   } finally {
     // requests the test still answers are dropped only now: one that fails during the test still fails it, and a failed check is shown with its own reason
     await Promise.all(browser.contexts().flatMap(c => c.pages()).map(p => p.unrouteAll({behavior: 'ignoreErrors'})));
