@@ -53,7 +53,7 @@
       { id: 'stations', name: 'Substations', kind: 'tiles', file: 'grid.pmtiles', note: 'Shown from zoom 4 (largest first)' },
       { id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, read every 15 minutes. No live source elsewhere' },
       { id: 'large', name: 'Large outages in Europe', kind: 'json', url: NordlLargeOutages.URL, color: NordlLargeOutages.COLORS.live, live: true, note: 'What companies report to ENTSO-E, read about every hour' },
-      { id: 'cuthistory', mb: 0.2, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden and the United States, per area and year, from the authorities. No figures for other places' }] },
+      { id: 'cuthistory', mb: 0.3, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden, Norway (2025) and the United States, per area, from the authorities. No figures for other places' }] },
     { group: 'Power plants', items: [
       { id: 'plants', name: 'Every power plant', on: true, kind: 'tiles', file: 'plants.pmtiles', note: 'Size = capacity; faded = not operating', legend: TYPES.map(t => [t[1], t[2]]) }] },
     { group: 'Oil and gas', items: [
@@ -425,7 +425,7 @@
     if (document.hidden) return;
     for (const id of Object.keys(st.json).filter(k => ITEMS[k].live)) {
       let j = await readLayer(id);
-      if (OUT[id]) { if (!j.cuts) j = OUT[id].layer(st.json[id].cuts); if (!j.count && st.info === id) closeInfo(); }   // an old file runs out, even when no new one can be read
+      if (OUT[id]) { if (!j.cuts) j = OUT[id].layer(st.json[id].cuts); if (!j.count && st.info === id) closeInfo(); if (!j.count) document.querySelectorAll(`#wmInfo [data-also=${id}]`).forEach(x => x.remove()); }   // an old file runs out, even when no new one can be read
       else if (j.error || !j.count || (j.partial && !st.json[id].partial)) continue;   // keep what is shown if a read fails
       try { st.json[id] = j; if (st.at != null && !hours().includes(st.at)) setTime(null); showData(id); } catch { /* the map is changing its base: addOverlays draws the new data */ }
     }
@@ -484,8 +484,17 @@
     for (const id of fresh) await ensureJson(id);
     applyVisibility(); renderPanel();
   }
-  const cutKey = () => { NordlOutageHistory.mapKey(map, st.on.has('cuthistory') && !!st.json.cuthistory && !simulated());
-    Object.entries(OUT).forEach(([id, o]) => o.mapKey(map, st.on.has(id) && !!st.json[id] && !simulated(), (st.json[id] || {}).cuts)); };
+  // which layers show their key on the map. On a phone with a sheet open the map is low: one key, that of what is open
+  const keysOn = () => { const on = ['cuthistory', ...Object.keys(OUT)].filter(id => st.on.has(id) && st.json[id] && !simulated()), low = phone.matches && ['wm-detail', 'wm-open'].some(c => document.body.classList.contains(c));
+    return low && on.length > 1 ? [on.includes(st.info) ? st.info : on[0]] : on; };
+  const cutKey = () => { const on = keysOn(); NordlOutageHistory.mapKey(map, on.includes('cuthistory'));
+    Object.entries(OUT).forEach(([id, o]) => o.mapKey(map, on.includes(id), (st.json[id] || {}).cuts)); tidy(); };
+  // on a phone the keys and the open credits can meet, sooner with a wide font: the credits fold. When the visitor opens them, a key that they reach steps aside until they are closed
+  let asked = false;
+  const tidy = () => { const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return;
+    const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
+    if (met.length && !asked) line.classList.remove('maplibregl-compact-show');
+    keys.forEach(k => { k.style.visibility = asked && met.includes(k) ? 'hidden' : ''; }); };
   const simulated = () => !!(window.NordlSim && NordlSim.on);   // the Simulated map never shows real layers
   function applyVisibility() {
     cutKey();
@@ -568,7 +577,7 @@
     if (back) { const f = $('#wmLayers ' + back); if (f) f.focus({ preventScroll: true }); }   // the list was rebuilt: keep the keyboard's place
     const kv = $('#wmLayers [data-kv]'); if (kv) kv.onchange = () => { st.minKv = +kv.value; [['grid', 'line'], ['grid-cable', 'cable'], ['grid-glow'], ['stations']].forEach(([l, c]) => map.getLayer(l) && map.setFilter(l, gridFilter(c))); };
     $('#wmLayers').querySelectorAll('[data-hist]').forEach(s => s.onchange = () => { st.json.cuthistory = NordlOutageHistory.set(s.dataset.hist, s.value); if (st.info === 'cuthistory') closeInfo(); showData('cuthistory'); renderPanel(); });
-    $('#wmLayers').querySelectorAll('[data-histgo]').forEach(b => b.onclick = () => { const c = NordlOutageHistory.SHOWN.find(x => x.country === b.dataset.histgo); map.flyTo({ center: c.at, zoom: phone.matches ? c.z - .8 : c.z, essential: false }); });
+    $('#wmLayers').querySelectorAll('[data-histgo]').forEach(b => b.onclick = () => { const c = NordlOutageHistory.SHOWN.find(x => x.country === b.dataset.histgo); map.flyTo({ center: phone.matches ? c.at : c.wide || c.at, zoom: phone.matches ? c.z - .8 : c.z, essential: false }); });
     const nve = $('#wmLayers [data-nve]'); if (nve) nve.onchange = () => { st.nveGrid = nve.value; addRaster('nvegrid'); };
     const mw = $('#wmLayers [data-mw]'); if (mw) mw.onchange = () => { st.minMw = +mw.value; if (map.getLayer('plants')) map.setFilter('plants', plantFilter()); };
     $('#wmLayers').querySelectorAll('[data-type],[data-status]').forEach(b => b.onclick = () => {
@@ -615,16 +624,21 @@
   };
   const compass = d => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(d / 45) % 8];
   const SRC = { grid: () => st.tiles.grid.attribution, stations: () => st.tiles.grid.attribution, plants: () => st.tiles.plants.attribution, canals: () => st.tiles.water.attribution, towers: () => st.tiles.water.attribution };
-  function showInfo(f) {
-    const id = f.layer.id.replace(/-(label|cable|arrow|case|area|cover|gap|unsure)$/, ''), p = f.properties || {}, rows = (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
+  const rowsOf = (id, p) => (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
+  const listOf = rows => `<dl>${rows.map(r => { const w = Array.isArray(r[1]) ? ' class="wm-wide"' : ''; return `<dt${w}>${esc(r[0])}</dt>${[].concat(r[1]).map(v => `<dd${w}>${esc(v)}</dd>`).join('')}`; }).join('')}</dl>`;
+  // the country around a smaller area, folded, with its own source
+  const below = f => `<details class="wm-also" data-also="large"><summary>${esc(ITEMS.large.name)}: ${esc(f.properties.name)}</summary>${listOf(rowsOf('large', f.properties))}<p class="wm-src">Source: ${esc(st.json.large.attribution)}</p></details>`;
+  function showInfo(f, country) {
+    const id = f.layer.id.replace(/-(label|cable|arrow|case|area|cover|gap|unsure)$/, ''), p = f.properties || {}, rows = rowsOf(id, p);
     const name = p.name || (id === 'grid' ? (p.kv ? fmt(p.kv) + ' kV ' : '') + (p.cls === 'cable' ? 'cable' : 'power line') : id === 'stations' ? 'Substation' : ITEMS[id] ? ITEMS[id].one ? ITEMS[id].one + ' (no name mapped)' : ITEMS[id].name : 'Feature');
     st.info = id; const src = SRC[id] ? SRC[id]() : st.json[id] ? st.json[id].attribution : '';
     $('#wmInfo').innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker">${esc(ITEMS[id] ? ITEMS[id].name : '')}</p><h2>${esc(name)}</h2>
-      <dl>${rows.map(r => { const w = Array.isArray(r[1]) ? ' class="wm-wide"' : ''; return `<dt${w}>${esc(r[0])}</dt>${[].concat(r[1]).map(v => `<dd${w}>${esc(v)}</dd>`).join('')}`; }).join('')}</dl>
+      ${listOf(rows)}
       ${p.wiki && /^https:\/\/www\.gem\.wiki\//.test(p.wiki) ? `<p><a href="${esc(p.wiki)}" target="_blank" rel="noopener">GEM wiki page</a></p>` : ''}
-      <p class="wm-src">Source: ${esc(src)}</p>`;
+      <p class="wm-src">Source: ${esc(src)}</p>${country ? below(country) : ''}`;
     $('#wmInfo').hidden = false; $('#wmInfo .wm-x').onclick = closeInfo;
     document.body.classList.add('wm-detail'); document.body.classList.remove('wm-open'); panelState();   // one sheet at a time on a phone
+    if (phone.matches) document.querySelectorAll('.maplibregl-ctrl-attrib').forEach(a => a.classList.remove('maplibregl-compact-show'));   // room for the map; the i button opens the credits again
   }
 
   // ------------------------------------------------------------------ search (plants list loaded on first use, plus loaded layers), in the background reader
@@ -670,9 +684,9 @@
   const phone = matchMedia('(max-width: 760px)');
   function panelState() {
     const b = document.body.classList, open = phone.matches ? b.contains('wm-open') : !b.contains('wm-closed');
-    $('.wm-panel-toggle').setAttribute('aria-expanded', open);
+    $('.wm-panel-toggle').setAttribute('aria-expanded', open); cutKey();
   }
-  function closeInfo() { st.info = null; $('#wmInfo').hidden = true; document.body.classList.remove('wm-detail'); if (window.NordlSim) NordlSim.deselect(); }
+  function closeInfo() { st.info = null; $('#wmInfo').hidden = true; document.body.classList.remove('wm-detail'); cutKey(); if (window.NordlSim) NordlSim.deselect(); }
   function bindPanel() {
     $('.wm-panel-toggle').onclick = () => {
       if (phone.matches) { closeInfo(); document.body.classList.toggle('wm-open'); } else document.body.classList.toggle('wm-closed');
@@ -700,6 +714,9 @@
     if (window.NordlMap3D) NordlMap3D.attach(map, { get, onChange: n => { $('#wm3dNote').hidden = !n; } });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+    { const line = document.querySelector('.maplibregl-ctrl-attrib'), left = document.querySelector('.maplibregl-ctrl-bottom-left');
+      if (line) line.addEventListener('click', () => { asked = line.classList.contains('maplibregl-compact-show'); tidy(); });
+      if (line && left && typeof ResizeObserver === 'function') { const watch = new ResizeObserver(tidy); [line, left, map.getContainer()].forEach(x => watch.observe(x)); } }
     // desktop starts with the credits folded; a phone shows them until the map is first moved
     if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
     map.setStyle(BASES.dark, { transformStyle: latin });
@@ -710,7 +727,28 @@
     map.on('moveend', () => { cutKey(); map.once('render', cutKey); });      // the key follows the country in view
     setInterval(refreshLive, 600000);
     const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', 'flows-unsure', 'weather-label', 'snow-label', 'outages-area', 'outages-cover', 'outages-gap', 'large-cover', 'large-gap', ...Object.keys(st.json)].filter(l => map.getLayer(l));
-    map.on('click', e => { if (simulated()) return; const f = (window.NordlMap3D && NordlMap3D.hit(e.point)) || map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable() })[0]; if (f) showInfo(f); });
+    // What a press opens: a mark or line near the finger, else the area under it. A whole country comes last, and stays reachable below the smaller area's details.
+    const whole = f => ['large-cover', 'large-gap'].includes(f.layer.id), sure = f => !whole(f);
+    // the country at a place, from the outlines themselves: its cover can be drawn seconds later than the smaller areas
+    const inRing = (ring, x, y) => ring.reduce((n, [a, b], i) => { const [c, d] = ring[(i || ring.length) - 1]; return (b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a ? !n : n; }, false);
+    const countryAt = ({ lng, lat }) => st.on.has('large') && st.json.large ? st.json.large.data.features.find(f => f.properties.is === 'cover' && (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).some(([out, ...holes]) => inRing(out, lng, lat) && !holes.some(h => inRing(h, lng, lat)))) : null;
+    // For a moment after the map has moved, MapLibre still answers with the places where the marks stood before. So a power cut or a large plant is
+    // looked up in its own data, where it stands now; and an answer with a mark that is no longer there is not used.
+    const off = (at, q) => { const c = map.project(at); return Math.hypot(c.x - q.x, c.y - q.y); }, isMark = f => !!OUT[f.layer.id];
+    const markAt = e => { const z = map.getZoom(), size = z < 5 ? .45 + .55 * Math.max(0, z - 1) / 4 : 1 + .5 * Math.min(5, z - 5) / 5, here = e.lngLat.wrap(); let best = null, d = 4 + 6.6 * size;
+      Object.keys(OUT).forEach(id => { const l = map.getLayer(id); if (!l || !st.on.has(id) || !st.json[id] || z < (l.minzoom || 0) || z >= (l.maxzoom || 24)) return;
+        st.json[id].data.features.forEach(f => { if (f.geometry.type !== 'Point' || here.distanceTo(new maplibregl.LngLat(...f.geometry.coordinates)) > 2e6) return;      // not one behind the globe
+          const n = off(f.geometry.coordinates, e.point); if (n <= d) { d = n; best = { layer: { id, type: 'symbol' }, properties: f.properties, geometry: f.geometry }; } }); });
+      return best; };
+    const onTop = f => f.layer.type !== 'fill' && ABOVE.slice(1).includes(f.layer.id.split('-')[0]);      // drawn as high as the marks, or higher
+    map.on('click', e => {
+      if (simulated()) return;
+      const solid = window.NordlMap3D && NordlMap3D.hit(e.point); if (solid) { showInfo(solid); return; }
+      const layers = clickable(), near = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers }).filter(f => !isMark(f) || off(f.geometry.coordinates, e.point) < 40);
+      let f = near.find(sure), country = null; if (!f || !onTop(f)) f = markAt(e) || f;
+      if (!f || f.layer.type === 'fill') { const at = map.queryRenderedFeatures(e.point, { layers }); f = at.find(sure) || at[0] || f || near[0]; if (f && sure(f)) country = countryAt(e.lngLat.wrap()); }
+      if (f) showInfo(f, country);
+    });
     map.on('mousemove', e => { if (simulated()) return; map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
     const tilt = document.querySelector('[data-tilt]');
     tilt.onclick = () => map.easeTo({ pitch: map.getPitch() > 10 ? 0 : 60, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700 });
