@@ -121,8 +121,8 @@
       const via = p.slice(t.ends[0] ? 0 : 1, t.ends[1] ? p.length : -1);
       return { type: t.type, a: end(t.ends[0], p[0]), b: end(t.ends[1], p[p.length - 1]), via, kv: t.kv, circuits: t.circuits, real: record(t, { pieces: t.pieces, type: t.type, kv: t.kv, circuits: t.circuits, km: +t.km.toFixed(2) }) };
     }
-    const kind = t.of === 'station' ? 'substation' : t.kind === 'turbine' && sea(t) ? 'offshore' : t.kind, name = title(t).slice(0, 60);
-    return { kind, name, lon: +t.lon.toFixed(6), lat: +t.lat.toFixed(6), size: t.of === 'plant' ? t.mw : null, turn: 0, real: record(t, t.of === 'plant' ? { kind, name, mw: t.mw, ...(t.from === 'nve' ? { gwh: t.gwh } : {}), ...(t.rough ? { rough: true } : {}) } : { name, kvs: t.kvs.slice(0, 6), operator: t.operator.slice(0, 80), mva: null }) };
+    const kind = t.of === 'station' ? 'substation' : t.kind === 'turbine' && sea(t) ? 'offshore' : t.kind, name = title(t).slice(0, 60).trim();
+    return { kind, name, lon: +t.lon.toFixed(6), lat: +t.lat.toFixed(6), size: t.of === 'plant' ? t.mw : null, turn: 0, real: record(t, t.of === 'plant' ? { kind, name, mw: t.mw, ...(t.from === 'nve' ? { gwh: t.gwh } : {}), ...(t.rough ? { rough: true } : {}) } : { name, kvs: t.kvs.slice(0, 6), operator: t.operator.slice(0, 80).trim(), mva: null }) };
   }
   const sea = t => { if (t.land) return t.sea; const a = F.area(t.lon, t.lat); return !!a && a.sea; };
   // from a file or storage: nothing is trusted. Makes: the kinds that make power, given by the build
@@ -149,7 +149,7 @@
     if (!x.real) return null; const w = x.real.was, all = sets.get(x.real.land || ''); if (!all) return null;      // each copy is looked for in the set it came from
     if (x.real.of === 'plant') {
       const nve = x.real.source.startsWith('NVE,'); if (nve && !small) return null;      // each copy is looked for in the source it came from
-      const kind = all.plant.filter(p => (p.from === 'nve') === nve && (p.kind === w.kind || (p.kind === 'turbine' && w.kind === 'offshore')) && F.km([p.lon, p.lat], [x.lon, x.lat]) < (nve ? .5 : 20)), named = kind.filter(p => title(p).slice(0, 60) === w.name); return named.length ? only(named) : only(kind.filter(p => F.km([p.lon, p.lat], [x.lon, x.lat]) < 1)); }
+      const kind = all.plant.filter(p => (p.from === 'nve') === nve && (p.kind === w.kind || (p.kind === 'turbine' && w.kind === 'offshore')) && F.km([p.lon, p.lat], [x.lon, x.lat]) < (nve ? .5 : 20)), named = kind.filter(p => title(p).slice(0, 60).trim() === w.name); return named.length ? only(named) : only(kind.filter(p => F.km([p.lon, p.lat], [x.lon, x.lat]) < 1)); }
     if (x.real.of === 'station') return only(all.station.filter(s => Math.abs(s.lat - x.lat) < .004 && F.km([s.lon, s.lat], [x.lon, x.lat]) < YARD && (!w.kvs.length || s.kvs.some(a => w.kvs.some(b => like(a, b))))));
     const spots = [.25, .5, .75].map(f => along(path, f)), on = l => spots.every(q => q[0] >= l.box[0] - .01 && q[0] <= l.box[2] + .01 && q[1] >= l.box[1] - .01 && q[1] <= l.box[3] + .01 && F.off(l.path, q[0], q[1]) < .25);
     const fit = all.line.filter(l => l.type === w.type && like(l.kv, w.kv) && on(l)); if (fit.length < 2) return only(fit);
