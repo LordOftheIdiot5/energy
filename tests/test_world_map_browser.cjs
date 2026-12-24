@@ -45,6 +45,11 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         const res = await r.fetch();
         await r.fulfill({response: res, headers: {...res.headers(), 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Length,Content-Range,ETag,Accept-Ranges'}});
       });
+      // What the map shows is compared with the very file the page read, in its latest version: the published files change every few
+      // minutes, so a copy fetched apart by the test may be a newer or older one. Files read in the background worker are kept too.
+      const got = new Map();
+      p.context().on('response', r => { const m = /\/data\/([^?]+[.]json)/.exec(r.url()); if (m && r.status() === 200) got.set(m[1], r.json().catch(() => null)); });
+      const read = async n => { assert.ok(got.has(n), 'the page read ' + n); const d = await got.get(n); assert.ok(d, n + ' as the page read it'); return d; };
       // first visit: two layers, nothing else fetched, and names in one alphabet
       const asked = []; p.on('request', r => asked.push(r.url()));
       const mine = () => p.locator('.wm-row').evaluateAll(r => r.map(x => x.dataset.on));
@@ -108,11 +113,11 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.ok(flows.rows.length > 30, 'flows ' + flows.rows.length); assert.equal(flows.mid, flows.rows.length);
       assert.equal(new Set(flows.rows.map(f => [f.from, f.to].sort().join('-'))).size, flows.rows.length, 'a border is drawn once');
       assert.ok(flows.rows.every(f => f.flow >= 0 && f.time.endsWith('UTC') && ['Statnett', 'Energy-Charts'].includes(f.src)));
-      const en = await (await p.request.get(base + 'data/energy.json')).json();
+      let en = await read('energy.json');
       const nordic = en.grid.flows.filter(f => f.from !== 'EN' && f.to !== 'EN' && f.mw > 0);
       if (Date.now() - Date.parse(en.grid.checkedAt) < 71 * 3600e3) for (const f of nordic) assert.ok(flows.rows.some(r => r.from === f.from && r.to === f.to && r.flow === Math.round(f.mw)), f.from + ' to ' + f.to);
       // flow history: every offered hour equals the published hourly means, prices follow, and "Latest" returns to the live view
-      const eg = await (await p.request.get(base + 'data/europe-grid-v1.json')).json(), bar = p.locator('#wmTime'), slide = bar.locator('input');
+      const eg = await read('europe-grid-v1.json'), bar = p.locator('#wmTime'), slide = bar.locator('input');
       const shown = () => p.evaluate(() => { const s = window.__wm.getStyle().sources; return {flows: s.flows.data.features.map(f => f.properties), mid: s['flows-mid'].data.features.length, prices: s.price.data.features.map(f => f.properties)}; });
       const setHour = v => slide.evaluate((e, x) => { e.value = x; e.dispatchEvent(new Event('input', {bubbles: true})); }, String(v));
       await bar.waitFor(); const n = Number(await slide.getAttribute('max')); assert.ok(n >= 12 && n <= 24, 'hours ' + n);
@@ -151,20 +156,19 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.locator('[data-layer=reservoirs]').check();
       await p.waitForFunction(() => window.__wm.getLayer('reservoirs'), null, {timeout: 30000});
       const res = await p.evaluate(() => window.__wm.getStyle().sources.reservoirs.data.features.map(f => f.properties));
-      assert.equal(res.length, Object.keys(en.reservoirs.zones).length);
+      en = await read('energy.json'); assert.equal(res.length, Object.keys(en.reservoirs.zones).length);
       for (const r of res) assert.ok(Math.abs(r.fill - en.reservoirs.zones[r.zone].fill * 100) < 1e-6 && r.week === en.reservoirs.week);
       await p.locator('[data-layer=reservoirs]').uncheck();
       // weather: the published forecast for each city; snow: the published model points
       const on = async (l, layer = l) => { await p.locator(`[data-layer=${l}]`).check(); await p.waitForFunction(id => window.__wm.getLayer(id), layer, {timeout: 30000}); };
       // what the map draws from: layers prepared in the background keep only an address in the style, so ask the source itself
       const props = l => p.evaluate(async id => (await window.__wm.getSource(id).getData()).features.map(f => f.properties), l);
-      const file = async n => (await p.request.get(base + 'data/' + n)).json();
-      await on('weather'); const wx = await props('weather');
+      await on('weather'); const wx = await props('weather'); en = await read('energy.json');
       assert.equal(wx.length, Object.values(en.weather).filter(w => w.windPoint).length);
       for (const w of wx) { const d = en.weather[w.zone]; assert.ok(w.temp === d.tempNow && w.speed === d.windNow && w.turn === (d.windFromDegrees + 180) % 360 && w.time.endsWith('UTC'), w.zone); }
-      await on('snow'); assert.equal((await props('snow')).length, (await file('weather-geography-v1.json')).snow.length);
+      await on('snow'); assert.equal((await props('snow')).length, (await read('weather-geography-v1.json')).snow.length);
       // the Norwegian register: every published station and outline, and transfers joined to real catchments
-      await on('nvestations'); assert.equal((await props('nvestations')).length, (await file('nve-stations-v1.json')).rows.length);
+      await on('nvestations'); assert.equal((await props('nvestations')).length, (await read('nve-stations-v1.json')).rows.length);
       await on('magasin'); assert.ok((await props('magasin')).length > 1500);
       await on('catchments'); const areas = await props('catchments'); assert.ok(areas.length > 3000);
       await on('transfers'); const moves = await props('transfers'), known = new Set(areas.map(a => a.catchmentId));
@@ -187,7 +191,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       // refineries and water plants: every published site is drawn, a missing capacity stays missing, the 2017 refineries are gone
       for (const [l, least] of [['refineries', 700], ['waterworks', 30000], ['wastewater', 60000], ['hydrowaste', 58502], ['desalination', 100], ['pumping', 25000], ['nacei', 1200]]) {
         await on(l); const n = Number((await p.locator(`[data-layer=${l}] ~ span .wm-n`).innerText()).replace(/,/g, ''));
-        const file = l === 'nacei' ? null : await (await p.request.get(base + `data/world-map/${l}-v1.json`)).json();
+        const file = l === 'nacei' ? null : await read(`world-map/${l}-v1.json`);
         assert.ok(n >= least && (!file || n === file.rows.length), l + ' ' + n);
         if (l === 'refineries') { const shownRef = await props(l); assert.ok(shownRef.some(r => r.bpd > 500000) && !shownRef.some(r => r.bpd === 0)); }
         if (l === 'hydrowaste') { const all = await props(l); assert.ok(['Primary', 'Secondary', 'Advanced'].every(v => all.some(a => a.level === v)) && all.every(a => a.level && a.status && a.country && a.peopleQ && a.flowQ)); }

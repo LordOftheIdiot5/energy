@@ -433,7 +433,8 @@
     const mend = at.querySelector('[data-fix]'); if (mend) mend.onclick = () => fix(a.rows.find(r => r.fix).fix);
     const n = at.querySelector('[data-nature]'); if (n) n.onclick = () => { allow(); opened.add('nature'); info(); };
     const share = at.querySelector('[data-load]'); if (share) share.onchange = () => { const v = parseFloat(share.value); change(() => { const t = item(i.id); if (v > 0 && v <= 100) t.load = v; else delete t.load; }); info(); };
-    at.querySelector('[data-report]').onclick = () => report(i, c);
+    const save = at.querySelector('[data-report]');
+    save.onclick = async () => { save.disabled = true; save.textContent = 'Making the report…'; try { await report(i, c); } finally { save.disabled = false; save.textContent = 'Download report'; } };
     const w = at.querySelector('[data-with]'); if (w) w.onchange = () => { const o = item(+w.value); w.value = ''; if (o) compare(i, o); };
   }
   // two sites side by side, row by row
@@ -451,19 +452,34 @@
     await Promise.all(cs.map(async (c, n) => { if (c.area) { c.nature = await askNature(pair[n]); if (box.open) fill(); } }));
   }
   const settledMap = () => new Promise(done => { const t = setTimeout(done, 4000); map.once('idle', () => { clearTimeout(t); done(); }); map.triggerRepaint(); });      // everything drawn, not a picture of a moment ago
-  const picture = async () => { await settledMap(); return new Promise(done => { map.once('render', () => { try { done(map.getCanvas().toDataURL('image/jpeg', .85)); } catch { done(''); } }); map.triggerRepaint(); }); };
+  // the browser can take the graphics away (little memory, a computer that slept); then every picture is empty, so wait until they are back and the map is built again
+  const lost = () => { const g = map.getCanvas().getContext('webgl2'); return !!g && g.isContextLost(); };
+  const snap = () => new Promise(done => { const t = setTimeout(() => done(''), 10000); map.once('render', () => { clearTimeout(t); try { done(map.getCanvas().toDataURL('image/jpeg', .85)); } catch { done(''); } }); map.triggerRepaint(); });
+  async function picture() {
+    for (let n = 0; n < 2; n++) {
+      for (let k = 0; lost() && k < 40; k++) await new Promise(done => setTimeout(done, 250));
+      let gone = lost(); if (gone) return '';
+      const mark = () => { gone = true; }; map.once('webglcontextlost', mark);
+      await settledMap(); const pic = gone ? '' : await snap(); map.off('webglcontextlost', mark);
+      if (!gone && pic.startsWith('data:image/jpeg')) return pic;
+    }
+    return '';
+  }
   // one file that opens anywhere and prints: the answer, the numbers, how each was found and what was not checked
   async function report(i, c) {
-    const e = api.esc, a = R.answer(c), pic = await picture(), now = new Date(), g = checked.flows.groups.find(x => x.nodes.includes(i.id)), day = now.toISOString().slice(0, 10);
+    const e = api.esc, now = new Date(), g = c.flows.groups.find(x => x.nodes.includes(i.id)), day = now.toISOString().slice(0, 10);
+    const wires = g ? g.links.map(l => [`${called(l.a)} – ${called(l.b)}`, `${LINKS[l.type][0]}, ${l.circuits} × ${l.kv} kV`, far(long(path(l))), `${number(c.flows.link.get(l.id) || 0)} MW`, `about ${number(Math.round(R.cap(l.type, l.kv) * l.circuits))} MW`]) : [];
+    // nature may still be on its way when the button is pressed: the report waits for the answer (or for none), and never says "Checking"
+    const [pic, w] = await Promise.all([picture(), c.nature === undefined && c.area ? askNature(i) : c.nature]), a = R.answer({ ...c, nature: w });
     const table = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${e(String(x))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(i.name)}: simulated site report</title><style>
       body{font:15px/1.5 system-ui,sans-serif;color:#14212e;max-width:900px;margin:24px auto;padding:0 18px}h1{margin:0}h2{margin:28px 0 6px;font-size:19px}img{width:100%;border-radius:8px}table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #d5dde5;overflow-wrap:anywhere}.s td:nth-child(3){white-space:nowrap}.v{font-size:19px;font-weight:700}.n{color:#51606f;font-size:13px}@media print{h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body>
       <p class="n">Simulated site, not a real one. Nordl Energy, ${day}</p><h1>${e(i.name)}</h1><p>${e(BY[i.kind].name)}, ${e(sizeText(i))}, at ${i.lat.toFixed(5)}, ${i.lon.toFixed(5)}${c.area ? `. Price area ${c.area.zone}, ${e(c.area.country)}` : ''}</p><p class="v">${e(a.verdict)}</p>
-      ${pic ? `<img src="${pic}" alt="The site on the map"><p class="n">Map © OpenStreetMap contributors. Teal is simulated, amber is real.</p>` : ''}
+      ${pic ? `<img src="${pic}" alt="The site on the map"><p class="n">Map © OpenStreetMap contributors. Teal is simulated, amber is real.</p>` : '<p class="n">The map picture is missing: the browser could not draw it just then. Reload the map and download the report again to get it.</p>'}
       <h2>In short</h2>${table(['Subject', 'Mark', 'Result'], a.rows.map(r => [r.title, DOT[r.dot][1], r.line]))}
       <h2>The numbers</h2><div class="s">${table(['What', 'Value', 'How sure', 'Source or method'], a.rows.flatMap(r => r.facts.map(f => [f[0], f[1], KIND[f[2]], f[3]])))}</div>
       <h2>Good to know</h2><ul>${a.rows.flatMap(r => r.more).map(t => `<li>${e(t)}</li>`).join('')}${a.rows.flatMap(r => r.links || []).map(l => `<li><a href="${e(l[1])}">${e(l[0])}</a></li>`).join('')}</ul>
-      ${g ? `<h2>Connections</h2>${table(['Connection', 'Type', 'Length', 'At most', 'Can carry'], g.links.map(l => [`${called(l.a)} – ${called(l.b)}`, `${LINKS[l.type][0]}, ${l.circuits} × ${l.kv} kV`, far(long(path(l))), `${number(checked.flows.link.get(l.id) || 0)} MW`, `about ${number(Math.round(R.cap(l.type, l.kv) * l.circuits))} MW`]))}` : ''}
+      ${g ? `<h2>Connections</h2>${table(['Connection', 'Type', 'Length', 'At most', 'Can carry'], wires)}` : ''}
       <h2>Not worked out</h2><p>${a.open.map(e).join('. ')}.</p><p class="n">Measured: read from the source named. Calculated: worked out from sources by the method named. Estimated: a rule of thumb. This is a first look and does not replace the grid company’s study, an environmental assessment or a permit.</p></body></html>`;
     const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); x.download = `nordl-site-report-${day}.html`; x.click(); setTimeout(() => URL.revokeObjectURL(x.href), 1000);
   }
