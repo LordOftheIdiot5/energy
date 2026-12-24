@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import norway_wind as w  # noqa: E402
 
-NVE = [{"name": "Sørfjord"}, {"name": "Skinansfjellet og Gravdal"}, {"name": "Sørmarkfjellet"}, {"name": "Hitra 2"}]
+NVE = [{"name": n, "mw": v} for n, v in [("Sørfjord", 98.9), ("Skinansfjellet og Gravdal", 138.6), ("Sørmarkfjellet", 130.2), ("Hitra", 55.2), ("Hitra 2", 93.6), ("Nygårdsfjellet", 32.2), ("Twin", 11.5), ("Twin vindkraftverk", 12.6)]]
+HYWIND = "Hywind Tampen Floating Offshore wind farm"
 
 
 def row(name, mw, status="operating", country="Norway", kind="wind", pid=None):
@@ -22,20 +23,35 @@ def read(path):
 
 class Checked(unittest.TestCase):
     def test_only_what_nve_lists_runs(self):
-        rows = [row("Sorfjord wind farm", 99), row("Hordavind wind farm", 682), row("New wind farm", 30), row("Bjerkreim Gravdal wind farm", 63), row("Sorfjord (Owner; Bank) wind farm", 5)]
-        kept, left = w.checked(rows, NVE)
-        self.assertEqual([r["name"] for r in kept], ["Sorfjord wind farm", "Bjerkreim Gravdal wind farm", "Sorfjord (Owner; Bank) wind farm"])
+        rows = [row("Sorfjord wind farm", 99), row("Hordavind wind farm", 682), row("New wind farm", 30), row("Bjerkreim Gravdal wind farm", 63), row("Bjerkreim Skinansfjellet wind farm", 76), row("Twin (Owner; Bank) wind farm", 12)]
+        kept, left, notes = w.checked(rows, NVE)
+        self.assertEqual([r["name"] for r in kept], ["Sorfjord wind farm", "Bjerkreim Gravdal wind farm", "Bjerkreim Skinansfjellet wind farm", "Twin (Owner; Bank) wind farm"])
+        self.assertEqual((notes, [r["capacity"] for r in kept]), ([], ["99", "63", "76", "12"]), "sizes that fit stay")
         self.assertEqual(left, [["Hordavind wind farm", 682, w.WHY["Hordavind wind farm"]], ["New wind farm", 30, w.NOT_LISTED]])
 
     def test_other_countries_kinds_and_plans_are_left_alone(self):
         rows = [row("Far wind farm", 50, country="Sweden"), row("Falls", 50, kind="hydropower"), row("Plan wind farm", 50, "announced")]
-        self.assertEqual(w.checked(rows, NVE), (rows, []))
+        self.assertEqual(w.checked(rows, NVE), (rows, [], []))
 
     def test_what_nve_lists_is_not_mothballed(self):
-        rows = [row("Sormarkfjellet wind farm", 130, "mothballed"), row("Hitra 2 wind farm", 94), row("Hitra 2 wind farm", 20, "construction")]
-        kept, left = w.checked(rows, NVE)
-        self.assertEqual(([r["status"] for r in kept], left), (["operating", "operating", "construction"], []))
+        rows = [row("Sormarkfjellet wind farm", 130, "mothballed"), row("Hitra wind farm", 149), row("Hitra wind farm", 20, "construction")]
+        kept, left, notes = w.checked(rows, NVE)
+        self.assertEqual(([r["status"] for r in kept], left, notes), (["operating", "operating", "construction"], [], []))
         self.assertEqual(rows[0]["status"], "mothballed", "the rows given are not changed")
+
+    def test_nves_size_when_ours_is_far_off(self):
+        rows = [row("Nygardsfjellet wind farm", 10, pid="a"), row("Nygardsfjellet wind farm", 15, pid="a")]
+        kept, left, notes = w.checked(rows, NVE)
+        self.assertAlmostEqual(sum(float(r["capacity"]) for r in kept), 32.2, places=1)
+        self.assertEqual((left, notes), ([], [["Nygardsfjellet wind farm", "size", "32.2 MW is NVE's figure. Global Energy Monitor has 25 MW.", "NVE"]]))
+
+    def test_one_that_runs_without_nve_is_kept_and_says_why(self):
+        rows = [row(HYWIND, 88)]
+        kept, left, notes = w.checked(rows, NVE)
+        self.assertEqual((kept, left), (rows, []))
+        self.assertRegex(notes[0][2], "oil platforms.*not the grid on land")
+        for why, source in w.KEEP.values():
+            self.assertTrue(why and "https://" in source)
 
 
 class Files(unittest.TestCase):
@@ -46,7 +62,7 @@ class Files(unittest.TestCase):
         self.names = {w.key(p["name"]) for p in self.nve}
 
     def listed(self, name):
-        return w.key(w.SAME.get(name, name)) in self.names
+        return name in w.KEEP or w.key(w.SAME.get(name, name)) in self.names
 
     def test_the_list(self):
         self.assertGreaterEqual(len(self.nve), 60)
@@ -68,7 +84,9 @@ class Files(unittest.TestCase):
         shown = {w.key(w.SAME.get(p[4], p[4])) for p in d["plants"] if p[2] == "wind"}      # all, since Marker stands on the border
         # NVE counts a later part of a wind farm on its own; Global Energy Monitor counts them as one
         missing = [p["name"] for p in self.nve if p["mw"] >= 20 and w.key(p["name"]) not in shown and w.key(p["name"]).rstrip("0123456789") not in shown]
-        self.assertEqual(missing, ["Mehuken"], "Global Energy Monitor has 18 of its 25 MW, and the map starts at 20")
+        self.assertEqual(missing, [])
+        self.assertIn(HYWIND, [p[4] for p in ours])
+        self.assertEqual({x[0].split()[0]: x[1] for x in d["plantNotes"]}, {"Hywind": "note", "Mehuken": "size", "Nygardsfjellet": "size"})
         # one that is left out was looked at first: a name spelled differently must not take a real wind farm away
         self.assertEqual([x for x in d["plantsLeftOut"] if x[2] == w.NOT_LISTED], [])
         self.assertIn("Hordavind wind farm", [x[0] for x in d["plantsLeftOut"]])

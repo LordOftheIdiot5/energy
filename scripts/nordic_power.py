@@ -279,10 +279,12 @@ def main(argv=None) -> int:
     others = [shape(f["geometry"]).buffer(0).intersection(box(*BOX)) for f in world if f["properties"]["ADM0_A3"] in NEIGHBOURS]
     aland = next((shape(f["geometry"]).buffer(0) for f in world if f["properties"]["ADM0_A3"] == "ALD"), None)
     with open(a.plants, encoding="utf-8", errors="replace", newline="") as f:
-        kept, left = norway_wind.checked(csv.DictReader(f))
+        kept, left, notes = norway_wind.checked(csv.DictReader(f))
     plants = gem.plants(kept)
     d = build(rows(raw), plants, zones, others, a.release, a.gem_release, aland)
     d["plantsLeftOut"] = [x for x in left if x[1] >= MIN_MW]
+    shown = {p[4] for p in d["plants"]}
+    d["plantNotes"] = [x for x in notes if x[0] in shown]
     d["sources"]["windInNorway"] = json.loads(norway_wind.OUT.read_text(encoding="utf-8"))["source"]
     if len(d["stations"]) < 3000 or len(d["lines"]) < 5000 or len(d["plants"]) < 400:
         raise SystemExit(f"Too little: {len(d['stations'])} substations, {len(d['lines'])} lines, {len(d['plants'])} plants. The published file is kept.")

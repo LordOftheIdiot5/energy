@@ -36,10 +36,10 @@
   /* The data as things: plants, substations (mapped yards within 400 m count as one) and lines (mapped pieces that continue each other, same voltage,
      kind and number of circuits, up to a substation or a place where any third piece has a point). Pieces under 300 m are mostly wiring at a substation and are left out. */
   function read(d) {
-    const day = s => (/\((\d{4}-\d\d(?:-\d\d)?)/.exec(s || '') || [])[1] || String(d.generated || '').slice(0, 10), plants = [], stations = [], lines = [], yards = new Map(); not = Array.isArray(d.plantsLeftOut) ? d.plantsLeftOut : [];      // not: wind farms of the source that NVE does not confirm, [name, MW, why]
+    const day = s => (/\((\d{4}-\d\d(?:-\d\d)?)/.exec(s || '') || [])[1] || String(d.generated || '').slice(0, 10), plants = [], stations = [], lines = [], yards = new Map(); not = Array.isArray(d.plantsLeftOut) ? d.plantsLeftOut : []; const said = new Map((Array.isArray(d.plantNotes) ? d.plantNotes : []).map(x => [x[0], { size: x[1] === 'size', text: x[2], source: x[1] === 'size' ? d.sources.windInNorway || x[3] : x[3] }]));      // not: wind farms of the source that NVE does not confirm, [name, MW, why]
     from = { gem: { source: d.sources.plants, date: day(d.sources.plants) }, grid: { source: d.sources.grid, date: day(d.sources.grid) } };      // each thing names its own source: a second plant list can join with its own credit and date
     if (small) { from.nve = { source: small.source, date: day(small.source) }; for (const p of small.plants) plants.push({ of: 'plant', from: 'nve', lon: p[0], lat: p[1], kind: 'hydro', mw: real(p[2]) && p[2] > 0 ? p[2] : null, name: p[3] || '', gwh: real(p[4]) && p[4] > 0 ? p[4] : null }); }
-    for (const p of d.plants) if (KIND[p[2]]) plants.push({ of: 'plant', from: 'gem', lon: p[0], lat: p[1], kind: KIND[p[2]], mw: real(p[3]) && p[3] > 0 ? p[3] : null, name: p[4] || '' });
+    for (const p of d.plants) if (KIND[p[2]]) plants.push({ of: 'plant', from: 'gem', lon: p[0], lat: p[1], kind: KIND[p[2]], mw: real(p[3]) && p[3] > 0 ? p[3] : null, name: p[4] || '', said: said.get(p[4]) || null });
     for (const s of d.stations) {
       const kvs = s[2].split('/').map(Number).filter(v => v > 0), one = near(yards, s, YARD);
       if (one) { one.kvs = [...new Set([...one.kvs, ...kvs])].sort((a, b) => b - a); one.name = one.name || s[3] || ''; one.operator = one.operator || s[4] || ''; continue; }
@@ -82,7 +82,7 @@
   }
 
   // ------------------------------------------------------------------ the copy in a build: { real: { of, source, date, was } }, closed
-  const r6 = p => [+p[0].toFixed(6), +p[1].toFixed(6)], record = (t, was) => ({ of: t.of, source: from[t.from].source, date: from[t.from].date, was });
+  const r6 = p => [+p[0].toFixed(6), +p[1].toFixed(6)], record = (t, was) => ({ of: t.of, source: from[t.from].source + (t.said && t.said.size ? `. Size: ${t.said.source}` : ''), date: from[t.from].date, was });
   function copy(t) {      // as the build keeps it, without its number
     if (t.of === 'line') {
       const p = thin(t.path, POINTS).map(r6), end = (s, q) => s ? { at: r6([s.lon, s.lat]), name: (s.name || 'Substation without a name').slice(0, 60), kvs: s.kvs.slice(0, 4) } : { at: q, name: 'End of the mapped line', kvs: [] };
@@ -240,7 +240,7 @@
     box.hidden = false; document.body.classList.add('wm-detail'); document.body.classList.remove('wm-open'); api.panelState();
     box.innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker wm-isreal">Real · ${e(what)}</p><h2 tabindex="-1">${e(title(t))}</h2>
       <button type="button" class="wm-btn wm-build" data-add>Add to my plan</button><p class="wm-src">You get a copy to change and build on. The real map stays as it is.</p>
-      ${facts(original(t.of, src.was, sim.kind), e)}${t.of === 'line' ? `<p class="wm-src">${pieced(t.pieces)}</p>` : ''}${t.of === 'line' && !(t.ends[0] && t.ends[1]) ? '<p class="wm-src">It ends at a branch or where the mapping stops, not at a substation we hold.</p>' : ''}
+      ${facts(original(t.of, src.was, sim.kind), e)}${t.said ? `<p class="wm-note" data-said>${e(t.said.text)}${t.said.size ? '' : ` <span class="wm-src">Source: ${/ https:/.test(t.said.source) ? `<a href="${e(t.said.source.split(' ').pop())}" target="_blank" rel="noopener">${e(t.said.source.split(': http')[0])}</a>` : e(t.said.source)}</span>`}</p>` : ''}${t.of === 'line' ? `<p class="wm-src">${pieced(t.pieces)}</p>` : ''}${t.of === 'line' && !(t.ends[0] && t.ends[1]) ? '<p class="wm-src">It ends at a branch or where the mapping stops, not at a substation we hold.</p>' : ''}
       <p class="wm-src">Source: ${e(src.source)}${src.date ? `, data of ${e(src.date)}` : ''}. “From source” means we read it there. We did not measure it ourselves.</p>`;
     box.parentElement.scrollTop = 0; box.querySelector('h2').focus({ preventScroll: true });
     box.querySelector('.wm-x').onclick = () => api.closeInfo(); box.querySelector('[data-add]').onclick = () => sim.add(t);

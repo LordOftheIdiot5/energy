@@ -133,7 +133,7 @@ def main(argv=None) -> int:
             text = r.read().decode("utf-8", "replace")
     else:
         text = Path(a.csv).read_text(encoding="utf-8", errors="replace")
-    kept, left = norway_wind.checked(csv.DictReader(io.StringIO(text)))
+    kept, left, _ = norway_wind.checked(csv.DictReader(io.StringIO(text)))
     print("Left out in Norway:", json.dumps(left, ensure_ascii=False))
     ps = plants(kept)
     if len(ps) < 50_000:

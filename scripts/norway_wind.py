@@ -2,7 +2,9 @@
 
 Global Energy Monitor called "Hordavind", 682 MW, operating. NVE turned that proposal down and nothing was built. So a
 Norwegian wind farm is only taken from Global Energy Monitor as operating when NVE lists it as in operation, and one that
-NVE lists is not left out because Global Energy Monitor calls it mothballed or under construction.
+NVE lists is not left out because Global Energy Monitor calls it mothballed or under construction. Where the two differ by
+more than 15% on the size, NVE's size is used. "Not on NVE's list" is a reason to look, not proof: a wind farm that does
+run is kept by name in KEEP, with the reason and the source.
 
 checked(rows) is used by every script here that reads Global Energy Monitor's list. It reads the copy of NVE's list in
 data/norway-wind-v1.json. This script makes that copy:
@@ -35,10 +37,15 @@ SAME = {
 WHY = {
     "Hordavind wind farm": "NVE turned the proposal down. It was never built.",
     "Pohjoinen wind farm": "It is the wind farm Sørfjord, listed a second time. Sørfjord is shown.",
-    "Hywind Tampen Floating Offshore wind farm": "It stands at sea, and NVE's list does not have it.",
     "Marine Energy Test Centre wind farm": "It is a test area at sea, and NVE's list does not have it.",
 }
 NOT_LISTED = "NVE does not list it as in operation."
+# not on NVE's list, but it runs: what the page says, and who says so
+KEEP = {
+    "Hywind Tampen Floating Offshore wind farm": ("It stands at sea and feeds the oil platforms at Snorre and Gullfaks, not the grid on land. NVE's list does not have it.",
+                                                  "Equinor, 23 August 2023: https://www.equinor.com/news/20230823-hywind-tampen-officially-opened"),
+}
+OFF = .15
 
 
 def key(name: str) -> str:
@@ -66,23 +73,45 @@ def mw(units: list[dict]) -> float:
     return round(total, 1)
 
 
-def checked(rows, nve: list[dict] | None = None) -> tuple[list[dict], list[list]]:
-    """Global Energy Monitor's rows as NVE has it, and what was left out: [name, MW, why], the largest first."""
-    names = {key(p["name"]) for p in (register() if nve is None else nve)}
+def size(name: str, ours: float, total: float, nve: list[dict]) -> float | None:
+    """NVE's size, when ours is more than 15% off. NVE can count a later stage on its own ("Hitra 2"), or give two wind farms
+    the same name; ours is right when it fits one of them or all stages together."""
+    k = key(SAME.get(name, name))
+    one, stages = [p["mw"] for p in nve if key(p["name"]) == k], sum(p["mw"] for p in nve if key(p["name"]).rstrip("0123456789") == k.rstrip("0123456789"))
+    if not one or any(abs(total / v - 1) <= OFF for v in [*one, stages] if v):
+        return None
+    return round(stages * ours / total, 1)
+
+
+def checked(rows, nve: list[dict] | None = None) -> tuple[list[dict], list[list], list[list]]:
+    """Global Energy Monitor's rows as NVE has it; what was left out: [name, MW, why], the largest first; and what must be said
+    about one that is shown: [name, 'size' or 'note', the words, the source]."""
+    nve = register() if nve is None else nve
+    names, notes, totals = {key(p["name"]) for p in nve}, [], defaultdict(float)
     rows, farms, left, drop = list(rows), defaultdict(list), [], set()
     for r in rows:
         if (r.get("country-area1") or "").strip() == "Norway" and (r.get("asset-type") or "").strip().lower() == "wind":
             farms[(r.get("project-id") or r.get("name") or "").strip()].append(r)
     now = {}
+    for units in farms.values():        # several projects here can be one wind farm at NVE
+        name = (units[0].get("name") or "").strip()
+        totals[key(SAME.get(name, name))] += mw([u for u in units if status(u) == "operating"])
     for units in farms.values():
         name = (units[0].get("name") or "").strip()
         listed, runs = key(SAME.get(name, name)) in names, [u for u in units if status(u) == "operating"]
-        if runs and not listed:
+        if runs and name in KEEP:
+            notes.append([name, "note", *KEEP[name]])
+        elif runs and not listed:
             left.append([name, mw(runs), WHY.get(name, NOT_LISTED)])
             drop.update(id(u) for u in runs)
         elif listed and not runs:
             now.update({id(u): {**u, "status": "operating"} for u in units if status(u) in ("mothballed", "construction")})
-    return [now.get(id(r), r) for r in rows if id(r) not in drop], sorted(left, key=lambda x: (-x[1], x[0]))
+        elif listed and mw(runs):
+            ours, right = mw(runs), size(name, mw(runs), totals[key(SAME.get(name, name))], nve)
+            if right:
+                now.update({id(u): {**u, "capacity": str(round(mw([u]) * right / ours, 3))} for u in runs})
+                notes.append([name, "size", f"{right:g} MW is NVE's figure. Global Energy Monitor has {ours:g} MW.", "NVE"])
+    return [now.get(id(r), r) for r in rows if id(r) not in drop], sorted(left, key=lambda x: (-x[1], x[0])), sorted(notes)
 
 
 def document(d: list[dict]) -> dict:
