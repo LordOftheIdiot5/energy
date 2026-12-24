@@ -54,6 +54,26 @@ const newest = '2026-12-22', before = '2026-12-21';
 { // broken or missing files
   assert.equal(G.model(null, check), null); assert.equal(G.model(flows(NOW), null), null);
 }
+{ // three states: a daily number, known to use no gas or very little (yearly), not known
+  const yearly = require('../data/gas-use-yearly-v1.json'), at = (change, y = yearly, now = NOW) => G.model(flows(NOW, change), check, now, y);
+  const m = at(), base = run();
+  assert.deepEqual([m.C.GB.value, m.C.GB.little], [2500, undefined]);
+  assert.equal(m.C.IS.little, 'none'); assert.match(m.C.IS.why, /None used, imported or produced in 2024\. Yearly figure from Eurostat/);
+  assert.equal(m.C.SE.little, 'little'); assert.match(m.C.SE.why, /9\.0 TWh in the whole of 2025, 1\.4 % .*one gas zone/);
+  assert.equal(m.C.NO.little, undefined); assert.match(m.C.NO.why, /51 TWh, 14 % .* 83 % of it was used by the energy industry/);
+  assert.match(m.C.DE.why, /21% of Germany.*871 TWh.*Eurostat, yearly/);
+  // yearly figures stay out of the daily value, the total and the count
+  assert.deepEqual([m.total, m.n, m.first, m.last], [base.total, base.n, base.first, base.last]); m.little.concat(m.grey).forEach(k => assert.equal(m.C[k].value, null, k));
+  assert.ok(m.little.every(k => !m.grey.includes(k)));
+  // an empty feed, an old feed, no yearly file or an old one never make a country a non-user
+  const empty = at(({ countries }) => { delete countries.FR; delete countries.UK; }); assert.deepEqual([empty.C.FR.little, empty.C.FR.value, empty.C.GB.little], [undefined, null, undefined]);
+  const late = at(undefined, yearly, NOW + 20 * 864e5); assert.ok(late.C.FR.value === null && !late.C.FR.little && late.grey.includes('FR'));
+  assert.deepEqual(run().little, []); assert.equal(run().C.SE, undefined);
+  const old = at(undefined, yearly, Date.parse('2029-02-01T00:00:00Z')); assert.deepEqual(old.little, []); assert.ok(old.grey.includes('IS') && old.grey.includes('SE'));
+  // a country whose daily figure is trusted is never coloured as a non-user when its feed stops
+  const odd = structuredClone(yearly); Object.assign(odd.countries.FR, { state: 'little' });
+  assert.equal(at(({ countries }) => { countries.FR.rows = []; }, odd).C.FR.little, undefined);
+}
 { // the committed check against official figures
   const c = check.countries, near = (x, lo, hi) => { assert.ok(x.low >= lo && x.high <= hi, JSON.stringify(x)); assert.ok(x.months >= 12); };
   near(c.UK.reported, .8, 1.05); near(c.FR.reported, .9, 1.05); assert.equal(c.UK.method, 'reported'); assert.equal(c.FR.method, 'reported');

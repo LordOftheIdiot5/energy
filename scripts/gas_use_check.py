@@ -38,6 +38,8 @@ import entsog_flows as flows  # noqa: E402
 NAME = "gas-use-check-v1.json"
 WINDOW, MIN_MONTHS, MIN_DAYS = 12, 10, 25
 YEAR, MONTH = .15, .25
+# One gas zone for two countries: what flows in and out covers both, so the balance is never this country's own use.
+SHARED = {"DK": "ENTSOG counts Denmark and Sweden as one gas zone and does not show the flow between them, so flows in and out also cover Sweden's use."}
 EUROSTAT = ("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nrg_cb_gasm"
             "?format=JSON&siec=G3000&unit=TJ_GCV&nrg_bal=IC_CAL_MG&sinceTimePeriod=")
 UK_PAGE = "https://www.gov.uk/api/content/government/statistics/gas-section-4-energy-trends"
@@ -152,10 +154,13 @@ def judge(months: dict, official: dict) -> dict:
     for cc in sorted(pairs):
         rep, bal = compare(pairs[cc]["reported"]), compare(pairs[cc]["balance"])
         ref = sorted((m, o) for m, _, o in pairs[cc]["balance"] if o)[-WINDOW:]
+        if cc in SHARED and bal:
+            bal["trusted"] = False
         method = next((k for k, x in (("reported", rep), ("balance", bal)) if x and x["trusted"]), None)
         out[cc] = dict(name=names[cc], method=method, reported=rep, balance=bal,
                        officialGWhPerDay=round(sum(o for _, o in ref) / len(ref), 1) if ref else None,
-                       why=None if method else reason(names[cc], rep, bal, bool(ref)))
+                       note=SHARED.get(cc),
+                       why=None if method else " ".join(filter(None, (reason(names[cc], rep, bal, bool(ref)), SHARED.get(cc)))))
     return out
 
 

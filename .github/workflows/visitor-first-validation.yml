@@ -83,6 +83,9 @@ on:
       - gas-use.js
       - data/gas-use-check-v1.json
       - scripts/gas_use_check.py
+      - scripts/gas_use_yearly.py
+      - data/gas-use-yearly-v1.json
+      - tests/test_gas_use_yearly.py
       - scripts/entsog_flows.py
       - scripts/briefing.py
       - tests/test_gas_use.cjs
@@ -122,6 +125,7 @@ jobs:
           node tests/test_overview_insights.cjs
           node tests/test_gas_use.cjs
           python3 -m unittest discover -s tests -p "test_gas_use_check.py"
+          python3 -m unittest discover -s tests -p "test_gas_use_yearly.py"
           python3 -m unittest discover -s tests -p "test_entsog_flows.py"
           python3 -m unittest discover -s tests -p "test_briefing.py"
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_gas_use_browser.cjs

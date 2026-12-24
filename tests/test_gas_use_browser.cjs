@@ -24,9 +24,14 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       const side = p.locator('#ov2 .ov2-side'), text = await side.innerText();
       assert.ok(text.includes(`EUROPE · GAS DAYS ${prev} TO ${last} · GAS USE`.toUpperCase()), text);
       assert.match(text, /4,040 GWh\s+total of 3 countries, not all of Europe/); assert.match(text, /Highest\s+Great Britain\s+2,500 GWh/i);
-      assert.match(text, /No figure: [^.]*Germany/);
+      assert.match(text, /Not known per day: [^.]*Germany[^.]*Norway/); assert.match(text, /Uses no gas, or very little: Albania, Cyprus, Iceland, Kosovo, Montenegro, Sweden \(yearly/);
+      const lists = text.split('Uses no gas')[0]; assert.doesNotMatch(lists, /Sweden|Iceland|Norway/);
       const legend = await p.locator('#ov2 .ov2-legend').innerText();
-      assert.match(legend, /GWh per day/); assert.match(legend, /no figure/); assert.match(legend, /newest complete day for each country/); assert.doesNotMatch(legend, /per hour|GWh\/h/);
+      assert.match(legend, /GWh per day/); assert.match(legend, /uses no gas, or very little/); assert.match(legend, /not known/);
+      // three looks: colour scale, one calm solid colour, hatching
+      const fill = k => p.locator(`#ov2 path.ov2-shape[data-sel=${k}]`).getAttribute('fill');
+      const [gbF, seF, isF, noF, deF] = [await fill('GB'), await fill('SE'), await fill('IS'), await fill('NO'), await fill('DE')];
+      assert.equal(seF, isF); assert.match(seF, /^#/); assert.notEqual(gbF, seF); assert.match(noF, /ov2hatch/); assert.equal(deF, noF); assert.match(legend, /newest complete day for each country/); assert.doesNotMatch(legend, /per hour|GWh\/h/);
       // no playback on a daily figure, and the hour that was open is closed
       assert.equal(await p.locator('#ov2-hour').count(), 0); assert.match(await p.locator('#ov2 .ov2-mapcard').innerText(), /shown per day/);
       if (shots) { await p.locator('#ov2 .ov2-mapcard').scrollIntoViewIfNeeded(); await p.locator('#ov2 .ov2-mapcard').screenshot({ path: `${shots}/gas-map-${width}.png` }); }
@@ -36,6 +41,10 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       const de = await press('DE'); assert.doesNotMatch(de, /GWh a day/); assert.match(de, /Operators report only 2\d% of Germany/);
       if (shots) await p.locator('#ov2 .ov2-side').screenshot({ path: `${shots}/gas-germany-${width}.png` });
       await press('DE');
+      const is = await press('IS'); assert.match(is, /Uses no gas\. None used, imported or produced in 2024\. Yearly figure from Eurostat/);
+      const se = await press('SE'); assert.match(se, /Uses very little gas\. 9\.0 TWh in the whole of 2025/); assert.doesNotMatch(se, /GWh a day/);
+      if (shots) await p.locator('#ov2 .ov2-side').screenshot({ path: `${shots}/gas-sweden-${width}.png` });
+      const no = await press('NO'); assert.match(no, /Gas use not known\. .*Norway.*51 TWh/s); await press('NO');
       if (width > 900) {
         const col = p.locator('#ov2 .ov2-svg .ov2-col[data-sel=FR]'); await col.scrollIntoViewIfNeeded(); const b = await col.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
         await p.locator('#ov2 .ov2-tip:not([hidden])').waitFor(); assert.ok((await p.locator('#ov2 .ov2-tip').innerText()).includes('gas day ' + last)); await p.mouse.move(2, 2);

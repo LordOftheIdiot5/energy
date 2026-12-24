@@ -83,7 +83,7 @@
     const x = lon * Math.PI / 180 * Math.cos(th) / (M * (1.340264 - 3 * 0.081106 * t2 + t6 * (7 * 0.000893 + 9 * 0.003796 * t2))), y = th * (1.340264 - 0.081106 * t2 + t6 * (0.000893 + 0.003796 * t2));
     return [(x + 0.12795079) * s, (1.21931534 - y) * s * 0.66];
   }
-  const NODATA = 'url(#ov2hatch)', OUTSIDE = '#101d28';
+  const NODATA = 'url(#ov2hatch)', OUTSIDE = '#101d28', GAS_LITTLE = '#3f7486';
 
   function scopeFromUrl() {
     const s = new URLSearchParams(location.search).get('scope') || 'region:Europe';
@@ -109,7 +109,7 @@
     setInterval(() => { if (!document.hidden && st.cuts && st.showCuts) loadCuts(); }, 600000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && st.cuts && !NordlOutages.usable(st.cuts)) { cutsRefresh(); loadCuts(); } });
     // Gas is a daily figure: gas-use.js picks the complete days and the countries whose figure can be trusted
-    if (window.NordlGasUse) Promise.all([NordlGasUse.FLOWS, NordlGasUse.CHECK].map(get)).then(([g, c]) => { st.gas = NordlGasUse.model(g, c); if (st.view === 'europe' && !st.timer) render(); }); else st.gas = null;
+    if (window.NordlGasUse) Promise.all([NordlGasUse.FLOWS, NordlGasUse.CHECK, NordlGasUse.YEARLY].map(get)).then(([g, c, y]) => { st.gas = NordlGasUse.model(g, c, null, y); if (st.view === 'europe' && !st.timer) render(); }); else st.gas = null;
     get('data/briefings/latest.json').then(bf => { st.brief = briefOk(bf) ? bf : null; if (st.brief && st.view === 'europe' && !st.timer) render(); });
     get('data/europe-large-plants-v1.json').then(p => { st.plants = p && Array.isArray(p.rows) ? p : null; if (st.view === 'europe' && !st.timer) render(); });
     get('data/hydro-v1.json').then(h => { st.hydro = hydroModel(h, en && en.reservoirs); if (st.view === 'europe' && !st.timer) render(); });
@@ -301,8 +301,11 @@
 
   // Gas use with its day, and how it was found; or why a country has no figure
   const gasDay = k => { const G = st.gas && st.gas.C[k]; return G && G.value != null ? `gas day ${NordlGasUse.nice(G.day)}${G.calculated ? ', calculated from flows in and out' : ''}` : ''; };
-  const gasWhy = k => { const G = st.gas && st.gas.C[k]; return !G ? 'ENTSOG has no gas figures for this country.' : G.why || ''; };
-  const gasShare = k => { const G = st.gas && st.gas.C[k]; return G && G.share ? `Over a year, this figure adds up to ${Math.round(G.share * 100)} % of the official one.` : ''; };
+  const gasWhy = k => { const G = st.gas && st.gas.C[k]; return !G ? 'We have no source with gas figures for this country.' : G.why || ''; };
+  const gasLittle = k => { const G = st.gas && st.gas.C[k]; return G && G.little ? NordlGasUse.LITTLE[G.little] : ''; };   // known from yearly figures
+  const gasNames = codes => codes.filter(k => st.geo.europe.countries[k]).map(k => st.gas.C[k].name).sort().join(', ');
+  const nameOf = k => NAMES[k] || (st.geo.europe.names || {})[k] || k;
+  const gasShare = k => { const G = st.gas && st.gas.C[k]; return G && G.share ? `Over a year, this figure adds up to ${Math.round(G.share * 100)} % of the official one.${G.note ? ' ' + G.note : ''}` : ''; };
 
   /* ---------- drawing helpers ---------- */
   function shade(hex, f) {
@@ -546,12 +549,12 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
         ['Gas use', v('gas') != null ? fmt(v('gas')) + ' GWh a day' : null], ['Net import', st.hour == null && c && c.netImportMw != null ? fmt(c.netImportMw / 1000, 1) + ' GW' : null]]) +
         (st.hour != null ? `<div class="ov2-tn">${esc(hl(st.d.hours[st.hour]))} UTC</div>` : st.layer === 'gas' ? `<div class="ov2-tn">${esc(v('gas') != null ? 'ENTSOG, ' + gasDay(k) + '. ' + gasShare(k) : gasWhy(k))}</div>` : c && c.time ? `<div class="ov2-tn">${esc(c.src || '')}${ageNote(c.time) ? ' · ' + esc(ageNote(c.time)) : ''}</div>` : '');
     };
-    const card = (k, v) => `<div class="ov2-tt">${esc(NAMES[k] || k)}</div>${v == null ? `<div class="ov2-tn">${isEU && st.layer === 'gas' ? 'No gas use figure' : 'No data for this layer'}</div>` : ''}${detail(k)}`;
+    const card = (k, v) => `<div class="ov2-tt">${esc(nameOf(k))}</div>${v == null ? `<div class="ov2-tn">${isEU && st.layer === 'gas' ? gasLittle(k) || 'Gas use not known' : 'No data for this layer'}</div>` : ''}${detail(k)}`;
     let shapes = '';
     Object.entries(V.countries || {}).forEach(([k, d]) => {
-      const v = valueOf(k), on = st.sel === k;
-      const fill = v != null ? L.ramp[stepOf(L, v)] : inScope(k) ? NODATA : OUTSIDE;
-      shapes += `<path d="${d}" class="ov2-shape${v == null ? ' ov2-nd' : ''}" fill="${fill}" fill-opacity="${v == null ? 1 : on ? .95 : .62}" stroke="${on ? '#f2a541' : '#0b1a26'}" stroke-width="${on ? 2 : .6}" data-sel="${k}"${tip(card(k, v))}/>`;
+      const v = valueOf(k), on = st.sel === k, gas = isEU && st.layer === 'gas', little = gas && v == null && gasLittle(k);
+      const fill = v != null ? L.ramp[stepOf(L, v)] : little ? GAS_LITTLE : gas || inScope(k) ? NODATA : OUTSIDE;
+      shapes += `<path d="${d}" class="ov2-shape${v == null && !little ? ' ov2-nd' : ''}" fill="${fill}" fill-opacity="${v == null ? 1 : on ? .95 : .62}" stroke="${on ? '#f2a541' : '#0b1a26'}" stroke-width="${on ? 2 : .6}" data-sel="${k}"${tip(card(k, v))}/>`;
     });
     const cols = [], prev = st.prevH || {}, tween = !st.anim && !reduceMotion(), nextH = {};
     items.forEach((it, i) => {
@@ -620,8 +623,8 @@ ${shapes}<path d="${V.borders}" fill="none" stroke="#2f566e" stroke-width=".7" p
     const steps = [`under ${n(b[0])}`, `${n(b[0])}–${n(b[1])}`, `${n(b[1])}–${n(b[2])}`, `${n(b[2])}–${n(b[3])}`, `${n(b[3])} +`];
     const isEU = st.view === 'europe', old = (st.items || []).filter(x => x.t && ageNote(x.t)).length;
     const when = !isEU ? (OIL_LAYERS.includes(l) ? 'Latest month each country reported.' : 'Last full month.')
-      : st.hour != null ? `Hour shown: ${hl(st.d.hours[st.hour])} UTC.` : l === 'price' ? 'This hour.' : l === 'gas' ? `${st.gas ? NordlGasUse.range(st.gas) + ', the newest complete day for each country. ' : ''}Grey: no figure that can be trusted (hover or tap for the reason).` : `Latest value per country${old ? `; ${old} ${old === 1 ? 'is' : 'are'} more than 2 h old (hover for the time)` : ''}.`;
-    return `<div class="ov2-legend"><span class="ov2-legend-u">${esc(F[3])}</span>${L.ramp.map((c, i) => `<span class="ov2-lg"><i style="background:${c}"></i>${esc(steps[i])}</span>`).join('')}<span class="ov2-lg"><i class="ov2-nodata"></i>${isEU && l === 'gas' ? 'no figure' : 'no data'}</span>${isEU ? `<span class="ov2-legend-f"><span class="ov2-legend-u">Power flow between countries, GW</span>${FLOW.ramp.map((c, i) => `<span class="ov2-lg"><i style="background:${c};height:${2 + i}px"></i>${esc(FLOW.steps[i])}</span>`).join('')}</span>` : ''}
+      : st.hour != null ? `Hour shown: ${hl(st.d.hours[st.hour])} UTC.` : l === 'price' ? 'This hour.' : l === 'gas' ? `${st.gas ? NordlGasUse.range(st.gas) + ', the newest complete day for each country. ' : ''}Plain blue: a yearly figure from Eurostat shows no gas use, or gas is at most 2 % of all energy used there. Hatched: not known (hover or tap for the reason).` : `Latest value per country${old ? `; ${old} ${old === 1 ? 'is' : 'are'} more than 2 h old (hover for the time)` : ''}.`;
+    return `<div class="ov2-legend"><span class="ov2-legend-u">${esc(F[3])}</span>${L.ramp.map((c, i) => `<span class="ov2-lg"><i style="background:${c}"></i>${esc(steps[i])}</span>`).join('')}${isEU && l === 'gas' ? `<span class="ov2-lg"><i style="background:${GAS_LITTLE}"></i>uses no gas, or very little</span>` : ''}<span class="ov2-lg"><i class="ov2-nodata"></i>${isEU && l === 'gas' ? 'not known' : 'no data'}</span>${isEU ? `<span class="ov2-legend-f"><span class="ov2-legend-u">Power flow between countries, GW</span>${FLOW.ramp.map((c, i) => `<span class="ov2-lg"><i style="background:${c};height:${2 + i}px"></i>${esc(FLOW.steps[i])}</span>`).join('')}</span>` : ''}
 <span class="ov2-legend-r">Colour and column height = ${esc(L.what)}${st.layer === 'price' && isEU ? ', one column per bidding zone' : ''}. ${esc(when)} Source: ${esc(F[4])}.</span></div>`;
   }
   function sidePanel(T) {
@@ -638,12 +641,12 @@ ${shapes}<path d="${V.borders}" fill="none" stroke="#2f566e" stroke-width=".7" p
     const c = k && st.d.C[k];
     if (!k) return overviewPanel(T);
     const G = st.gas && st.gas.C[k];
-    if (!c && !G) return `<div class="ov2-eyebrow">SELECTED</div><div class="ov2-selname">${esc(NAMES[k] || k)}</div><p class="ov2-why">${st.layer === 'gas' ? esc(gasWhy(k)) : 'No recent data for this country.'}</p>`;
+    if (!c && (!G || G.value == null)) return `<div class="ov2-eyebrow">SELECTED</div><div class="ov2-selname">${esc(nameOf(k))}</div><p class="ov2-why">${st.layer === 'gas' ? esc((gasLittle(k) || 'Gas use not known') + '. ' + gasWhy(k)) : 'No recent data for this country.'}</p>`;
     const h = st.hour != null ? st.d.hours[st.hour] : null, x = h && c ? c.byHour[h] : null, v = l => valueOf(k, l);
     const r = [['Renewable share', v('ren') != null ? fmt(v('ren')) + ' %' : '–'], ['Price', v('price') != null ? '€' + fmt(v('price')) + '/MWh' : '–'],
       ['Demand', v('demand') != null ? fmt(v('demand'), 1) + ' GW' : '–'], ['Net import', !h && c && c.netImportMw != null ? fmt(c.netImportMw / 1000, 1) + ' GW' : null],
-      ['CO₂ (estimate)', v('co2') != null ? fmt(v('co2')) + ' g/kWh' : '–'], ['Gas use', v('gas') != null ? fmt(v('gas')) + ' GWh a day' : null]];
-    const gasNote = h ? '' : v('gas') != null ? `Gas use: ENTSOG, ${gasDay(k)}. ${gasShare(k)}` : st.layer === 'gas' ? 'No gas use figure. ' + gasWhy(k) : '';
+      ['CO₂ (estimate)', v('co2') != null ? fmt(v('co2')) + ' g/kWh' : '–'], ['Gas use', v('gas') != null ? fmt(v('gas')) + ' GWh a day' : !h && gasLittle(k) ? (G.little === 'none' ? 'None' : 'Very little') + ` (${G.year})` : null]];
+    const gasNote = h ? '' : v('gas') != null ? `Gas use: ENTSOG, ${gasDay(k)}. ${gasShare(k)}` : gasLittle(k) ? gasLittle(k) + '. ' + gasWhy(k) : st.layer === 'gas' ? 'Gas use not known. ' + gasWhy(k) : '';
     const groups = h ? x && x.groups : c && c.groups;
     return `<div class="ov2-eyebrow">SELECTED${h ? ' · ' + esc(hl(h)) + ' UTC' : c && c.time && ageNote(c.time) ? ' · ' + esc(ageNote(c.time).toUpperCase()) : ''}</div><div class="ov2-selname">${esc(NAMES[k] || k)}</div>
 ${rows(r)}${groups ? mixBar(groups) : ''}<p class="ov2-note">Source: ${esc(c && c.src || 'ENTSOG')}${c && c.gbNote ? ' (transmission-metered; excludes embedded solar and most embedded wind)' : ''}.</p>${gasNote ? `<p class="ov2-note">${esc(gasNote)}</p>` : ''}`;
@@ -671,7 +674,7 @@ ${rows(r)}${groups ? mixBar(groups) : ''}<p class="ov2-note">Source: ${esc(c && 
     return `<div class="ov2-eyebrow">${isEU ? (h ? 'EUROPE AT ' + esc(hl(h)) + ' UTC' : l === 'gas' && st.gas && st.gas.n ? 'EUROPE · ' + esc(NordlGasUse.range(st.gas).toUpperCase()) : 'EUROPE · LATEST') : 'WORLD'} · ${esc(L.name.toUpperCase())}</div>
 ${head != null ? `<div class="ov2-selname">${esc(val(l, head, true))}</div><div class="ov2-s">${esc(sub)}</div>` : `<div class="ov2-selname">${n} countries</div><div class="ov2-s">with data on this layer</div>`}
 ${groups ? mixBar(groups) : ''}${top.length ? `<div class="ov2-sub2">Highest</div>${lst(top)}` : '<p class="ov2-why">No data for this layer yet.</p>'}${low.length ? `<div class="ov2-sub2">Lowest</div>${lst(low)}` : ''}
-${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${isEU && l === 'gas' && st.gas && st.gas.grey.length ? `<p class="ov2-note">No figure: ${esc(st.gas.grey.join(', '))}. Tap one for the reason.</p>` : ''}${us}
+${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${isEU && l === 'gas' && st.gas ? `${gasNames(st.gas.little) ? `<p class="ov2-note">Uses no gas, or very little: ${esc(gasNames(st.gas.little))} (yearly figures, not in the total or the lists).</p>` : ''}<p class="ov2-note">Not known per day: ${esc(gasNames(st.gas.grey))}. Tap one for the reason.</p>` : ''}${us}
 <p class="ov2-note">Hover or tap a country for its numbers; click to pin it here.</p>`;
   }
   function mixBar(m) {

@@ -5,7 +5,10 @@
 //   - the file was collected at least SETTLE_H hours after the gas day ended (before that the day is still filling up),
 //   - every operator that normally reports is there (`incomplete` in the file), and every usual field has a value,
 //   - it is not under LOW of the middle of the week before: a large operator is missing then, or we cannot tell.
-// Without a complete day in the last MAX_AGE_D days the country is grey. Nothing is filled in or scaled up.
+// Without a complete day in the last MAX_AGE_D days the country has no figure. Nothing is filled in or scaled up.
+// A country without a daily figure may still be known to use no gas, or very little: only from Eurostat's yearly figures
+// (scripts/gas_use_yearly.py, data/gas-use-yearly-v1.json), never because a feed is empty, missing or old. Yearly amounts are
+// only told in words; they never enter `value`, the totals or the list of highest and lowest.
 (function (root) {
   'use strict';
   const SETTLE_H = 12, MAX_AGE_D = 5, LOW = .5, USUAL = .8;
@@ -31,7 +34,7 @@
     return { usual, days: out };
   }
 
-  function model(flows, check, now) {
+  function model(flows, check, now, yearly) {
     if (!flows || !flows.countries || !Array.isArray(flows.rowFields) || !check || !check.countries) return null;
     now = now || Date.now();
     const at = { fields: flows.rowFields.slice(1) }, got = Date.parse(flows.collectedAt), C = {};
@@ -42,11 +45,23 @@
       const o = C[k] = { code: k, name, day: null, value: null, calculated: false, why: null, byDay: {}, share: null };
       if (!rule) { o.why = `${name}'s figures have not been checked against official statistics yet.`; return; }
       if (!rule.method) { o.why = rule.why; o.never = true; return; }
-      o.calculated = rule.method === 'balance'; o.share = rule[rule.method].share;
+      o.calculated = rule.method === 'balance'; o.share = rule[rule.method].share; o.note = rule.note || '';
       const L = !c ? [] : (o.calculated ? complete(c, days, [...IN, ...OUT], at, r => t(r, IN) - t(r, OUT)) : complete(c, days, USE, at, r => t(r, USE))).days.filter(x => x.value > 0);
       L.forEach(x => { o.byDay[x.day] = x.value; });
       const last = L[L.length - 1];
       if (last && recent(last.day)) { o.day = last.day; o.value = last.value; } else o.why = `No complete gas day from ${name} in the last ${MAX_AGE_D} days.`;
+    });
+    // Yearly: is it known that a country uses no gas, or very little?
+    const year = new Date(now).getUTCFullYear(), Y = yearly && yearly.countries || {};
+    Object.entries(Y).forEach(([k, y]) => {
+      const o = C[k] || (C[k] = { code: k, name: y.name, day: null, value: null, calculated: false, byDay: {}, share: null, why: `ENTSOG\u2019s daily figures have no gas use for ${y.name}.` });
+      if (o.value != null || !(year - y.year <= yearly.maxYears)) return;
+      const amount = y.gwh >= 9950 ? Math.round(y.gwh / 1000) + ' TWh' : (y.gwh / 1000).toFixed(1) + ' TWh', own = y.energyIndustryPct > 50 ? ` ${y.energyIndustryPct} % of it was used by the energy industry itself, for example to produce oil and gas.` : '';
+      const share = `${y.sharePct} % of all the energy ${o.name} used`, note = y.note ? ' ' + y.note : '';
+      if (!o.share && (y.state === 'none' || y.state === 'little')) {
+        o.little = y.state; o.year = y.year;
+        o.why = (y.state === 'none' ? `None used, imported or produced in ${y.year}.` : `${amount} in the whole of ${y.year}, ${share}.${own}`) + ` Yearly figure from Eurostat.${note}`;
+      } else if (y.gwh > 0) o.why += ` In the whole of ${y.year} it was ${amount}, ${share} (Eurostat, yearly).${own}${note}`;
     });
     // LNG and storage may truly drop from one day to the next, so there `incomplete` decides alone when the file has it.
     // Supply for Europe: only days on which every country that normally reports supply is complete
@@ -62,10 +77,11 @@
     const supply = last && recent(last.d) ? Object.assign({}, last, { n: per.length, top: per.map(c => ({ name: c.name, lng: c.row(last.d).lng || 0 })).filter(x => x.lng > 0).sort((a, b) => b.lng - a.lng).slice(0, 4) }) : null;
     const shown = Object.values(C).filter(c => c.value != null), D = shown.map(c => c.day).sort(), trusted = Object.values(C).filter(c => !c.never && c.share != null);
     return { C, supply, series, days, total: sum(shown.map(c => c.value)), n: shown.length, of: Object.keys(C).length, first: D[0] || null, last: D[D.length - 1] || null,
-      grey: Object.values(C).filter(c => c.value == null).map(c => c.name), checkedAt: check.checkedAt, attribution: flows.attribution,
+      grey: Object.values(C).filter(c => c.value == null && !c.little).map(c => c.code), little: Object.values(C).filter(c => c.little).map(c => c.code), checkedAt: check.checkedAt, attribution: flows.attribution,
       usedOn: d => trusted.length && trusted.every(c => c.byDay[d] != null) ? sum(trusted.map(c => c.byDay[d])) : null, trusted: trusted.length, never: Object.values(C).filter(c => c.never).map(c => c.name) };
   }
+  const LITTLE = { none: 'Uses no gas', little: 'Uses very little gas' };
   const range = m => !m || !m.first ? '' : m.first === m.last ? `Gas day ${nice(m.last)}` : `Gas days ${nice(m.first)} to ${nice(m.last)}`;
-  const api = { SETTLE_H, MAX_AGE_D, model, range, nice, CHECK: 'data/gas-use-check-v1.json', FLOWS: 'data/entsog-gas-flows-v1.json' };
+  const api = { SETTLE_H, MAX_AGE_D, LITTLE, YEARLY: 'data/gas-use-yearly-v1.json', model, range, nice, CHECK: 'data/gas-use-check-v1.json', FLOWS: 'data/entsog-gas-flows-v1.json' };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NordlGasUse = api;
 })(typeof window === 'undefined' ? globalThis : window);
