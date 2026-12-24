@@ -29,9 +29,10 @@ const ago = h => new Date(Date.now() - h * 3600e3).toISOString();
       await p.goto(base, {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       const plain = s => s.replace(/[\u2212\u2013]/g, '-').replace(/\s+/g, ' ');
+      // hover and read in one step: the page draws itself again while data arrives, and that closes the box
+      const tip = async s => plain(await p.locator('#ov2').evaluate((n, s) => { n.querySelector(s).dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300})); return n.querySelector('.ov2-tip').innerText; }, s));
       for (const [k, v] of Object.entries(want)) {
-        await p.locator(`#ov2 .ov2-shape[data-sel=${k}]`).dispatchEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300});
-        const t = plain(await p.locator('#ov2 .ov2-tip').innerText());
+        const t = await tip(`.ov2-shape[data-sel=${k}]`);
         if (v) assert.ok(t.includes('Net import ' + v), `${width} ${k}: ${t}`); else assert.ok(!t.includes('Net import'), `${width} ${k}: ${t}`);
       }
       await p.locator('#ov2 .ov2-shape[data-sel=DK]').dispatchEvent('click', {bubbles: true});
@@ -40,8 +41,7 @@ const ago = h => new Date(Date.now() - h * 3600e3).toISOString();
       const card = p.locator('#ov2 .ov2-card', {has: p.locator('h2', {hasText: 'Net exporters and importers'})});
       const bars = await card.locator('svg g').evaluateAll(g => g.map(x => [...x.querySelectorAll('text')].map(t => t.textContent).join(' ')));
       assert.deepEqual(bars, ['SE 2.8', 'DK 0.5', 'FI 0.9', 'PL 2.5'], String(width));
-      await card.locator('svg g').nth(1).dispatchEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300});
-      assert.match(await p.locator('#ov2 .ov2-tip').innerText(), /Net export[\s\S]*Energinet/, String(width));
+      assert.match(await tip('svg[aria-label^="Net cross-border"] g:nth-of-type(2)'), /Net export.*Energinet/, String(width));
       if (shots) await card.screenshot({path: `${shots}/net-${width}.png`});
       assert.deepEqual(errors, [], String(width)); await p.close();
     }
