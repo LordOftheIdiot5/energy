@@ -33,7 +33,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.equal(await cards.first().locator('.ov2-brief-d').isVisible(), width > 640);
       // the old header is replaced, not shown twice
       assert.equal(await p.locator('#overview.lede').isVisible(), false);
-      assert.equal(await p.locator('#ov2 .ov2-title').innerText(), 'Europe\u2019s power, right now');
+      assert.match(await p.locator('#ov2 .ov2-title').innerText(), /^Europe\u2019s power(, right now| around (\d+ \w{3}, )?\d\d:\d\d UTC)$/);   // which one: test_overview_headline_browser.cjs
       assert.equal(await p.locator('#ov2 .ov2-kpi').count(), 5);
       const cols = await p.locator('#ov2 .ov2-svg .ov2-col').count();
       assert.ok(cols >= 5, 'map columns: ' + cols);
@@ -94,13 +94,13 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         assert.match(await p.locator('#ov2 [data-play]').innerText(), /Pause/);
         await p.locator('#ov2 [data-play]').click();
         await p.locator('#ov2 [data-live]').click();
-        assert.equal(await p.locator('#ov2 .ov2-at').innerText(), 'Now');
+        assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^(Now|Latest)$/);
       }
       // freshness under the heading: age only when the newest data is over 2 hours old
-      assert.match(await p.locator('#ov2 .ov2-fresh').innerText(), /^Data \d\d:\d\d UTC( \(\d+ (h|days) ago\))? · \d+ of \d+ countries up to date$/);
+      assert.match(await p.locator('#ov2 .ov2-fresh').innerText(), /^(Data|Newest:) \d\d:\d\d UTC( \(\d+ (h|days) ago\))? · \d+ of \d+ countries from the last 7 hours$/);
       // why it's like this: one or two plain sentences, from our data
       const why = await p.locator('#ov2 .ov2-why').innerText();
-      assert.match(why, /Renewables supply \d+ % of the power generated right now/);
+      assert.match(why, /Renewables (supply \d+ % of the power generated right now|supplied \d+ % of the power generated around )/);
       assert.ok(why.split(/\.\s/).length <= 3, 'one or two sentences: ' + why);
       // notable hours: chips jump the map to that hour, and back to now
       const chips = p.locator('#ov2 .ov2-mkchip');
