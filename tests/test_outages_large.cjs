@@ -35,7 +35,7 @@ const words = L => JSON.stringify(L.data.features.map(f => f.properties));
 
   // ended is gone; announced is no mark; two messages about one unit stay two lines and are not added
   assert.equal(O.placed(withRows([row({ end: new Date(made).toISOString() })]), soon).length, 0);
-  const later = withRows([row({ start: new Date(made + 2 * hour).toISOString() })]); assert.equal(O.placed(later, soon).length, 0); assert.match(O.html(later, soon), /No outages reported at the plants we can place/);
+  const later = withRows([row({ start: new Date(made + 2 * hour).toISOString() })]); assert.equal(O.placed(later, soon).length, 0); assert.match(O.html(later, soon), /No outages reported at the plants we can place in the areas we could read, as of/);
   const two = O.placed(withRows([row({}), row({ kind: 'fault', mwOut: 60 })]), soon); assert.equal(two.length, 1); assert.equal(two[0].kind, 'fault'); assert.equal(two[0].big, 100); assert.equal(two[0].list.length, 2);
   const shut = O.layer(withRows([row({ kind: 'closed or long-term', end: '2099-01-01T00:00:00Z' })]), soon), mark = shut.data.features.find(f => f.properties.is === 'plant').properties;
   assert.equal(mark.cut, 'closed'); assert.match(mark.list, /closed or long-term/); assert.doesNotMatch(mark.list, /2099/);
@@ -49,8 +49,18 @@ const words = L => JSON.stringify(L.data.features.map(f => f.properties));
   const l = O.layer(only, soon), text = O.html(only, soon) + O.lists(only, soon) + O.fold(only) + words(l) + l.attribution, at = n => l.data.features.find(f => f.properties.name === n).properties;
   assert.equal(text.match(/.{0,30}(plant|units?\b|MW|undefined).{0,20}/i), null, 'nothing about plants'); assert.ok(l.count > 0 && l.count <= lines.length); assert.ok(l.data.features.every(f => f.properties.is === 'cover'));
   assert.equal(at('Germany').read, 1); assert.match(at('Germany').list, /the lines below/); assert.equal(at('Great Britain').state, 'no source'); assert.match(at('Great Britain').list, /we don’t know/);
-  assert.match(O.html({ ...only, outages: [] }, soon), /No outages reported for lines between countries/);
+  assert.match(O.html({ ...only, outages: [] }, soon), /No outages reported for lines between countries, as of/);
   let names = 0; await O.load(async u => { if (u.includes('plants')) names++; return u === O.URL ? { ...only, generatedAt: new Date().toISOString() } : outlines; }); assert.equal(names, 0);
+  // nothing was read: "we don't know", for plants and for lines, and no marks to explain; a mix of "not read" and "no source" is the same
+  const blind = (list, how) => list.map((z, i) => ({ ...z, status: how(i), readAt: null })), onlyLines = doc.outages.filter(o => o.what === 'line');
+  for (const how of [() => 'not read', i => i % 2 ? 'not read' : 'no source']) { const d = { ...only, coverage: { ...doc.coverage, plants: blind(doc.coverage.plants, how) } }, said = O.html(d, soon) + O.lists(d, soon) + words(O.layer(d, soon)).replace(/"Lines, .*?]/g, '');
+    assert.match(O.html(d, soon), /Large plants: we don’t know right now/); assert.ok(!/no outages/i.test(said.replace('Borders that are not listed have no outages reported', '')), 'nothing read, nothing claimed'); assert.ok(!/large-fault|large-planned/.test(O.html(d, soon)), 'no marks in the key'); assert.match(O.html(d, soon), /reported out on \d+ borders/); }
+  for (const plantZones of [doc.coverage.plants, only.coverage.plants]) { const d = { ...doc, outages: [], unplaced: [], coverage: { ...doc.coverage, plants: plantZones, lines: blind(doc.coverage.lines, () => 'not read') } };
+    assert.match(O.html(d, soon), /Lines between countries: we don’t know right now/); assert.ok(!/no outages reported(?! at the plants)/i.test(O.html(d, soon) + O.lists(d, soon))); }
+  // details: messages stand under their border or unit, the first ones only
+  const pl = JSON.parse(O.layer(doc, soon).data.features.find(f => f.properties.name === 'Poland').properties.list), about = pl.filter(r => /^Lines, /.test(r[0]));
+  assert.ok(about.length && about.every(r => Array.isArray(r[1]))); assert.equal(about.flatMap(r => r[1]).length, 5); assert.ok(pl.some(r => r[0] === 'And' && /^\d+ more about lines/.test(r[1])));
+  assert.ok(about.some(r => /Sweden/.test(r[0])) && about.some(r => /Germany/.test(r[0])), 'every border before a second message about one');
   // words from the file are text, not code
   assert.doesNotMatch(O.lists(withRows([row({ what: 'line', source: 'entsoe-lines', zone: 'PL>DE-LU', name: '<img src=x>', plantRef: null })]), soon), /<img/);
   console.log('Large outages: one mark for a plant, nothing added up, lines by border, grey where nothing was read, old data gone');

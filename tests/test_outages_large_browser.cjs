@@ -42,10 +42,14 @@ const placed = new Set(sample.outages.filter(o => o.plantRef && Date.parse(o.sta
         await p.mouse.click(...await p.evaluate(c => { const m = window.__wm, b = m.getCanvas().getBoundingClientRect(), q = m.project(c); return [q.x + b.x, q.y + b.y]; }, ll));
         await p.locator('#wmInfo h2', {hasText: says}).waitFor({timeout: 20000}); return info.innerText(); };
       const one = sample.outages.find(o => o.plantRef && o.kind === 'fault' && Date.parse(o.start) <= made && Date.parse(o.end) > made);
-      const plant = await press([one.lon, one.lat], ['large'], 8, ''); assert.match(plant, /MW out, since [\s\S]*each line is one message[\s\S]*Source: Large outages: ENTSO-E Transparency Platform/); assert.ok(plant.includes(one.name.replace(/ +/g, ' ')));
+      const plant = await press([one.lon, one.lat], ['large'], 8, ''); assert.match(plant, /MW out, since [\s\S]*several messages can be about the same unit[\s\S]*Source: Large outages: ENTSO-E Transparency Platform/); assert.ok(plant.includes(one.name.replace(/ +/g, ' ')));
       if (shots) await p.screenshot({path: `${shots}/large-plant-${width}.png`});
       assert.match(await press([-1.5, 52.6], ['large-gap'], 6, 'Great Britain'), /no source: we don’t know/);
       assert.match(await press([12.9, 43.1], ['large-cover'], 6, 'Italy'), /Units without a sure place[\s\S]*MW out/);
+      // a country with many lines: messages have the whole width, and no word is broken
+      assert.match(await press([19.4, 52.1], ['large-cover'], 6, 'Poland'), /Lines, Germany\/Luxembourg – Poland[\s\S]*more about lines/);
+      assert.ok(await info.evaluate(box => { const full = box.querySelector('dl').clientWidth; return [...box.querySelectorAll('.wm-wide')].length > 3 && [...box.querySelectorAll('.wm-wide')].every(e => e.getBoundingClientRect().width > full - 2 && e.scrollWidth <= e.clientWidth + 1); }), 'messages use the full width');
+      if (shots) await p.screenshot({path: `${shots}/large-poland-${width}.png`});
       // both outage layers at once: two keys, neither on top of the other
       if (width > 760) { await p.goto(base + 'map.html?layers=outages,large#map=4/52/5'); await ready(); await key.waitFor(); await p.locator('.cut-onmap').waitFor();
         const [a, b] = [await p.locator('.cut-onmap').boundingBox(), await key.boundingBox()]; assert.ok(a.y + a.height <= b.y || b.y + b.height <= a.y || a.x + a.width <= b.x, 'the keys stand apart'); }
@@ -53,11 +57,15 @@ const placed = new Set(sample.outages.filter(o => o.plantRef && Date.parse(o.sta
       answer = () => { const d = moved(1000); return {...d, unplaced: [], outages: d.outages.filter(o => o.what === 'line'), coverage: {...d.coverage, plants: d.coverage.plants.map(z => ({zone: z.zone, status: 'no source', readAt: null}))}}; };
       await p.goto(base + 'map.html?layers=large&lines=1#map=4/51/13'); await ready(); await key.waitFor({timeout: 30000});
       assert.match(await key.innerText(), /Lines out on \d+ borders[\s\S]*grey = not known/); assert.ok(await seen());
-      const lined = await press([12.9, 43.1], ['large-cover'], 6, 'Italy'); assert.match(lined, /Lines to other areas[\s\S]*Line, /);
+      const lined = await press([12.9, 43.1], ['large-cover'], 6, 'Italy'); assert.match(lined, /Lines to other areas[\s\S]*Lines, /);
       assert.match(await press([-1.5, 52.6], ['large-gap'], 6, 'Great Britain'), /no source: we don’t know/);
       const all = await row.evaluate(e => e.textContent) + await p.locator('.wm-more[data-group=more-large]').evaluate(e => e.textContent) + await key.innerText() + lined; assert.ok(!/plant|\bunits?\b|MW/i.test(all), 'nothing about plants');
       assert.equal(await p.evaluate(() => { window.__wm.jumpTo({center: [13, 51], zoom: 3.4}); return window.__wm.querySourceFeatures('large', {filter: ['==', ['get', 'is'], 'plant']}).length; }), 0);
       if (shots) { await p.locator('#wmInfo .wm-x').click(); await p.waitForFunction(() => window.__wm.areTilesLoaded()); await p.screenshot({path: `${shots}/large-lines-only-${width}.png`}); }
+      // no plant area could be read, lines could
+      answer = () => { const d = moved(1000); return {...d, unplaced: [], outages: d.outages.filter(o => o.what === 'line'), coverage: {...d.coverage, plants: d.coverage.plants.map(z => ({zone: z.zone, status: 'not read', readAt: null}))}}; };
+      await p.goto(base + 'map.html?layers=large&blind=1#map=4/51/13'); await ready(); await key.waitFor({timeout: 30000});
+      const blind = await key.innerText() + await row.evaluate(e => e.textContent); assert.match(blind, /Large plants: we don’t know right now[\s\S]*Large plants: we don’t know right now/); assert.ok(!/no outages|closed or long-term/i.test(blind)); assert.ok(await seen());
       for (const [why, a] of [['too old', () => moved(7 * 3600e3)], ['no answer', () => null]]) {
         answer = a; await p.goto(base + 'map.html?layers=large&x=' + why.length); await ready(); await key.waitFor({timeout: 30000});
         assert.match(await row.evaluate(e => e.textContent), /don’t know right now/, why); assert.equal(await row.locator('.wm-n').count(), 0, 'no "0" for not known'); assert.match(await key.innerText(), /don’t know right now[\s\S]*grey = not known/, why); assert.ok(await seen());

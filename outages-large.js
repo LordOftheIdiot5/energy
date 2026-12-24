@@ -24,6 +24,8 @@
     const made = time(d.generatedAt); return made > now - MAX_AGE && made < now + 10 * 60e3;
   }
   const withPlants = d => d.coverage.plants.some(z => z.status !== 'no source');
+  // "no outages reported" is only true where something was read: null = nothing was read, else the words that say where
+  const readIn = list => { const n = list.filter(z => z.status === 'ok' || z.status === 'old').length; return !n ? null : n < list.length ? ' in the areas we could read' : ''; };
   async function load(get) {
     const read = u => Promise.resolve().then(() => get(u)).catch(() => null);
     const file = read(URL), names = file.then(d => usable(d) && withPlants(d) && !Object.keys(plants).length ? read(PLANTS) : null);
@@ -40,7 +42,7 @@
     if (!usable(d, now)) return [];
     const all = withPlants(d); return d.outages.filter(o => KINDS[o.kind] && (all || o.what === 'line') && time(o.start) && !(time(o.end) <= now)).map(o => ({ ...o, now: time(o.start) <= now }));
   }
-  const order = (a, b) => b.now - a.now || FIRST.indexOf(a.kind) - FIRST.indexOf(b.kind) || time(a.start) - time(b.start);
+  const order = (a, b) => b.now - a.now || FIRST.indexOf(a.kind) - FIRST.indexOf(b.kind) || (a.now ? (b.mwOut || 0) - (a.mwOut || 0) : 0) || time(a.start) - time(b.start);
   function said(o) {
     const size = o.what === 'plant' && o.mwOut != null ? `, ${o.mwTotal ? `${fmt(o.mwOut)} of ${fmt(o.mwTotal)}` : fmt(o.mwOut)} MW out` : '';
     return `${KINDS[o.kind]}${size}, ${o.now ? 'since' : 'from'} ${when(o.start)}${o.kind === 'closed or long-term' ? '' : o.end ? `, until ${when(o.end)}` : ', end not given'}`;
@@ -62,7 +64,7 @@
     const good = usable(d, now), R = rows(d, now), B = borders(d, now), all = good && withPlants(d);
     const P = all ? d.coverage.plants : good ? d.coverage.lines.flatMap(l => [l.from, l.to].map(zone => ({ ...l, zone }))) : [];
     return ((outlines || {}).features || []).map(f => { const code = f.properties.code, zones = P.filter(z => countryOf(z.zone).includes(code)), kinds = new Set(zones.map(z => z.status));
-      const state = !good ? 'not read' : !zones.length ? 'no source' : kinds.size === 1 ? [...kinds][0] : kinds.has('not read') || kinds.has('no source') ? 'part' : 'old';
+      const state = !good ? 'not read' : !zones.length ? 'no source' : kinds.size === 1 ? [...kinds][0] : readIn(zones) == null ? 'not read' : kinds.has('not read') || kinds.has('no source') ? 'part' : 'old';
       const mine = [...new Set(zones.map(z => z.zone))], times = zones.map(z => z.readAt).filter(Boolean).sort();
       const shared = all ? d.unplaced.find(u => (u.country ? u.country === code : mine.includes(u.zone))) : null;
       return { code, name: f.properties.name, state, readAt: times[0] || null, geometry: f.geometry, unplaced: shared ? shared.units : 0, unplacedWith: shared && !shared.country ? countryOf(shared.zone).map(nameOf).join('/') : null,
@@ -74,24 +76,29 @@
     const n = placed(d, now).length, b = borders(d, now).filter(x => x.list.some(o => o.now)).length, C = covered(d, now), names = s => C.filter(c => s.includes(c.state)).map(c => c.name);
     const grey = names(['not read', 'part']), none = names(['no source']), old = names(['old']), late = old.length ? ` Older data: ${old.join(', ')}.` : '';
     const gaps = `${grey.length ? `Not or only partly read: ${grey.join(', ')}. ` : ''}${none.length ? `No source: ${none.join(', ')}. ` : ''}Lines inside a country are not in the data.`;
-    if (!withPlants(d)) return { known: true, line: b ? `Lines or transformers reported out on ${many(b, 'border', 'borders')} between countries or price areas, as of ${when(d.generatedAt)}.` : `No outages reported for lines between countries, as of ${when(d.generatedAt)}.`, more: `See the list, or press a country.${late}`, gaps };
-    return { known: true, line: n ? `${many(n, 'large power plant', 'large power plants')} on the map with a unit out, as of ${when(d.generatedAt)}.` : `No outages reported at the plants we can place, as of ${when(d.generatedAt)}.`,
-      more: `${b ? `Lines or transformers reported out on ${many(b, 'border', 'borders')}; see the list.` : 'No outages reported for lines between countries.'} Units without a sure place are counted per country; see the list.${late}`, gaps };
+    const inPlants = readIn(d.coverage.plants), inLines = readIn(d.coverage.lines), noLines = inLines == null ? 'Lines between countries: we don’t know right now' : `No outages reported for lines between countries${inLines}`;
+    if (!withPlants(d)) return { known: true, line: b ? `Lines or transformers reported out on ${many(b, 'border', 'borders')} between countries or price areas, as of ${when(d.generatedAt)}.` : `${noLines}${inLines == null ? '' : `, as of ${when(d.generatedAt)}`}.`, more: `See the list, or press a country.${late}`, gaps };
+    return { known: true, line: n ? `${many(n, 'large power plant', 'large power plants')} on the map with a unit out, as of ${when(d.generatedAt)}.` : inPlants == null ? 'Large plants: we don’t know right now.' : `No outages reported at the plants we can place${inPlants}, as of ${when(d.generatedAt)}.`,
+      more: `${b ? `Lines or transformers reported out on ${many(b, 'border', 'borders')}; see the list.` : noLines + '.'}${inPlants == null ? '' : ' Units without a sure place are counted per country; see the list.'}${late}`, gaps };
   }
   const credit = (all = true) => 'Large outages: ENTSO-E Transparency Platform' + (all ? '; plant positions: Global Energy Monitor (CC BY 4.0)' : '') + (outlines ? '; ' + outlines.credit : '');
 
   // ---------------------------------------------------------------- the world map's layer (world-map.js calls these)
   const LAYERS = ['large-cover', 'large-gap', 'large-edge', 'large'];
-  const few = (list, n) => [...list.slice(0, n), ...(list.length > n ? [['And', `${fmt(list.length - n)} more messages`]] : [])];
+  // the first n messages, each under its heading (a unit, or a border), and how many more there are
+  function few(list, n, more = 'more messages') {
+    const by = new Map(); list.slice(0, n).forEach(([h, text]) => by.set(h, [...(by.get(h) || []), text]));
+    return [...by, ...(list.length > n ? [['And', `${fmt(list.length - n)} ${more}`]] : [])];
+  }
   const named = o => (o.name || 'Name not given').replace(/_+$/, '').replace(/ +/g, ' '), told = o => [named(o), said(o)];
   function layer(d, now = Date.now()) {
     const F = (geometry, properties) => ({ type: 'Feature', properties, geometry }), P = placed(d, now), all = !usable(d, now) || withPlants(d), none = c => `no outages reported${c.state === 'part' ? ' in the part that was read' : ''}`;
-    const features = covered(d, now).map(({ geometry, ...c }) => { const read = !['not read', 'no source'].includes(c.state), on = c.list.filter(o => o.now), later = c.list.filter(o => !o.now), lines = c.borders.flatMap(b => b.list.map(o => [`Line, ${b.name}`, `${named(o)}: ${said(o)}`]));
+    const features = covered(d, now).map(({ geometry, ...c }) => { const read = !['not read', 'no source'].includes(c.state), on = c.list.filter(o => o.now), later = c.list.filter(o => !o.now), lines = c.borders.flatMap(b => b.list.map((o, i) => ({ ...o, border: b.name, i }))).sort((a, b) => b.now - a.now || a.i - b.i || order(a, b)).map(o => [`Lines, ${o.border}`, `${named(o)}: ${said(o)}`]);
       const list = [all ? ['Power plants', !read ? WORDS[c.state] : !on.length && !c.placed ? none(c) : c.placed ? 'marks on the map' + (on.length ? ', and the units below' : '') : 'the units below'] : ['Lines to other areas', !read ? WORDS[c.state] : lines.length ? 'the lines below' : none(c)], ['Read', c.readAt ? when(c.readAt) + (c.state === 'part' || c.state === 'old' ? ` (${WORDS[c.state]})` : '') : null],
-        ['Units without a sure place', all && read ? (c.unplaced ? `${fmt(c.unplaced)}, now or announced${c.unplacedWith ? `, for ${c.unplacedWith} together` : ''}` : 'none') : null], ...few(on.map(told), 12), ...few(later.map(told), 5), ...few(lines, 12)];
+        ['Units without a sure place', all && read ? (c.unplaced ? `${fmt(c.unplaced)}, now or announced${c.unplacedWith ? `, for ${c.unplacedWith} together` : ''}` : 'none') : null], ...few(on.map(told), 8, 'more about units out now'), ...few(later.map(told), 3, 'more about announced work'), ...few(lines, 5, 'more about lines; see the list under Layers')];
       return F(geometry, { is: 'cover', state: c.state, read: read ? 1 : 0, name: c.name, list: JSON.stringify(list.filter(r => r[1] != null)) }); });
     P.forEach(p => { const on = p.list.filter(o => o.now), later = p.list.filter(o => !o.now);
-      features.push(F({ type: 'Point', coordinates: p.at }, { is: 'plant', name: p.name, cut: SHAPE[p.kind], big: p.big, list: JSON.stringify([...few(on.map(told), 12), ...few(later.map(told), 6)]) })); });
+      features.push(F({ type: 'Point', coordinates: p.at }, { is: 'plant', name: p.name, cut: SHAPE[p.kind], big: p.big, list: JSON.stringify([...few(on.map(told), 10, 'more about units out now'), ...few(later.map(told), 5, 'more about announced work')]) })); });
     return { data: { type: 'FeatureCollection', features }, count: all ? P.length : borders(d, now).filter(b => b.list.some(o => o.now)).length, cuts: d, attribution: credit(all) };
   }
   function image(size, draw) { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d')); return c.getContext('2d').getImageData(0, 0, size, size); }
@@ -110,30 +117,32 @@
   }
   function details(p) {
     let list = []; try { list = JSON.parse(p.list); } catch { /* no list */ }
-    return p.is === 'plant' ? [...list, ['Note', 'each line is one message; several can be about the same unit']] : list;
+    return p.is === 'plant' ? [...list, ['Note', 'several messages can be about the same unit']] : list;
   }
   const key = (all, none = 'grey = no source, or not read') => (all ? ['fault', 'planned', 'closed'] : []).map((k, i) => `<span class="large-key"><i class="large-${k}"></i>${['fault', 'planned', 'closed or long-term'][i]}</span>`).join('') + `<span class="large-key"><i class="large-live"></i>area we can read</span><span class="large-key"><i class="large-none"></i>${none}</span>`;
-  function html(d, now) { const s = summary(d, now); return `<b class="large-line">${esc(s.line)}</b> ${s.known ? `<span class="large-keys">${key(withPlants(d))}</span>` : ''}${esc(s.more)} ${esc(s.gaps)}`; }
+  function html(d, now) { const s = summary(d, now); return `<b class="large-line">${esc(s.line)}</b> ${s.known ? `<span class="large-keys">${key(withPlants(d) && readIn(d.coverage.plants) != null)}</span>` : ''}${esc(s.more)} ${esc(s.gaps)}`; }
   // the lists that a map cannot show: lines by border, and units without a sure place by country
   const fold = d => d && d.coverage && !withPlants(d) ? 'Lines between countries' : 'Lines, and units without a place';
   function lists(d, now) {
     if (!usable(d, now)) return '';
     const B = borders(d, now), bad = d.coverage.lines.filter(l => l.status !== 'ok' && l.status !== 'old');
-    return `<div class="wm-sub large-lists"><h3>Lines between countries</h3>${B.length ? `<ul>${B.map(b => `<li><b>${esc(b.name)}</b>${b.list.map(o => `<span>${esc(named(o))}: ${esc(said(o))}</span>`).join('')}</li>`).join('')}</ul>` : '<p>No outages reported.</p>'}
-      ${bad.length ? `<p>Not known: ${esc(bad.map(l => `${zoneName(l.from)} – ${zoneName(l.to)}`).join('; '))}.</p>` : ''}<p>The data does not say where a line runs, so lines are not drawn. Borders that are not listed have no outages reported, or no source.</p>
-      ${withPlants(d) ? `<h3>Units without a sure place, now or announced</h3>${d.unplaced.length ? `<ul>${[...d.unplaced].sort((a, b) => b.units - a.units).map(u => `<li>${esc(u.country ? nameOf(u.country) : zoneName(u.zone))}: ${fmt(u.units)}</li>`).join('')}</ul>` : '<p>None.</p>'}` : ''}</div>`;
+    return `<div class="wm-sub large-lists"><h3>Lines between countries</h3>${B.length ? `<ul>${B.map(b => `<li><b>${esc(b.name)}</b>${b.list.map(o => `<span>${esc(named(o))}: ${esc(said(o))}</span>`).join('')}</li>`).join('')}</ul>` : readIn(d.coverage.lines) == null ? '<p>We don’t know right now.</p>' : `<p>No outages reported${readIn(d.coverage.lines)}.</p>`}
+      ${bad.length ? `<p>Not known: ${esc(bad.map(l => `${zoneName(l.from)} – ${zoneName(l.to)}`).join('; '))}.</p>` : ''}<p>The data does not say where a line runs, so lines are not drawn.${readIn(d.coverage.lines) == null ? '' : ' Borders that are not listed have no outages reported, or no source.'}</p>
+      ${withPlants(d) ? `<h3>Units without a sure place, now or announced</h3>${d.unplaced.length ? `<ul>${[...d.unplaced].sort((a, b) => b.units - a.units).map(u => `<li>${esc(u.country ? nameOf(u.country) : zoneName(u.zone))}: ${fmt(u.units)}</li>`).join('')}</ul>` : readIn(d.coverage.plants) == null ? '<p>We don’t know right now.</p>' : '<p>None.</p>'}` : ''}</div>`;
   }
   function mapKey(map, on, d, now) {
     const place = map && map.getContainer().querySelector('.maplibregl-ctrl-bottom-left'); if (!place) return;
     let box = place.querySelector('.large-onmap'); if (!on) { if (box) box.remove(); return; }
     if (!box) { box = document.createElement('div'); box.className = 'large-onmap'; place.append(box); }
     const known = usable(d, now), all = known && withPlants(d), n = placed(d, now).length, b = borders(d, now).filter(x => x.list.some(o => o.now)).length;
-    const title = all ? (n ? many(n, 'large plant', 'large plants') + ' with a unit out' : 'Large plants: no outages reported') : b ? `Lines out on ${many(b, 'border', 'borders')}` : 'Lines between countries: no outages reported';
-    box.innerHTML = known ? `<b>${title}</b>${key(all, 'grey = not known')}` : '<b>Large outages: we don’t know right now</b><span class="large-key"><i class="large-none"></i>grey = not known</span>';
+    const where = known && readIn(all ? d.coverage.plants : d.coverage.lines), none = (all ? 'Large plants: ' : 'Lines between countries: ') + (where == null ? 'we don’t know right now' : 'no outages reported' + where);
+    const title = all ? (n ? many(n, 'large plant', 'large plants') + ' with a unit out' : none) : b ? `Lines out on ${many(b, 'border', 'borders')}` : none;
+    box.innerHTML = known ? `<b>${title}</b>${key(all && where != null, 'grey = not known')}` : '<b>Large outages: we don’t know right now</b><span class="large-key"><i class="large-none"></i>grey = not known</span>';
   }
   if (typeof document !== 'undefined') { const s = document.createElement('style');
     s.textContent = `.large-key{display:inline-block;margin-right:12px;white-space:nowrap}.large-key i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;box-sizing:border-box;border:1px solid #06101a}.large-key .large-fault{background:${COLORS.fault};border-radius:50%}.large-key .large-planned{background:${COLORS.planned};transform:rotate(45deg) scale(.85)}.large-key .large-closed{background:${COLORS.closed}}.large-key .large-live{background:${COLORS.live}44;border-color:${COLORS.live}}.large-key .large-none{background:repeating-linear-gradient(135deg,${COLORS.none} 0 1.5px,transparent 1.5px 4px);border-color:${COLORS.none}}
 .large-line{display:block;font-size:1.12em;color:#eaf3ff}.large-keys{display:block;margin:3px 0}.large-lists h3{margin:8px 0 4px;font-size:13px}.large-lists ul{margin:0;padding:0;list-style:none}.large-lists li{margin:0 0 6px}.large-lists li span{display:block}.large-lists p{margin:4px 0}
+.wm-info dt.wm-wide,.wm-info dd.wm-wide{grid-column:1/-1}.wm-info dt.wm-wide{margin-top:7px;color:#eaf3ff;font-weight:600}.wm-info dd.wm-wide{overflow-wrap:break-word}
 .large-onmap{clear:both;margin:6px 0 0 10px;padding:6px 9px;width:max-content;max-width:190px;border-radius:9px;background:rgba(9,20,31,.88);color:#dbe7f1;font:12px/1.55 system-ui,sans-serif;pointer-events:none}.large-onmap b,.large-onmap .large-key{display:block;margin:0}@media (min-width:761px){.large-onmap{position:fixed;top:66px;left:384px;margin:0}.cut-onmap~.large-onmap{top:184px}}`;
     document.head.append(s); }
   const api = { URL, COLORS, KINDS, LAYERS, MAX_AGE, usable, load, rows, placed, borders, covered, summary, credit, layer, addLayers, details, when, key, html, lists, fold, mapKey };
