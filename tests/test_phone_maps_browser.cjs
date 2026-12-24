@@ -20,7 +20,7 @@ const part = async (name, f) => { try { await f(); } catch (e) { failed.push(nam
     if (key === 'world') { const on = (x, y) => m.transform.isPointOnMapSurface({ x, y }), edge = []; for (let k = 0; k <= 20; k++) edge.push([w * k / 20, 1], [w * k / 20, h - 1], [1, h * k / 20], [w - 1, h * k / 20]); return on(w / 2, h / 2) && !edge.some(q => on(...q)) && on(w / 2, h / 2 - Math.min(w, h) * .4); }
     return [[-10, 36], [30, 70], [-10, 70], [30, 36]].every(c => { const q = m.project(c); return q.x >= 0 && q.y >= 0 && q.x <= w && q.y <= h; }); }, key);
   const settle = p => p.waitForTimeout(600), lose = p => p.evaluate(() => { const c = document.querySelector('.maplibregl-canvas'); window.__lost = (c.getContext('webgl2') || c.getContext('webgl')).getExtension('WEBGL_lose_context'); window.__lost.loseContext(); });
-  const phone = async ([w, h, d]) => { const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: d, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }), p = await c.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(String(e))); p.done = async () => { assert.deepEqual(p.errors, []); await c.close(); }; return p; };
+  const phone = async ([w, h, d]) => { const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: d, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }), p = await c.newPage(); p.errors = []; await p.route('**/tiles.maps.eox.at/**', r => r.abort()); p.on('pageerror', e => p.errors.push(String(e))); p.done = async () => { assert.deepEqual(p.errors, []); await c.close(); }; return p; };
   try {
     for (const [name, size] of Object.entries(PHONES)) {
       const [w, h] = size;

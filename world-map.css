@@ -150,7 +150,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 /* on the map, over the credits: what the satellite picture can show this close */
 .wm-sat { position: absolute; z-index: 2; left: 390px; right: 60px; bottom: 44px; width: fit-content; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); font-size: 13px; }
-.wm-sat[hidden] { display: none; }
+.wm-sat[hidden], .wm-sat button[hidden] { display: none; }
 .wm-closed .wm-sat { left: 60px; }
 .wm-timed .wm-sat { bottom: 100px; }
 @media (max-width: 760px) {
