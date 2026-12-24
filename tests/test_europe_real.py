@@ -68,6 +68,9 @@ class Files(unittest.TestCase):
                 self.assertTrue(e.ordinary(kv, s[4]) and kv[0] >= 45 and tuple(s[:2]) not in there, s)
             for x in d["lines"]:
                 self.assertTrue(e.ordinary([x[0]], None) and 45 <= x[0] and x[1] in (0, 1) and x[2] >= 1 and len(x) >= 7 and len(x) % 2, x[:6])
+            self.assertGreaterEqual(len(d["shared"]), 5, name)
+            for i, others, known in d["shared"]:      # a lower voltage on the same masts, and one circuit where the map does not say how many
+                self.assertTrue(int(others.split("/")[0]) < d["lines"][i][0] and (known or d["lines"][i][2] == 1), (name, i))
             for lon, lat, kind, mw, title, flags in d["plants"]:
                 self.assertTrue(e.BOX[0] < lon < e.BOX[2] and e.BOX[1] < lat < e.BOX[3] and mw >= 20 and title and flags in (0, 1, 2, 3), title)
 
