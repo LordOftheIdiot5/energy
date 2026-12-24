@@ -35,8 +35,9 @@ const gas=$('gasAtlas'),gasSvg=$('gasMap'),gasTools=gasSvg.parentElement.querySe
 const gasVisible=()=>gasPref&&!$('gas').hidden&&$('gas').getClientRects().length>0;
 // No label covers another, or another country's point. The countries with most gas come first; each label stays on its own point, a little to one side if that
 // helps. One without room is a dot in the same colour: zoom in, point at it or tap it to read it. A small map leaves out the decimal; the table has it.
-function gasLayout(items,width,height){const placed=[],meets=(a,b,gap)=>a[0]<b[2]+gap&&b[0]<a[2]+gap&&a[1]<b[3]+gap&&b[1]<a[3]+gap,out=new Map();
-for(const i of [...items].sort((a,b)=>b.rank-a.rank)){let found=null;for(const [u,v] of [[0,0],[.4,0],[-.4,0],[0,-.4],[0,.4],[.4,.4],[-.4,.4],[.4,-.4],[-.4,-.4]]){const x=i.x+u*i.w,y=i.y+v*i.h,box=[x-i.w/2,y-i.h/2,x+i.w/2,y+i.h/2];
+function gasLayout(items,width,height){const sides=[0,.22,-.22,.45,-.45].flatMap(u=>[0,.22,-.22,.45,-.45].map(v=>[u,v])).sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));
+const placed=[],meets=(a,b,gap)=>a[0]<b[2]+gap&&b[0]<a[2]+gap&&a[1]<b[3]+gap&&b[1]<a[3]+gap,out=new Map();
+for(const i of [...items].sort((a,b)=>b.rank-a.rank)){let found=null;for(const [u,v] of sides){const x=i.x+u*i.w,y=i.y+v*i.h,box=[x-i.w/2,y-i.h/2,x+i.w/2,y+i.h/2];
 if(box[0]<2||box[1]<2||box[2]>width-2||box[3]>height-2||placed.some(p=>meets(box,p,2))||items.some(o=>o!==i&&meets(box,[o.x-7,o.y-7,o.x+7,o.y+7],0)))continue;found=[u*i.w,v*i.h];placed.push(box);break;}out.set(i.id,found);}return out;}
 function placeGas(map){if(!gasVisible())return;const c=map.getCanvas(),width=c.clientWidth,height=c.clientHeight,small=width<500;
 for(const m of gasMarkers){const el=m.getElement(),r=m.gas;el.classList.remove('gas-dot');el.textContent=finite(r.fullPct)?small?r.code+' '+Math.round(r.fullPct)+'%':r.code+' · '+r.fullPct.toFixed(1)+'%':r.code;}
