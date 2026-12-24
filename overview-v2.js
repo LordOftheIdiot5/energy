@@ -150,11 +150,16 @@
     // 2) Statnett Nordic + Baltic, and Denmark from Energinet, only where Energy-Charts has nothing fresh (no history).
     //    The time is when the production last changed: Statnett's own stamp is fresh even when a country stands still.
     //    Thermal power is not split by fuel here, so the renewable share is a lower limit.
+    //    Norway alone also goes before the ENTSO-E backup while Statnett's reading is newer than the backup's hour and has not
+    //    stood still for 2 hours: the two agree within 1 point (96 hours, 20-24 Dec 2026). Its earlier hours stay ENTSO-E's.
+    //    Not Sweden (production incomplete) or Finland (bioenergy not split out).
     const g = en && en.grid;
+    const newer = (k, m) => { const c = C[k], t = Date.parse((g.since || {})[k]);
+      return k === 'NO' && c && c.backup && m.hydro > 0 && m.consumption > 0 && t > Date.parse(c.time) + 3600e3 && Date.parse(g.checkedAt) - t <= AGE_NOTE_MS; };
     if (g && g.byCountry) Object.entries(g.byCountry).forEach(([k, m]) => {
-      const time = (g.since || {})[k] || g.checkedAt, dk = k === 'DK';
-      if (C[k] && C[k].mix || (dk && !g.denmark) || !(now - Date.parse(time) < STALE_MS)) return;
-      put(k, { mix: { hydro: m.hydro, wind: m.wind, solar: m.solar, nuclear: m.nuclear, thermal: m.thermal, other: m.other }, loadMw: m.consumption, time, src: dk ? 'Energinet' : 'Statnett', atLeast: m.thermal > 0 });
+      const time = (g.since || {})[k] || g.checkedAt, dk = k === 'DK', over = newer(k, m);
+      if (C[k] && C[k].mix && !over || (dk && !g.denmark) || !(now - Date.parse(time) < STALE_MS)) return;
+      put(k, { mix: { hydro: m.hydro, wind: m.wind, solar: m.solar, nuclear: m.nuclear, thermal: m.thermal, other: m.other }, loadMw: m.consumption, time, src: dk ? 'Energinet' : 'Statnett', atLeast: m.thermal > 0, backup: false, backupHours: over });
     });
     // 3) Great Britain from Elexon (transmission-metered), half-hours averaged to hours
     const gbMix = F2 => ({ wind: F2.WIND || 0, hydro: F2.NPSHYD || 0, biomass: F2.BIOMASS || 0, nuclear: F2.NUCLEAR || 0, gas: (F2.CCGT || 0) + (F2.OCGT || 0), coal: F2.COAL || 0, oil: F2.OIL || 0, other: F2.OTHER || 0 });
@@ -441,7 +446,7 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
 <div class="ov2-head"><p class="ov2-eyebrow">${isEU ? (old ? 'LATEST FIGURES · Europe' : '<span class="ov2-live" aria-hidden="true"></span>LIVE · Europe') : 'MONTHLY · Ember monthly data'}</p>
 <h1 class="ov2-title">${title}</h1>${isEU && fr ? `<p class="ov2-fresh">${esc(old ? `Newest: ${fr.text.slice(5)}` : fr.text)}</p>` : ''}<p class="ov2-lede">${head}</p></div>
 ${kp.length ? `<div class="ov2-kpis">${kp.map(k => `<div class="ov2-card ov2-kpi"><div class="ov2-k">${k[0]}</div><div class="ov2-v">${k[1]}<span>${k[2]}</span></div><div class="ov2-s">${k[3]}</div>${spark(k[4], k[5], k[0] + ' over the last ' + k[4].length + ' hours')}</div>`).join('')}</div>` : ''}
-${isEU && why ? `<p class="ov2-why"><span class="ov2-why-k">Why it\u2019s like this</span> ${esc(why)} <span class="ov2-why-src">From Energy-Charts, ${backupNames().length ? 'ENTSO-E, ' : ''}Statnett, Energinet and Elexon data</span></p>` : ''}
+${isEU && why ? `<p class="ov2-why"><span class="ov2-why-k">Why it\u2019s like this</span> ${esc(why)} <span class="ov2-why-src">From Energy-Charts, ${backupNames(true).length ? 'ENTSO-E, ' : ''}Statnett, Energinet and Elexon data</span></p>` : ''}
 ${isEU ? briefPanel() : ''}
 <section class="ov2-card ov2-mapcard" aria-label="Map">
   <div class="ov2-bar"><div role="group" aria-label="Map area">${[['europe', 'Europe'], ['world', 'World']].map(([v, n]) => `<button type="button" class="ov2-chip${st.view === v ? ' on' : ''}" data-view="${v}" aria-pressed="${st.view === v}">${n}</button>`).join('')}</div>
@@ -915,14 +920,14 @@ ${gauge}<p class="ov2-meaning ov2-lv-${F.level}">${esc(F.meaning)}</p>${line}
     const yrs = [...new Set(Object.values(eg.installed || {}).map(r => r.year))].sort().join(', ');
     return `${util}${list}<p class="ov2-note">${nC} countries with known installed capacity and output from the last 6 hours (each country's newest published quarter-hour; capacity years ${esc(yrs)}). Plant figures are estimates: plant size × the share of that fuel\u2019s capacity running in that country now, so plants under maintenance are not seen. Output and capacity: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0. Plant list: ${esc((st.plants && st.plants.attribution) || 'Global Energy Monitor, CC BY 4.0')}.</p>`;
   }
-  // Countries shown from ENTSO-E now, by name
-  const backupNames = () => Object.values(st.d.C).filter(c => c.backup).map(c => c.name).sort();
-  const backupNote = () => { const n = st.view === 'europe' && ['ren', 'demand', 'co2'].includes(st.layer) ? backupNames().length : 0;
+  // Countries shown from ENTSO-E now, by name; hours: also those whose earlier hours alone are from there
+  const backupNames = hours => Object.values(st.d.C).filter(c => c.backup || hours && c.backupHours).map(c => c.name).sort();
+  const backupNote = () => { const n = st.view === 'europe' && ['ren', 'demand', 'co2'].includes(st.layer) ? backupNames(st.hour != null).length : 0;
     return n ? ` ${n} ${n === 1 ? 'country is' : 'countries are'} from ENTSO-E now, because Energy-Charts is hours behind.` : ''; };
   function sources() {
-    const bk = backupNames();
+    const bk = backupNames(), past = backupNames(true).filter(n => !bk.includes(n));
     const a = st.view === 'europe'
-      ? ['Generation, demand and flows: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0, largely based on ENTSO-E data', ...(bk.length ? ['Generation and demand from ENTSO-E Transparency Platform now, because Energy-Charts is hours behind: ' + bk.join(', ')] : []), 'Nordic and Baltic: Statnett driftsdata', 'Denmark: Energinet, Energi Data Service', 'Great Britain: Elexon BMRS',
+      ? ['Generation, demand and flows: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0, largely based on ENTSO-E data', ...(bk.length ? ['Generation and demand from ENTSO-E Transparency Platform now, because Energy-Charts is hours behind: ' + bk.join(', ')] : []), ...(past.length ? ['Earlier hours from ENTSO-E Transparency Platform: ' + past.join(', ')] : []), 'Nordic and Baltic: Statnett driftsdata', 'Denmark: Energinet, Energi Data Service', 'Great Britain: Elexon BMRS',
         'Prices: Energy-Charts / Bundesnetzagentur SMARD (CC BY 4.0) and Hva koster strømmen', 'Grid frequency and installed capacity: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0', 'Power plants: Global Energy Monitor, Global Integrated Power Tracker, CC BY 4.0', 'Gas: ' + (st.gas && st.gas.attribution || 'ENTSOG TP https://transparency.entsog.eu/') + ' (Nordl is not sponsored or endorsed by ENTSOG)', 'Reservoirs: NVE (NLOD)']
       : ['Ember, Monthly Electricity Data (CC BY 4.0), adapted by Nordl', 'US grid: EIA Form EIA-930 (public domain)', (st.oil && st.oil.attribution) || 'Source: JODI Oil World Database (jodidata.org), adapted by Nordl'];
     return a.map(esc).join(' · ') + (st.view === 'europe' ? ' · CO₂ is our estimate from the generation mix (IPCC lifecycle medians).' : '') + ' · Map: Natural Earth (public domain). Each country shows its own data time; countries without recent data are left grey.';
