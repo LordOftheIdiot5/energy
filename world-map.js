@@ -51,7 +51,8 @@
     { group: 'Electricity grid', items: [
       { id: 'grid', name: 'Power lines', on: true, kind: 'tiles', file: 'grid.pmtiles', note: 'Overhead lines and cables, coloured by voltage', legend: KV.map(k => [k[1], k[2]]) },
       { id: 'stations', name: 'Substations', kind: 'tiles', file: 'grid.pmtiles', note: 'Shown from zoom 4 (largest first)' },
-      { id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, read every 15 minutes. No live source elsewhere' }] },
+      { id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, read every 15 minutes. No live source elsewhere' },
+      { id: 'cuthistory', mb: 0.2, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden and the United States, per area and year, from the authorities. No figures for other places' }] },
     { group: 'Power plants', items: [
       { id: 'plants', name: 'Every power plant', on: true, kind: 'tiles', file: 'plants.pmtiles', note: 'Size = capacity; faded = not operating', legend: TYPES.map(t => [t[1], t[2]]) }] },
     { group: 'Oil and gas', items: [
@@ -85,7 +86,7 @@
       { id: 'dc', name: 'Data centres', kind: 'json', url: 'data/world-map/data-centres-v1.json', color: '#ff5fa8', note: 'Sites mapped in OpenStreetMap; size = mapped area' },
       { id: 'mfg', name: 'Grid equipment factories', kind: 'json', url: 'data/grid-manufacturing-projects-v1.json', color: '#fee440' }] },
     { group: 'Live market (Europe)', items: [
-      { id: 'flows', name: 'Power flows between areas', kind: 'json', url: 'data/europe-grid-v1.json', color: '#ffffff', live: true, note: 'Latest measured, or any of the last 24 hours. Arrows show direction, thicker = more power; not cable routes' },
+      { id: 'flows', name: 'Power flows between areas', kind: 'json', url: 'data/europe-grid-v1.json', color: '#ffffff', live: true, note: 'Latest measured, or any of the last 24 hours. Arrows show direction, thicker = more power; not cable routes. Grey and broken = direction not confirmed' },
       { id: 'price', name: 'Day-ahead price by zone', kind: 'json', url: 'data/energy.json', color: '#f2a541', live: true }] },
     { group: 'Weather (Norway and Sweden)', items: [
       { id: 'weather', name: 'Temperature and wind', kind: 'json', url: 'data/energy.json', color: '#ffd166', live: true, note: 'Forecast for this hour in nine cities. The pointer shows where the wind blows to' },
@@ -164,6 +165,9 @@
       if (g && g.flows && now - Date.parse(g.checkedAt) < FLOW_MAX_AGE) g.flows.forEach(f => {
         if (f.mw == null) return; const a = f.from === 'EN' ? 'GB' : f.from, b = f.to === 'EN' ? 'GB' : f.to;   // Statnett's 'EN' is England
         covered.add(pair(land(a), land(b))); rows.push(f.mw < 0 ? [b, a, -f.mw, g.checkedAt, 'Statnett'] : [a, b, f.mw, g.checkedAt, 'Statnett']); });
+      // two sources that do not agree on the direction: a grey line without an arrow, and no second opinion drawn over it
+      if (g && g.flowsUnconfirmed && now - Date.parse(g.checkedAt) < FLOW_MAX_AGE) g.flowsUnconfirmed.forEach(f => { const [a, b] = (f.areas || []).map(z => z === 'EN' ? 'GB' : z);
+        if (!a || !b || f.mw == null) return; covered.add(pair(land(a), land(b))); rows.push([a, b, f.mw, g.checkedAt, 'Statnett', false, f.comparedWith || 'another source']); });
       Object.entries(d.flows || {}).forEach(([k, f]) => { const L = f.latest; if (!L || !L.byNeighbourMw || now - Date.parse(L.timeUtc) > FLOW_MAX_AGE) return;
         (f.neighbours || []).forEach(n => { const mw = L.byNeighbourMw[n.id]; if (!n.code || mw == null) return;
           const key = pair(k, n.code); if (covered.has(key) || seen.has(key)) return; seen.add(key);
@@ -181,6 +185,7 @@
       attribution: 'Weather: MET Norway (CC BY 4.0)' }),
     snow: async d => ({ data: fc((d.snow || []).filter(r => isFinite(r.value_mm) && r.value_mm >= 0 && r.date).map(r => pt(r.geometry, { name: r.id === 'Sjusjoen' ? 'Sjusjøen' : r.id, mm: r.value_mm, date: r.date, alt: r.altitude_m, stale: r.stale ? 1 : 0, label: Math.round(r.value_mm) + ' mm' }))),
       attribution: 'Snow model: NVE (NLOD)' }),
+    cuthistory: d => NordlOutageHistory.layer(d, get),
     outages: async d => NordlOutages.layer(await NordlOutages.load(u => u === NordlOutages.URL ? d : get(u))),
     price: async d => ({ data: priceShapes(d, null), raw: d,
       attribution: 'Day-ahead prices: Energy-Charts / SMARD.de, Nord Pool via Hva koster strømmen and Elpriset just nu' })
@@ -188,9 +193,9 @@
   function nowIndex(starts, now = Date.now()) { let k = -1; starts.forEach((s, i) => { if (Date.parse(s) <= now) k = i; }); return k; }
   // rows: [from, to, MW, time, source, true for an hourly mean]
   function flowShapes(rows) {
-    const lines = rows.filter(r => areaAt(r[0]) && areaAt(r[1])).sort((a, b) => a[2] - b[2]).map(([a, b, v, t, src, hour]) => { const mw = Math.round(Math.abs(v));
+    const lines = rows.filter(r => areaAt(r[0]) && areaAt(r[1])).sort((a, b) => a[2] - b[2]).map(([a, b, v, t, src, hour, unsure]) => { const mw = Math.round(Math.abs(v));
       return { type: 'Feature', geometry: { type: 'LineString', coordinates: arc(areaAt(a), areaAt(b)) },
-        properties: { name: areaName(a) + (mw ? ' → ' : ' – ') + areaName(b), from: a, to: b, flow: mw, label: fmt(mw) + ' MW', time: hour ? hourText(Date.parse(t)) + ', hourly average' : when(t), src } }; });
+        properties: { name: areaName(a) + (mw && !unsure ? ' → ' : ' – ') + areaName(b), from: a, to: b, flow: mw, label: unsure ? 'direction not confirmed' : fmt(mw) + ' MW', ...(unsure ? { unsure } : {}), time: hour ? hourText(Date.parse(t)) + ', hourly average' : when(t), src } }; });
     // arrow and label sit on one midpoint: placed along the line, MapLibre repeats them in every tile the line crosses
     const north = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI;
     const mid = lines.map(f => { const c = f.geometry.coordinates, i = c.length >> 1, p = c[i - 1], q = c[i + 1];
@@ -303,9 +308,10 @@
       if (!map.hasImage('flow-arrow')) map.addImage('flow-arrow', arrowImage(), { pixelRatio: 2 });
       const w = ['interpolate', ['linear'], ['get', 'flow'], 0, 0.8, 500, 1.8, 2000, 3.6, 8000, 7], order = ['get', 'flow'];
       map.addLayer({ id: 'flows-case', type: 'line', source: id, layout: { 'line-cap': 'round', 'line-sort-key': order }, paint: { 'line-color': '#04101a', 'line-width': ['+', w, 2.4], 'line-opacity': 0.75 } });
-      map.addLayer({ id, type: 'line', source: id, layout: { 'line-cap': 'round', 'line-sort-key': order }, paint: { 'line-color': '#f4fbff', 'line-width': w, 'line-opacity': ['interpolate', ['linear'], ['get', 'flow'], 0, 0.45, 800, 0.95] } });
+      map.addLayer({ id: 'flows-unsure', type: 'line', source: id, filter: ['has', 'unsure'], paint: { 'line-color': '#9aa8ba', 'line-width': ['max', 2, w], 'line-dasharray': [2, 1.5] } });
+      map.addLayer({ id, type: 'line', source: id, filter: ['!', ['has', 'unsure']], layout: { 'line-cap': 'round', 'line-sort-key': order }, paint: { 'line-color': '#f4fbff', 'line-width': w, 'line-opacity': ['interpolate', ['linear'], ['get', 'flow'], 0, 0.45, 800, 0.95] } });
       if (!map.getSource('flows-mid')) map.addSource('flows-mid', { type: 'geojson', data: v.mid });
-      map.addLayer({ id: 'flows-arrow', type: 'symbol', source: 'flows-mid', minzoom: 2.6, filter: ['>', ['get', 'flow'], 0], layout: { 'icon-rotate': ['get', 'turn'], 'icon-image': 'flow-arrow', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+      map.addLayer({ id: 'flows-arrow', type: 'symbol', source: 'flows-mid', minzoom: 2.6, filter: ['all', ['!', ['has', 'unsure']], ['>', ['get', 'flow'], 0]], layout: { 'icon-rotate': ['get', 'turn'], 'icon-image': 'flow-arrow', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
         'icon-rotation-alignment': 'map', 'icon-size': ['interpolate', ['linear'], ['get', 'flow'], 0, 0.55, 2000, 0.95, 8000, 1.35] } });
       map.addLayer({ id: 'flows-label', type: 'symbol', source: 'flows-mid', minzoom: 4.2, layout: { 'symbol-sort-key': ['-', 0, order], 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-variable-anchor': ['left', 'right', 'bottom', 'top'], 'text-radial-offset': 1.1, 'text-justify': 'auto' },
         paint: { 'text-color': '#f4fbff', 'text-halo-color': '#04101a', 'text-halo-width': 1.6 } });
@@ -318,6 +324,8 @@
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3.5, 3.5, 9, 6, 15], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.92 } });
       map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-allow-overlap': true },
         paint: { 'text-color': '#06101a' } });
+    } else if (id === 'cuthistory') {
+      NordlOutageHistory.addLayers(map, id);
     } else if (id === 'outages') {
       NordlOutages.addLayers(map, id);
     } else if (id === 'nvestations') {
@@ -368,13 +376,14 @@
     orderLayers();
   }
   // Whatever order the files arrive in: pictures and areas lie under the lines and dots, live layers on top.
-  const RASTERS = ['topo', 'nvegrid'], BELOW = ['topo', 'catchments', 'magasin', 'nvegrid', 'outages-cover', 'outages-gap', 'outages-edge'], ABOVE = ['flows', 'outages', 'snow', 'reservoirs', 'weather', 'price'];
+  const RASTERS = ['topo', 'nvegrid'], BELOW = ['topo', 'cuthistory', 'catchments', 'magasin', 'nvegrid', 'outages-cover', 'outages-gap', 'outages-edge'], ABOVE = ['flows', 'outages', 'snow', 'reservoirs', 'weather', 'price'];
   function orderLayers() {
     const ids = k => LAYER_IDS[k] || [k], live = l => map.getLayer(l);
     ABOVE.flatMap(ids).filter(live).forEach(l => map.moveLayer(l));
     const below = BELOW.flatMap(ids).filter(live), own = new Set(CAT.flatMap(g => g.items).flatMap(i => ids(i.id)));
     const first = map.getStyle().layers.map(l => l.id).find(l => own.has(l) && !below.includes(l));
     if (first) below.forEach(l => map.moveLayer(l, first));
+    NordlOutageHistory.under(map);
   }
   function addRaster(id) {
     if (id === 'nvegrid') {
@@ -461,8 +470,8 @@
     phone.addEventListener('change', place); place();
   }
   const viewOn = v => v.layers.every(id => st.on.has(id));
-  const LAYER_IDS = { flows: ['flows-case', 'flows', 'flows-arrow', 'flows-label'], reservoirs: ['reservoirs', 'reservoirs-label'], grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'],
-    weather: ['weather', 'weather-arrow', 'weather-label'], snow: ['snow', 'snow-label'], catchments: ['catchments', 'catchments-edge'], magasin: ['magasin', 'magasin-edge'], outages: NordlOutages.LAYERS, nvegrid: ['nvegrid-credit', 'nve-grid-national-image', 'nve-published-grid-overlay'] };
+  const LAYER_IDS = { flows: ['flows-case', 'flows-unsure', 'flows', 'flows-arrow', 'flows-label'], reservoirs: ['reservoirs', 'reservoirs-label'], grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'],
+    weather: ['weather', 'weather-arrow', 'weather-label'], snow: ['snow', 'snow-label'], catchments: ['catchments', 'catchments-edge'], magasin: ['magasin', 'magasin-edge'], outages: NordlOutages.LAYERS, cuthistory: NordlOutageHistory.LAYERS, nvegrid: ['nvegrid-credit', 'nve-grid-national-image', 'nve-published-grid-overlay'] };
   // the visitor's own choice: remembered on this device only
   async function setLayers(next) {
     const fresh = [...next].filter(id => !st.on.has(id));
@@ -471,7 +480,7 @@
     for (const id of fresh) await ensureJson(id);
     applyVisibility(); renderPanel();
   }
-  const cutKey = () => NordlOutages.mapKey(map, st.on.has('outages') && !!st.json.outages && !simulated(), (st.json.outages || {}).cuts);
+  const cutKey = () => { NordlOutageHistory.mapKey(map, st.on.has('cuthistory') && !!st.json.cuthistory && !simulated()); NordlOutages.mapKey(map, st.on.has('outages') && !!st.json.outages && !simulated(), (st.json.outages || {}).cuts); };
   const simulated = () => !!(window.NordlSim && NordlSim.on);   // the Simulated map never shows real layers
   function applyVisibility() {
     cutKey();
@@ -506,12 +515,13 @@
     const tileOk = it => it.kind !== 'tiles' || tileUrl(it.file);
     const wait = 'Worldwide tiles are being published; back shortly', sw = it => `<span class="wm-sw" style="--c:${esc(it.color || (it.id === 'plants' ? '#ffd166' : '#ff8a3d'))}"></span>`;
     const chosen = CAT.flatMap(g => g.items).filter(it => st.on.has(it.id)), held = document.activeElement && document.activeElement.closest('#wmLayers') ? document.activeElement : null;
-    const back = held && ['layer', 'view', 'remove', 'kv', 'mw', 'nve', 'type', 'status'].filter(k => k in held.dataset).map(k => `[data-${k}${held.dataset[k] ? `="${held.dataset[k]}"` : ''}]`)[0];
+    const back = held && ['layer', 'view', 'remove', 'kv', 'mw', 'nve', 'type', 'status', 'hist', 'histgo'].filter(k => k in held.dataset).map(k => `[data-${k}${held.dataset[k] ? `="${held.dataset[k]}"` : ''}]`)[0];
     const extra = it => `
       ${it.id === 'grid' && tileOk(it) && st.on.has('grid') ? `<div class="wm-sub"><label>Voltage <select data-kv>${[[0, 'All'], [50, '50 kV+'], [110, '110 kV+'], [220, '220 kV+'], [380, '380 kV+']].map(([v, n]) => `<option value="${v}"${st.minKv === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <ul class="wm-legend">${KV.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[2])}</li>`).join('')}<li><i class="dash"></i>cable</li></ul></div>` : ''}
       ${it.id === 'nvegrid' && st.on.has('nvegrid') ? `<div class="wm-sub"><label>Show <select data-nve>${[['all', 'Everything'], ['transmission', 'Transmission'], ['regional', 'Regional'], ['cables', 'Sea cables'], ['stations', 'Transformer stations']].map(([v, n]) => `<option value="${v}"${st.nveGrid === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <ul class="wm-legend">${NVE_KV.map(k => `<li><i style="background:${k[0]}"></i>${esc(k[1])}</li>`).join('')}</ul></div>` : ''}
+      ${it.id === 'cuthistory' && st.on.has(it.id) ? NordlOutageHistory.panel() : ''}
       ${it.id === 'canals' && tileOk(it) && st.on.has(it.id) ? `<div class="wm-sub"><ul class="wm-legend">${CANALS.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[2])}</li>`).join('')}</ul></div>` : ''}
       ${it.id === 'hydrowaste' && st.on.has(it.id) ? `<div class="wm-sub"><ul class="wm-legend">${LEVELS.map(k => `<li><i style="background:${k[1]}"></i>${esc(k[0])}</li>`).join('')}</ul></div>` : ''}
       ${it.id === 'plants' && tileOk(it) && st.on.has('plants') ? `<div class="wm-sub"><div class="wm-chips">${TYPES.map(t => `<button type="button" class="wm-tchip${st.types.has(t[0]) ? ' on' : ''}" data-type="${t[0]}" aria-pressed="${st.types.has(t[0])}"><i style="background:${t[1]}"></i>${esc(t[2])}</button>`).join('')}</div>
@@ -520,7 +530,7 @@
     // colours and filters stay folded until asked for, so that the list of layers is short
     const more = it => { const x = extra(it).trim(); return x ? `<details class="wm-more" data-group="more-${it.id}"${st.open.has('more-' + it.id) ? ' open' : ''}><summary>${it.id === 'canals' || it.id === 'hydrowaste' ? 'Colours' : 'Colours and filters'}</summary>${x}</details>` : ''; };
     $('#wmLayers').innerHTML = `<div class="wm-views" role="group" aria-label="Ready-made views">${VIEWS.map(v => { const on = viewOn(v); return `<button type="button" class="wm-tchip${on ? ' on' : ''}" data-view="${v.id}" aria-pressed="${on}">${esc(v.name)}</button>`; }).join('')}</div>
-      <section class="wm-on"><div class="wm-head"><h2>On your map</h2>${chosen.length ? '<button type="button" class="wm-btn" data-clear>Clear all</button>' : ''}</div>${chosen.length ? chosen.map(it => `<div class="wm-row" data-on="${it.id}">${sw(it)}<span>${esc(it.name)}${counts(it.id)}${tileOk(it) ? '' : `<small>${wait}</small>`}${it.id === 'outages' && said ? `<small class="wm-cuts">${NordlOutages.html(st.json.outages.cuts)}</small>` : ''}</span><button type="button" class="wm-rm" data-remove="${it.id}" aria-label="Remove ${esc(it.name)}" title="Remove">×</button></div>${more(it)}`).join('') : '<p class="wm-note">Nothing yet. Pick a view above or a layer below.</p>'}</section>
+      <section class="wm-on"><div class="wm-head"><h2>On your map</h2>${chosen.length ? '<button type="button" class="wm-btn" data-clear>Clear all</button>' : ''}</div>${chosen.length ? chosen.map(it => `<div class="wm-row" data-on="${it.id}">${sw(it)}<span>${esc(it.name)}${counts(it.id)}${tileOk(it) ? '' : `<small>${wait}</small>`}${it.id === 'outages' && said ? `<small class="wm-cuts">${NordlOutages.html(st.json.outages.cuts)}</small>` : ''}${it.id === 'cuthistory' ? `<small>${NordlOutageHistory.words()}</small>` : ''}</span><button type="button" class="wm-rm" data-remove="${it.id}" aria-label="Remove ${esc(it.name)}" title="Remove">×</button></div>${more(it)}`).join('') : '<p class="wm-note">Nothing yet. Pick a view above or a layer below.</p>'}</section>
       <h2 class="wm-add">Add a layer</h2>`
       + CAT.map(g => { const n = g.items.filter(it => st.on.has(it.id)).length; return `<details class="wm-group" data-group="${esc(g.group)}"${st.open.has(g.group) ? ' open' : ''}><summary><h2>${esc(g.group)}</h2><span class="wm-n">${n ? n + ' of ' : ''}${g.items.length}</span></summary>${g.items.map(it => `
       <label class="wm-layer${tileOk(it) ? '' : ' off'}"><input type="checkbox" data-layer="${it.id}"${st.on.has(it.id) && tileOk(it) ? ' checked' : ''}${tileOk(it) ? '' : ' disabled'}>
@@ -552,6 +562,8 @@
     };
     if (back) { const f = $('#wmLayers ' + back); if (f) f.focus({ preventScroll: true }); }   // the list was rebuilt: keep the keyboard's place
     const kv = $('#wmLayers [data-kv]'); if (kv) kv.onchange = () => { st.minKv = +kv.value; [['grid', 'line'], ['grid-cable', 'cable'], ['grid-glow'], ['stations']].forEach(([l, c]) => map.getLayer(l) && map.setFilter(l, gridFilter(c))); };
+    $('#wmLayers').querySelectorAll('[data-hist]').forEach(s => s.onchange = () => { st.json.cuthistory = NordlOutageHistory.set(s.dataset.hist, s.value); if (st.info === 'cuthistory') closeInfo(); showData('cuthistory'); renderPanel(); });
+    $('#wmLayers').querySelectorAll('[data-histgo]').forEach(b => b.onclick = () => { const c = NordlOutageHistory.SHOWN.find(x => x.country === b.dataset.histgo); map.flyTo({ center: c.at, zoom: phone.matches ? c.z - .8 : c.z, essential: false }); });
     const nve = $('#wmLayers [data-nve]'); if (nve) nve.onchange = () => { st.nveGrid = nve.value; addRaster('nvegrid'); };
     const mw = $('#wmLayers [data-mw]'); if (mw) mw.onchange = () => { st.minMw = +mw.value; if (map.getLayer('plants')) map.setFilter('plants', plantFilter()); };
     $('#wmLayers').querySelectorAll('[data-type],[data-status]').forEach(b => b.onclick = () => {
@@ -569,7 +581,7 @@
     plants: p => [['Type', (TYPES.find(t => t[0] === p.type) || [0, 0, p.type])[2] + (p.tech ? ' · ' + p.tech : '')], ['Capacity', fmt(p.mw) + ' MW' + (p.mw_operating && p.mw_operating !== p.mw ? ` (${fmt(p.mw_operating)} MW operating)` : '')],
       ['Status', p.status], ['Also here', ['construction', 'planned', 'mothballed', 'shelved', 'cancelled', 'retired', 'other'].filter(s => p['mw_' + s]).map(s => fmt(p['mw_' + s]) + ' MW ' + ({ construction: 'under construction', other: 'status unknown' }[s] || s)).join(', ')], ['Units', p.units], ['First unit', p.start], ['Owner', p.owner], ['Country', p.country], ['Location', p.accuracy === 'approximate' ? 'approximate' : null],
       ['More', p.units == null ? 'Zoom in for owner, units and the GEM wiki page' : null]],
-    flows: p => [['Power flow', fmt(p.flow) + ' MW'], ['Measured', p.time], ['Source', p.src], ['Line', 'joins area centres, not a cable route']],
+    flows: p => [['Power flow', p.unsure ? `about ${fmt(p.flow)} MW, direction not confirmed` : fmt(p.flow) + ' MW'], ['Why', p.unsure ? `${p.src} and ${p.unsure} do not show the same direction` : null], ['Measured', p.time], ['Source', p.src], ['Line', 'joins area centres, not a cable route']],
     reservoirs: p => [['Filling', fmt(p.fill, 1) + ' %'], ['Normal for the week', p.normal != null ? fmt(p.normal, 1) + ' %' : null],
       ['Against normal', p.vs != null ? fmt(Math.abs(p.vs), 1) + ' points ' + (p.vs < 0 ? 'below' : 'above') : null], ['Change in a week', p.change != null ? (p.change > 0 ? '+' : p.change < 0 ? '−' : '') + fmt(Math.abs(p.change), 1) + ' points' : null],
       ['Stored', p.twh != null ? fmt(p.twh, 1) + ' of ' + fmt(p.cap, 1) + ' TWh' : null], ['Week', p.week + ', ' + p.year], ['Position', 'zone reference, not one reservoir']],
@@ -591,6 +603,7 @@
     pumping: p => [['Pumps', p.pumps || 'not stated'], ['Operator', p.operator], ['Mapped area', p.area ? fmt(p.area) + ' m²' : 'mapped as a point']],
     waterworks: waterRows, wastewater: waterRows, desalination: waterRows,
     outages: p => NordlOutages.details(p),
+    cuthistory: p => NordlOutageHistory.details(p),
     price: p => [['Day-ahead price', fmt(p.eur) + ' €/MWh'], ['Hour', p.time], ['Source', p.src]],
     _: p => [['Type', p.kind], ['Capacity', p.mw != null ? fmt(p.mw, 1) + ' MW' : p.cap], ['Status', p.status], ['Owner', p.owner || p.operator], ['River', p.river],
       ['Reservoir', p.reservoir], ['Mapped area', p.area ? fmt(p.area) + ' m²' : null], ['Place', p.place || p.region || p.state || p.country], ['Target', p.target]]
@@ -598,7 +611,7 @@
   const compass = d => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(d / 45) % 8];
   const SRC = { grid: () => st.tiles.grid.attribution, stations: () => st.tiles.grid.attribution, plants: () => st.tiles.plants.attribution, canals: () => st.tiles.water.attribution, towers: () => st.tiles.water.attribution };
   function showInfo(f) {
-    const id = f.layer.id.replace(/-(label|cable|arrow|case|area|cover|gap)$/, ''), p = f.properties || {}, rows = (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
+    const id = f.layer.id.replace(/-(label|cable|arrow|case|area|cover|gap|unsure)$/, ''), p = f.properties || {}, rows = (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
     const name = p.name || (id === 'grid' ? (p.kv ? fmt(p.kv) + ' kV ' : '') + (p.cls === 'cable' ? 'cable' : 'power line') : id === 'stations' ? 'Substation' : ITEMS[id] ? ITEMS[id].one ? ITEMS[id].one + ' (no name mapped)' : ITEMS[id].name : 'Feature');
     st.info = id; const src = SRC[id] ? SRC[id]() : st.json[id] ? st.json[id].attribution : '';
     $('#wmInfo').innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker">${esc(ITEMS[id] ? ITEMS[id].name : '')}</p><h2>${esc(name)}</h2>
@@ -689,8 +702,9 @@
     // The browser may take the graphics away (little memory, a computer that slept) and give them back empty: build the map again, or it stays blank
     map.on('webglcontextrestored', () => map.setStyle(BASES[st.base], { diff: false, transformStyle: latin }));
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
+    map.on('moveend', () => { cutKey(); map.once('render', cutKey); });      // the key follows the country in view
     setInterval(refreshLive, 600000);
-    const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', 'weather-label', 'snow-label', 'outages-area', 'outages-cover', 'outages-gap', ...Object.keys(st.json)].filter(l => map.getLayer(l));
+    const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', 'flows-unsure', 'weather-label', 'snow-label', 'outages-area', 'outages-cover', 'outages-gap', ...Object.keys(st.json)].filter(l => map.getLayer(l));
     map.on('click', e => { if (simulated()) return; const f = (window.NordlMap3D && NordlMap3D.hit(e.point)) || map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable() })[0]; if (f) showInfo(f); });
     map.on('mousemove', e => { if (simulated()) return; map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
     const tilt = document.querySelector('[data-tilt]');
