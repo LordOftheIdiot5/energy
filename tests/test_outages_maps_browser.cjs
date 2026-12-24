@@ -115,8 +115,11 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
         assert.match(await key.innerText(), /don’t know right now[\s\S]*grey = not known/, why); assert.ok(await seen()); assert.doesNotMatch(await p.locator('#wmStatus').innerText(), /could not load/, why);
       }
       assert.deepEqual(errors, []);
-      await p.close();
+      await p.unrouteAll({behavior: 'ignoreErrors'}); await p.close();   // a tile still being fetched has no page to go to any more; all errors up to here still count
     }
     console.log('Power cuts: dots, words and off switch on the overview; a layer with details on the infrastructure map; old or missing data says so');
-  } finally { await browser.close(); }
+  } finally {
+    await Promise.all(browser.contexts().flatMap(c => c.pages()).map(p => p.unrouteAll({behavior: 'ignoreErrors'})));   // a failed check is shown with its own reason
+    await browser.close();
+  }
 })().catch(e => { console.error(e); process.exit(1); });

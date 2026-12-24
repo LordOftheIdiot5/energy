@@ -139,7 +139,8 @@
       if (a.bottom + 8 + box.offsetHeight + 8 <= floor) top = `${Math.ceil(a.bottom + 8)}px`; else { const l = low && low.getBoundingClientRect(), side = l && l.top < a.top + box.offsetHeight + 8 ? Math.max(a.right, l.right) : a.right; left = `${Math.ceil(side + 8)}px`; } }   // the history's key can reach as high as this one and be wider
     if (box.style.top !== top) box.style.top = top; if (box.style.left !== left) box.style.left = left;
     if (typeof ResizeObserver !== 'function') return;
-    if (!watch) { watch = new ResizeObserver(() => stand(place)); watch.observe(place.parentElement); }
+    if (!watch) { watch = new ResizeObserver(() => stand(place)); watch.observe(place.parentElement);
+      new MutationObserver(() => stand(place)).observe(place, { attributes: true, attributeFilter: ['style'] }); }   // open credits push the history's key up: it moves, but keeps its size
     [box, cut, low].forEach(e => e && watch.observe(e));
   }
   function mapKey(map, on, d, now) {
