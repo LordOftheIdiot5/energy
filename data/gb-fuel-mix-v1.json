@@ -6,39 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "d7e69caa234db3c698452d9bdd8d01f42f9f49a165c05ae2ac04c349e412b0a4",
- "collectedAt": "2026-12-24T11:43:34.661468+00:00",
- "latestSourceTime": "2026-12-24T11:00:00Z",
+ "sourceSha256": "7dbf748217dbf86500e81422b92a09f1f4e7d04c1e6ee72b1df770e3d56e68d0",
+ "collectedAt": "2026-12-24T12:14:38.612336+00:00",
+ "latestSourceTime": "2026-12-24T11:30:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
  "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero).",
  "rows": [
-  {
-   "startUtc": "2026-12-23T12:00:00Z",
-   "settlementPeriod": 25,
-   "fuels": {
-    "BIOMASS": 1335,
-    "CCGT": 4065,
-    "COAL": 0,
-    "INTELEC": 218,
-    "INTEW": 44,
-    "INTFR": 1180,
-    "INTGRNL": 0,
-    "INTIFA2": 162,
-    "INTIRL": 38,
-    "INTNED": 510,
-    "INTNEM": 226,
-    "INTVKL": 1058,
-    "NPSHYD": 653,
-    "NUCLEAR": 5088,
-    "OCGT": 0,
-    "OIL": 0,
-    "OTHER": 648,
-    "PS": 232,
-    "WIND": 17991
-   }
-  },
   {
    "startUtc": "2026-12-23T12:30:00Z",
    "settlementPeriod": 26,
@@ -1066,6 +1041,31 @@
     "OTHER": 716,
     "PS": 402,
     "WIND": 17051
+   }
+  },
+  {
+   "startUtc": "2026-12-24T11:30:00Z",
+   "settlementPeriod": 24,
+   "fuels": {
+    "BIOMASS": 744,
+    "CCGT": 1875,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTEW": 0,
+    "INTFR": 1500,
+    "INTGRNL": 36,
+    "INTIFA2": 992,
+    "INTIRL": 0,
+    "INTNED": 1008,
+    "INTNEM": 870,
+    "INTVKL": 1426,
+    "NPSHYD": 690,
+    "NUCLEAR": 5333,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 442,
+    "PS": 356,
+    "WIND": 17315
    }
   }
  ]
