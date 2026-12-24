@@ -1,0 +1,40 @@
+/* The Prices page: the answer (prices-answer.js), and readable sizes for the charts and tables below it. Colours come from the page's theme. */
+.pa-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px}
+.pa-top label{font-weight:600;font-size:14px}
+.pa-top select{font:500 16px Inter,sans-serif;min-height:44px;max-width:100%;padding:8px 12px;color:var(--ink);background:var(--panel-lit);border:1px solid var(--muted);border-radius:10px}
+.pa-top select:focus-visible,.pa-again:focus-visible,#priceNow a:focus-visible,#priceZones summary:focus-visible,#day summary:focus-visible,.pill:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pa-top p{margin:0;font-size:13px;color:var(--muted);flex:1 1 240px}.pa-top p:empty{display:none}
+#priceNow h2{margin:0 0 6px}
+#priceNow p{margin:0 0 10px}
+.pa-when{font-size:15px;color:var(--muted)}
+#priceNow .pa-big{margin:0;line-height:1.1;font-size:20px;color:var(--muted)}.pa-big b{font-size:clamp(44px,9vw,68px);font-weight:700;color:var(--ink);letter-spacing:-.02em}
+.pa-kwh{font-size:17px;color:var(--muted)}.pa-kwh b{color:var(--ink)}.pa-kwh small{display:block;font-size:13px;margin-top:2px}
+.pa-level{font-size:16px;line-height:1.5;padding:10px 14px;border-left:4px solid var(--muted);border-radius:0 8px 8px 0;background:var(--panel-lit);max-width:62ch}
+.pa-level b{margin-right:4px}.pa-cheap{border-color:var(--p0)}.pa-cheap b{color:var(--p0)}.pa-dear{border-color:var(--p4)}.pa-dear b{color:var(--p4)}
+.pa-miss{font-size:16px;line-height:1.5}
+.pa-again{font:600 15px Inter,sans-serif;min-height:44px;padding:8px 18px;border-radius:10px;border:1px solid var(--accent);background:transparent;color:var(--ink);cursor:pointer}
+.pa-small{font-size:13px;line-height:1.55;color:var(--muted);max-width:80ch}.pa-small a{color:var(--accent)}
+.pa-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}
+.pa-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel-lit)}
+.pa-card h3{margin:0 0 8px;font-size:14px;font-weight:600}.pa-card p{font-size:14px}
+.pa-card ol{list-style:none;margin:0;padding:0;font-size:15px}.pa-card li{display:flex;justify-content:space-between;gap:10px;padding:4px 0}.pa-card em{font-style:normal;font-weight:700;color:var(--accent)}.pa-card li+li{border-top:1px solid var(--line)}
+#paWhy:not(:empty){margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+#paWhy h3{margin:0 0 4px;font-size:17px}
+#paWhy dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 24px}
+#paWhy dt{font-weight:600;font-size:14px}#paWhy dd{margin:2px 0 0;font-size:15px;line-height:1.5}#paWhy small{display:block;font-size:12.5px;color:var(--muted)}
+#priceNow .pa-more{margin:18px 0 0;font-size:14px}.pa-more a{color:var(--accent)}
+@media (max-width:480px){.pa-cards{grid-template-columns:1fr 1fr;gap:8px}.pa-card{padding:10px}.pa-card ol{font-size:14px}.pa-card li{gap:4px}}
+/* folded proof */
+.pa-fold{border:1px solid var(--line);border-radius:12px;margin:14px 0;padding:0 14px}
+.pa-fold>summary{cursor:pointer;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center;gap:8px}.pa-fold>summary::before{content:'▸';font-size:18px}.pa-fold[open]>summary::before{content:'▾'}
+.pa-fold[open]{padding-bottom:14px}
+#paTable{overflow-x:auto}#paTable table{border-collapse:collapse;width:100%;font-size:13px}#paTable caption{text-align:left;color:var(--muted);padding:0 0 8px}
+#paTable th,#paTable td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}#paTable td:first-child,#paTable thead th:first-child{text-align:left}
+/* the hour chart: one Tab stop, arrow keys between the hours */
+.pro-hour-bar{outline:none;cursor:pointer}.pro-hour-bar[aria-current]{stroke:var(--ink);stroke-width:1.5}
+.pro-hour-bar.is-read{fill:var(--p2)}.pro-hour-bar:focus-visible{stroke:var(--ink);stroke-width:3;fill:var(--p2)}
+#curveReadout{min-height:24px;margin:0 0 10px;font-size:15px;font-weight:600;color:var(--ink)}
+#day .curve h3{font-size:15px}#day .curve .note,#day .curve h3 small{font-size:13px;color:var(--muted)}
+#day .pill{min-height:44px;min-width:44px;font-size:14px}
+#priceZones .zone .place,#priceZones .zone .val small,#priceZones .zone .code i,#priceZones .axis,#priceZones .axis span{font-size:12px;color:var(--muted)}#priceZones .zone .val,#priceZones .zone .code{font-size:14px}
+#priceZones .zone .val small{white-space:normal}
