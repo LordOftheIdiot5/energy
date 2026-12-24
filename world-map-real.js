@@ -167,6 +167,14 @@
     return fit.filter(same);
   }
   function along(p, f) { let left = long(p) * f; for (let i = 1; i < p.length; i++) { const d = F.km(p[i - 1], p[i]); if (d >= left && d > 0) return [p[i - 1][0] + left / d * (p[i][0] - p[i - 1][0]), p[i - 1][1] + left / d * (p[i][1] - p[i - 1][1])]; left -= d; } return p[p.length - 1]; }
+  // a line saved in a plan before 24 December 2026 can have all the circuits on its masts counted at the highest voltage. The plan is never changed
+  // by itself: the page says so, and the visitor can take the corrected number over. added: { id of the row: the copy }, from taken()
+  const corrections = added => !all ? [] : [...added].map(([id, x]) => ({ t: get(id), x })).filter(({ t, x }) => t && t.of === 'line' && t.shared && !x.real.was.shared && t.circuits < x.real.was.circuits);
+  // the plan with the corrected number in the copy's memory. A number the visitor typed stays; the old one from us is replaced
+  function correct(plan, list) {
+    const by = new Map(list.map(({ t, x }) => [x.id, t]));
+    return { ...plan, links: plan.links.map(l => { const t = by.get(l.id); if (!t || !l.real) return l; const w = copy(t).real; return { ...l, circuits: l.circuits === l.real.was.circuits ? t.circuits : l.circuits, real: { ...l.real, source: w.source, date: w.date, was: { ...l.real.was, circuits: w.was.circuits, shared: w.was.shared } } }; }) };
+  }
   // no longer in our data: true, false, or null while the data is not here
   const gone = (x, path) => { const m = fits(x, path); return m === null ? null : !m.length; };
   // which rows are in the build already: { id of the row: the copy }; of two lines mapped alike each copy takes its own
@@ -205,8 +213,19 @@
     map.addLayer({ id: 'real-here-plant-name', type: 'symbol', source: 'real-here', filter: of('plant'), ...label(7) });
     draw();
   }
-  // while the map swaps its data for new data, MapLibre can throw "feature index out of bounds" for a moment: nothing found just then
-  function hit(point) { try { return under(point); } catch (e) { if (/feature index out of bounds/.test(e && e.message)) return null; throw e; } }
+  // while the map swaps its data for new data, MapLibre can throw "feature index out of bounds" for a moment. Moving the pointer: nothing found just then.
+  // A press is not lost: the same place is asked again on the next frames, for up to 300 ms, and only then is it a press on empty map
+  let lost = null, pressed = 0;
+  const swapping = e => /feature index out of bounds/.test(e && e.message);
+  function hit(point) { lost = null; try { return under(point); } catch (e) { if (!swapping(e)) throw e; lost = point; return null; } }
+  function press(e) {      // the build's own answer to the press comes first: it may be placing or connecting something
+    const mine = ++pressed, end = performance.now() + 300, again = () => {
+      if (mine !== pressed || !on || !sim.on() || !document.querySelector('#wmPlace').hidden) return;
+      let t; try { t = under(map.project(e.lngLat)); } catch (x) { if (!swapping(x)) throw x; if (performance.now() < end) requestAnimationFrame(again); return; }      // the place that was pressed, also when the map has moved since
+      if (t) { if (window.NordlWhere) NordlWhere.forget(); card(t); }
+    };
+    requestAnimationFrame(() => { if (lost === e.point) again(); });
+  }
   function under(point) {
     if (!on || !view) return null;
     for (const [layers, d] of [[['real-here-plant', 'real-here-station'], 9], [['real-here-line'], 7]]) {
@@ -234,12 +253,20 @@
   async function more(land) { if (busy) return; busy = true; missed = ''; coming = land; panel(); const ok = await load(api.get, [land]); busy = false; coming = ''; if (!ok) missed = nameOf(land); refresh(); }
   const outside = () => middle() === null, and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0], works = () => and(index ? index.map(c => c.name) : ['Norway', 'Sweden', 'Finland', 'Denmark']);
   const weight = land => { const c = (index || []).find(x => x.land === land); return land && c && c.kb ? ` (${c.kb < 100 ? c.kb + ' kB' : (c.kb / 1000).toFixed(1) + ' MB'})` : ''; };
+  const newer = new WeakMap(), circuitWord = n => `${n} circuit${n === 1 ? '' : 's'}`; let noted = '';      // newer: the memory of a copy -> the row with the corrected number, for the copy's card
+  function takeOver(list) {
+    NordlSim.read(JSON.stringify(correct({ schemaVersion: 2, items: NordlSim.items, links: NordlSim.links }, list))); sim.see(list[0].t); api.status('The corrected number is in your plan. Undo brings the old one back.');
+    const b = document.querySelector('[data-correct]') || document.querySelector('[data-real="show"]'); if (b) b.focus({ preventScroll: true });
+  }
   function panel() {
     const box = document.querySelector('[data-here]'); if (!box) return;
+    const wrong = corrections(sim.added()); wrong.forEach(({ t, x }) => newer.set(x.real.was, t));
+    const key = wrong.map(({ x }) => x.id).join(); if (key && key !== noted) queueMicrotask(() => api.status(`The map has a corrected number for ${wrong.length === 1 ? 'a line' : wrong.length + ' lines'} in your plan. See Build.`)); noted = key;      // after the plan is open: opening it clears the message
     const e = api.esc, held = box.contains(document.activeElement) ? document.activeElement.dataset : null, c = map.getCenter(), away = t => t.of === 'line' ? F.off(t.path, c.lng, c.lat) : F.km([c.lng, c.lat], [t.lon, t.lat]), count = view ? view.plant.length + view.station.length + view.line.length : 0;
     const lands = on && !busy ? seen() : [], rest = lands.filter(l => !sets.has(l)), here = lands.filter(l => l && sets.has(l)).map(l => (index || []).find(c => c.land === l)).filter(c => c && c.share), waits = on && !busy && rest.includes(middle()), nordic = sets.has(''), pc = v => v === null ? 'an unknown part' : `${v}%`;
     const sub = t => t.of === 'plant' ? (t.mw === null ? 'size not known' : `${api.fmt(t.mw, Number.isInteger(t.mw) ? 0 : 1)} MW`) + (t.rough ? ' · place not exact' : '') : t.of === 'station' ? `${t.kvs.join('/')} kV` : `${t.km < 10 ? t.km.toFixed(1) : Math.round(t.km)} km`;
     box.innerHTML = `<button type="button" class="wm-btn wm-herebtn${on ? ' on' : ''}" data-real="show" aria-pressed="${on}" aria-busy="${busy}">${busy ? 'Loading…' : on ? 'Hide what’s here' : 'Show what’s here'}</button>
+      ${wrong.map(({ t, x }) => `<div class="wm-note" data-corrected="${x.id}"><b>${e(title(t))}</b>, in your plan: the map has a corrected number for this line, ${t.circuits} instead of ${x.real.was.circuits}. The other circuits on the same masts run at ${t.shared.kvs.join(' and ')} kV.<div class="wm-acts"><button type="button" class="wm-btn" data-correct="${x.id}">Use ${circuitWord(t.circuits)}</button></div></div>`).join('')}${wrong.length > 1 ? `<button type="button" class="wm-btn" data-correct="all">Use the corrected number for all ${wrong.length}</button>` : ''}
       <p class="wm-note" role="status">${failed ? `${missed ? `The real data for ${e(missed)}` : 'The real data'} could not load. Press the button to try again.` : coming ? `Loading ${e(nameOf(coming))}${weight(coming)}. On a slow line this can take a while. You can go on using the map.` : !on || busy ? 'See the real plants, substations and lines, and add them to your plan.' : waits ? `What is in ${nameOf(middle())} is not loaded yet.` : count ? 'Press a real thing on the map, or pick one from a list below.' : outside() ? `We have no data here yet. This works in ${works()} so far. Move the map there.` : 'Nothing in our data in this view. That does not mean nothing is there.'}</p>
       ${rest.map(l => `<button type="button" class="wm-btn wm-herebtn" data-real-more="${l}">Show ${e(nameOf(l))} too${weight(l)}</button>`).join('')}${missed && !failed ? `<p class="wm-note" role="status">${e(missed[0].toUpperCase() + missed.slice(1))} did not load. Press the button to try again.</p>` : ''}
       ${here.filter(about).map(c => `<p class="wm-note" data-real-share="${c.code}">${e(about(c))} <em class="wm-kind-calculated">Calculated</em></p>`).join('')}
@@ -248,6 +275,7 @@
       ${on && view ? `<details class="wm-src"><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV: zoom in to see them. ${nordic && small ? 'Zoom in for Norway’s hydro plants under 20 MW too. ' : ''}` : ''}${!nordic ? 'Power plants under 20 MW' : small ? `In Norway, ${small.leftOut.tooSmall} hydro units under 0.1 MW, and ${small.leftOut.maybeCounted.length} small ones that a large plant nearby may already include. In the other countries and for other kinds, plants under 20 MW` : '<b>Norway’s hydro plants under 20 MW did not load. Hide and show again to retry.</b> Other plants under 20 MW'}, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p>${here.map(c => `<p>${e(c.name)}: we show about ${pc(c.share.solar)} of the solar power and ${pc(c.share.wind)} of the wind power. We worked this out from Ember’s figures for ${c.share.year} (CC BY 4.0).</p>`).join('')}<p>${[...new Set([...sets.values()].flatMap(s => Object.values(s.from).map(f => f.source)))].map(e).join('; ')}.</p></details>` : ''}`;
     box.querySelector('[data-real="show"]').onclick = () => { if (!busy) show(!on); };
     box.querySelectorAll('[data-real-more]').forEach(b => { b.onclick = () => more(b.dataset.realMore); });
+    box.querySelectorAll('[data-correct]').forEach(b => { b.onclick = () => takeOver(b.dataset.correct === 'all' ? wrong : wrong.filter(({ x }) => String(x.id) === b.dataset.correct)); });
     box.querySelectorAll('[data-real-of]').forEach(d => { d.ontoggle = () => { const of = d.dataset.realOf; if (d.open === opened.has(of)) return; d.open ? opened.add(of) : opened.delete(of); panel(); }; });
     box.querySelectorAll('button[data-real]:not([data-real="show"])').forEach(b => { b.onclick = () => { const t = get(b.dataset.real); sim.see(t); card(t); }; });
     if (held) { const b = held.real ? box.querySelector(`[data-real="${held.real}"]`) : null, d = [...box.querySelectorAll('[data-real-of]')].find(x => x.dataset.realOf === held.realOf); if (b) b.focus({ preventScroll: true }); else if (d) d.querySelector('summary').focus({ preventScroll: true }); else if (held.real || 'realMore' in held) box.querySelector('[data-real="show"]').focus({ preventScroll: true }); }
@@ -260,7 +288,7 @@
   function original(of, w, kinds) {
     return of === 'plant' ? [['Kind', kinds(w.kind), 'source'], ['Size', w.mw === null ? '' : mwText(w.mw), w.mw === null ? 'unknown' : 'source'], ...('gwh' in w ? [['Makes in a normal year', w.gwh === null ? '' : `${api.fmt(w.gwh, w.gwh < 100 ? 1 : 0)} GWh, average of 1991–2020`, w.gwh === null ? 'unknown' : 'source']] : []), ...(w.rough ? [['Place', 'About right, not exact. Distances from it are not exact either', 'source']] : [])]
       : of === 'station' ? [['Voltage', w.kvs.length ? w.kvs.join('/') + ' kV' : '', w.kvs.length ? 'source' : 'unknown'], ['Size', '', 'unknown'], ...(w.operator ? [['Operator', w.operator.split(';').join(', '), 'source']] : [])]
-        : [['Voltage', w.kv + ' kV', 'source'], ['Circuits', ...(!w.shared ? circuitsText(w.circuits) : w.shared.known ? [`${w.circuits} at ${w.kv} kV`, 'source'] : [`At least ${w.circuits} at ${w.kv} kV. The map does not say how many`, 'estimated'])], ...(w.shared ? [['On the same masts', `${w.shared.kvs.join(' and ')} kV${w.shared.km < w.km * .95 ? `, for ${w.shared.km < 10 ? w.shared.km.toFixed(1) : Math.round(w.shared.km)} km of the way` : ''}`, 'source']] : []), ['Length', `${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km`, 'source'], ['Load today', '', 'unknown']];
+        : [['Voltage', w.kv + ' kV', 'source'], ...(newer.has(w) ? [['Corrected on the map', `${circuitWord(newer.get(w).circuits)} at ${w.kv} kV instead of ${w.circuits}. You can take it over under Build`, 'source']] : []), ['Circuits', ...(!w.shared ? circuitsText(w.circuits) : w.shared.known ? [`${w.circuits} at ${w.kv} kV`, 'source'] : [`At least ${w.circuits} at ${w.kv} kV. The map does not say how many`, 'estimated'])], ...(w.shared ? [['On the same masts', `${w.shared.kvs.join(' and ')} kV${w.shared.km < w.km * .95 ? `, for ${w.shared.km < 10 ? w.shared.km.toFixed(1) : Math.round(w.shared.km)} km of the way` : ''}`, 'source']] : []), ['Length', `${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km`, 'source'], ['Load today', '', 'unknown']];
   }
   const pieced = n => n > 1 ? `Pieced together from ${n} pieces of map data. The real line may start or end elsewhere.` : 'One piece of map data. The real line may go on beyond it.';
   function card(t) {
@@ -277,8 +305,8 @@
   function attach(m, o, s) { map = m; api = o; sim = s; map.on('moveend', () => {
     if (!on || !sim.on()) return; refresh(); const l = middle();      // over a country that is not loaded: said once, since the panel may be closed
     if (l !== null && !busy && !sets.has(l) && !told.has(l)) { told.add(l); api.status(`To see what is in ${nameOf(l)}, press “Show ${nameOf(l)} too” under Build.`); }
-  }); }
+  }); map.on('click', press); }
 
-  root.NordlReal = { read, load, list, where, share, get, title, copy, clean, state, words, fits, taken, gone, entry, within, thin, attach, add, hit, card, panel, refresh, facts, original, pieced,
+  root.NordlReal = { read, load, list, where, share, get, title, copy, clean, state, words, fits, taken, corrections, correct, gone, entry, within, thin, attach, add, hit, card, panel, refresh, facts, original, pieced,
     off() { on = false; shown = null; failed = false; view = null; draw(); }, forget() { shown = null; }, get on() { return on; }, get all() { return all; }, get lands() { return [...sets.keys()]; }, get view() { return view; } };
 })(typeof window === 'undefined' ? globalThis : window);
