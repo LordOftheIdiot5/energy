@@ -22,8 +22,8 @@ const ago = h => new Date(Date.now() - h * 3600e3).toISOString();
       await p.goto(base, {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       await p.locator('#ov2 [data-layer=ren]').click();
-      // shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box
-      const tip = k => p.locator(`#ov2 .ov2-shape[data-sel=${k}]`).evaluate(n => { n.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300})); return document.querySelector('#ov2 .ov2-tip').innerText; });
+      // found, shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box
+      const tip = k => p.evaluate(k => { document.querySelector(`#ov2 .ov2-shape[data-sel=${k}]`).dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300})); return document.querySelector('#ov2 .ov2-tip').innerText; }, k);
       const dk = await tip('DK'), se = await tip('SE');
       if (name === 'frozen') assert.ok(!/8 %|Statnett/.test(dk), `${label}: ${dk}`);
       else {

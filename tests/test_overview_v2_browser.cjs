@@ -48,8 +48,8 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.locator('#ov2 [data-layer=ren]').click();
       // hover card on a map column (pointer devices)
       if (width > 900) {
-        // shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box
-        const tip = await p.locator('#ov2 .ov2-svg .ov2-col').first().evaluate(n => { const b = n.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+        // found, shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box
+        const tip = await p.evaluate(() => { const b = document.querySelector('#ov2 .ov2-svg .ov2-col').getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
           document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: x, clientY: y}));
           const t = document.querySelector('#ov2 .ov2-tip:not([hidden])'); return t ? t.innerText : ''; });
         assert.match(tip, /Renewables|No recent data/);

@@ -39,8 +39,8 @@ const day = (offset, eur) => { const start = Math.floor(now / HOUR) * HOUR - 6 *
         assert.equal(said, `Today\u2019s price has not arrived for ${zones.length - 2} of ${zones.length} price zones. They stay grey until it does.`, label); }
       if (name === 'single') { assert.equal(labels.length, zones.length - 1, label);
         assert.equal(said, 'Today\u2019s price has not arrived for Spain. It stays grey until it does.', label);
-        // shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box
-        const tip = await p.locator('#ov2 .ov2-shape[data-sel=ES]').evaluate(n => { n.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300})); return document.querySelector('#ov2 .ov2-tip').innerText; });
+        // found, shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box
+        const tip = await p.evaluate(() => { document.querySelector('#ov2 .ov2-shape[data-sel=ES]').dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300})); return document.querySelector('#ov2 .ov2-tip').innerText; });
         assert.match(tip, /price has not arrived/, label); }
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), label + ': sideways scroll');
       assert.deepEqual(errors, [], label);
