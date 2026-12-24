@@ -60,6 +60,9 @@ on:
       - scripts/fetch.py
       - tests/test_flow_direction.py
       - scripts/flow_direction.py
+      - scripts/live_mix.py
+      - tests/test_live_mix.py
+      - tests/test_denmark_mix_browser.cjs
       - scripts/publication_policy.py
       - scripts/nordic_grid_capacity.py
       - data/world-map/nordic-grid-capacity-v1.json
@@ -139,6 +142,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_region_power.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_prices_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_denmark_mix_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_grid_backup_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_map_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_page_maps_browser.cjs
@@ -149,6 +153,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_models_browser.cjs
           python3 -m unittest discover -s tests -p test_nordic_power.py
           python3 -m unittest discover -s tests -p test_flow_direction.py
+          python3 -m unittest discover -s tests -p test_live_mix.py
           python3 -m unittest discover -s tests -p test_publication_policy.py
           python3 -m unittest discover -s tests -p test_nordic_grid_capacity.py
           node tests/test_outages_now.cjs
