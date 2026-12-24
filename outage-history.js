@@ -89,14 +89,23 @@
       const q = map.project([x, y]); if (q.x > 0 && q.y > 0 && q.x < r.width && q.y < r.height) return true; }
     return false;
   }
+  // the source line at the bottom of the map can be open, on one row or more: the key and the scale then stand above it
+  let watch = null;
+  function clearOf(place) {
+    place.style.marginBottom = ''; if (!place.querySelector('.hist-onmap')) return;
+    const line = place.parentElement.querySelector('.maplibregl-ctrl-attrib'); if (!line) return;
+    const a = line.getBoundingClientRect(), k = place.getBoundingClientRect(); if (a.left < k.right && a.top < k.bottom && k.top < a.top) place.style.marginBottom = `${Math.ceil(k.bottom - a.top)}px`;
+    if (!watch && typeof ResizeObserver === 'function') { watch = new ResizeObserver(() => clearOf(place)); watch.observe(line); watch.observe(place.parentElement); }
+  }
   // the key that lies on the map, so that the colours are explained also when the list of layers is closed
   function mapKey(map, on) {
     const place = map && map.getContainer().querySelector('.maplibregl-ctrl-bottom-left'); if (!place) return;
-    let box = place.querySelector('.hist-onmap'); if (!on || !kept) { if (box) box.remove(); return; }
+    let box = place.querySelector('.hist-onmap'); if (!on || !kept) { if (box) { box.remove(); clearOf(place); } return; }
     const here = SHOWN.filter(c => kept.outlines[c.country] && inView(map, c));
     const html = `<b class="hist-title">${esc(title())}</b>${here.map(keyOf).join('')}${here.length ? '<span class="hist-none"><i></i>no figure</span>' : `<span>${esc(lost() + only)}.</span>`}`;
     if (!box) { box = document.createElement('div'); box.className = 'hist-onmap'; place.prepend(box); }
     if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+    clearOf(place); requestAnimationFrame(() => clearOf(place));      // again when the bar with the hours has come or gone
   }
   // the details of one area
   function details(p) {

@@ -20,12 +20,23 @@ const sheet = (p, phone) => phone ? p.locator('.wm-panel-toggle').click() : null
     for (const width of [1200, 390]) {
       const phone = width < 760, p = await open(browser, width, '?layers=cuthistory'), key = p.locator('.hist-onmap');
       await p.waitForFunction(() => window.__wm.getLayer('cuthistory'), null, { timeout: 60000 });
-      if (!phone) await fold(p);
       // Sweden: its own key only
       await look(p, [16.5, 62.4], 3.9); await drawn(p, 'cuthistory'); await p.waitForFunction(() => /Sweden/.test((document.querySelector('.hist-onmap') || {}).innerText || ''), null, { timeout: 30000 });
       let told = await key.innerText(); assert.match(told, /Minutes without power per customer, typical year[\s\S]*Sweden: unplanned cuts over 3 min[\s\S]*under 30[\s\S]*240 or more[\s\S]*no figure/); assert.doesNotMatch(told, /US:/);
       const box = await key.boundingBox(); assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= 844, JSON.stringify(box));
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      // all of the key is on top of the map, also its last line: with the source line open on one row, on several, and folded
+      if (!phone) for (const [size, center, zoom] of [[[1200, 850], [16.5, 62.4], 4.2], [[1200, 850], [-97, 39], 3.3], [[900, 850], [16.5, 62.4], 4.2], [[1900, 850], [16.5, 62.4], 4.2]]) {
+        await p.setViewportSize({ width: size[0], height: size[1] }); await look(p, center, zoom);
+        for (const open of [true, false]) {
+          await p.evaluate(open => document.querySelectorAll('.maplibregl-ctrl-attrib').forEach(a => a.classList.toggle('maplibregl-compact-show', open)), open);
+          const covered = () => p.evaluate(() => ['.hist-title', '.hist-none', '.hist-steps', '.maplibregl-ctrl-scale'].filter(s => { const e = document.querySelector(s); if (!e) return true; const r = e.getBoundingClientRect();
+            if (r.bottom > innerHeight) return true; const l = document.querySelector('.maplibregl-ctrl-attrib').getBoundingClientRect(); return r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top; }));
+          await p.waitForTimeout(300); assert.deepEqual(await covered(), [], `${size}, source line ${open ? 'open' : 'folded'}`);
+          if (shots && size[0] === 1200 && open) await p.screenshot({ path: `${shots}/key-open-${zoom}.png` });
+        }
+      }
+      if (!phone) { await p.setViewportSize({ width, height: 844 }); await look(p, [16.5, 62.4], 3.9); await fold(p); await p.waitForTimeout(500); }
       if (shots) { await p.waitForTimeout(1500); await p.screenshot({ path: `${shots}/history-sweden-${width}.png` }); }
       // a tap on an area
       const at = await p.evaluate(() => { const m = window.__wm, r = m.getCanvas().getBoundingClientRect(); for (const ll of [[16.3, 63.5], [15.5, 62.5], [17.5, 64.8], [14.8, 61.2]]) { const q = m.project(ll), x = r.x + q.x, y = r.y + q.y; if (document.elementFromPoint(x, y) === m.getCanvas() && m.queryRenderedFeatures(q, { layers: ['cuthistory'] }).length) return [x, y]; } return null; });
