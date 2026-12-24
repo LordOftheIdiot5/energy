@@ -39,7 +39,8 @@ const day = (offset, eur) => { const start = Math.floor(now / HOUR) * HOUR - 6 *
         assert.equal(said, `Today\u2019s price has not arrived for ${zones.length - 2} of ${zones.length} price zones. They stay grey until it does.`, label); }
       if (name === 'single') { assert.equal(labels.length, zones.length - 1, label);
         assert.equal(said, 'Today\u2019s price has not arrived for Spain. It stays grey until it does.', label);
-        assert.match(await p.locator('#ov2 .ov2-shape[data-sel=ES]').getAttribute('data-tip'), /price has not arrived/, label); }
+        await p.locator('#ov2 .ov2-shape[data-sel=ES]').dispatchEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300});
+        assert.match(await p.locator('#ov2 .ov2-tip').innerText(), /price has not arrived/, label); }
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), label + ': sideways scroll');
       assert.deepEqual(errors, [], label);
       if (shots) await p.locator('#ov2 .ov2-map').screenshot({path: `${shots}/${width}-${name}.png`});
