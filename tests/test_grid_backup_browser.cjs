@@ -5,7 +5,6 @@ const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = process.env.GRID_SHOTS;
 const HOUR = 3600e3, whole = Math.floor(Date.now() / HOUR) * HOUR, at = back => new Date(whole - back * HOUR).toISOString().slice(0, 19) + 'Z';
-const twelve = t => t.includes('12 h ago') || t.includes('13 h ago');   // whole hours: 12 h back is up to 13 h by the clock
 (async () => {
   const browser = await chromium.launch({args: ['--no-sandbox']});
   try {
@@ -30,11 +29,11 @@ const twelve = t => t.includes('12 h ago') || t.includes('13 h ago');   // whole
         await p.locator(`#ov2 [data-layer=${layer}]`).click();
         const de = await tip('DE'), se = await tip('SE'), ch = await tip('CH');
         assert.ok(de.includes(on ? second : main) && !de.includes(on ? main : second), `${label} ${layer}: ${de}`);
-        assert.ok(ch.includes(main) && ch.includes('Energy-Charts') && twelve(ch), `${label} ${layer}: ${ch}`);
+        assert.ok(ch.includes(main) && ch.includes('Energy-Charts') && /\b1[23] h ago/.test(ch), `${label} ${layer}: ${ch}`);
         if (on) {
           assert.ok(de.includes('ENTSO-E, Germany and Luxembourg together') && !de.includes('Energy-Charts') && !de.includes('h ago'), `${label} ${layer}: ${de}`);
           assert.ok(se.includes('ENTSO-E') && !se.includes('Net import'), `${label} ${layer}: ${se}`);
-        } else assert.ok(de.includes('Energy-Charts') && twelve(de), `${label} ${layer}: ${de}`);
+        } else assert.ok(de.includes('Energy-Charts') && /\b1[23] h ago/.test(de), `${label} ${layer}: ${de}`);
         assert.equal((await legend()).includes(said), on, `${label} ${layer}`);
       }
       await p.locator('#ov2 [data-layer=price]').click();
