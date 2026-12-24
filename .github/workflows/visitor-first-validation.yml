@@ -103,6 +103,8 @@ on:
       - power-map.css
       - data/region-power-v1.json
       - scripts/region_power.py
+      - scripts/norway_wind.py
+      - data/norway-wind-v1.json
       - tests/test_power_map_browser.cjs
       - page-map-base.js
       - regional-atlas.js
@@ -110,6 +112,7 @@ on:
       - style.css
       - tests/test_page_maps_browser.cjs
       - tests/test_region_power.py
+      - tests/test_norway_wind.py
       - tests/test_overview_insights.cjs
       - data/europe-large-plants-v1.json
       - overview-v2.css
@@ -175,6 +178,7 @@ jobs:
           python3 -m unittest discover -s tests -p "test_briefing.py"
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_gas_use_browser.cjs
           python3 -m unittest discover -s tests -p test_region_power.py
+          python3 -m unittest discover -s tests -p test_norway_wind.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_prices_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_prices_answer_browser.cjs

@@ -31,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gem_power_plants as gem  # noqa: E402
+import norway_wind  # noqa: E402
 from world_grid_extract import ATTRIBUTION, clean  # noqa: E402
 
 ZONES = {"NO1": "Norway", "NO2": "Norway", "NO3": "Norway", "NO4": "Norway", "NO5": "Norway", "SE1": "Sweden", "SE2": "Sweden", "SE3": "Sweden", "SE4": "Sweden",
@@ -155,6 +156,7 @@ def told(old: dict, new: dict) -> str:
     spot = lambda d: {(s[0], s[1]) for s in d["stations"]}  # noqa: E731
     lines = ["| Grid file | Before | Now |", "|---|---|---|", *(f"| {k.capitalize()} | {len(old[k]):,} | {len(new[k]):,} |" for k in COUNTED)]
     return "\n".join(lines + ["", f"{len(spot(new) - spot(old))} substations are new or moved, {len(spot(old) - spot(new))} are gone or moved.", "",
+                              "Wind farms in Norway that NVE does not confirm, left out: " + "; ".join(f"{x[0]}, {x[1]} MW ({x[2]})" for x in new.get("plantsLeftOut", [])), "",
                               f"Now from: {new['sources']['grid']}; {new['sources']['plants']}. Before: {old['sources']['grid']}; {old['sources']['plants']}."]) + "\n"
 
 
@@ -277,8 +279,13 @@ def main(argv=None) -> int:
     others = [shape(f["geometry"]).buffer(0).intersection(box(*BOX)) for f in world if f["properties"]["ADM0_A3"] in NEIGHBOURS]
     aland = next((shape(f["geometry"]).buffer(0) for f in world if f["properties"]["ADM0_A3"] == "ALD"), None)
     with open(a.plants, encoding="utf-8", errors="replace", newline="") as f:
-        plants = gem.plants(csv.DictReader(f))
+        kept, left, notes = norway_wind.checked(csv.DictReader(f))
+    plants = gem.plants(kept)
     d = build(rows(raw), plants, zones, others, a.release, a.gem_release, aland)
+    d["plantsLeftOut"] = [x for x in left if x[1] >= MIN_MW]
+    shown = {p[4] for p in d["plants"]}
+    d["plantNotes"] = [x for x in notes if x[0] in shown]
+    d["sources"]["windInNorway"] = json.loads(norway_wind.OUT.read_text(encoding="utf-8"))["source"]
     if len(d["stations"]) < 3000 or len(d["lines"]) < 5000 or len(d["plants"]) < 400:
         raise SystemExit(f"Too little: {len(d['stations'])} substations, {len(d['lines'])} lines, {len(d['plants'])} plants. The published file is kept.")
     if Path(a.out).exists():
