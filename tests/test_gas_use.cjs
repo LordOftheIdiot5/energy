@@ -1,0 +1,68 @@
+// gas-use.js: which day and which figure may a country show? A partly reported day must never pass for a low one.
+const assert = require('node:assert/strict');
+const G = require('../gas-use.js'), check = require('../data/gas-use-check-v1.json'), flows = require('./gas_use_fixture.cjs');
+const NOW = Date.parse('2026-12-24T06:00:00Z'), run = (change, c = check, now = NOW) => G.model(flows(NOW, change), c, now);
+const newest = '2026-12-22', before = '2026-12-21';
+
+{ // a normal day: use is final consumers plus distribution, with its date
+  const m = run(), gb = m.C.GB;
+  assert.deepEqual([gb.name, gb.day, gb.value, gb.calculated], ['Great Britain', newest, 2500, false]);
+  assert.equal(m.C.FR.value, 1500); assert.equal(m.total, 2500 + 1500 + 40); assert.equal(m.n, 3);
+  assert.equal(G.range(m), 'Gas day 22 December');
+}
+{ // Germany reports a fifth of its use and its balance is far too high: no figure, and the reason is given
+  const de = run().C.DE;
+  assert.equal(de.value, null); assert.match(de.why, /^Operators report only 2\d% of Germany's official gas use/);
+  assert.match(run().C.AT.why, /not reported to ENTSOG/); assert.match(run().C.CH.why, /No official monthly figure/);
+}
+{ // a partly reported day: the file was made while the gas day was still filling up. Show the day before
+  const m = run(({ doc, set }) => { doc.collectedAt = '2026-12-23T12:00:00Z'; set('UK', newest, { finalConsumers: 500, distribution: 1700 }); });
+  assert.deepEqual([m.C.GB.day, m.C.GB.value], [before, 2500]);
+  assert.equal(run(({ doc }) => { doc.collectedAt = '2026-12-23T17:00:00Z'; }).C.GB.day, newest);   // twelve hours after it ended
+}
+{ // a missing operator: marked in the file, or (older files) seen because the sum collapses, as Great Britain's did: 29 for 2,540
+  const marked = run(({ countries, set }) => { countries.FR.incomplete = { [newest]: ['distribution'] }; set('FR', newest, { distribution: 900 }); });
+  assert.deepEqual([marked.C.FR.day, marked.C.FR.value], [before, 1500]);
+  const old = run(({ countries, set }) => { delete countries.UK.incomplete; set('UK', newest, { finalConsumers: 29, distribution: 0 }); });
+  assert.deepEqual([old.C.GB.day, old.C.GB.value], [before, 2500]);
+  assert.equal(run(({ set }) => set('UK', newest, { distribution: null })).C.GB.day, before);        // no value is unknown, not zero
+}
+{ // a missing day, and no complete day for too long
+  const m = run(({ set }) => [newest, before].forEach(d => set('FR', d, { finalConsumers: null, distribution: null })));
+  assert.equal(m.C.FR.day, '2026-12-20'); assert.equal(G.range(m), 'Gas days 20 December to 22 December');
+  const late = G.model(flows(NOW), check, NOW + 6 * 864e5);
+  assert.deepEqual([late.C.GB.value, late.n, late.supply, G.range(late)], [null, 0, null, '']); assert.match(late.C.GB.why, /No complete gas day/);
+}
+{ // the balance: only when the check trusts it, labelled as calculated, and never below zero
+  const c = structuredClone(check); Object.assign(c.countries.AT, { method: 'balance', why: null });
+  const at = run(undefined, c).C.AT; assert.deepEqual([at.value, at.calculated], [197, true]);
+  const minus = run(({ set }) => set('AT', newest, { imports: 150, exports: 300 }), c).C.AT; assert.deepEqual([minus.day, minus.value], [before, 197]);
+}
+{ // a country the check has never seen gets no figure
+  const c = structuredClone(check); delete c.countries.FR;
+  assert.equal(run(undefined, c).C.FR.value, null); assert.match(run(undefined, c).C.FR.why, /not been checked/);
+}
+{ // Europe's supply: only days with every reporting country; a true drop in a small country's storage is not a gap
+  const m = run(); assert.deepEqual([m.supply.d, m.supply.lng, m.supply.outside, m.supply.production, m.supply.n], [newest, 2240, 3900, 530, 4]);
+  const gap = run(({ countries, set }) => { countries.UK.incomplete = { [newest]: ['lng'] }; set('UK', newest, { lng: 10 }); set('LV', before, { storageWithdrawal: 0 }); });
+  assert.equal(gap.supply.d, before); assert.deepEqual(gap.series.at(-1).missing, ['Great Britain']);
+  const pipe = run(({ countries }) => { countries.DE.incomplete = { [newest]: ['imports'] }; }); assert.equal(pipe.supply.d, before);
+}
+{ // the sum over a month always covers the same countries
+  const m = run(({ set }) => set('FR', before, { distribution: null })); assert.equal(m.usedOn(before), null);
+}
+{ // broken or missing files
+  assert.equal(G.model(null, check), null); assert.equal(G.model(flows(NOW), null), null);
+}
+{ // the committed check against official figures
+  const c = check.countries, near = (x, lo, hi) => { assert.ok(x.low >= lo && x.high <= hi, JSON.stringify(x)); assert.ok(x.months >= 12); };
+  near(c.UK.reported, .8, 1.05); near(c.FR.reported, .9, 1.05); assert.equal(c.UK.method, 'reported'); assert.equal(c.FR.method, 'reported');
+  assert.equal(c.DE.method, null); assert.ok(c.DE.reported.share < .3 && c.DE.balance.low > 1.25);
+  assert.ok(check.sources.every(s => s.credit && s.licence && s.url));
+}
+{ // the live file on this day: every figure is a trusted country's, dated, and Great Britain and France are among the largest
+  const d = require('../data/entsog-gas-flows-v1.json'), m = G.model(d, check, Date.parse(d.collectedAt));
+  Object.values(m.C).filter(c => c.value != null).forEach(c => { assert.ok(c.value > 0 && d.days.includes(c.day), c.name); });
+  assert.equal(m.C.DE.value, null);
+}
+console.log('PASS gas use: complete days, trusted countries, supply');

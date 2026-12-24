@@ -26,6 +26,7 @@ import tempfile
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from statistics import median
 
 NAME = "entsog-gas-flows-v1.json"
 SOURCE_URL = "https://transparency.entsog.eu/"
@@ -47,6 +48,31 @@ HOURS = 48
 HOURLY_REFRESH_HOURS = 1
 COMPLETE_SHARE = 0.95
 MIN_SETTLED = 3
+# Daily flows: the newest gas days can lack a whole operator (Great Britain showed 29 GWh for 21 December until a day later,
+# then 2,540). `incomplete` lists, per gas day, the fields in which an operator that reports on at least USUAL_SHARE of the
+# days is missing. For gas use, a zero from an operator with over MATTERS of the country's use counts as missing too.
+USUAL_SHARE = 0.8
+MATTERS = 0.05
+MIN_WINDOW = 10
+USE = ("finalConsumers", "distribution")
+
+
+def incomplete_days(parts: dict, days: list) -> dict:
+    """parts: field -> reporter -> {day: value}. Returns {day: [fields with a usual reporter missing]}."""
+    out: dict[str, list[str]] = {}
+    if len(days) < MIN_WINDOW:
+        return out
+    middle = lambda per: median(per.get(d) or 0 for d in days)
+    whole = sum(middle(per) for f in USE for per in parts.get(f, {}).values())
+    for field in FIELDS:
+        for per in parts.get(field, {}).values():
+            strict = field in USE and middle(per) > MATTERS * whole
+            there = {d for d in days if per.get(d) is not None and (per[d] > 0 or not strict)}
+            if len(there) >= USUAL_SHARE * len(days):
+                for d in days:
+                    if d not in there and field not in out.setdefault(d, []):
+                        out[d].append(field)
+    return {d: out[d] for d in sorted(out) if out[d]}
 
 
 def _last_sunday(year: int, month: int) -> datetime:
@@ -182,12 +208,13 @@ def project(rows: list, now: datetime, period: str = "day") -> dict:
             continue
         days.add(day)
         c = countries.setdefault(cc, {"name": r.get("countryLabel") or cc, "zones": set(), "cells": {},
-                                      "neighbours": {}, "status": {}, "updated": "", "points": {}})
+                                      "neighbours": {}, "status": {}, "updated": "", "points": {}, "parts": {}})
         c["points"][day] = c["points"].get(day, 0) + 1
         own = str(r.get("bzKey") or "").strip("-")
         c["zones"].add(own)
         value = gwh(r.get("value"))
         cell = c["cells"].setdefault(day, {})
+        reporter = (r.get("operatorKey"), own, adjacent)
         n = neighbour(adjacent)
         if n is not None:
             if n == own or same_country(n, cc):
@@ -196,8 +223,9 @@ def project(rows: list, now: datetime, period: str = "day") -> dict:
             add(cell, field, value)
             add(c["neighbours"].setdefault(n, {}).setdefault(day, {}), field, value)
         else:
-            add(cell, CATEGORIES.get((adjacent, direction), "otherEntry" if direction == "entry" else "otherExit"),
-                value)
+            field = CATEGORIES.get((adjacent, direction), "otherEntry" if direction == "entry" else "otherExit")
+            add(cell, field, value)
+        add(c["parts"].setdefault(field, {}).setdefault(reporter, {}), day, value)
         status = c["status"].setdefault(day, set())
         status.add("confirmed" if str(r.get("flowStatus", "")).lower() == "confirmed" else "provisional")
         c["updated"] = max(c["updated"], str(r.get("lastUpdateDateTime") or ""))
@@ -234,6 +262,8 @@ def project(rows: list, now: datetime, period: str = "day") -> dict:
         out[cc] = {"name": c["name"], "balancingZones": sorted(z for z in c["zones"] if z),
                    spec["latest"]: reported[-1] if reported else None,
                    "sourceUpdatedAt": c["updated"] or None, "rows": rows_out, "neighbours": neighbours}
+        if period == "day":
+            out[cc]["incomplete"] = incomplete_days(c["parts"], order)
     return {spec["list"]: order, "countries": out}
 
 
@@ -285,6 +315,9 @@ def validate(d: dict, period: str = "day") -> dict:
             for v in r[1:-1]:
                 if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)):
                     raise ValueError("entsog value")
+        for day, fields in c.get("incomplete", {}).items():      # files collected before 24 December 2026 do not have it
+            if day not in days or not fields or not set(fields) <= set(FIELDS):
+                raise ValueError("entsog incomplete day")
         for rows in c["neighbours"].values():
             for r in rows:
                 if len(r) != 3 or r[0] not in days:

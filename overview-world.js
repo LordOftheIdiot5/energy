@@ -43,10 +43,10 @@
     if (started || !document.body.classList.contains('ov2-ready')) return;
     started = true; mo.disconnect();
     root.innerHTML = '<p class="ov2-loading">Loading Europe and the world…</p>';
-    const go = () => Promise.all(['data/energy.json', 'data/europe-grid-v1.json', 'data/entsog-gas-flows-v1.json', 'data/ember-renewables-v1.json', 'data/oil-flow-v1.json', 'data/us-grid-v1.json', 'data/geo-views-v1.json'].map(get))
-      .then(([en, eg, gas, ember, oil, us, geo]) => {
+    const go = () => Promise.all(['data/energy.json', 'data/europe-grid-v1.json', 'data/entsog-gas-flows-v1.json', 'data/ember-renewables-v1.json', 'data/oil-flow-v1.json', 'data/us-grid-v1.json', 'data/geo-views-v1.json', 'data/gas-use-check-v1.json'].map(get))
+      .then(([en, eg, gas, ember, oil, us, geo, gasCheck]) => {
         Object.entries((geo && geo.world && geo.world.names) || {}).forEach(([k, n]) => { if (!NAMES[k] && n) NAMES[k] = n; });
-        Object.assign(D, { en, eg, gas, ember, oil, us }); render(); });
+        Object.assign(D, { en, eg, gas, gasCheck, ember, oil, us }); render(); });
     if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: '600px 0px' }); io.observe(root); }
     else go();
   }
@@ -66,7 +66,7 @@
 <section class="ov2-card"><h2>Prices across Europe today</h2><p class="ov2-sub">Day-ahead price by bidding zone and quarter-hour, €/MWh (UTC). Darker = cheaper, lighter = dearer; grey = not published.</p>${priceHeat()}</section>
 <section class="ov2-card"><h2>Renewable share, country by country</h2><p class="ov2-sub">Share of each country\u2019s generation from hydro, wind, solar and biomass, by hour (UTC). Grey = not reported yet.</p>${renHeat()}</section>
 <div class="ov2-grid2">
-<section class="ov2-card"><h2>A month of gas</h2><p class="ov2-sub">Where Europe\u2019s gas came from each gas day, GWh per day (ENTSOG), with what was used</p>${gasMonth()}</section>
+<section class="ov2-card"><h2>A month of gas</h2><p class="ov2-sub">Where Europe\u2019s gas came from each gas day, GWh per day (ENTSOG)</p>${gasMonth()}</section>
 <section class="ov2-card"><h2>Wind and solar, worldwide</h2><p class="ov2-sub">Share of the world\u2019s electricity, 2011 onwards (Ember, yearly)</p>${emberWorld()}</section>
 </div>
 <div class="ov2-grid2">
@@ -146,32 +146,30 @@ ${legendRamp(RAMP_REN, '0 %', '100 %').replace('not published', 'not reported ye
 
   /* 3. gas: 30 gas days */
   function gasMonth() {
-    const g = D.gas; if (!g || !g.countries || !Array.isArray(g.rowFields)) return empty('No daily gas data available.');
-    const F = g.rowFields, ix = n2 => F.indexOf(n2), days = g.days || [];
-    const per = days.map(d => { let n = 0; const t = { lng: 0, outside: 0, storage: 0, production: 0, use: 0 };
-      Object.values(g.countries).forEach(c => { const r = (c.rows || []).find(x => x[0] === d); if (!r) return; const vals = [ix('lng'), ix('storageWithdrawal'), ix('production'), ix('finalConsumers'), ix('distribution')].map(i => r[i]);
-        if (vals.every(v => v == null)) return; n++;
-        t.lng += r[ix('lng')] || 0; t.storage += r[ix('storageWithdrawal')] || 0; t.production += r[ix('production')] || 0; t.use += (r[ix('finalConsumers')] || 0) + (r[ix('distribution')] || 0);
-        const u = ((c.neighbours || {}).unspecified || []).find(x => x[0] === d); if (u && u[1] != null) t.outside += u[1]; });
-      return Object.assign(t, { d, n }); });
-    const nMax = Math.max(0, ...per.map(p => p.n)), S = per.filter(p => p.n >= nMax * .9);
+    const m = window.NordlGasUse && NordlGasUse.model(D.gas, D.gasCheck); if (!m) return empty('No daily gas data available.');
+    // days on which every reporting country is complete; use is the sum of the countries whose figure can be trusted
+    const S = m.series.map((s, i) => Object.assign({ i, use: m.usedOn(s.d) }, s)).filter(s => !s.missing.length);
     if (S.length < 3) return empty('Not enough complete gas days yet.');
+    const N = m.series.length;
     const K = [['lng', 'LNG terminals', '#5aa9e6'], ['outside', 'Pipelines from outside', '#a493ff'], ['storage', 'Storage withdrawal', '#f2a541'], ['production', 'Production', '#7fbf6a']];
-    const top = S.map(s => sum(K.map(k => s[k[0]]))), ymax = Math.max(...top, ...S.map(s => s.use)) * 1.05 || 1;
-    const W = 600, X0 = 44, step = (W - X0 - 10) / (S.length - 1), X = i => X0 + i * step, Y = v => 190 - v / ymax * 170;
+    const top = S.map(s => sum(K.map(k => s[k[0]]))), ymax = Math.max(...top, ...S.map(s => s.use || 0)) * 1.05 || 1;
+    const W = 600, X0 = 44, step = (W - X0 - 10) / (N - 1), X = i => X0 + S[i].i * step, Y = v => 190 - v / ymax * 170;
+    // neighbouring days are joined; a day that is not complete leaves a gap
+    const runs = []; S.forEach((s, i) => { if (i && s.i === S[i - 1].i + 1) runs[runs.length - 1].push(i); else runs.push([i]); });
     let base = S.map(() => 0), areas = '';
     K.forEach(([k, , c]) => { const t2 = base.map((b, i) => b + S[i][k]);
-      areas += `<path d="M${t2.map((v, i) => f1(X(i)) + ' ' + f1(Y(v))).join(' L')} L${base.map((v, i) => [i, v]).reverse().map(([i, v]) => f1(X(i)) + ' ' + f1(Y(v))).join(' L')} Z" fill="${c}" fill-opacity=".85" stroke="#0c1822" stroke-width="1"/>`; base = t2; });
-    const use = 'M' + S.map((s, i) => f1(X(i)) + ' ' + f1(Y(s.use))).join(' L');
-    const hit = S.map((s, i) => `<rect x="${f1(X(i) - step / 2)}" y="16" width="${f1(step)}" height="174" fill="transparent"${tip(`<div class="ov2-tt">Gas day ${esc(s.d)}</div>${tipRows(K.map(k => [k[1], fmt(s[k[0]]) + ' GWh'])).concat(tipRows([['Used (consumers + distribution)', fmt(s.use) + ' GWh'], ['Countries reporting', String(s.n)]]))}`)}/>`).join('');
+      const at = (i, y, e) => f1(X(i) + e) + ' ' + f1(Y(y)), one = r => r.length < 2 ? 2 : 0;
+      areas += `<path d="${runs.map(r => { const e = one(r), a = e ? [[r[0], -e], [r[0], e]] : r.map(i => [i, 0]); return 'M' + a.map(([i, d]) => at(i, t2[i], d)).join(' L') + ' L' + a.slice().reverse().map(([i, d]) => at(i, base[i], d)).join(' L') + ' Z'; }).join(' ')}" fill="${c}" fill-opacity=".85" stroke="#0c1822" stroke-width="1"/>`; base = t2; });
+    const use = runs.map(r => r.filter(i => S[i].use != null).map((i, n, a) => (n && a[n - 1] === i - 1 ? 'L' : 'M') + f1(X(i)) + ' ' + f1(Y(S[i].use))).join(' ')).join(' ');
+    const hit = S.map((s, i) => `<rect x="${f1(X(i) - step / 2)}" y="16" width="${f1(step)}" height="174" fill="transparent"${tip(`<div class="ov2-tt">Gas day ${esc(s.d)}</div>${tipRows(K.map(k => [k[1], fmt(s[k[0]]) + ' GWh'])).concat(tipRows([[`Used in ${m.trusted} countries`, s.use != null ? fmt(s.use) + ' GWh' : null]]))}`)}/>`).join('');
     const last = S[S.length - 1], first = S[0];
     const ticks = [0, .25, .5, .75, 1].map(t => Math.round(t * ymax / 1000) * 1000).filter((v, i, a) => a.indexOf(v) === i);
-    return `<svg viewBox="0 0 ${W} 214" role="img" aria-label="Gas supply by source and gas use, ${S.length} gas days from ${esc(first.d)} to ${esc(last.d)}, gigawatt-hours per day" class="ov2-chart">
+    return `<svg viewBox="0 0 ${W} 214" role="img" aria-label="Gas supply by source, and gas use in ${m.trusted} countries, ${S.length} gas days from ${esc(first.d)} to ${esc(last.d)}, gigawatt-hours per day" class="ov2-chart">
 ${ticks.map(v => `<line x1="${X0}" x2="${W - 10}" y1="${f1(Y(v))}" y2="${f1(Y(v))}" stroke="#1b3040"/><text x="0" y="${f1(Y(v) + 4)}" class="ov2-ax">${fmt(v / 1000)}k</text>`).join('')}
 ${areas}<path d="${use}" fill="none" stroke="#f3fbff" stroke-width="2.2" stroke-dasharray="5 4"/>
 <text x="${X0}" y="208" class="ov2-ax">${esc(first.d.slice(5))}</text><text x="${W - 10}" y="208" class="ov2-ax" text-anchor="end">${esc(last.d.slice(5))}</text>${hit}</svg>
-<div class="ov2-mixlegend">${K.map(k => `<div><i style="background:${k[2]}"></i><span>${esc(k[1])}</span><b>${fmt(last[k[0]])}</b></div>`).join('')}<div><i class="ov2-dash"></i><span>Used</span><b>${fmt(last.use)}</b></div></div>
-<p class="ov2-note">GWh on gas day ${esc(last.d)} (06:00–06:00 CET). Days where fewer than 90 % of countries had reported are left out. Provisional TSO data; Nordl is not sponsored or endorsed by ENTSOG.</p>`;
+<div class="ov2-mixlegend">${K.map(k => `<div><i style="background:${k[2]}"></i><span>${esc(k[1])}</span><b>${fmt(last[k[0]])}</b></div>`).join('')}<div><i class="ov2-dash"></i><span>Used in ${m.trusted} countries</span><b>${last.use != null ? fmt(last.use) : '–'}</b></div></div>
+<p class="ov2-note">GWh on gas day ${esc(last.d)} (06:00–06:00 CET). A day is left out, as a gap, when a country\u2019s figures are not complete. "Used" covers only the ${m.trusted} countries whose figure fits official statistics, so it leaves out ${esc(m.never.join(', '))} and must not be read against total supply. Provisional TSO data; Nordl is not sponsored or endorsed by ENTSOG.</p>`;
   }
 
   /* 4. wind and solar, worldwide (Ember yearly) */
