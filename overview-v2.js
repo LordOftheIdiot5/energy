@@ -208,15 +208,23 @@
     if (eg && eg.flows) Object.entries(eg.flows).forEach(([k, f]) => {
       (f.neighbours || []).forEach(n => { codeOf[n.id] = n.code; });
       const L = f.latest; if (!L || !L.byNeighbourMw || now - Date.parse(L.timeUtc) > STALE_MS) return;
-      if (C[k] && !C[k].backup && L.netImportMw != null) C[k].netImportMw = L.netImportMw;
       Object.entries(L.byNeighbourMw).forEach(([id, mw]) => { const o = codeOf[id]; if (!o || mw == null) return;
         const from = mw > 0 ? o : k, to = mw > 0 ? k : o, key = [from, to].sort().join('-'); if (!pairs[key]) pairs[key] = { from, to, mw: Math.abs(mw) }; });
     });
-    const net = {};
+    const net = {}, linkNet = {};
     if (g && g.flows && now - Date.parse(g.checkedAt) < STALE_MS) g.flows.forEach(fl => {
       // Statnett zone names: 'EN' is England (the North Sea Link), so it counts as GB
       const cc = z => z === 'EN' ? 'GB' : z.slice(0, 2), a = cc(fl.from), b = cc(fl.to); if (a === b || fl.mw == null) return;
+      linkNet[a] = (linkNet[a] || 0) - fl.mw; linkNet[b] = (linkNet[b] || 0) + fl.mw;
       const [p, q] = [a, b].sort(); net[p + '-' + q] = (net[p + '-' + q] || 0) + (a === p ? fl.mw : -fl.mw);
+    });
+    // Net import always comes from the reading the country's mix and demand come from. Energy-Charts has it in the same row (step 1).
+    // Energinet: demand is production plus exchange in that minute. Statnett: its own links in the same reading, because its
+    // production is not complete everywhere (Sweden lacks about 3 GW); not when the mix has stood still for hours or a link is unconfirmed.
+    const doubt = new Set((g && g.flowsUnconfirmed || []).flatMap(x => (x.areas || []).map(z => z.slice(0, 2))));
+    Object.values(C).forEach(c => {
+      if (c.src === 'Energinet') c.netImportMw = c.loadMw - c.genMw;
+      else if (c.src === 'Statnett' && linkNet[c.code] != null && !doubt.has(c.code) && Date.parse(g.checkedAt) - Date.parse(c.time) <= AGE_NOTE_MS) c.netImportMw = linkNet[c.code];
     });
     Object.entries(net).forEach(([key, v]) => { if (pairs[key]) return; const [p, q] = key.split('-'); pairs[key] = { from: v >= 0 ? p : q, to: v >= 0 ? q : p, mw: Math.abs(v) }; });
     // every measured link is kept (small ones are drawn thin and faint, not hidden)
@@ -804,14 +812,14 @@ ${cur >= 0 ? `<line x1="${f1(X(cur))}" x2="${f1(X(cur))}" y1="16" y2="150" strok
   }
   function netBars() {
     const eu = Object.keys(st.geo.europe.anchors);
-    const list = Object.values(st.d.C).filter(c => c.netImportMw != null && eu.includes(c.code)).map(c => ({ k: c.code, v: c.netImportMw / 1000 })).sort((a, b) => a.v - b.v);
+    const list = Object.values(st.d.C).filter(c => c.netImportMw != null && eu.includes(c.code)).map(c => ({ k: c.code, v: c.netImportMw / 1000, from: c.src + (ageNote(c.time) ? ' · ' + ageNote(c.time) : '') })).sort((a, b) => a.v - b.v);
     if (!list.length) return '<p class="ov2-empty">No flow data right now.</p>';
     const top = list.length > 16 ? list.slice(0, 8).concat(list.slice(-8)) : list;
     const m = Math.max(...top.map(x => Math.abs(x.v)), .1), rh = 22, H = top.length * rh + 26, X = v => 300 + v / m * 220;
     return `<svg viewBox="0 0 600 ${H}" role="img" aria-label="Net cross-border balance by country: largest exporter ${esc(NAMES[top[0].k] || top[0].k)}, largest importer ${esc(NAMES[top[top.length - 1].k] || top[top.length - 1].k)}" class="ov2-chart">
 <line x1="300" x2="300" y1="4" y2="${H - 18}" stroke="#2f566e"/><text x="80" y="${H - 4}" class="ov2-ax">◀ exports</text><text x="520" y="${H - 4}" class="ov2-ax" text-anchor="end">imports ▶</text>
 ${top.map((x, i) => { const y = 6 + i * rh, x0 = Math.min(X(0), X(x.v)), w = Math.max(2, Math.abs(X(x.v) - X(0))), c = x.v < 0 ? '#3ddbb0' : '#5aa9e6';
-  return `<g${tip(`<div class="ov2-tt">${esc(NAMES[x.k] || x.k)}</div>${tipRows([[x.v < 0 ? 'Net export' : 'Net import', fmt(Math.abs(x.v), 2) + ' GW']])}`)}><rect x="0" y="${y - 3}" width="600" height="${rh}" fill="transparent"/>
+  return `<g${tip(`<div class="ov2-tt">${esc(NAMES[x.k] || x.k)}</div>${tipRows([[x.v < 0 ? 'Net export' : 'Net import', fmt(Math.abs(x.v), 2) + ' GW']])}<div class="ov2-tn">${esc(x.from)}</div>`)}><rect x="0" y="${y - 3}" width="600" height="${rh}" fill="transparent"/>
 <rect class="ov2-barh" style="animation-delay:${(i * .03).toFixed(2)}s" x="${f1(x0)}" y="${y}" width="${f1(w)}" height="${rh - 8}" rx="4" fill="${c}"/>
 <text x="${f1(x.v < 0 ? X(0) + 8 : X(0) - 8)}" y="${y + 11}" class="ov2-ax" text-anchor="${x.v < 0 ? 'start' : 'end'}">${esc(x.k)}</text>
 <text x="${f1(x.v < 0 ? x0 - 6 : x0 + w + 6)}" y="${y + 11}" class="ov2-val" text-anchor="${x.v < 0 ? 'end' : 'start'}">${fmt(Math.abs(x.v), 1)}</text></g>`; }).join('')}</svg>`;
