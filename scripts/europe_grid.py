@@ -12,6 +12,9 @@ their last good entry with its own fetch time. Nothing is interpolated: hours wi
 production type, stay blank. Energy-Charts' newest points are sometimes partial (missing types reported as 0), so
 the "latest" reading is the newest COMPLETE point, never the newest point.
 
+When Energy-Charts falls hours behind, grid_backup.py adds a "backup" section with the countries that are then shown
+from ENTSO-E; the Energy-Charts rows stay as they are, so nothing from the two sources is mixed in one row.
+
 Licence gate: every response must carry Energy-Charts' CC BY 4.0 licence field, or it is refused.
 """
 from __future__ import annotations
@@ -28,6 +31,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import grid_backup
+
 NAME = "europe-grid-v1.json"
 API = "https://api.energy-charts.info/v2/"
 SOURCE = "https://energy-charts.info/"
@@ -40,6 +45,7 @@ MAX_BYTES = 2_000_000
 BUDGET_SECONDS = 170
 RATE_PER_MINUTE = 2      # Energy-Charts default per endpoint and IP
 BURST = 4
+GIVE_UP_AFTER = 3        # failed answers in a row (timeout, no connection, server error): the endpoint is left alone
 KEEP_DAYS = 7            # entries not refreshed for a week are dropped, never shown as current
 HOURS = 24
 INSTALLED_EVERY_DAYS = 30   # installed capacity is published yearly; one country per run, each refreshed monthly
@@ -381,6 +387,7 @@ class Bucket:
     def __init__(self, clock):
         self.clock, self.tokens, self.t = clock, float(BURST), clock()
         self.closed = False
+        self.failures = 0     # failed answers in a row
         self.until = self.t   # set after a 429: no request before this time
         self.strikes = 0      # 429s seen; the second one closes the endpoint for the run
 
@@ -404,9 +411,21 @@ class Bucket:
         self.until = self.clock() + min(max(float(retry_after or 60), 30.0), 120.0)
         return True
 
+    def answered(self, ok: bool) -> None:
+        """A source that is down costs a full timeout per country; after a few in a row the rest wait for the next run."""
+        self.failures = 0 if ok else self.failures + 1
+        self.closed = self.closed or self.failures >= GIVE_UP_AFTER
+
     def take(self):
         self.wait_time()
         self.tokens -= 1
+
+
+def _down(e: Exception) -> bool:
+    """No answer or a server error. A refused country (404) or a bad document says nothing about the next one."""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code >= 500
+    return isinstance(e, OSError)   # URLError, timeouts and broken connections
 
 
 def _age_order(previous: dict, section: str, endpoint: str) -> list:
@@ -472,6 +491,7 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
         try:
             result = _request(endpoint, code)
             with lock:
+                bucket.answered(True)
                 if endpoint == "frequency":
                     fresh["frequency"] = result
                 elif endpoint == "installed_power":
@@ -489,6 +509,7 @@ def collect(previous: dict, now: datetime, get=fetch, clock=time.monotonic, slee
             with lock:
                 report["failed"][label] = type(e).__name__ + (": " + str(e)[:40] if isinstance(e, ValueError) else "")
                 fresh["lastFailed"][label] = iso(now)
+                bucket.answered(not _down(e))
         finally:
             with lock:
                 seconds.setdefault(endpoint, []).append(clock() - began)
@@ -585,7 +606,7 @@ def validate(d: dict, now: datetime | None = None) -> bool:
         raise ValueError("europe grid vintage")
     if not isinstance(d.get("countries"), dict) or not isinstance(d.get("flows"), dict):
         raise ValueError("europe grid sections")
-    if not d["countries"] and not d["flows"] and not d.get("frequency"):
+    if not d["countries"] and not d["flows"] and not d.get("frequency") and not (d.get("backup") or {}).get("countries"):
         raise ValueError("europe grid empty")
     for section in ("countries", "flows"):
         for code, row in d[section].items():
@@ -612,6 +633,8 @@ def validate(d: dict, now: datetime | None = None) -> bool:
         if set(row.get("gw") or {}) != set(INSTALLED_GROUPS) or any(
                 v is not None and (type(v) not in (int, float) or not 0 <= v <= 2000) for v in row["gw"].values()):
             raise ValueError("europe grid installed value")
+    if d.get("backup") is not None:
+        grid_backup.validate(d["backup"], list(GROUPS), HOURLY_FIELDS, now + timedelta(minutes=5))
     f = d.get("frequency")
     if f is not None and not (45 <= f["latest"]["hz"] <= 55 and len(f["minutes"]) <= 60):
         raise ValueError("europe grid frequency")
@@ -625,7 +648,8 @@ def write(path: Path, doc: dict):
     tmp.replace(path)
 
 
-def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, budget=None):
+def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, budget=None,
+            backup=None):
     now = (now or datetime.now(timezone.utc)).replace(microsecond=0)
     path = Path(root) / NAME
     previous = {}
@@ -638,14 +662,19 @@ def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, b
             previous = {}
     budget = budget if budget is not None else float(os.environ.get("EUROPE_GRID_SECONDS") or BUDGET_SECONDS)
     fresh, report = collect(previous, now, get=get, clock=clock, sleep=sleep, budget=budget)
+    doc = merge(previous, fresh, now)
+    doc["backup"] = grid_backup.section(doc["countries"], previous.get("backup"), list(GROUPS), HOURLY_FIELDS, now,
+                                        backup or grid_backup.fetch)
     if not report["ok"]:
         print("EUROPE_GRID " + json.dumps(report))
-        raise RuntimeError("europe grid: nothing collected; previous file kept")
-    doc = merge(previous, fresh, now)
+        if doc["backup"]["status"] != "ok" or not doc["backup"]["countries"]:
+            raise RuntimeError("europe grid: nothing collected; previous file kept")
+        doc["collectedAt"] = previous.get("collectedAt") or doc["collectedAt"]   # nothing new from Energy-Charts
     validate(doc, now)
     write(path, doc)
     print("EUROPE_GRID " + json.dumps({**report, "countries": len(doc["countries"]), "flows": len(doc["flows"]),
-                                       "frequency": bool(doc["frequency"]), "installed": len(doc["installed"])}))
+                                       "frequency": bool(doc["frequency"]), "installed": len(doc["installed"]),
+                                       "backup": sorted(doc["backup"]["countries"])}))
     return doc
 
 
