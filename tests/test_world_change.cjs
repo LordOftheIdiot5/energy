@@ -27,16 +27,31 @@ const one = (...a) => N.explain([change(...a)], c), rows = r => Object.fromEntri
   const q = rows(one('plant', { kind: 'gas', name: 'A', mw: 400 }, { kind: 'turbine', name: 'A', mw: 400 })); near(q.energy.diff.v, -700.8, 1e-9); near(q.climate.diff.v, 10512 - 1051200, 1e-3);
 }
 { // a real yearly figure is used before, and follows the size after; it says nothing about another kind of plant
-  const real = { ...c, energy: () => ({ gwh: 500, year: 2025, source: 'Meter' }) }, was = { kind: 'hydro', name: 'B', mw: 100 };
+  const real = { ...c, energy: () => ({ gwh: 500, year: 2025, source: 'Meter' }) }, was = { kind: 'nuclear', name: 'B', mw: 100 };
   let q = rows(N.explain([change('plant', was, { ...was, mw: 120 })], real)); assert.deepEqual(kinds(q.energy), ['measured', 'estimated', 'estimated']); near(q.energy.after.v, 600, 1e-9);
   q = rows(N.explain([change('plant', was, null)], real)); assert.equal(q.energy.diff.v, -500);
   q = rows(N.explain([change('plant', was, { ...was, kind: 'turbine' })], real)); near(q.energy.after.v, 262.8, 1e-9);
   q = rows(N.explain([change('plant', was, null)], { ...c, energy: () => ({ gwh: 0, year: 2025, source: 'Meter' }) })); assert.deepEqual([q.energy.before.v, q.energy.before.kind], [0, 'measured']);      // a plant that stood still
   for (const gwh of [null, NaN, -1]) { q = rows(N.explain([change('plant', was, null)], { ...c, energy: () => ({ gwh, year: 2025, source: 'Meter' }) })); assert.equal(q.energy.before.kind, 'estimated'); }
 }
+{ // hydro: more MW brings no more water. 51 to 102 MW is certain; the year after is not known, also when a real yearly figure is held
+  const was = { kind: 'hydro', name: 'Test Falls', mw: 51 }, real = { ...c, energy: () => ({ gwh: 200, year: 2025, source: 'Meter' }) };
+  let r = one('plant', was, { ...was, mw: 102 }), q = rows(r); assert.deepEqual(v(q.power), [51, 102, 51]); assert.deepEqual(kinds(q.power), ['measured', 'yours', 'calculated']);
+  near(q.energy.before.v, 51 * 8.76 * .5, 1e-9); for (const x of [q.energy, q.climate]) { assert.deepEqual([x.after.v, x.diff.v, x.after.kind], [null, null, 'not known']); assert.match(x.line, /before, then not known$/); }
+  assert.equal(r.answer, 'Test Falls could give up to 102 MW at a time instead of 51 MW. How much more it would make in a year is not known.'); assert.ok(r.why.some(w => /depends on the water/.test(w)) && r.why.some(w => /no more water from a larger plant/.test(w))); assert.ok(!r.why.some(w => /size is not in our source|worked out from its size/.test(w)));
+  q = rows(N.explain([change('plant', was, { ...was, mw: 102 })], real)); assert.deepEqual([q.energy.before.v, q.energy.after.v], [200, null]);
+  // smaller: not more than today, by the same water; no number is claimed
+  r = one('plant', was, { ...was, mw: 30 }); assert.equal(rows(r).energy.diff.v, null); assert.equal(r.answer, 'Test Falls could give up to 30 MW at a time instead of 51 MW. It would not make more in a year than today, and how much less is not known.'); assert.ok(r.why.some(w => /cannot make more than today/.test(w)));
+  // another kind made into hydro: the water there is not known; hydro made into another kind, or closed, is worked out as before
+  r = one('plant', { kind: 'gas', name: 'D', mw: 400 }, { kind: 'hydro', name: 'D', mw: 400 }); q = rows(r); assert.deepEqual([q.energy.before.v, q.energy.after.v, q.climate.after.v], [1752, null, null]); assert.equal(r.answer, 'As a hydro plant, D could still give up to 400 MW at a time. What it would make in a year is not known.'); assert.ok(r.why.some(w => /needs a river/.test(w))); assert.ok(!r.changes[0].facts.some(f => /hydro plant runs at full power/.test(f[0])));
+  r = one('plant', was, { ...was, kind: 'turbine' }); q = rows(r); near(q.energy.after.v, 51 * 8.76 * .3, 1e-9); assert.equal(q.power, undefined); near(rows(one('plant', was, null)).energy.diff.v, -51 * 8.76 * .5, 1e-9);
+  // its size not known before: nothing can be compared, and no year is made up
+  r = one('plant', { ...was, mw: null }, { ...was, mw: 50 }); q = rows(r); assert.deepEqual([q.power.diff.v, q.energy.after.v], [null, null]); assert.equal(r.changes[0].calculated, false); assert.match(r.answer, /not known/);
+  r = N.explain([change('plant', was, { ...was, mw: 102 }), change('plant', { kind: 'gas', name: 'B', mw: 400 }, null)], c); assert.equal(r.total[0].diff.v, null); assert.match(r.answer, /not known: one plant has no known figure/);
+}
 { // an unknown size gives an unknown answer, never 0
   let r = one('plant', { kind: 'hydro', name: 'C', mw: null }, null), q = rows(r); assert.deepEqual(v(q.energy), [null, 0, null]); assert.equal(q.energy.diff.kind, 'not known'); assert.match(r.answer, /How much that is, is not known/);
-  r = one('plant', { kind: 'hydro', name: 'C', mw: null }, { kind: 'hydro', name: 'C', mw: 50 }); q = rows(r); assert.equal(q.energy.before.v, null); near(q.energy.after.v, 219, 1e-9); assert.equal(q.energy.diff.v, null); assert.match(r.answer, /is not known/);
+  r = one('plant', { kind: 'gas', name: 'C', mw: null }, { kind: 'gas', name: 'C', mw: 50 }); q = rows(r); assert.equal(q.energy.before.v, null); near(q.energy.after.v, 219, 1e-9); assert.equal(q.energy.diff.v, null); assert.match(r.answer, /is not known/);
   for (const mw of [undefined, NaN, 0, -5, '40']) assert.equal(rows(one('plant', { kind: 'hydro', name: 'C', mw }, null)).energy.before.v, null, String(mw));
   q = rows(one('plant', { kind: 'peat', name: 'C', mw: 80 }, null)); assert.equal(q.energy.before.v, null);
   q = rows(one('plant', { kind: 'geothermal', name: 'C', mw: 10 }, null)); near(q.energy.before.v, 74.46, 1e-9); assert.equal(q.climate.before.v, null);      // power known, CO₂ not

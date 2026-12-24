@@ -32,7 +32,11 @@ async function run(width, height) {
     await click('[data-r="back"]'); assert.equal(await box.count(), 0, 'put back: no effect'); await click('[data-r="close"]'); await said();
 
     // 2. a second plant: the sum of both is said, as an estimate
-    await add('plant', x => x.kind === 'hydro' && x.mw >= 100 && x.lon > 6 && x.lon < 9 && x.lat > 59 && x.lat < 61); await click('[data-r="close"]'); t = await said(); await clean(t);
+    await add('plant', x => x.kind === 'hydro' && x.mw >= 100 && x.lon > 6 && x.lon < 9 && x.lat > 59 && x.lat < 61); const wet = (await changes())[1].was.mw;
+    // made larger: only what it can give at a time is known. The river gets no more water
+    await p.locator('[data-r="size"]').fill(String(wet * 2)); await p.locator('[data-r="size"]').press('Tab'); t = await said(); await clean(t); assert.match(t, /could give up to [\d,.]+ MW at a time instead of [\d,.]+ MW\. How much more it would make in a year is not known\. Calculated/); assert.match(t, /depends on the water/); assert.doesNotMatch(t, /GWh more|tonnes a year more/);
+    assert.equal(first(await cell('power', 1)), three(wet * 2)); assert.equal(await cell('energy', 1), 'Not known'); assert.equal(await cell('energy', 2), 'Not known'); assert.equal(await cell('climate', 1), 'Not known'); await shot('hydro');
+    await click('[data-r="close"]'); t = await said(); await clean(t);
     const h = (await changes())[1].was.mw * 8.76 * climate.countries.Norway.fullPowerShare.hydro / 100, sum = /All your changes to real plants: Together, the plants you changed would make about ([\d,.]+) GWh less/.exec(t); assert.ok(sum, t); assert.equal(first(sum[1]), three(gwh + h));
 
     // 3. a line with one circuit gets one more: what ordinary wires carry doubles; the line is not named in the answer, and nothing is claimed about its load

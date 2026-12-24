@@ -20,8 +20,8 @@
   // plants that make power, their fuel in the climate file (the same as in world-map-result.js) and their name in a sentence
   const PLANT = { turbine: ['wind', 'wind farm'], offshore: ['wind', 'offshore wind farm'], solar: ['solar', 'solar park'], hydro: ['hydro', 'hydro plant'], nuclear: ['nuclear', 'nuclear plant'], smr: ['nuclear', 'plant with small reactors'],
     gas: ['gas', 'gas plant'], coal: ['coal', 'coal plant'], bio: ['bioenergy', 'bioenergy plant'], geothermal: [null, 'geothermal plant'], tidal: [null, 'tidal power plant'] };
-  const WIRE = { line: 'power line', cable: 'power cable', sea: 'sea cable', dc: 'HVDC cable' }, ROWS = ['energy', 'climate', 'carry', 'yard', 'lose', 'land', 'ground'];
-  const TITLE = { energy: ['Power it makes', 'GWh a year'], climate: ['CO₂ over its whole life', 'tonnes a year'], carry: ['What ordinary wires of that kind can carry', 'MW'], yard: ['Transformers', 'MVA'], lose: ['Lost in the wires', 'MW'], land: ['Kept clear of forest under overhead wires', 'hectares'], ground: ['Land it takes', 'hectares'] };
+  const WIRE = { line: 'power line', cable: 'power cable', sea: 'sea cable', dc: 'HVDC cable' }, ROWS = ['power', 'energy', 'climate', 'carry', 'yard', 'lose', 'land', 'ground'];
+  const TITLE = { power: ['The most it can give at a time', 'MW'], energy: ['Power it makes', 'GWh a year'], climate: ['CO₂ over its whole life', 'tonnes a year'], carry: ['What ordinary wires of that kind can carry', 'MW'], yard: ['Transformers', 'MVA'], lose: ['Lost in the wires', 'MW'], land: ['Kept clear of forest under overhead wires', 'hectares'], ground: ['Land it takes', 'hectares'] };
   const has = v => typeof v === 'number' && Number.isFinite(v) && v > 0, val = (v, kind) => v == null || !Number.isFinite(v) ? NONE : { v, kind }, known = x => x.v !== null;
   const RANK = [M, C, E], weaker = (...k) => RANK[Math.max(...k.map(x => RANK.indexOf(x === Y ? C : x)))];      // a sum is no surer than its least sure part
   const zero = { v: 0, kind: C };      // only for a thing the visitor has closed
@@ -33,6 +33,8 @@
   // ------------------------------------------------------------------ one plant
   function plant(x, c, say) {
     const land = c.country ? c.country(x) : null, { was, now } = x, held = c.energy ? c.energy(x) : null, real = held && Number.isFinite(held.gwh) && held.gwh >= 0 ? held : null, facts = [], why = [];
+    // more MW in a hydro plant does not bring more water, and a plant made into one may have none: its year after a change is not known
+    const water = !!now && now.kind === 'hydro', bigger = has(was.mw) && now && has(now.mw) ? Math.sign(now.mw - was.mw) : null;
     // a real figure belongs to the plant as it was. After a change of size it follows the size; after a change of kind it says nothing
     const make = (p, old) => {
       if (!p || !PLANT[p.kind]) return NONE;
@@ -40,24 +42,31 @@
       const run = has(p.mw) ? R.running(p, c.climate, land) : null; return run ? val(p.mw * 8.76 * run.share / 100, E) : NONE;
     };
     const grams = p => c.climate && PLANT[p.kind] && c.climate.plants.gramsPerKwh[PLANT[p.kind][0]], burn = (p, e) => known(e) && has(grams(p)) ? val(e.v * grams(p), E) : NONE;
-    const e0 = make(was, true), e1 = now ? make(now, false) : zero, g0 = burn(was, e0), g1 = now ? burn(now, e1) : zero;
+    const e0 = make(was, true), e1 = water ? NONE : now ? make(now, false) : zero, g0 = burn(was, e0), g1 = now ? burn(now, e1) : zero;
     const told = (p, when, kind) => facts.push([`${when}: ${PLANT[p.kind] ? PLANT[p.kind][1] : 'kind not known'}`, has(p.mw) ? `${say(p.mw)} MW` : U, has(p.mw) ? kind : U, kind === Y ? 'Your own number' : x.source || 'Source not given']);
     told(was, 'Before', M); if (now) told(now, 'After', has(now.mw) && now.mw === was.mw ? M : Y);
     if (real) facts.push([`Made in ${real.year}`, `${say(real.gwh)} GWh`, M, real.source]);
-    for (const p of [was, now]) if (p && PLANT[p.kind] && !(p === now && p.kind === was.kind)) {
+    for (const p of [was, now]) if (p && PLANT[p.kind] && !(p === now && (water || p.kind === was.kind))) {
       const run = R.running(p, c.climate, land), g = grams(p);
       if (run && !(real && p === was)) facts.push([`A ${PLANT[p.kind][1]} runs at full power`, `${say(run.share)}% of the year`, E, run.own ? 'Your own number' : run.year ? `What ${land}’s plants of this kind really made in ${run.year}. ${c.climate.source}` : 'An ordinary figure for this kind of plant, not for this one']);
       if (has(g)) facts.push([`World average for ${PLANT[p.kind][0]}, ${c.climate.plants.year}`, `${say(g)} g of CO₂ per kWh`, M, `Building, fuel and running. ${c.climate.source}`]);
     }
     facts.push(['Land', U, U, 'We hold no figure for the ground a plant stands on']);
-    if (!known(e0) || !known(e1)) why.push(!has(was.mw) || (now && !has(now.mw)) ? 'The size is not in our source, so what it makes in a year is not known.' : 'We have no figure for how much this kind of plant makes in a year.');
+    if (water) {
+      why.push(was.kind === 'hydro' ? 'What a hydro plant makes in a year depends on the water, and we do not have that here.' : 'A hydro plant needs a river with enough water and fall. Whether there is one here is not in our data.');
+      if (was.kind === 'hydro' && bigger > 0) why.push('The river gets no more water from a larger plant. More MW mostly gives more power at the same time, not as much more in the year.');
+      if (was.kind === 'hydro' && bigger < 0) why.push('With the same water, a smaller plant cannot make more than today. How much less depends on how often there is more water than it can use.');
+      why.push('The CO₂ is counted from the yearly power, so that is not known either.');
+    }
+    if (water && has(was.mw) && has(now.mw)) { /* said above */ } else if (!known(e0) || !known(e1)) why.push(!has(was.mw) || (now && !has(now.mw)) ? 'The size is not in our source, so what it makes in a year is not known.' : 'We have no figure for how much this kind of plant makes in a year.');
     else why.push(real ? `It made ${say(real.gwh)} GWh in ${real.year}.${now ? ' The figure after the change follows the size.' : ''}` : 'What it makes in a year is worked out from its size and kind, not from its own meter.');
     if (known(e0) && known(e1) && !(known(g0) && known(g1))) why.push('We have no CO₂ figure for this kind of plant.');
     const k = c.climate && c.climate.countries[land], d = known(e0) && known(e1) ? e1.v - e0.v : null;
     if (k && d) why.push(`That is ${say(Math.abs(d) / (k.demandTwh * 1000) * 100)}% of the power ${land} used in ${k.year}.`);
     if (d < 0) why.push('What would make the power instead is not known. The CO₂ here is only this plant’s own.');
     if (d < 0 && known(g0)) why.push('A part of that CO₂ came from building the plant, and closing it does not undo that.');
-    return { rows: [row('energy', e0, e1, 'Size × 8,760 hours × share of the year at full power'), row('climate', g0, g1, 'GWh × grams per kWh, over the whole life of the plant'), row('ground', NONE, NONE, 'Not in our data')], facts, why };
+    const power = water ? [row('power', val(has(was.mw) ? was.mw : null, M), val(has(now.mw) ? now.mw : null, now.mw === was.mw ? M : Y), 'The size of the plant')] : [];
+    return { rows: [...power, row('energy', e0, e1, 'Size × 8,760 hours × share of the year at full power'), row('climate', g0, g1, 'GWh × grams per kWh, over the whole life of the plant'), row('ground', NONE, NONE, 'Not in our data')], facts, why };
   }
 
   // ------------------------------------------------------------------ one line
@@ -102,6 +111,8 @@
     const { was, now } = x, d = id => { const r = get(rows, id); return r && r.diff.v; };
     if (x.of === 'plant') {
       const who = was.name || `This ${PLANT[was.kind] ? PLANT[was.kind][1] : 'plant'}`, e = d('energy'), g = d('climate');
+      const p = get(rows, 'power'), name = was.name || 'this plant', old = was.kind === 'hydro';
+      if (p && known(p.diff)) return `${old ? who : `As a hydro plant, ${name}`} could ${p.diff.v ? '' : 'still '}give up to ${say(p.after.v)} MW at a time${p.diff.v ? ` instead of ${say(p.before.v)} MW` : ''}. ${!old ? 'What it would make in a year is not known' : p.diff.v > 0 ? 'How much more it would make in a year is not known' : 'It would not make more in a year than today, and how much less is not known'}.`;
       if (e === null) return now ? `What the change at ${was.name || 'this plant'} leads to is not known.` : `Without ${was.name || 'this plant'}, what it makes today is gone. How much that is, is not known.`;
       const air = g ? `, and its CO₂ would ${g > 0 ? 'rise' : 'fall'} by about ${co2(Math.abs(g), say)} tonnes a year` : '';
       return e === 0 ? `${who} would make as much as before${air}.` : now ? `${who} would make about ${say(Math.abs(e))} GWh ${e > 0 ? 'more' : 'less'} a year${air}.` : `Without ${was.name || 'this plant'}, about ${say(-e)} GWh a year is no longer made${air}.`;
