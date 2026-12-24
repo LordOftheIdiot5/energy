@@ -186,15 +186,15 @@
     box.querySelectorAll('button[data-real]:not([data-real="show"])').forEach(b => { b.onclick = () => { const t = get(b.dataset.real); sim.see(t); card(t); }; });
     if (held) { const b = held.real ? box.querySelector(`[data-real="${held.real}"]`) : null, d = [...box.querySelectorAll('[data-real-of]')].find(x => x.dataset.realOf === held.realOf); if (b) b.focus({ preventScroll: true }); else if (d) d.querySelector('summary').focus({ preventScroll: true }); else if (held.real) box.querySelector('[data-real="show"]').focus({ preventScroll: true }); }
   }
-  // each value with how sure it is: Measured (read from the source), Estimated (ours, or a rule of thumb), Not known
-  const SURE = { measured: 'Measured', estimated: 'Estimated', unknown: 'Not known', yours: 'Yours' };
+  // each value with how sure it is: From source (read there), Estimated (ours, or a rule of thumb), Not known
+  const SURE = { source: 'From source', estimated: 'Estimated', unknown: 'Not known', yours: 'Yours' };
   const facts = (rows, e) => `<dl class="wm-facts">${rows.map(([n, v, k]) => `<dt>${e(n)}</dt><dd>${v ? e(v) + ' ' : ''}<em class="wm-kind-${k}">${SURE[k]}</em></dd>`).join('')}</dl>`;
-  const mwText = v => api.fmt(v, Number.isInteger(+v.toFixed(1)) ? 0 : 1) + ' MW', circuitsText = n => n === 1 ? ['1, or the map does not say', 'estimated'] : [String(n), 'measured'];
+  const mwText = v => api.fmt(v, Number.isInteger(+v.toFixed(1)) ? 0 : 1) + ' MW', circuitsText = n => n === 1 ? ['1, or the map does not say', 'estimated'] : [String(n), 'source'];
   // the original values of a thing, from a row of ours or from the copy's memory
   function original(of, w, kinds) {
-    return of === 'plant' ? [['Kind', kinds(w.kind), 'measured'], ['Size', w.mw === null ? '' : mwText(w.mw), w.mw === null ? 'unknown' : 'measured']]
-      : of === 'station' ? [['Voltage', w.kvs.length ? w.kvs.join('/') + ' kV' : '', w.kvs.length ? 'measured' : 'unknown'], ['Size', '', 'unknown'], ...(w.operator ? [['Operator', w.operator.split(';').join(', '), 'measured']] : [])]
-        : [['Voltage', w.kv + ' kV', 'measured'], ['Circuits', ...circuitsText(w.circuits)], ['Length', `${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km`, 'measured'], ['Load today', '', 'unknown']];
+    return of === 'plant' ? [['Kind', kinds(w.kind), 'source'], ['Size', w.mw === null ? '' : mwText(w.mw), w.mw === null ? 'unknown' : 'source']]
+      : of === 'station' ? [['Voltage', w.kvs.length ? w.kvs.join('/') + ' kV' : '', w.kvs.length ? 'source' : 'unknown'], ['Size', '', 'unknown'], ...(w.operator ? [['Operator', w.operator.split(';').join(', '), 'source']] : [])]
+        : [['Voltage', w.kv + ' kV', 'source'], ['Circuits', ...circuitsText(w.circuits)], ['Length', `${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km`, 'source'], ['Load today', '', 'unknown']];
   }
   const pieced = n => n > 1 ? `Pieced together from ${n} pieces of map data. The real line may start or end elsewhere.` : 'One piece of map data. The real line may go on beyond it.';
   function card(t) {
@@ -204,7 +204,7 @@
     box.innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker wm-isreal">Real · ${e(what)}</p><h2 tabindex="-1">${e(title(t))}</h2>
       <button type="button" class="wm-btn wm-build" data-add>Add to my plan</button><p class="wm-src">You get a copy to change and build on. The real map stays as it is.</p>
       ${facts(original(t.of, src.was, sim.kind), e)}${t.of === 'line' ? `<p class="wm-src">${pieced(t.pieces)}</p>` : ''}${t.of === 'line' && !(t.ends[0] && t.ends[1]) ? '<p class="wm-src">It ends at a branch or where the mapping stops, not at a substation we hold.</p>' : ''}
-      <p class="wm-src">Source: ${e(src.source)}${src.date ? `, data of ${e(src.date)}` : ''}. Measured means read from this source.</p>`;
+      <p class="wm-src">Source: ${e(src.source)}${src.date ? `, data of ${e(src.date)}` : ''}.</p>`;
     box.parentElement.scrollTop = 0; box.querySelector('h2').focus({ preventScroll: true });
     box.querySelector('.wm-x').onclick = () => api.closeInfo(); box.querySelector('[data-add]').onclick = () => sim.add(t);
   }

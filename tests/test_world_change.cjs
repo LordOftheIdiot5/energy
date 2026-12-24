@@ -121,6 +121,7 @@ const one = (...a) => N.explain([change(...a)], c), rows = r => Object.fromEntri
   const near1 = (kind, size) => { const item = { id: 1, kind, size, name: 'x', lon: 10, lat: 60 }, b = { items: [item], links: [], role: () => 'make', length: () => 0, name: () => '' };
     return R.answer({ item, role: 'make', build: b, flows: R.flows(b), faults: [], found: null, area: { country: 'Sweden' }, climate, nature: 'ask', fmt: x => String(x), far: String }).rows; };
   for (const kind of Object.keys(N.PLANT)) {
+    if (kind === 'hydro') { assert.match(near1(kind, 100).find(r => r.id === 'energy').line, /not known. The water decides/); continue; }      // a new one has no known river; a real one has shown that it has water
     const q = rows(N.explain([change('plant', { kind, name: 'x', mw: 100 }, null)], { climate, country: () => 'Sweden' })), theirs = near1(kind, 100);
     near(q.energy.before.v, parseFloat(theirs.find(r => r.id === 'energy').line), 1e-6, kind);
     const air = theirs.find(r => r.id === 'climate'); assert.equal(!!air, q.climate.before.v !== null, kind); if (air) near(q.climate.before.v / q.energy.before.v, parseFloat(air.facts[0][1]), 1e-9, kind);
