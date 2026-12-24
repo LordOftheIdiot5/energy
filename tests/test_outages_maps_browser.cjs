@@ -86,13 +86,19 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
       assert.match(told, /Customers without power[\s\S]*Postcode[\s\S]*Since[\s\S]*xpected back[\s\S]*Grid company[\s\S]*Credit[\s\S]*Position[\s\S]*Source: Power outages: UK Power Networks/);
       if (shots) await p.screenshot({path: `${shots}/map-detail-${width}.png`});
       // a press on an area without a live source says so; close up, a rough area takes the place of the mark
-      const press = async (lon, lat) => { const q = await p.evaluate(ll => { const m = window.__wm, b = m.getCanvas().getBoundingClientRect(); m.jumpTo({center: ll, zoom: 7}); const c = m.project(ll); return [c.x + b.x, c.y + b.y]; }, [lon, lat]);
-        await p.waitForFunction(ll => window.__wm.queryRenderedFeatures(window.__wm.project(ll), {layers: ['outages-cover', 'outages-gap']}).length, [lon, lat], {timeout: 60000}); const was = await p.locator('#wmInfo').innerText(); await p.mouse.click(...q);
+      // on a phone the open details take half of the map, which learns its new size a moment later: a place worked out before that lies under the details
+      const press = async (lon, lat) => { await p.waitForFunction(() => { const m = window.__wm; return m.getCanvas().clientHeight === m.getContainer().clientHeight; }, null, {timeout: 60000}); await p.evaluate(ll => window.__wm.jumpTo({center: ll, zoom: 7}), [lon, lat]);
+        await p.waitForFunction(ll => window.__wm.queryRenderedFeatures(window.__wm.project(ll), {layers: ['outages-cover', 'outages-gap']}).length, [lon, lat], {timeout: 60000});
+        // until the map has drawn the new place, it still answers with the mark that stood there before: press only when the mark is gone
+        await p.waitForFunction(ll => { const m = window.__wm, c = m.project(ll); return !m.queryRenderedFeatures([[c.x - 4, c.y - 4], [c.x + 4, c.y + 4]], {layers: ['outages']}).length; }, [lon, lat], {timeout: 60000}); const was = await p.locator('#wmInfo').innerText();
+        const [x, y, under] = await p.evaluate(ll => { const m = window.__wm, b = m.getCanvas().getBoundingClientRect(), c = m.project(ll), e = document.elementFromPoint(c.x + b.x, c.y + b.y); return [c.x + b.x, c.y + b.y, e === m.getCanvas() ? 'map' : e && (e.id || e.className)]; }, [lon, lat]);
+        assert.equal(under, 'map', 'the map itself is pressed'); await p.mouse.click(x, y);
         await p.waitForFunction(t => document.querySelector('#wmInfo').innerText !== t, was, {timeout: 30000}).catch(() => {}); return p.locator('#wmInfo').innerText(); };   // a slow machine: do not read the box of the press before
       assert.match(await press(-6.9, 54.65), /NIE Networks[\s\S]*No live source here/);
       const one = sample.outages.find(o => o.lon != null && o.precision !== 'region');
       await p.evaluate(ll => window.__wm.jumpTo({center: ll, zoom: 12}), [one.lon, one.lat]);
-      await p.waitForFunction(() => window.__wm.queryRenderedFeatures({layers: ['outages-area']}).length > 0, null, {timeout: 60000});
+      await p.waitForFunction(() => window.__wm.queryRenderedFeatures({layers: ['outages-area']}).length > 0 && !window.__wm.queryRenderedFeatures({layers: ['outages']}).length, null, {timeout: 60000}).catch(() => {});   // the line below says what is wrong
+      assert.ok(await p.evaluate(() => window.__wm.queryRenderedFeatures({layers: ['outages-area']}).length > 0), 'the rough area is drawn');
       assert.equal(await p.evaluate(() => window.__wm.queryRenderedFeatures({layers: ['outages']}).length), 0, 'no exact mark close up');
       if (shots) await p.screenshot({path: `${shots}/map-close-${width}.png`});
       for (const [why, a] of [['too old', () => dated(24 * 3600e3)], ['no answer', () => null]]) {

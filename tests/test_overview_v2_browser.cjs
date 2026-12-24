@@ -157,7 +157,12 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scroll at ' + width);
       assert.deepEqual(errors, []);
       console.log('PASS overview v2 map, layers, playback and World view', width);
+      await p.unrouteAll({behavior: 'ignoreErrors'});   // a briefing still on its way is dropped
       await p.close();
     }
-  } finally { await browser.close(); }
+  } finally {
+    // requests the test still answers are dropped only now: one that fails during the test still fails it, and a failed check is shown with its own reason
+    await Promise.all(browser.contexts().flatMap(c => c.pages()).map(p => p.unrouteAll({behavior: 'ignoreErrors'})));
+    await browser.close();
+  }
 })().catch(e => { console.error(e); process.exitCode = 1; });
