@@ -107,22 +107,38 @@ class Tomorrow(unittest.TestCase):
 
 
 class Reservoirs(unittest.TestCase):
-    energy = {"reservoirs": {"year": 2026, "week": 50, "zones": {
-        "NO1": {"fill": 0.60, "twh": 3.6, "capacityTwh": 6.0, "normal": 0.70, "years": 31},
-        "NO2": {"fill": 0.45, "twh": 15.75, "capacityTwh": 35.0, "normal": 0.75, "years": 31}}}}
+    # NVE's figures for week 51 of 2026: the zones add up to 50.87 TWh and 58.2%, the national row says 50.66 and 57.9%
+    zones = {"NO1": (0.584, 3.51, 6.0, 0.6833), "NO2": (0.4448, 15.14, 34.04, 0.7469), "NO3": (0.583, 5.2, 8.92, 0.664),
+             "NO4": (0.8459, 17.83, 21.08, 0.7129), "NO5": (0.5286, 9.19, 17.39, 0.704)}
+    energy = {"reservoirs": {"year": 2026, "week": 50, "national": {"fill": 0.5794, "twh": 50.66}, "zones": {
+        k: {"fill": f, "twh": t, "capacityTwh": c, "normal": n, "years": 31} for k, (f, t, c, n) in zones.items()}}}
 
-    def test_below_normal(self):
+    def changed(self, **more):
+        return {"reservoirs": {**self.energy["reservoirs"], **more}}
+
+    def test_national_row_is_used_when_the_zones_add_up_to_something_else(self):
+        self.assertAlmostEqual(sum(z[1] for z in self.zones.values()), 50.87)
         s = b.reservoir_story(self.energy, NOW)
-        self.assertIn("points below normal", s["title"])
-        self.assertIn("31-year median", s["detail"])
-        self.assertIn("NO2 is furthest off at 45.0%", s["detail"])
+        self.assertEqual(s["title"], "Norway's reservoirs 57.9% full, 13.8 points below normal")
+        self.assertIn("hold 50.7 TWh", s["detail"])
+        self.assertNotIn("50.9", s["detail"])
+        self.assertIn("Normal for the week is 71.7%, from the 31-year medians of the five price zones", s["detail"])
+        self.assertIn("NO2 is furthest off at 44.5%", s["detail"])
+        self.assertEqual((s["value"], s["normal"]), (57.94, 71.73))
         self.assertEqual(s["ageNote"], "as of 13 Dec \u00b7 9 d ago")
 
+    def test_no_national_row_no_national_claim(self):
+        for national in (None, {}, {"fill": None, "twh": 50.66}, {"fill": 0.5794}, {"fill": float("nan"), "twh": 50.66}):
+            self.assertIsNone(b.reservoir_story(self.changed(national=national), NOW), national)
+
+    def test_a_missing_zone_gives_no_normal_for_the_country(self):
+        zones = {k: v for k, v in self.energy["reservoirs"]["zones"].items() if k != "NO4"}
+        self.assertIsNone(b.reservoir_story(self.changed(zones=zones), NOW))
+        self.assertIsNone(b.reservoir_story(self.changed(zones={**zones, "NO4": {"fill": 0.8, "capacityTwh": 21.08, "normal": None}}), NOW))
+
     def test_stale_or_missing(self):
-        old = {"reservoirs": {**self.energy["reservoirs"], "week": 45}}
-        self.assertIsNone(b.reservoir_story(old, NOW))
+        self.assertIsNone(b.reservoir_story(self.changed(week=45), NOW))
         self.assertIsNone(b.reservoir_story({}, NOW))
-        self.assertIsNone(b.reservoir_story({"reservoirs": {"year": 2026, "week": 50, "zones": {"NO1": {"fill": None}}}}, NOW))
 
 
 class Gas(unittest.TestCase):
@@ -170,15 +186,42 @@ class Oil(unittest.TestCase):
         return {"prices": {"sourceUrl": "https://www.eia.gov/", "series": {"RBRTE": {"points": pts[::-1] + [[last_day.isoformat(), last]]}}}}
 
     def test_brent_low_is_a_year_record(self):
-        s = b.brent_story(self.brent(TODAY - timedelta(days=7), 83.33), NOW)
+        s = b.brent_story(self.brent(TODAY - timedelta(days=1), 83.33), NOW)
         self.assertEqual(s["record"], "low")
         self.assertIn("lowest in a year", s["title"])
         self.assertIn("30-day average of $95.0", s["detail"])
-        self.assertEqual(s["ageNote"], "as of 15 Dec \u00b7 7 d ago")
+        self.assertEqual(s["ageNote"], "as of 21 Dec \u00b7 30 h ago")
 
     def test_brent_stale_or_missing(self):
         self.assertIsNone(b.brent_story(self.brent(TODAY - timedelta(days=30), 80), NOW))
         self.assertIsNone(b.brent_story({}, NOW))
+
+    def reference(self, last_day, last):
+        rows = [{"date": (last_day - timedelta(days=i)).isoformat(), "value": 95.0 + (0.5 if i % 2 else -0.5)} for i in range(400, 0, -1)]
+        return {"series": [{"key": "eia:RWTC", "unit": "USD/barrel", "history": [{"date": TODAY.isoformat(), "value": 1.0}] * 50},
+                           {"key": "eia:RBRTE", "unit": "USD/barrel", "sourceUrl": "https://www.eia.gov/ref", "history": rows + [{"date": last_day.isoformat(), "value": last}]}]}
+
+    def test_brent_reads_the_newest_of_two_files(self):
+        old, new = TODAY - timedelta(days=7), TODAY - timedelta(days=1)
+        s = b.brent_story(self.brent(old, 83.33), NOW, self.reference(new, 93.05))
+        self.assertEqual((s["value"], s["asOf"], s["sourceUrl"]), (93.05, new.isoformat(), "https://www.eia.gov/ref"))
+        s = b.brent_story(self.brent(new, 93.05), NOW, self.reference(old, 83.33))
+        self.assertEqual((s["value"], s["asOf"], s["sourceUrl"]), (93.05, new.isoformat(), "https://www.eia.gov/"))
+        self.assertEqual(b.brent_story(None, NOW, self.reference(new, 93.05))["value"], 93.05)
+
+    def test_only_an_old_brent_price_is_no_story(self):
+        # 22 December 2026 is a Tuesday: 16 December is 4 weekdays back, 15 December 5
+        self.assertEqual(b.weekdays_since(date(2026, 12, 16), TODAY), 4)
+        self.assertEqual(b.brent_story(self.brent(date(2026, 12, 16), 83.33), NOW)["value"], 83.33)
+        self.assertIsNone(b.brent_story(self.brent(date(2026, 12, 15), 83.33), NOW, self.reference(date(2026, 12, 14), 84.28)))
+
+    def test_the_briefing_reads_both_oil_files_from_the_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = Path(d)
+            (data / "oil-flow-v1.json").write_text(json.dumps(self.brent(date(2026, 12, 15), 83.33)))
+            (data / "economic-reference-v1.json").write_text(json.dumps(self.reference(date(2026, 12, 21), 93.05)))
+            brent = [s for s in b.build(data, NOW)["stories"] if s["type"] == "brent"]
+        self.assertEqual([s["value"] for s in brent], [93.05])
 
     def test_us_crude_missing(self):
         self.assertIsNone(b.us_crude_story({}, NOW))

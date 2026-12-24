@@ -4,6 +4,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import europe_grid as g
+import grid_backup
+
+
+def no_backup():
+    raise OSError("the tests never ask the network")
+
+
+grid_backup.fetch = no_backup
 
 NOW = datetime(2026, 12, 21, 7, 40, tzinfo=timezone.utc)
 LIC = "CC BY 4.0 (creativecommons.org/licenses/by/4.0), attribution: energy-charts.info"

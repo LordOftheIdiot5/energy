@@ -1,19 +1,19 @@
 {
  "schemaVersion": 1,
  "date": "2026-12-24",
- "generated": "2026-12-24T06:26:27Z",
+ "generated": "2026-12-24T09:23:42Z",
  "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
  "stories": [
   {
    "type": "chokepoint",
    "topic": "world",
-   "score": 3.866,
-   "title": "Strait of Hormuz: 26 transits in a week, against 379 a year ago",
-   "detail": "IMF PortWatch estimates 26 ship transits (12 tankers) from 7 Dec to 13 Dec, from AIS ship positions; the same week a year earlier had 379.",
+   "score": 3.709,
+   "title": "Strait of Hormuz: 26 transits in a week, against 340 a year ago",
+   "detail": "IMF PortWatch estimates 26 ship transits (4 tankers) from 14 Dec to 20 Dec, from AIS ship positions; the same week a year earlier had 340.",
    "source": "Source: IMF PortWatch (portwatch.imf.org), estimates from AIS ship positions, adapted by Nordl",
    "sourceUrl": "https://portwatch.imf.org/",
-   "asOf": "2026-12-13",
-   "ageNote": "as of 13 Dec · 11 d ago",
+   "asOf": "2026-12-20",
+   "ageNote": "as of 20 Dec · 4 d ago",
    "estimate": true,
    "link": {
     "href": "#overview",
@@ -22,13 +22,6 @@
    },
    "spark": {
     "values": [
-     1,
-     2,
-     3,
-     1,
-     3,
-     3,
-     4,
      4,
      1,
      1,
@@ -51,24 +44,31 @@
      1,
      1,
      2,
-     1
+     1,
+     5,
+     1,
+     2,
+     7,
+     2,
+     6,
+     3
     ],
-    "normal": 54.1,
+    "normal": 48.6,
     "unit": "transits a day",
     "from": null,
-    "to": "2026-12-13"
+    "to": "2026-12-20"
    },
    "value": 26,
-   "normal": 379.0,
+   "normal": 340.0,
    "chokepoint": "Strait of Hormuz",
    "rank": 1
   },
   {
    "type": "reservoirs",
    "topic": "power",
-   "score": 3.388,
-   "title": "Norway's reservoirs 58.2% full, 13.6 points below normal",
-   "detail": "In week 51 the 5 Norwegian price zones hold 50.9 TWh, against a 31-year median of 71.7% for the week; NO2 is furthest off at 44.5% (median 74.7%).",
+   "score": 3.449,
+   "title": "Norway's reservoirs 57.9% full, 13.8 points below normal",
+   "detail": "In week 51 Norway's reservoirs hold 50.7 TWh. Normal for the week is 71.7%, from the 31-year medians of the five price zones; NO2 is furthest off at 44.5% (median 74.7%).",
    "source": "NVE reservoir statistics (magasinstatistikk)",
    "sourceUrl": "https://biapi.nve.no/magasinstatistikk/",
    "asOf": "2026-12-20",
@@ -78,7 +78,7 @@
     "href": "#hydro",
     "label": "Hydro reservoirs"
    },
-   "value": 58.18,
+   "value": 57.94,
    "normal": 71.73,
    "week": 51,
    "rank": 2
@@ -147,54 +147,64 @@
    "rank": 3
   },
   {
-   "type": "brent",
-   "topic": "oil",
-   "score": 2.423,
-   "title": "Brent at $83.33, 12% below its 30-day average",
-   "detail": "The EIA spot price on 15 Dec was $83.33 a barrel, −1.1% from the previous trading day and −12.1% against its 30-day average of $94.82.",
-   "source": "U.S. Energy Information Administration (public domain), from Thomson Reuters",
-   "sourceUrl": "https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm",
-   "asOf": "2026-12-15",
-   "ageNote": "as of 15 Dec · 9 d ago",
+   "type": "gas_storage",
+   "topic": "gas",
+   "score": 1.06,
+   "title": "EU gas storage 54.7% full, drawing down slower than usual",
+   "detail": "On gas day 23 Dec Europe's storage changed by −0.29 points to 54.7% (619 TWh); the 30-day average change is −0.46 points a day.",
+   "source": "GIE AGSI",
+   "sourceUrl": "https://agsi.gie.eu/",
+   "asOf": "2026-12-23",
+   "ageNote": "as of 23 Dec · 33 h ago",
    "estimate": false,
    "link": {
     "href": "#overview",
-    "scroll": "ov2w-oil",
-    "label": "Oil prices"
+    "view": "europe",
+    "layer": "gas",
+    "scroll": "ov2-gas",
+    "label": "Gas chart"
    },
    "spark": {
     "values": [
-     92.9,
-     92.94,
-     92.88,
-     95.17,
-     92.76,
-     91.2,
-     91.8,
-     96.11,
-     98.14,
-     99.91,
-     99.13,
-     98.28,
-     101.81,
-     99.52,
-     96.89,
-     95.19,
-     101.36,
-     95.7,
-     90.83,
-     84.37,
-     84.28,
-     83.33
+     -0.5,
+     -0.57,
+     -0.63,
+     -0.61,
+     -0.62,
+     -0.46,
+     -0.45,
+     -0.57,
+     -0.59,
+     -0.62,
+     -0.77,
+     -0.64,
+     -0.56,
+     -0.54,
+     -0.7,
+     -0.66,
+     -0.54,
+     -0.42,
+     -0.39,
+     -0.35,
+     -0.23,
+     -0.35,
+     -0.31,
+     -0.27,
+     -0.33,
+     -0.34,
+     -0.14,
+     -0.17,
+     -0.3,
+     -0.29,
+     -0.29
     ],
-    "normal": 94.82,
-    "unit": "$/bbl",
-    "from": "2026-11-16",
-    "to": "2026-12-15"
+    "normal": -0.464,
+    "unit": "points a day",
+    "from": "2026-11-23",
+    "to": "2026-12-23"
    },
-   "value": 83.33,
-   "normal": 94.82,
-   "record": null,
+   "value": -0.29,
+   "normal": -0.464,
    "rank": 4
   },
   {
@@ -226,14 +236,14 @@
   {
    "type": "chokepoint",
    "topic": "world",
-   "score": 3.866,
-   "title": "Strait of Hormuz: 26 transits in a week, against 379 a year ago"
+   "score": 3.709,
+   "title": "Strait of Hormuz: 26 transits in a week, against 340 a year ago"
   },
   {
    "type": "reservoirs",
    "topic": "power",
-   "score": 3.388,
-   "title": "Norway's reservoirs 58.2% full, 13.6 points below normal"
+   "score": 3.449,
+   "title": "Norway's reservoirs 57.9% full, 13.8 points below normal"
   },
   {
    "type": "price_low",
@@ -242,22 +252,22 @@
    "title": "Southern Sweden power at €85/MWh, the lowest since 24 Nov"
   },
   {
-   "type": "brent",
-   "topic": "oil",
-   "score": 2.423,
-   "title": "Brent at $83.33, 12% below its 30-day average"
-  },
-  {
    "type": "gas_storage",
    "topic": "gas",
    "score": 1.06,
    "title": "EU gas storage 54.7% full, drawing down slower than usual"
   },
   {
+   "type": "brent",
+   "topic": "oil",
+   "score": 0.201,
+   "title": "Brent up 1.1% to $93.05"
+  },
+  {
    "type": "us_crude",
    "topic": "oil",
-   "score": 0.374,
-   "title": "US crude stocks fell 2.1 million barrels"
+   "score": 0.157,
+   "title": "US crude stocks rose 0.8 million barrels"
   },
   {
    "type": "lng",

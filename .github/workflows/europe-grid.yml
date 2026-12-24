@@ -12,7 +12,9 @@ on:
   pull_request:
     paths:
       - scripts/europe_grid.py
+      - scripts/grid_backup.py
       - tests/test_europe_grid.py
+      - tests/test_grid_backup.py
       - .github/workflows/europe-grid.yml
 permissions:
   contents: write
@@ -29,6 +31,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_europe_grid.py -v
+      - run: python -m unittest discover -s tests -p test_grid_backup.py -v
       - name: Collect
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: python scripts/europe_grid.py --root data --budget 780
