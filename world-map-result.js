@@ -98,6 +98,7 @@
       const kvs = []; for (const l of ls) if (l.type !== 'dc' && !kvs.some(v => same(v, l.kv))) kvs.push(l.kv);
       const role = b.role(i.kind), dc = ls.some(l => l.type === 'dc');
       if (dc && i.kind !== 'converter') out.push({ item: id, bad: true, text: `${i.name} has an HVDC cable straight into it. It needs a converter there` });
+      if (i.real) continue;      // a real plant has transformers of its own, which we do not know
       if (SITE.has(role) && kvs.some(v => v > 36)) out.push({ item: id, bad: true, fix: 'yard', text: `${Math.max(...kvs)} kV goes straight into ${i.name}. It needs a substation in between, to bring the voltage down` });
       if (YARD.has(i.kind)) {
         const set = [i.hi, i.lo].filter(Boolean), odd = set.length === 2 ? kvs.filter(v => !set.some(s => same(s, v))) : [];
