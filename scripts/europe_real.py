@@ -21,6 +21,7 @@ import gzip
 import json
 import sys
 from collections import Counter
+from math import cos, hypot, radians
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -43,6 +44,15 @@ LEAST = {"stations": 100, "lines": 500, "plants": 8}
 
 def ordinary(kv: list[int], operator: str | None) -> bool:
     return bool(kv) and (kv[0] <= 230 or kv[0] in ORDINARY) and not (operator or "").startswith(RAILWAY)
+
+
+def circuits_at_the_top(r: dict) -> dict:
+    """Masts often carry several voltages, and the map gives one number for all of them. Only where it lists a voltage for every circuit
+    do we know how many run at the highest one, which is the voltage the line is shown with. Otherwise one: the least there can be."""
+    every = [v for part in (r["voltage"] or "").split(";") for v in nordic.voltages(part)]
+    if len(set(every)) < 2:
+        return r
+    return {**r, "circuits": str(every.count(max(every))) if len(every) == nordic.circuits(r["circuits"], r["cables"]) else "1", "cables": None}
 
 
 def installed(rows, codes) -> dict:
@@ -108,7 +118,7 @@ class Land:
 def grid_of(found: list[dict], land: Land, nordic_file: dict) -> dict:
     """{ISO3: (stations, lines)} in the form of the Nordic file."""
     there = {tuple(s[:2]) for s in nordic_file["stations"]}, {(x[0], *x[3:]) for x in nordic_file["lines"]}
-    usable = [r for r in found if ordinary(nordic.voltages(r["voltage"]), r["operator"])]
+    usable = [circuits_at_the_top(r) for r in found if ordinary(nordic.voltages(r["voltage"]), r["operator"])]
     stations, lines = nordic.grid(usable, lambda x, y: True)
     out = {c: ([], []) for c in COUNTRIES}
     for s in stations:
@@ -126,6 +136,20 @@ def grid_of(found: list[dict], land: Land, nordic_file: dict) -> dict:
         if code in out and (x[0], *x[3:]) not in there[1]:
             out[code][1].append(x)
     return out
+
+
+def lengths(lines: list) -> str:
+    """Route and circuit km per voltage, for the report: to hold against the grid companies' own figures."""
+    route, circuit = Counter(), Counter()
+    for x in lines:
+        lat, km = x[4], 0.0
+        for a, b in zip(x[5::2], x[6::2]):
+            km += hypot(a * cos(radians((lat + b / 2) / 1e4)), b) * 0.0111195
+            lat += b
+        k = 380 if x[0] >= 380 else 330 if x[0] >= 330 else 220 if x[0] >= 220 else 110 if x[0] >= 100 else 45
+        route[k] += km
+        circuit[k] += km * x[2]
+    return ", ".join(f"{k} kV {route[k]:,.0f} ({circuit[k]:,.0f})" for k in sorted(route, reverse=True))
 
 
 def plants_of(plants: list[dict], land: Land) -> dict:
@@ -183,11 +207,11 @@ def main(argv=None) -> int:
                 d = old
         files[target] = compact(d)
         index["countries"].append({"code": two, "name": name, "file": target.name, "kb": round(len(gzip.compress(files[target], 9, mtime=0)) / 1024), "share": share(d["plants"], known[c]), "rings": land.rings(c)})
-        rows.append("| " + " | ".join([name, *(f"{len(old[k]) if old else 0:,} → {len(d[k]):,}" for k in nordic.COUNTED)]) + " |")
+        rows.append("| " + " | ".join([name, *(f"{len(old[k]) if old else 0:,} → {len(d[k]):,}" for k in nordic.COUNTED), lengths(lines)]) + " |")
     if less and not a.accept:
         raise SystemExit(f"Much smaller than the last files ({'; '.join(less)}). The published files are kept.")
     if a.report:
-        Path(a.report).write_text("\n".join(["| Country | Substations | Lines | Plants |", "|---|---|---|---|", *rows, "", f"From: {ATTRIBUTION} ({release}); {gem.attribution(gem_release)}."]) + "\n", encoding="utf-8")
+        Path(a.report).write_text("\n".join(["| Country | Substations | Lines | Plants | Km of route (of circuits) |", "|---|---|---|---|---|", *rows, "", f"From: {ATTRIBUTION} ({release}); {gem.attribution(gem_release)}."]) + "\n", encoding="utf-8")
     target = out / "real-countries-v1.json"
     if target.exists() and same(old := json.loads(target.read_text(encoding="utf-8")), index):
         index = old
