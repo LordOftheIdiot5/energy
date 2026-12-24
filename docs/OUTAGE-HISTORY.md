@@ -78,11 +78,17 @@ The owner's rule of 19 December is that collected data may be used with attribut
 | `outage-areas-se-v1.json` | 290 municipalities | 42 kB | Statistics Sweden (SCB), CC0 |
 | `outage-areas-us-v1.json` | 50 states and DC | 71 kB | U.S. Census Bureau, public domain |
 | `outage-areas-no-v1.json` | 44 counties: 18 for 2019, 11 for 2020-2023, 15 from 2024 | 252 kB | Kartverket, CC BY 4.0, credit "© Kartverket"; coast from Natural Earth, public domain |
+| `outage-areas-no-companies-v1.json` | 71 grid companies, for 2025 only | 113 kB | NVE, NLOD 1.0; Rakkestad's border from Kartverket, CC BY 4.0; coast from Natural Earth |
 
 - Built by `scripts/outage_areas.py`. The outlines are simplified, for an overview only.
 - **Norway:** borders changed, so show only the counties where `from` <= year <= `to` (`to` is empty for today's). Do not take a middle value across the changes. The coast leaves out small islands, Tromsøya among them, so a click there needs the nearest county.
 - **Finland, not included:** Energiavirasto has an official open file of the grid companies' areas (CC BY 4.0, WFS at verkkotietopiste.fi). The server did not answer from this PC on 23 December, on either address type. The rows have no `geo` until it does.
-- **Norway, grid companies, not included:** the rows have no `geo`, since no outline of the companies' areas has been added.
+- **Norway, grid companies: 2025 only.** NVE publishes the areas as they are now, and no older copy was found. Rows for 2019-2024 have no `geo`: companies have merged since, and we do not know the old borders. 71 of the 80 companies in 2025 are drawn.
+  - Five have another name on the map but the same organisation number or place: Røros E-verk Nett (Viermie), Telemark Nett (Tnett), Meløy Energi (Meløy Nett), Mostraum Nett (Modalen Kraftlag), Saudefaldene.
+  - Glitre Nett is one name on the map and three in the figures (Glitre Nett Øst, Glitre Nett Sør, Norgesnett). We split its pieces by where they lie. This is our reading, not NVE's. One piece in the mountains between Hol and Aurland is not placed.
+  - Grey because the companies are merged on the map: Føie, Hallingdal Kraftnett, Hemsil Nett. Rakkestad Energi lies inside Elvia's area on the map, so the municipality is cut out and left grey.
+  - Not drawn: Statnett, Statkraft, and the industrial grids Herøya, Hydro Aluminium and Svabo.
+  - NVE changed a few records in 2026 (Straumnett, R-Nett, Tnett, Glitre Nett). What changed is not stated, so those borders may differ a little from 2025.
 - **Countries** use the codes in `data/geo-views-v1.json`. Malta has no outline there.
 - An outline with clear terms does not make the outage figures clear: Norway's outlines are open, its outage figures are still marked `licenceClear: false`.
 
@@ -90,8 +96,8 @@ The owner's rule of 19 December is that collected data may be used with attribut
 
 - One hue per group: Norway violet, Sweden blue, Finland teal, Europe magenta, US ochre. No red or green. Brighter means more outages, not a worse country.
 - Unknown is grey (`unknownColour`).
-- Show the label beside the map whenever a scale is in use. Never show Europe with and without extreme events, or the US with and without storms, at the same time.
-- Denmark, and Norway for 2009-2018, have no scale. Each is one country figure, to be shown as a number. Norway's grid companies have none either, until they have outlines.
+- Show the label beside the map whenever a scale is in use. Never show Europe with and without extreme events, or the US with and without storms, at the same time. Norway's counties and grid companies share a hue but have different steps, so show one of them at a time.
+- Denmark, and Norway for 2009-2018, have no scale. Each is one country figure, to be shown as a number.
 - For a "typical year" use the middle value of the years. The five steps were chosen so each holds 5 to 40% of the yearly figures. The colour steps pass a contrast check on the dark map.
 
 ## Yearly update

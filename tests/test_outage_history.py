@@ -14,6 +14,9 @@ import outage_history_norway as N  # noqa: E402
 import outage_history_norway_companies as NC  # noqa: E402
 
 
+MAPS = ("se", "us", "no", "no-companies")
+
+
 class OutageHistory(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -44,24 +47,25 @@ class OutageHistory(unittest.TestCase):
     def test_every_code_has_an_outline_and_every_outline_is_used(self):
         used = {r["geo"] for r in self.d["areas"] if r["geo"]}
         self.assertEqual(used - O.outlines(), set())
-        drawn = [f["properties"]["id"] for c in ("se", "us", "no") for f in self.outlines(c)["features"]]
+        drawn = [f["properties"]["id"] for c in MAPS for f in self.outlines(c)["features"]]
         self.assertEqual(len(drawn), len(set(drawn)))
         self.assertEqual({r["geo"] for r in self.d["areas"] if r["geo"] and r["level"] != "country"}, set(drawn))
         self.assertEqual({r["level"] for r in self.d["areas"] if r["geo"] is None}, {"grid company", "country"})
         self.assertEqual({r["id"] for r in self.d["areas"] if r["geo"] is None and r["level"] == "country"}, {"MT"})
 
     def test_outline_and_row_are_the_same_place(self):
-        names = {f["properties"]["id"]: f["properties"] for c in ("se", "us", "no") for f in self.outlines(c)["features"]}
+        names = {f["properties"]["id"]: f["properties"] for c in MAPS for f in self.outlines(c)["features"]}
         for r in self.d["areas"]:
             if r["geo"] in names:
                 p = names[r["geo"]]
                 self.assertEqual(p["name"], r["name"])
                 if r["level"] == "county":
                     self.assertEqual(p["code"], r["id"])
+                if r["country"] == "NO":
                     self.assertTrue(p["from"] <= r["year"] <= (p["to"] or 9999))
 
     def test_outlines_are_light_valid_and_credited(self):
-        for country, x0, y0, x1, y1 in (("se", 10, 55, 25, 70), ("us", -180, 18, 180, 72), ("no", 4, 57, 32, 72)):
+        for country, x0, y0, x1, y1 in (("se", 10, 55, 25, 70), ("us", -180, 18, 180, 72), ("no", 4, 57, 32, 72), ("no-companies", 4, 57, 32, 72)):
             path = ROOT / f"data/world-map/outage-areas-{country}-v1.json"
             self.assertLess(len(gzip.compress(path.read_bytes())), 500_000)
             d = self.outlines(country)
@@ -80,6 +84,11 @@ class OutageHistory(unittest.TestCase):
             return {f["properties"]["id"] for f in self.outlines(country)["features"] if any(sum(map(inside, p)) % 2 for p in f["geometry"]["coordinates"])}
         self.assertEqual(at("no", 10.40, 63.40), {"NO-2019-50", "NO-2020-50", "NO-2024-50"})
         self.assertEqual(at("no", 10.75, 59.95), {"NO-2019-03", "NO-2020-03", "NO-2024-03"})
+        for x, y, name in ((10.75, 59.95, "elvia-as"), (10.40, 63.40, "tensio-ts-as"), (11.384, 62.575, "roros-e-verk-nett-as"), (7.95, 58.18, "glitre-nett-sor"),
+                           (10.20, 59.75, "glitre-nett-ost"), (10.95, 59.23, "norgesnett-as"), (8.63, 59.486, "telemark-nett-as")):
+            self.assertEqual(at("no-companies", x, y), {"NO-company-" + name})
+        for x, y in ((8.94, 60.72), (10.25, 60.17), (11.345, 59.427)):      # Gol, Hønefoss and Rakkestad: old borders not known, so grey
+            self.assertEqual(at("no-companies", x, y), set())
         self.assertEqual(at("se", 17.5, 65.53), {"SE-2422"})
         self.assertEqual(at("us", -97.74, 30.27), {"US-TX"})
 
@@ -148,7 +157,9 @@ class OutageHistory(unittest.TestCase):
         rows = [r for r in self.d["areas"] if r["definition"] == "no-long-all-company"]
         self.assertEqual([sum(r["year"] == y for r in rows) for y in range(2019, 2026)], [105, 99, 96, 91, 86, 85, 80])
         self.assertEqual(len({r["id"] for r in rows}), len({r["name"] for r in rows}))        # no two names share a code
-        self.assertEqual({(r["level"], r["geo"], r["source"]) for r in rows}, {("grid company", None, "nve")})
+        self.assertEqual({(r["level"], r["source"]) for r in rows}, {("grid company", "nve")})
+        self.assertEqual({r["name"] for r in rows if r["year"] == 2025 and r["geo"] is None}, O.companies.NOT_DRAWN)
+        self.assertEqual({(r["year"], r["geo"] == r["id"]) for r in rows if r["geo"]}, {(2025, True)})       # today's areas are not used for earlier years
         self.assertEqual(self.pick("NO-company-roros-e-verk-nett-as", 2025, "no-long-all-company")["minutes"], 1226.9)
 
     def test_validator_refuses(self):
