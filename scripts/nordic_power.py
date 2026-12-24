@@ -145,9 +145,9 @@ def told(old: dict, new: dict) -> str:
                               f"Now from: {new['sources']['grid']}; {new['sources']['plants']}. Before: {old['sources']['grid']}; {old['sources']['plants']}."]) + "\n"
 
 
-def pull(release: str, target: Path) -> None:
+def pull(release: str, target: Path, box: tuple = BOX) -> None:
     import duckdb
-    w, s, e, n = BOX
+    w, s, e, n = box
     con = duckdb.connect()
     con.execute("SET threads=4; INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2';")
     con.execute(f"""COPY (SELECT id, class, source_tags['voltage'] AS voltage, source_tags['operator'] AS operator, names.primary AS name,
