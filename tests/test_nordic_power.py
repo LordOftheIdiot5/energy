@@ -26,6 +26,12 @@ class Tags(unittest.TestCase):
         self.assertEqual([np.circuits("2", None), np.circuits(None, "6"), np.circuits(None, "4"), np.circuits(None, None), np.circuits("many", "x")], [2, 2, 1, 1, 1])
 
 
+    def test_circuits_where_masts_carry_several_voltages(self):
+        self.assertEqual([np.at_the_top("420000", "2", None), np.at_the_top("132000;132000", None, "6")], [(2, "", True), (2, "", True)], "one voltage: as the map says")
+        self.assertEqual([np.at_the_top("420000;132000", "2", None), np.at_the_top("132000;420000;420000", None, "9")], [(1, "132", True), (2, "132", True)], "a voltage for every circuit")
+        self.assertEqual([np.at_the_top("420000;132000", "4", None), np.at_the_top("420000;132000;22000", None, "18"), np.at_the_top("132000;66000", None, None)], [(1, "132", False), (1, "132/22", False), (1, "66", False)], "not told which are which")
+
+
 class Grid(unittest.TestCase):
     def row(self, cls, kv, g, **more):
         return {"class": cls, "voltage": kv, "operator": None, "name": None, "kind": None, "circuits": None, "cables": None, "frequency": None, "g": json.dumps(g), **more}
@@ -33,12 +39,12 @@ class Grid(unittest.TestCase):
     @unittest.skipUnless(__import__("importlib").util.find_spec("shapely"), "shapely is only needed to build the file")
     def test_what_is_left_out(self):
         point, line = {"type": "Point", "coordinates": [10, 60]}, {"type": "LineString", "coordinates": [[10, 60], [10.1, 60.1], [10.3, 60.1]]}
-        s, l = np.grid([self.row("substation", "132000", point, name="A"), self.row("substation", "22000", point), self.row("substation", "132000", point, kind="industrial"),
+        s, l, _ = np.grid([self.row("substation", "132000", point, name="A"), self.row("substation", "22000", point), self.row("substation", "132000", point, kind="industrial"),
                         self.row("substation", "132000", point, kind="traction"), self.row("power_line", "300000", line), self.row("cable", "450000", line), self.row("power_line", "132000", line, frequency="16.7"),
                         self.row("cable", "350000", line)], lambda x, y: True)
         self.assertEqual(s, [[10, 60, "132", "A", "", 0]])
         self.assertEqual(l, [[300, 0, 1, 100000, 600000, 1000, 1000, 2000, 0]])
-        self.assertEqual(np.grid([self.row("substation", "132000", point), self.row("power_line", "300000", line)], lambda x, y: False), ([], []))
+        self.assertEqual(np.grid([self.row("substation", "132000", point), self.row("power_line", "300000", line)], lambda x, y: False), ([], [], []))
 
 
 class Unattended(unittest.TestCase):
