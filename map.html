@@ -3,7 +3,7 @@
 <title>World energy infrastructure map | Nordl Energy</title>
 <meta name="description" content="Power lines, substations, every power plant, pipelines, refineries, water plants, dams and live prices on one worldwide map. Open data with sources on every feature.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="world-map.css?v=16">
+<link rel="stylesheet" href="world-map.css?v=17">
 </head>
 <body class="wm">
 <div id="wmMap" class="wm-map" role="application" aria-label="World energy infrastructure map"></div>
@@ -27,6 +27,7 @@
   <details class="wm-about"><summary>About this map</summary>
     <p>Every feature comes from open data, and its source is named in the details panel and in the credits at the bottom right. Positions and statuses are as the source reports them; they are not engineering drawings or confirmed operating status.</p>
     <p>Zoomed in close, power plants of every type, battery parks, dams, refineries, gas and LNG plants, water sites, data centres and high-voltage substations also stand up as 3D models. They are symbols for the type of site, drawn larger than life: one turbine stands for a whole wind farm, and shapes, sizes and directions are not those of the real site. See-through sites are not operating.</p>
+    <p>Satellite: NASA Blue Marble from afar and, closer in, Sentinel-2 cloudless pictures from 2016 by EOX, so anything built later is missing. Your browser asks tiles.maps.eox.at for them only when you choose Satellite.</p>
   </details>
 </aside>
 <div class="wm-base" role="group" aria-label="Map style">
@@ -41,7 +42,7 @@
 <aside id="wmInfo" class="wm-info" aria-live="polite" hidden></aside>
 <div id="wmTime" class="wm-time" role="group" aria-label="Time of power flows and prices" hidden>
   <button type="button" class="wm-btn" data-play aria-label="Play">▶</button>
-  <label><span class="wm-time-t"><b>Latest measured</b><small></small></span><input type="range" min="0" max="24" step="1" value="24" aria-label="Hour shown"></label>
+  <label><span class="wm-time-t"><b></b><small></small></span><input type="range" min="0" max="24" step="1" value="24" aria-label="Hour shown"></label>
   <button type="button" class="wm-btn" data-latest>Latest</button>
 </div>
 <p id="wm3dNote" class="wm-3dnote" hidden>3D models are symbols, not the real sites</p>
@@ -52,13 +53,14 @@
   <select aria-label="Choose what to connect" hidden></select>
   <button type="button" class="wm-btn" data-middle>Place in the middle</button><button type="button" class="wm-btn" data-cancel>Cancel</button>
 </div>
+<div id="wmSat" class="wm-sat" role="status" hidden><span></span> <button type="button" class="wm-btn">Show the relief map</button></div>
 <p id="wmStatus" class="wm-status" role="status"></p>
 <noscript><p class="wm-noscript">This map needs JavaScript. The <a href="index.html#energyMap">classic atlas</a> lists the same sources.</p></noscript>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js" defer></script>
 <script src="public-grid-map.js?v=823" defer></script>
 <script src="atlas-wind-vectors.js?v=1" defer></script>
-<script src="world-map-3d.js?v=5" defer></script>
+<script src="world-map-3d.js?v=6" defer></script>
 <script src="world-map-find.js?v=5" defer></script>
 <script src="world-map-real.js?v=4" defer></script>
 <script src="world-map-result.js?v=5" defer></script>
@@ -68,5 +70,7 @@
 <script src="outages-now.js?v=1" defer></script>
 <script src="outages-large.js?v=2" defer></script>
 <script src="outage-history.js?v=2" defer></script>
-<script src="world-map.js?v=23" defer></script>
+<script src="map-lost.js?v=1" defer></script>
+<script src="map-start.js?v=1" defer></script>
+<script src="world-map.js?v=29" defer></script>
 </body></html>

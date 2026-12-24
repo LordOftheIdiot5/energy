@@ -146,6 +146,7 @@
       }
     }
     $('pmKpis').innerHTML = kp.join('');
+    { const all = [...$('pmKpis').children], held = all.filter(x => !x.querySelector('.pm-na')); (held.length ? held : all).slice(0, 2).forEach(x => x.classList.add('pm-main')); }   // what the folded panel of a phone shows
     // layers + legends
     const L = [`<label class="pm-layer"><input type="checkbox" data-layer="countries" ${st.layers.countries ? 'checked' : ''}> Countries <small>size = capacity</small></label>
       <div class="pm-scale" style="background:linear-gradient(90deg,${SEQ.map(s => s[1]).join(',')})" aria-hidden="true"></div>
@@ -242,7 +243,7 @@
     map.addLayer({ id: 'countries-label', type: 'symbol', source: 'countries', minzoom: R.key === 'world' ? 2.6 : 2, layout: {
       'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-offset': [0, 1.6], 'text-anchor': 'top', 'text-optional': true },
       paint: { 'text-color': '#e8eef5', 'text-halo-color': '#070d14', 'text-halo-width': 1.4 } });
-    ['countries', 'plants', 'flows'].forEach(id => {
+    if (!st.drawn) ['countries', 'plants', 'flows'].forEach(id => {
       if (!map.getLayer(id)) return;
       map.on('click', id, e => popup(id, e));
       map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
@@ -274,16 +275,35 @@
   }
   function focusCountry(code) {
     const c = st.byCode[code]; if (!c || !c.at || !st.map) return;
-    st.map.flyTo({ center: c.at, zoom: Math.max(st.map.getZoom(), R.key === 'china' ? 4 : 4.5), essential: true });
+    st.focused = true; st.map.flyTo({ center: c.at, zoom: Math.max(st.map.getZoom(), R.key === 'china' ? 4 : 4.5), essential: true });
     new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(c.at).setHTML(countryHtml(c)).addTo(st.map);
   }
 
+  const small = matchMedia('(max-width: 760px), (max-height: 500px)');
+  // a phone gives the map the room that the header and the figures leave
+  function room() {
+    const s = document.documentElement.style, p = $('pmPanel').getBoundingClientRect(), side = !$('pmPanel').classList.contains('pm-closed') && innerHeight <= 500;
+    s.setProperty('--pm-head', Math.round(document.querySelector('.pm-top').offsetHeight) + 'px'); s.setProperty('--pm-foot', (side ? 0 : Math.round(p.height)) + 'px'); s.setProperty('--pm-side', (side ? Math.round(p.width) : 0) + 'px');
+  }
+  // the start position on a phone: the whole globe, or the whole region, in the room there is
+  function whole(map) {
+    const w = map.getContainer().clientWidth, h = map.getContainer().clientHeight; if (!w || !h) return;
+    if (!R.globe) { map.fitBounds(R.bounds, { padding: 12, duration: 0 }); return; }
+    // the globe is seen from close by: its edge on the screen lies at r * sqrt(d / (d + 2r)), where r is its radius in pixels and d the distance of the camera
+    const want = Math.max(40, Math.min(w, h) / 2 - 10), d = map.transform.cameraToCenterDistance; let a = want, b = want * 8;
+    for (let i = 0; i < 40; i++) { const r = (a + b) / 2; if (r * Math.sqrt(d / (d + 2 * r)) < want) a = r; else b = r; }
+    map.jumpTo({ center: [20, 30], zoom: Math.log2(2 * Math.PI * a * Math.cos(30 * Math.PI / 180) / 512) });
+  }
   async function start() {
     document.title = R.name + ' power map | Nordl Energy';
     $('pmTitle').textContent = R.name + ' power map';
     document.querySelectorAll('.pm-regions a').forEach(a => { if (a.dataset.region === R.key) a.setAttribute('aria-current', 'page'); });
     const tg = document.querySelector('.pm-panel-toggle');
-    tg.addEventListener('click', () => { const p = $('pmPanel'), open = p.classList.toggle('pm-closed'); tg.setAttribute('aria-expanded', String(!open)); });
+    const panel = $('pmPanel'), fold = shut => { panel.classList.toggle('pm-closed', shut); panel.scrollTop = 0; tg.setAttribute('aria-expanded', String(!shut)); room(); };
+    tg.addEventListener('click', () => fold(!panel.classList.contains('pm-closed')));
+    panel.addEventListener('click', () => { if (small.matches && panel.classList.contains('pm-closed')) fold(false); });
+    if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(room); [panel, document.querySelector('.pm-top')].forEach(x => watch.observe(x)); }
+    small.addEventListener('change', room); addEventListener('resize', room); room();
     $('pmStatus').textContent = 'Loading data…';
     const now = Date.now();
     const want = [get('data/region-power-v1.json'), get('data/ember-renewables-v1.json'),
@@ -310,12 +330,24 @@
       const m = st.map; if (m && m.getSource('flows')) m.getSource('flows').setData(flowGeo()); if (m && m.getSource('countries')) m.getSource('countries').setData(countryGeo());
     }, 600000);
     if (!window.maplibregl) { $('pmStatus').textContent = 'The map library could not load; the figures still apply.'; return; }
-    const map = st.map = new maplibregl.Map({ container: 'pmMap', style: 'https://tiles.openfreemap.org/styles/dark',
-      ...(R.globe ? { center: innerWidth < 760 ? [20, 30] : [-5, 25], zoom: innerWidth < 760 ? 1.1 : 2.1 } : { bounds: R.bounds }),
-      fitBoundsOptions: { padding: innerWidth < 760 ? { top: 100, bottom: Math.round(innerHeight * 0.5), left: 10, right: 10 } : { top: 70, bottom: 30, left: 390, right: 30 } }, attributionControl: { compact: true }, renderWorldCopies: false });
+    const STYLE = 'https://tiles.openfreemap.org/styles/dark'; let map;
+    try { map = st.map = new maplibregl.Map({ container: 'pmMap', style: STYLE,
+      ...(R.globe ? { center: small.matches ? [20, 30] : [-5, 25], zoom: small.matches ? 0.8 : 2.1 } : { bounds: R.bounds }),
+      fitBoundsOptions: { padding: small.matches ? 12 : { top: 70, bottom: 30, left: 390, right: 30 } }, attributionControl: { compact: true }, renderWorldCopies: false }); }
+    catch { $('pmStatus').textContent = 'This device could not start the map; the figures still apply.'; return; }
+    window.__pm = map;
+    // until the visitor moves the map it shows the whole again after each change of its room: figures opened, phone turned, address bar gone
+    let moved = false; const refit = () => { if (small.matches && !moved && !st.focused) whole(map); };
+    map.on('movestart', e => { if (e.originalEvent) moved = true; });
+    map.on('resize', () => requestAnimationFrame(() => { const c = map.getCanvas(), b = map.getContainer(); if (b.clientHeight && (c.clientWidth !== b.clientWidth || c.clientHeight !== b.clientHeight)) map.resize(); else refit(); }));
+    // the credits fold at the first touch or after five seconds, as OpenStreetMap asks for; the i button opens them again
+    if (small.matches) { const line = map.getContainer().querySelector('.maplibregl-ctrl-attrib'); let asked = false; const foldCredits = () => { if (!asked) line.classList.remove('maplibregl-compact-show'); };
+      line.addEventListener('click', () => { asked = line.classList.contains('maplibregl-compact-show'); }); map.getCanvasContainer().addEventListener('pointerdown', foldCredits, { once: true });
+      const seen = () => { if (line.textContent.includes('OpenStreetMap')) { map.off('sourcedata', seen); setTimeout(foldCredits, 5000); } }; map.on('sourcedata', seen); }
+    NordlMapLost.watch(map, () => map.setStyle(STYLE, { diff: false }));
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
-    map.on('style.load', () => { try { map.setProjection({ type: R.globe ? 'globe' : 'mercator' }); } catch {} });
-    map.on('load', () => { addLayers(); $('pmStatus').textContent = ''; document.body.dataset.ready = '1'; });
+    map.on('style.load', () => { try { map.setProjection({ type: R.globe ? 'globe' : 'mercator' }); } catch {} refit(); if (st.drawn) addLayers(); });   // the second time after lost graphics
+    map.on('load', () => { addLayers(); st.drawn = true; $('pmStatus').textContent = ''; document.body.dataset.ready = '1'; });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
