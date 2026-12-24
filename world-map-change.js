@@ -32,10 +32,12 @@
     return { id, title: TITLE[id][0], unit: TITLE[id][1], before, after, diff, from };
   }
 
+  // a line that shares its masts with other voltages, where the map does not say how many circuits run at the highest: that number is an estimate
+  const guessed = l => !!l.shared && !l.shared.known;
   // what a thing is, in a few words
   const SHORT = {
     plant: (p, say) => `${PLANT[p.kind] ? PLANT[p.kind][1] : 'plant of unknown kind'}, ${has(p.mw) ? `${say(p.mw)} MW` : 'size not known'}`,
-    line: (l, say) => `${has(l.circuits) ? `${l.circuits} × ` : ''}${has(l.kv) ? `${l.kv} kV ` : 'voltage not known, '}${WIRE[l.type] || 'connection'}, ${has(l.km) ? `${say(l.km)} km` : 'length not known'}`,
+    line: (l, say) => `${has(l.circuits) ? `${guessed(l) ? 'at least ' : ''}${l.circuits} × ` : ''}${has(l.kv) ? `${l.kv} kV ` : 'voltage not known, '}${WIRE[l.type] || 'connection'}, ${has(l.km) ? `${say(l.km)} km` : 'length not known'}${guessed(l) ? ' (number of circuits estimated)' : ''}`,
     station: (s, say) => `${(s.kvs || []).filter(has).length ? `${s.kvs.filter(has).join('/')} kV` : 'voltage not known'}, ${has(s.mva) ? `${say(s.mva)} MVA of transformers` : 'size not known'}`,
   };
 
@@ -88,12 +90,14 @@
     const lose = l => at !== null && has(l.km) ? val(R.lost(l.type, l.kv, l.circuits, l.km, at), E) : NONE;
     const l0 = lose(was), l1 = now ? lose(now) : zero, clear = l => WIRE[l.type] && has(l.km) && (l.type !== 'line' || has(l.kv)) ? val(R.strip(l.type, l.kv) * l.km / 10, E) : NONE;
     const words = l => SHORT.line(l, say), whole = l => fits(l) && has(l.circuits) && has(l.km);
-    facts.push(['Before', words(was), !whole(was) ? U : was.circuits === 1 ? E : M, x.source || 'Source not given']); if (now) facts.push(['After', words(now), Y, 'Your own choice']);
+    facts.push(['Before', words(was), !whole(was) ? U : was.shared ? was.shared.known ? M : E : was.circuits === 1 ? E : M, x.source || 'Source not given']); if (now) facts.push(['After', words(now), Y, 'Your own choice']);
     if (at !== null) facts.push(['Losses are compared at', `${say(at)} MW`, E, 'As much as the smaller of the two can carry. The real load is not known']);
     facts.push(['Wires', 'ordinary for the voltage', E, 'pandapower’s standard types, planned at 85%. The real wires can be thicker or thinner']);
     if (!known(c0) || !known(c1)) why.push('The voltage or the number of circuits is not in our source, so what it can carry is not known.');
     else why.push('This is what ordinary wires of that voltage can carry, not a measured limit of this line.');
-    if (was.circuits === 1) why.push('The map says 1 circuit, and it also says 1 when it does not know. With more circuits the line carries more than this.');
+    if (was.shared && has(was.circuits)) { const n = `${was.circuits} circuit${was.circuits > 1 ? 's' : ''}`, also = `The same masts also carry ${was.shared.kvs.join(' and ')} kV, which is not counted here.`;
+      why.push(was.shared.known ? `The map says ${n} at ${was.kv} kV. ${also}` : `The map does not say how many circuits run at ${was.kv} kV. We count at least ${was.circuits}, an estimate. With more circuits the line carries more than this. ${also}`); }
+    if (was.circuits === 1 && !was.shared) why.push('The map says 1 circuit, and it also says 1 when it does not know. With more circuits the line carries more than this.');
     if (was.pieces > 1) why.push(`The line is pieced together from ${was.pieces} pieces of map data, so its length can be longer or shorter than this.`);
     if (at !== null && !(known(l0) && known(l1))) why.push('The length is not known, so neither is the loss.');
     if (!now) why.push('Which way the power would go instead, and what is lost there, is not known.');
