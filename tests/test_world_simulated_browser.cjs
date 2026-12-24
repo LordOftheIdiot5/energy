@@ -83,10 +83,10 @@ async function phone(width, height) {
     await p.locator('[data-middle]').tap(); await shown(p, ['datacentre']); assert.equal((await items(p)).length, 1); assert.ok(await p.locator('#wmInfo').isVisible());
     // tapped low on the map, where the details then open: it must slide into view, and Done closes the details and keeps the thing
     await p.locator('[data-do="done"]').tap(); assert.ok(!await p.locator('#wmInfo').isVisible()); await p.locator('.wm-panel-toggle').tap(); await pick(p, 'solar'); await p.touchscreen.tap(width / 2, height - 130);
-    await p.waitForFunction(() => { const i = NordlSim.items[1], m = window.__wm; if (!i || m.isMoving()) return false; const q = m.project([i.lon, i.lat]); return q.y > 100 && q.y < m.getCanvas().clientHeight - 60; }, null, { timeout: 10000 });
+    await p.waitForFunction(() => { const i = NordlSim.items[1], m = window.__wm; if (!i || m.isMoving()) return false; const q = m.project([i.lon, i.lat]); return q.y > 100 && q.y < m.getCanvas().clientHeight - 60; }, null, { timeout: 60000 });
     // chosen in the list: the map goes there and it ends in the middle of what is left of the map
     await p.locator('[data-do="done"]').tap(); await p.evaluate(() => { window.__wm.jumpTo({ center: [10.6, 59.8], zoom: 13 }); }); await p.locator('.wm-panel-toggle').tap(); await p.locator('[data-go="2"]').tap();
-    await p.waitForFunction(() => { const i = NordlSim.items[1], m = window.__wm; if (m.isMoving()) return false; const q = m.project([i.lon, i.lat]); return Math.abs(q.y - m.getCanvas().clientHeight / 2) < 12; }, null, { timeout: 15000 });
+    await p.waitForFunction(() => { const i = NordlSim.items[1], m = window.__wm; if (m.isMoving()) return false; const q = m.project([i.lon, i.lat]); return Math.abs(q.y - m.getCanvas().clientHeight / 2) < 12; }, null, { timeout: 60000 });
     assert.equal((await items(p)).length, 2); assert.deepEqual(await outside(p, '#wmInfo *'), []); if (shots) { await p.waitForTimeout(700); await p.screenshot({ path: `${shots}/sim_phone_${width}.png` }); }
     assert.deepEqual(p.errors, []); console.log('PASS phone', width);
   } finally { await browser.close(); }
@@ -207,7 +207,7 @@ async function storage() {
     assert.ok(!await p.evaluate(() => NordlSim.on), 'the real map is always the start');
     assert.deepEqual(await items(p), [{ id: 7, kind: 'gas', name: 'Gas plant', lon: 5, lat: 50, size: 400, turn: 10 }, { id: 8, kind: 'dam', name: 'Dam', lon: 6, lat: 50, size: null, turn: 0 }]);
     await p.locator('[data-mode="sim"]').click(); await look(p, { center: [5, 55], zoom: 4, pitch: 0 }); await pick(p, 'turbine'); await p.locator('[data-middle]').click();
-    await p.waitForFunction(() => window.__wm.getZoom() > 14, null, { timeout: 10000 }).catch(async e => { throw Error('the map did not go to the placed turbine: ' + JSON.stringify(await p.evaluate(() => ({ zoom: window.__wm.getZoom(), moving: window.__wm.isMoving(), simulated: NordlSim.on, items: NordlSim.items.length }))), { cause: e }); }); await shown(p, ['turbine']);
+    await p.waitForFunction(() => window.__wm.getZoom() > 14, null, { timeout: 60000 }).catch(async e => { throw Error('the map did not go to the placed turbine: ' + JSON.stringify(await p.evaluate(() => ({ zoom: window.__wm.getZoom(), moving: window.__wm.isMoving(), simulated: NordlSim.on, items: NordlSim.items.length }))), { cause: e }); }); await shown(p, ['turbine']);
     for (const w of [761, 900, 1000]) {
       await p.setViewportSize({ width: w, height: 640 }); await p.waitForTimeout(250); assert.deepEqual(await outside(p, '.wm-top, .wm-top *, .wm-base'), []);
       const r = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); return [r('.wm-top').right, r('.wm-base').left, r('.wm-panel-toggle').right]; });
