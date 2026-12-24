@@ -1,0 +1,614 @@
+{
+ "schemaVersion": 1,
+ "checkedAt": "2026-12-24",
+ "unit": "GWh/d",
+ "rule": "Trusted when the total over the newest 12 months with both figures is within 15% of the official one and no month is more than 25% off. Reported use first, then the balance of flows (calculated), else nothing.",
+ "sources": [
+  {
+   "name": "Eurostat, nrg_cb_gasm, inland consumption",
+   "url": "https://ec.europa.eu/eurostat/databrowser/product/view/nrg_cb_gasm",
+   "credit": "Eurostat",
+   "licence": "Eurostat copyright notice: reuse allowed with the source named"
+  },
+  {
+   "name": "UK Department for Energy Security and Net Zero, Energy Trends table ET 4.2",
+   "url": "https://www.gov.uk/government/statistics/gas-section-4-energy-trends",
+   "credit": "Contains public sector information licensed under the Open Government Licence v3.0",
+   "licence": "OGL v3.0"
+  },
+  {
+   "name": "ENTSOG Transparency Platform, daily physical flows",
+   "url": "https://transparency.entsog.eu/",
+   "credit": "ENTSOG TP",
+   "licence": "ENTSOG TP Privacy & T&C of Use, LAG0689-26, Rev. 3, 10 November 2026"
+  }
+ ],
+ "countries": {
+  "AT": {
+   "name": "Austria",
+   "method": null,
+   "reported": null,
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.694,
+    "low": 0.056,
+    "high": 2.233,
+    "trusted": false
+   },
+   "officialGWhPerDay": 228.2,
+   "note": null,
+   "why": "Austria's gas use is not reported to ENTSOG, and what flows in minus what flows out gives between 6% and 223% of the official figure, depending on the month."
+  },
+  "BE": {
+   "name": "Belgium",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.974,
+    "low": 0.956,
+    "high": 0.986,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 1.008,
+    "low": 0.98,
+    "high": 1.025,
+    "trusted": true
+   },
+   "officialGWhPerDay": 432.2,
+   "note": null,
+   "why": null
+  },
+  "BG": {
+   "name": "Bulgaria",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.93,
+    "low": 0.886,
+    "high": 0.96,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 1.001,
+    "low": 0.993,
+    "high": 1.01,
+    "trusted": true
+   },
+   "officialGWhPerDay": 86.2,
+   "note": null,
+   "why": null
+  },
+  "CH": {
+   "name": "Switzerland",
+   "method": null,
+   "reported": null,
+   "balance": null,
+   "officialGWhPerDay": null,
+   "note": null,
+   "why": "No official monthly figure was found to check Switzerland's numbers against."
+  },
+  "CZ": {
+   "name": "Czechia",
+   "method": null,
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 1.025,
+    "low": 0.93,
+    "high": 1.291,
+    "trusted": false
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 1.064,
+    "low": 0.943,
+    "high": 1.316,
+    "trusted": false
+   },
+   "officialGWhPerDay": 216.1,
+   "note": null,
+   "why": "The use reported to ENTSOG fits Czechia's official figure over a year, but not month by month (93% to 129%), and what flows in minus what flows out gives between 94% and 132% of the official figure, depending on the month."
+  },
+  "DE": {
+   "name": "Germany",
+   "method": null,
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.21,
+    "low": 0.152,
+    "high": 0.342,
+    "trusted": false
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 1.597,
+    "low": 1.349,
+    "high": 2.22,
+    "trusted": false
+   },
+   "officialGWhPerDay": 2340.5,
+   "note": null,
+   "why": "Operators report only 21% of Germany's official gas use to ENTSOG, and what flows in minus what flows out gives between 135% and 222% of the official figure, depending on the month."
+  },
+  "DK": {
+   "name": "Denmark",
+   "method": null,
+   "reported": null,
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": -0.25,
+    "low": -0.835,
+    "high": 0.247,
+    "trusted": false
+   },
+   "officialGWhPerDay": 77.0,
+   "note": "ENTSOG counts Denmark and Sweden as one gas zone and does not show the flow between them, so flows in and out also cover Sweden's use.",
+   "why": "Denmark's gas use is not reported to ENTSOG, and what flows in minus what flows out gives between -84% and 25% of the official figure, depending on the month. ENTSOG counts Denmark and Sweden as one gas zone and does not show the flow between them, so flows in and out also cover Sweden's use."
+  },
+  "EE": {
+   "name": "Estonia",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.979,
+    "low": 0.911,
+    "high": 1.047,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": -0.707,
+    "low": -3.314,
+    "high": 3.231,
+    "trusted": false
+   },
+   "officialGWhPerDay": 10.0,
+   "note": null,
+   "why": null
+  },
+  "ES": {
+   "name": "Spain",
+   "method": null,
+   "reported": {
+    "months": 12,
+    "first": "2025-11",
+    "last": "2026-11",
+    "share": 0.673,
+    "low": 0.637,
+    "high": 0.709,
+    "trusted": false
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-11",
+    "last": "2026-11",
+    "share": 1.317,
+    "low": 0.86,
+    "high": 1.771,
+    "trusted": false
+   },
+   "officialGWhPerDay": 929.0,
+   "note": null,
+   "why": "Operators report only 67% of Spain's official gas use to ENTSOG, and what flows in minus what flows out gives between 86% and 177% of the official figure, depending on the month."
+  },
+  "FI": {
+   "name": "Finland",
+   "method": null,
+   "reported": null,
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.862,
+    "low": 0.337,
+    "high": 2.816,
+    "trusted": false
+   },
+   "officialGWhPerDay": 39.5,
+   "note": null,
+   "why": "Finland's gas use is not reported to ENTSOG, and what flows in minus what flows out gives between 34% and 282% of the official figure, depending on the month."
+  },
+  "FR": {
+   "name": "France",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.981,
+    "low": 0.92,
+    "high": 1.003,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.992,
+    "low": 0.954,
+    "high": 1.064,
+    "trusted": true
+   },
+   "officialGWhPerDay": 931.8,
+   "note": null,
+   "why": null
+  },
+  "GR": {
+   "name": "Greece",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.978,
+    "low": 0.958,
+    "high": 0.994,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.723,
+    "low": 0.616,
+    "high": 0.81,
+    "trusted": false
+   },
+   "officialGWhPerDay": 190.5,
+   "note": null,
+   "why": null
+  },
+  "HR": {
+   "name": "Croatia",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.945,
+    "low": 0.868,
+    "high": 1.094,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.943,
+    "low": 0.863,
+    "high": 1.083,
+    "trusted": true
+   },
+   "officialGWhPerDay": 74.8,
+   "note": null,
+   "why": null
+  },
+  "HU": {
+   "name": "Hungary",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.981,
+    "low": 0.954,
+    "high": 0.99,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.986,
+    "low": 0.955,
+    "high": 1.065,
+    "trusted": true
+   },
+   "officialGWhPerDay": 259.7,
+   "note": null,
+   "why": null
+  },
+  "IE": {
+   "name": "Ireland",
+   "method": null,
+   "reported": null,
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 1.183,
+    "low": 1.104,
+    "high": 1.273,
+    "trusted": false
+   },
+   "officialGWhPerDay": 151.2,
+   "note": null,
+   "why": "Ireland's gas use is not reported to ENTSOG, and what flows in minus what flows out gives between 110% and 127% of the official figure, depending on the month."
+  },
+  "IT": {
+   "name": "Italy",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.966,
+    "low": 0.94,
+    "high": 0.989,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.973,
+    "low": 0.96,
+    "high": 0.998,
+    "trusted": true
+   },
+   "officialGWhPerDay": 1852.4,
+   "note": null,
+   "why": null
+  },
+  "LT": {
+   "name": "Lithuania",
+   "method": null,
+   "reported": null,
+   "balance": {
+    "months": 12,
+    "first": "2025-11",
+    "last": "2026-10",
+    "share": 0.906,
+    "low": 0.415,
+    "high": 1.9,
+    "trusted": false
+   },
+   "officialGWhPerDay": 49.7,
+   "note": null,
+   "why": "Lithuania's gas use is not reported to ENTSOG, and what flows in minus what flows out gives between 42% and 190% of the official figure, depending on the month."
+  },
+  "LU": {
+   "name": "Luxemburg",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 1.003,
+    "low": 0.989,
+    "high": 1.008,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.001,
+    "low": 0.0,
+    "high": 0.006,
+    "trusted": false
+   },
+   "officialGWhPerDay": 18.2,
+   "note": null,
+   "why": null
+  },
+  "LV": {
+   "name": "Latvia",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.984,
+    "low": 0.854,
+    "high": 1.026,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 1.508,
+    "low": -0.271,
+    "high": 3.498,
+    "trusted": false
+   },
+   "officialGWhPerDay": 26.7,
+   "note": null,
+   "why": null
+  },
+  "NL": {
+   "name": "Netherlands",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-11",
+    "last": "2026-10",
+    "share": 0.97,
+    "low": 0.947,
+    "high": 0.983,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-11",
+    "last": "2026-10",
+    "share": 0.438,
+    "low": 0.009,
+    "high": 0.67,
+    "trusted": false
+   },
+   "officialGWhPerDay": 796.2,
+   "note": null,
+   "why": null
+  },
+  "PL": {
+   "name": "Poland",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.906,
+    "low": 0.878,
+    "high": 0.921,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.862,
+    "low": 0.659,
+    "high": 0.924,
+    "trusted": false
+   },
+   "officialGWhPerDay": 652.9,
+   "note": null,
+   "why": null
+  },
+  "PT": {
+   "name": "Portugal",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.949,
+    "low": 0.936,
+    "high": 0.962,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.947,
+    "low": 0.919,
+    "high": 0.961,
+    "trusted": true
+   },
+   "officialGWhPerDay": 120.7,
+   "note": null,
+   "why": null
+  },
+  "RO": {
+   "name": "Romania",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.911,
+    "low": 0.822,
+    "high": 0.942,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.906,
+    "low": 0.829,
+    "high": 0.945,
+    "trusted": true
+   },
+   "officialGWhPerDay": 295.8,
+   "note": null,
+   "why": null
+  },
+  "SI": {
+   "name": "Slovenia",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-11",
+    "last": "2026-10",
+    "share": 0.995,
+    "low": 0.988,
+    "high": 1.004,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-11",
+    "last": "2026-10",
+    "share": 0.996,
+    "low": 0.994,
+    "high": 0.998,
+    "trusted": true
+   },
+   "officialGWhPerDay": 29.1,
+   "note": null,
+   "why": null
+  },
+  "SK": {
+   "name": "Slovakia",
+   "method": null,
+   "reported": null,
+   "balance": {
+    "months": 12,
+    "first": "2025-12",
+    "last": "2026-11",
+    "share": 0.702,
+    "low": 0.152,
+    "high": 1.717,
+    "trusted": false
+   },
+   "officialGWhPerDay": 138.7,
+   "note": null,
+   "why": "Slovakia's gas use is not reported to ENTSOG, and what flows in minus what flows out gives between 15% and 172% of the official figure, depending on the month."
+  },
+  "UK": {
+   "name": "United Kingdom",
+   "method": "reported",
+   "reported": {
+    "months": 12,
+    "first": "2025-11",
+    "last": "2026-10",
+    "share": 0.929,
+    "low": 0.842,
+    "high": 0.965,
+    "trusted": true
+   },
+   "balance": {
+    "months": 12,
+    "first": "2025-11",
+    "last": "2026-10",
+    "share": 0.898,
+    "low": 0.818,
+    "high": 0.938,
+    "trusted": true
+   },
+   "officialGWhPerDay": 1687.6,
+   "note": null,
+   "why": null
+  }
+ }
+}
