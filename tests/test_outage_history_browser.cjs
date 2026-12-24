@@ -23,7 +23,18 @@ const keyClear = async (p, what) => {
   const took = Date.now() - t; assert.deepEqual(bad, [], `${what}: still hidden after ${took} ms`); if (took > 300) console.log(`${what}: clear after ${took} ms`);
   await p.waitForTimeout(300); assert.deepEqual(await hidden(p), [], `${what}: hidden again`);
 };
+const pressOn = async (p, ll, want, layer = 'cuthistory') => { await look(p, ll, 6); await p.waitForFunction(([ll, want, layer]) => { const m = window.__wm, f = m.queryRenderedFeatures(m.project(ll), { layers: [layer] })[0]; return f && want === f.properties.name; }, [ll, want, layer], { timeout: 60000 });
+  // on a phone the map shrinks when the box opens: press only when the map has taken its new size, and where the point is on it
+  let q = null; for (let i = 0, last = ''; i < 200; i++) { q = await p.evaluate(ll => { const m = window.__wm, r = m.getCanvas().getBoundingClientRect(), c = m.project(ll), x = r.x + c.x, y = r.y + c.y, f = m.getContainer(); return Math.abs(r.width - f.clientWidth) < 1 && Math.abs(r.height - f.clientHeight) < 1 && document.elementFromPoint(x, y) === m.getCanvas() ? [x, y] : null; }, ll);
+    if (q && String(q) === last) break; last = String(q); q = null; await p.waitForTimeout(100); }
+  assert.ok(q, 'a point to press for ' + want); await p.mouse.click(...q); await p.waitForFunction(want => (document.querySelector('#wmInfo') || {}).innerText?.includes(want), want, { timeout: 30000 }).catch(() => {}); const t = await p.evaluate(() => (document.querySelector('#wmInfo') || {}).innerText || 'no box'); assert.ok(t.includes(want), `pressed ${q} for ${want}, the box says: ${t.slice(0, 160)}`); return t; };
 const sheet = (p, phone) => phone ? p.locator('.wm-panel-toggle').click() : null;
+// the large outages: a fixed sample, dated now, with one plant put on a Swedish municipality
+const sample = require('./fixtures/outages-large-sample.json'), MARK = [16.3, 63.5];
+const largeNow = () => { const made = Date.parse(sample.generatedAt), by = Date.now() - 1000 - made, t = v => v && Date.parse(v) < Date.parse('2090-01-01') ? new Date(Date.parse(v) + by).toISOString() : v;
+  const mark = sample.outages.find(o => o.plantRef && o.kind === 'fault' && Date.parse(o.start) <= made && Date.parse(o.end) > made).plantRef;
+  return { ...sample, generatedAt: t(sample.generatedAt), outages: sample.outages.map(o => ({ ...o, start: t(o.start), end: t(o.end), ...(o.plantRef === mark ? { lon: MARK[0], lat: MARK[1] } : {}) })) }; };
+const KEYS = ['.hist-onmap', '.cut-onmap', '.large-onmap'];
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
@@ -51,11 +62,7 @@ const sheet = (p, phone) => phone ? p.locator('.wm-panel-toggle').click() : null
       // Norway: its own key, said to be 2025 only, and the source line says that the terms are not clear
       await look(p, [10, 62], phone ? 3.6 : 4.4); await p.waitForFunction(() => /Norway, grid companies: cuts over 3 min, all causes, 2025 only/.test(document.querySelector('.hist-onmap').innerText), null, { timeout: 30000 });
       assert.match(await key.innerText(), /do not compare them/); assert.match(await p.locator('.maplibregl-ctrl-attrib-inner').textContent(), /NVE\/RME \(reuse terms not clearly stated\)[\s\S]*Kartverket/);
-      const press = async (ll, want) => { await look(p, ll, 6); await p.waitForFunction(([ll, want]) => { const m = window.__wm, f = m.queryRenderedFeatures(m.project(ll), { layers: ['cuthistory'] })[0]; return f && want === f.properties.name; }, [ll, want], { timeout: 60000 });
-        // on a phone the map shrinks when the box opens: press only when the map has taken its new size, and where the point is on it
-        let q = null; for (let i = 0, last = ''; i < 200; i++) { q = await p.evaluate(ll => { const m = window.__wm, r = m.getCanvas().getBoundingClientRect(), c = m.project(ll), x = r.x + c.x, y = r.y + c.y, f = m.getContainer(); return Math.abs(r.width - f.clientWidth) < 1 && Math.abs(r.height - f.clientHeight) < 1 && document.elementFromPoint(x, y) === m.getCanvas() ? [x, y] : null; }, ll);
-          if (q && String(q) === last) break; last = String(q); q = null; await p.waitForTimeout(100); }
-        assert.ok(q, 'a point to press for ' + want); await p.mouse.click(...q); await p.waitForFunction(want => (document.querySelector('#wmInfo') || {}).innerText?.includes(want), want, { timeout: 30000 }).catch(() => {}); const t = await p.evaluate(() => (document.querySelector('#wmInfo') || {}).innerText || 'no box'); assert.ok(t.includes(want), `pressed ${q} for ${want}, the box says: ${t.slice(0, 160)}`); return t; };
+      const press = (ll, want) => pressOn(p, ll, want);
       told = await press([11.4, 62.6], 'Røros E-verk Nett AS'); assert.match(told, /2025 only[\s\S]*1,227 minutes per customer[\s\S]*do not compare with Sweden[\s\S]*NVE\/RME[\s\S]*not clearly stated[\s\S]*Kartverket/);
       // a phone with the details open: the map is low, so one key, whole and above the box
       if (phone) { await fold(p); await p.waitForFunction(() => { const k = document.querySelector('.hist-onmap'), r = k.getBoundingClientRect(); return /Norway,/.test(k.innerText) && !/Sweden:/.test(k.innerText) && r.top > 0 && r.bottom <= document.querySelector('#wmInfo').getBoundingClientRect().top; }, null, { timeout: 30000 }); }
@@ -89,14 +96,40 @@ const sheet = (p, phone) => phone ? p.locator('.wm-panel-toggle').click() : null
     }
     // all three countries in view and every outage layer on: each key whole, none on top of another or on the buttons
     for (const width of [1200, 390]) {
-      const p = await open(browser, width, '?layers=cuthistory,outages'); await p.waitForFunction(() => window.__wm.getLayer('cuthistory') && window.__wm.getLayer('outages') && document.querySelector('.cut-onmap'), null, { timeout: 60000 });
+      const p = await open(browser, width, '?layers=cuthistory,outages,large', p => p.route('**/data/outages-large-v1.json*', r => r.fulfill({ json: largeNow() }))); await p.waitForFunction(() => ['cuthistory', 'outages', 'large'].every(l => window.__wm.getLayer(l)) && document.querySelector('.cut-onmap') && document.querySelector('.large-onmap'), null, { timeout: 60000 });
       await look(p, [-32, 60], width < 760 ? 1.1 : 2); await p.waitForFunction(() => /Sweden:[\s\S]*Norway,[\s\S]*US:/.test((document.querySelector('.hist-onmap') || {}).innerText || ''), null, { timeout: 30000 });
-      const wrong = () => p.evaluate(() => { const at = s => [...document.querySelectorAll(s)].map(e => [s, e.getBoundingClientRect()]).filter(([, r]) => r.width), L = [...at('.hist-onmap'), ...at('.cut-onmap'), ...at('.maplibregl-ctrl-group'), ...at('.maplibregl-ctrl-attrib'), ...at('.wm-panel-toggle')], out = [];
+      const wrong = () => p.evaluate(() => { const at = s => [...document.querySelectorAll(s)].map(e => [s, e.getBoundingClientRect()]).filter(([, r]) => r.width), L = [...at('.hist-onmap'), ...at('.cut-onmap'), ...at('.large-onmap'), ...at('.maplibregl-ctrl-group'), ...at('.maplibregl-ctrl-attrib'), ...at('.wm-panel-toggle')], out = [];
         L.forEach(([a, r], i) => { if (r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth) out.push(`${a} leaves the window: ${Math.round(r.top)} to ${Math.round(r.bottom)}`);
           L.slice(i + 1).forEach(([b, q]) => { if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom && !(b.includes('attrib') && a.includes('group'))) out.push(`${a} ${Math.round(r.top)} to ${Math.round(r.bottom)} on ${b} ${Math.round(q.top)} to ${Math.round(q.bottom)}`); }); }); return out; });
       const t = Date.now(); let bad; while ((bad = await wrong()).length && Date.now() - t < 10000) await p.waitForTimeout(100);
       if (shots) { await p.waitForTimeout(1000); await p.screenshot({ path: `${shots}/three-${width}.png` }); }
-      assert.deepEqual(bad, [], 'all keys at ' + width); assert.deepEqual(p.errors, []); await p.context().close();
+      assert.deepEqual(bad, [], 'all keys at ' + width);
+      // the small area opens, not the whole country around it; the country is folded below, with its own source
+      const phone = width < 760, info = p.locator('#wmInfo'), also = info.locator('.wm-also'), keys = () => p.evaluate(k => k.filter(s => document.querySelector(s)), KEYS), apart = async what => { const t = Date.now(); let bad; while ((bad = await wrong()).length && Date.now() - t < 10000) await p.waitForTimeout(100); assert.deepEqual(bad, [], what); };
+      const area = await p.evaluate(async () => { const o = await (await fetch('data/world-map/outage-areas-se-v1.json')).json(); return o.features.map(f => f.properties.name); });
+      const nameAt = async ll => { await look(p, ll, 6); return p.waitForFunction(ll => { const m = window.__wm, f = m.queryRenderedFeatures(m.project(ll), { layers: ['cuthistory'] })[0]; return f && f.properties.name; }, ll, { timeout: 60000 }).then(h => h.jsonValue()); };
+      const place = await nameAt([15.5, 62.5]); assert.ok(area.includes(place), place);
+      let told = await pressOn(p, [15.5, 62.5], place); assert.match(told, /How often the power goes out[\s\S]*Energimarknadsinspektionen/i); assert.equal(await info.locator('h2').innerText(), place);
+      assert.equal(await also.locator('summary').innerText(), 'Large outages in Europe: Sweden'); assert.ok(!await also.evaluate(e => e.open), 'folded');
+      // a phone with the details open: one key, that of what is open, and the source line folded; a wide screen keeps all three
+      const folded = () => p.evaluate(() => !document.querySelector('.maplibregl-ctrl-attrib').classList.contains('maplibregl-compact-show'));
+      assert.deepEqual(await keys(), phone ? ['.hist-onmap'] : KEYS); if (phone) assert.ok(await folded(), 'the source line is folded'); await apart('details open at ' + width);
+      if (shots) { await look(p, [15.5, 62.5], phone ? 4.4 : 5); await p.waitForTimeout(1000); await p.screenshot({ path: `${shots}/together-${width}.png` }); }
+      if (phone) { const free = await p.evaluate(() => { const c = window.__wm.getCanvas(), r = c.getBoundingClientRect(); let n = 0, all = 0; const top = document.querySelector('.hist-onmap').parentElement, was = top.style.pointerEvents; document.querySelectorAll('.hist-onmap').forEach(e => { e.style.pointerEvents = 'auto'; });
+          for (let x = r.left + 5; x < r.right; x += 10) for (let y = r.top + 5; y < r.bottom; y += 10) { all++; if (document.elementFromPoint(x, y) === c) n++; } document.querySelectorAll('.hist-onmap').forEach(e => { e.style.pointerEvents = ''; }); return n / all; }); assert.ok(free > .4, `only ${Math.round(free * 100)} % of the low map is free`); console.log(`390, details open: ${Math.round(free * 100)} % of the map is free`);
+        // the credits stay in reach
+        await p.locator('.maplibregl-ctrl-attrib-button').click(); assert.ok(!await folded()); assert.match(await p.locator('.maplibregl-ctrl-attrib-inner').innerText(), /ENTSO-E/); await apart('source line opened again');
+        if (shots) await p.screenshot({ path: `${shots}/together-credits-${width}.png` }); await p.locator('.maplibregl-ctrl-attrib-button').click(); }
+      await also.locator('summary').click(); assert.match(await also.innerText(), /Power plants[\s\S]*Source: Large outages: ENTSO-E Transparency Platform/);
+      if (shots) { await also.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/together-country-${width}.png` }); }
+      await pressOn(p, [11.4, 62.6], 'Røros E-verk Nett AS'); assert.equal(await also.locator('summary').innerText(), 'Large outages in Europe: Norway');
+      // a country without the smaller areas opens itself, and a phone then shows its key
+      told = await pressOn(p, [26, 63], 'Finland', 'large-cover').catch(() => pressOn(p, [26, 63], 'Finland', 'large-gap')); assert.match(told, /Large outages in Europe/i); assert.equal(await also.count(), 0); assert.deepEqual(await keys(), phone ? ['.large-onmap'] : KEYS);
+      // a mark still wins over the area under it
+      const mark = await look(p, MARK, 7).then(() => p.waitForFunction(ll => { const m = window.__wm, f = m.queryRenderedFeatures(m.project(ll), { layers: ['large'] })[0]; return f && f.properties.name; }, MARK, { timeout: 60000 })).then(h => h.jsonValue());
+      told = await pressOn(p, MARK, mark, 'large'); assert.match(told, /MW out, since/); assert.equal(await also.count(), 0);
+      // closed again: every key is back
+      await info.locator('.wm-x').click(); assert.deepEqual(await keys(), KEYS); assert.deepEqual(p.errors, []); await p.unrouteAll({ behavior: 'ignoreErrors' }); await p.context().close();
     }
     // the city card of the Weather page: a time people read
     {
