@@ -657,6 +657,20 @@ YMBER PRODUKSJON AS|3.3|215.9|4.2|66.2|279.4
 }
 
 
+# Whose area is it? NVE's open map of the companies' areas shows them as they are now, so it is used for the figures of 2025 only.
+# Same area, other name on the map. Same organisation number or same place, seen 2026-12-24:
+RENAMED = {"AKTIESELSKABET SAUDEFALDENE": "AKTIESELSKABET SAUDEFALDENE AS", "MELØY ENERGI AS": "MELØY NETT AS", "MOSTRAUM NETT AS": "MODALEN KRAFTLAG SA",
+           "RØROS E-VERK NETT AS": "VIERMIE AS", "TELEMARK NETT AS": "TNETT AS"}
+# Glitre Nett has one name on the map but was three companies in the figures. The pieces, by NVE's area number (omrade_id), are told apart by where they are.
+# Piece 159 (314 km2 in the mountains between Hol and Aurland) is not placed.
+PIECES = {"GLITRE NETT ØST": {4, 29, 142}, "GLITRE NETT SØR": {139}, "NORGESNETT AS": {5, 127, 149}}
+# Not drawn. Hallingdal and Hemsil are inside Føie's area on today's map, and the old borders are not there. Rakkestad is inside Elvia's and is cut out of it.
+# The last ones run the national grid or industrial sites of a few km2, not an area with ordinary customers.
+NOT_DRAWN = {"FØIE AS", "HALLINGDAL KRAFTNETT AS", "HEMSIL NETT AS", "RAKKESTAD ENERGI AS", "STATNETT SF", "STATKRAFT ENERGI AS",
+             "HERØYA NETT AS", "HYDRO ALUMINIUM AS", "SVABO INDUSTRINETT AS"}
+MAP_YEAR = 2025
+
+
 def rows():
     """The companies. The last line of a year, without a name, is the average for Norway; it is only used by check()."""
     for year, text in sorted(YEARS.items()):

@@ -60,6 +60,7 @@ VIOLET, BLUE, TEAL, MAGENTA, OCHRE = (["#572e9d", "#7550c2", "#9875ea", "#baa3fe
     ["#05585f", "#037a84", "#2ca0ac", "#5ac7d2", "#a3e9f1"], ["#7d1c6f", "#a14090", "#c865b5", "#f18adc", "#ffc6f1"], ["#654702", "#8c6306", "#b88513", "#dfaa47", "#fbd595"])
 SCALES = {
     "no-long-all": dict(label="Norway: cuts over 3 min, planned work and storms counted", colours=VIOLET, minutes=[75, 100, 150, 250], times=[1, 1.5, 2, 3]),
+    "no-long-all-company": dict(label="Norway, grid companies: cuts over 3 min, all causes", colours=VIOLET, minutes=[90, 150, 230, 400], times=[1.4, 1.9, 2.6, 4]),
     "se-long-unplanned": dict(label="Sweden: unplanned cuts over 3 min, storms counted", colours=BLUE, minutes=[30, 60, 120, 240], times=[.5, 1, 2, 4]),
     "fi-mv-unplanned": dict(label="Finland: unplanned cuts, medium-voltage grid only", colours=TEAL, minutes=[10, 30, 60, 120], times=[.25, 1, 2, 4]),
     "ceer-unplanned-all": dict(label="Europe: unplanned cuts, extreme events counted", colours=MAGENTA, minutes=[30, 60, 120, 300], times=[.5, 1, 2, 5]),
@@ -91,6 +92,10 @@ def row(ident, name, country, level, year, minutes, times, definition, source, e
                 energyNotSupplied=energy, definition=definition, source=source)
 
 
+def company(name):
+    return "NO-company-" + slug(name.lower().replace("ø", "o").replace("æ", "ae"))
+
+
 def norwegian():
     norway.check()
     out = [row("NO", "Norway", "NO", "country", y, m, t, "no-long-all-before-2019", "nve-2018", e) for y, t, m, e in norway.OLDER]
@@ -99,8 +104,7 @@ def norwegian():
     companies.check()
     for year, name, times, minutes, *_ in companies.rows():
         if name:
-            ident = "NO-company-" + slug(name.lower().replace("ø", "o").replace("æ", "ae"))
-            out.append(row(ident, name, "NO", "grid company", year, minutes, times, "no-long-all-company", "nve"))
+            out.append(row(company(name), name, "NO", "grid company", year, minutes, times, "no-long-all-company", "nve"))
     return out
 
 
@@ -213,6 +217,8 @@ def geo(r):
     """The outline code of a row. Norwegian county borders changed in 2020 and 2024, so their code names the border year."""
     if r["level"] == "county":
         return f"NO-{2019 if r['year'] < 2020 else 2020 if r['year'] < 2024 else 2024}-{r['id'][3:]}"
+    if r["definition"] == "no-long-all-company" and r["year"] != companies.MAP_YEAR:      # the areas are known for one year only
+        return None
     return r["id"]
 
 
