@@ -54,6 +54,15 @@ async function run(width, height) {
     // the report on a new site says what the plan changes on real things, apart from the site itself
     await p.evaluate(d => NordlSim.read(JSON.stringify(d)), { schemaVersion: 2, items, links }); await click(`[data-go="${items.find(i => !i.real).id}"]`); await p.waitForFunction(() => document.querySelector('[data-report]'), null, { timeout: 60000 }); const site = (await save('[data-report]')).text.replace(/<style>[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     const i = site.indexOf('What your plan changes on real things'); assert.ok(i > 0 && site.indexOf('This plan changes 3 real things') > i); assert.ok(!site.slice(i, site.indexOf('Not worked out for the site')).includes('777'));
+
+    // real lines on masts shared with other voltages: a number of circuits the map gives is from the source, one it does not give is an estimate, everywhere
+    for (const known of [true, false]) {
+      await p.evaluate(() => NordlSim.read(JSON.stringify({ schemaVersion: 1, items: [], links: [] }))); await add('line', known ? x => x.shared && x.shared.known && x.circuits === 1 : x => x.shared && !x.shared.known);
+      const n = await p.evaluate(() => NordlSim.links[0].circuits); await p.locator('[data-r="circuits"]').fill(String(n + 1)); await p.locator('[data-r="circuits"]').press('Tab'); await p.locator('[data-effect] [data-plan="csv"]').waitFor({ state: 'attached' });
+      const seen = [await p.locator('[data-effect]').evaluate(e => e.textContent), (await save('[data-effect] [data-plan="report"]')).text.replace(/<style>[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/\s+/g, ' '), (await save('[data-effect] [data-plan="csv"]')).text];
+      for (const t of seen) assert.equal(t.includes(`at least ${n} × `) && t.includes('(number of circuits estimated)'), !known, t.slice(0, 900));
+      for (const t of seen.slice(0, 2)) { assert.match(t, known ? /The map says 1 circuit at \d+ kV\. The same masts also carry/ : /The map does not say how many circuits run at \d+ kV\. We count at least/); assert.doesNotMatch(t, /also says 1 when it does not know/); }
+    }
     assert.deepEqual(errors, []); console.log('PASS what a plan changes: report, table, two plans', width);
   } finally { await browser.close(); }
 }
