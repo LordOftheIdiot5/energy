@@ -85,6 +85,14 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
       const told = await p.locator('#wmInfo').innerText();
       assert.match(told, /Customers without power[\s\S]*Postcode[\s\S]*Since[\s\S]*xpected back[\s\S]*Grid company[\s\S]*Credit[\s\S]*Position[\s\S]*Source: Power outages: UK Power Networks/);
       if (shots) await p.screenshot({path: `${shots}/map-detail-${width}.png`});
+      // a press in the same moment as the map moves: the power cut opens, not the company area under it, and not a mark that stood there before
+      const moved = await p.evaluate(() => { const m = window.__wm, c = m.getCanvas(), info = document.querySelector('#wmInfo'), marks = m.querySourceFeatures('outages', {filter: ['==', ['get', 'is'], 'cut']}).map(f => f.geometry.coordinates), out = [];
+        for (let k = 0; k < 10; k++) { m.jumpTo({center: [-2.6 + (k % 2 ? .8 : -.8), 53.6 + k * .1], zoom: 5}); const b = c.getBoundingClientRect(), at = marks.map(ll => m.project(ll)), i = at.findIndex(q => document.elementFromPoint(q.x + b.x, q.y + b.y) === c);
+          const press = q => { info.innerHTML = ''; ['mousedown', 'mouseup', 'click'].forEach(t => c.dispatchEvent(new MouseEvent(t, {clientX: q.x + b.x, clientY: q.y + b.y, bubbles: true, detail: 1}))); return info.innerText; };
+          if (i < 0) { out.push('no mark in view'); continue; } if (!/Customers without power/.test(press(at[i]))) out.push(`move ${k}: ${info.innerText.slice(0, 60)}`);
+          const was = {x: at[i].x + (k % 2 ? 1 : -1) * 60, y: at[i].y}; if (at.every(q => Math.hypot(q.x - was.x, q.y - was.y) > 45) && document.elementFromPoint(was.x + b.x, was.y + b.y) === c && /Customers without power/.test(press(was))) out.push(`move ${k}: a mark that is not there`); }
+        m.jumpTo({center: [-2.6, 54.2], zoom: 5}); return out; });
+      assert.deepEqual(moved, [], 'pressed while the map moves');
       // a press on an area without a live source says so; close up, a rough area takes the place of the mark
       // on a phone the open details take half of the map, which learns its new size a moment later: a place worked out before that lies under the details
       const press = async (lon, lat) => { await p.waitForFunction(() => { const m = window.__wm; return m.getCanvas().clientHeight === m.getContainer().clientHeight; }, null, {timeout: 60000}); await p.evaluate(ll => window.__wm.jumpTo({center: ll, zoom: 7}), [lon, lat]);
@@ -107,8 +115,11 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
         assert.match(await key.innerText(), /don’t know right now[\s\S]*grey = not known/, why); assert.ok(await seen()); assert.doesNotMatch(await p.locator('#wmStatus').innerText(), /could not load/, why);
       }
       assert.deepEqual(errors, []);
-      await p.close();
+      await p.unrouteAll({behavior: 'ignoreErrors'}); await p.close();   // a tile still being fetched has no page to go to any more; all errors up to here still count
     }
     console.log('Power cuts: dots, words and off switch on the overview; a layer with details on the infrastructure map; old or missing data says so');
-  } finally { await browser.close(); }
+  } finally {
+    await Promise.all(browser.contexts().flatMap(c => c.pages()).map(p => p.unrouteAll({behavior: 'ignoreErrors'})));   // a failed check is shown with its own reason
+    await browser.close();
+  }
 })().catch(e => { console.error(e); process.exit(1); });

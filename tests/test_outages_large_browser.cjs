@@ -56,12 +56,19 @@ const placed = new Set(sample.outages.filter(o => o.plantRef && Date.parse(o.sta
       // and with the outage history's key as a third one; also with a wide font, and in a low window
       const three = ['.cut-onmap', '.large-onmap', '.hist-onmap'], boxes = () => p.evaluate(all => all.map(s => { const r = document.querySelector(s).getBoundingClientRect(); return {s, l: r.left, r: r.right, t: r.top, b: r.bottom}; }), three);
       await p.goto(base + 'map.html?layers=outages,large,cuthistory#map=3.6/60/8'); await ready(); for (const s of three) await p.locator(s).waitFor({timeout: 60000});
+      // the page moves the keys with the next frame it draws, and a slow machine takes longer than any fixed pause for that: wait until they stand right, then they must stay so
+      const wrong = async height => { const B = await boxes(); return [...B.filter(a => !(a.l >= 0 && a.r <= width && a.t >= 0 && a.b <= height)).map(a => `not on the screen: ${JSON.stringify(a)}`),
+        ...B.flatMap((a, i) => B.slice(i + 1).filter(b => !(a.b <= b.t || b.b <= a.t || a.r <= b.l || b.r <= a.l)).map(b => `not apart: ${JSON.stringify([a, b])}`))]; };
+      const settled = async (height, what) => { const t = Date.now(); while ((await wrong(height)).length && Date.now() - t < 10000) await p.waitForTimeout(50); assert.deepEqual(await wrong(height), [], `${what}, height ${height}, after ${Date.now() - t} ms`);
+        await p.waitForTimeout(300); assert.deepEqual(await wrong(height), [], `${what}, height ${height}: wrong again`); };
       for (const [font, height] of [['', 900], ['Verdana, "DejaVu Sans"', 900], ['Verdana, "DejaVu Sans"', width > 760 ? 600 : 844]]) {
         await p.setViewportSize({width, height}); await p.evaluate(([all, f]) => all.forEach(s => { document.querySelector(s).style.fontFamily = f; }), [three, font]); await p.waitForTimeout(400);
-        const B = await boxes(); B.forEach((a, i) => { assert.ok(a.l >= 0 && a.r <= width && a.t >= 0 && a.b <= height, `${a.s} is on the screen: ${JSON.stringify(a)}`);
-          B.slice(i + 1).forEach(b => assert.ok(a.b <= b.t || b.b <= a.t || a.r <= b.l || b.r <= a.l, `the keys stand apart: ${JSON.stringify([a, b, font, height])}`)); });
+        await settled(height, font || 'own font');
         if (shots) await p.screenshot({path: `${shots}/large-three-keys-${width}-${height}${font ? '-wide' : ''}.png`});
       }
+      // the credits opened by the visitor push the outage history's key up, without changing its size: the key of this layer has to move with it
+      if (width > 760) { const credits = open => p.evaluate(open => document.querySelector('.maplibregl-ctrl-attrib').classList.toggle('maplibregl-compact-show', open), open);
+        for (const height of [680, 720, 760]) { await credits(false); await p.setViewportSize({width, height: 900}); await p.waitForTimeout(300); await p.setViewportSize({width, height}); await settled(height, 'credits folded'); await credits(true); await settled(height, 'credits open'); } }
       await p.setViewportSize({width, height: 900});
       // plants switched off in the file: no plant marks, no plant words, and still a layer that answers
       answer = () => { const d = moved(1000); return {...d, unplaced: [], outages: d.outages.filter(o => o.what === 'line'), coverage: {...d.coverage, plants: d.coverage.plants.map(z => ({zone: z.zone, status: 'no source', readAt: null}))}}; };
