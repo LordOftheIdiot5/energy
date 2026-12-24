@@ -164,8 +164,19 @@
     map.addLayer({ id: 'real-here-plant-name', type: 'symbol', source: 'real-here', filter: of('plant'), ...label(7) });
     draw();
   }
-  // while the map swaps its data for new data, MapLibre can throw "feature index out of bounds" for a moment: nothing found just then
-  function hit(point) { try { return under(point); } catch (e) { if (/feature index out of bounds/.test(e && e.message)) return null; throw e; } }
+  // while the map swaps its data for new data, MapLibre can throw "feature index out of bounds" for a moment. Moving the pointer: nothing found just then.
+  // A press is not lost: the same place is asked again on the next frames, for up to 300 ms, and only then is it a press on empty map
+  let lost = null, pressed = 0;
+  const swapping = e => /feature index out of bounds/.test(e && e.message);
+  function hit(point) { lost = null; try { return under(point); } catch (e) { if (!swapping(e)) throw e; lost = point; return null; } }
+  function press(e) {      // the build's own answer to the press comes first: it may be placing or connecting something
+    const mine = ++pressed, end = performance.now() + 300, again = () => {
+      if (mine !== pressed || !on || !sim.on() || !document.querySelector('#wmPlace').hidden) return;
+      let t; try { t = under(map.project(e.lngLat)); } catch (x) { if (!swapping(x)) throw x; if (performance.now() < end) requestAnimationFrame(again); return; }      // the place that was pressed, also when the map has moved since
+      if (t) { if (window.NordlWhere) NordlWhere.forget(); card(t); }
+    };
+    requestAnimationFrame(() => { if (lost === e.point) again(); });
+  }
   function under(point) {
     if (!on || !view) return null;
     for (const [layers, d] of [[['real-here-plant', 'real-here-station'], 9], [['real-here-line'], 7]]) {
@@ -217,7 +228,7 @@
     box.parentElement.scrollTop = 0; box.querySelector('h2').focus({ preventScroll: true });
     box.querySelector('.wm-x').onclick = () => api.closeInfo(); box.querySelector('[data-add]').onclick = () => sim.add(t);
   }
-  function attach(m, o, s) { map = m; api = o; sim = s; map.on('moveend', () => { if (on && sim.on()) refresh(); }); }
+  function attach(m, o, s) { map = m; api = o; sim = s; map.on('moveend', () => { if (on && sim.on()) refresh(); }); map.on('click', press); }
 
   root.NordlReal = { read, load, get, title, copy, clean, state, words, fits, taken, gone, entry, within, thin, attach, add, hit, card, panel, refresh, facts, original, pieced,
     off() { on = false; shown = null; failed = false; view = null; draw(); }, forget() { shown = null; }, get on() { return on; }, get all() { return all; }, get view() { return view; } };
