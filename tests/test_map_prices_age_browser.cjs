@@ -39,6 +39,9 @@ const even = v => [v, v, v, v];
       assert.match(words, /No price for this hour/); assert.match(words, /no place on this map yet: XX/); assert.ok(!words.includes('Greece'));
       assert.equal(await p.locator('.wm-row[data-on=price] .wm-n').textContent(), String(count(live)), 'only prices are counted');
       const spots = Object.values(live).map(x => x.at); assert.equal(new Set(spots.map(String)).size, spots.length, 'every zone has its own place');
+      // a plate is about 34 by 17 pixels: from zoom 3.7 no price covers another
+      const covered = await p.evaluate(l => { const m = window.__wm, at = [m.getCenter(), m.getZoom()]; m.jumpTo({ center: [14, 50], zoom: 3.7 }); const q = l.map(x => [x.zone, m.project(x.at)]); m.jumpTo({ center: at[0], zoom: at[1] });
+        return q.flatMap(([a, u], i) => q.slice(i + 1).filter(([, v]) => Math.abs(u.x - v.x) < 30 && Math.abs(u.y - v.y) < 15).map(([b]) => a + '/' + b)); }, Object.values(live)); assert.deepEqual(covered, [], 'prices on each other');
       const credit = await p.evaluate(() => document.querySelector('.maplibregl-ctrl-attrib-inner').textContent); for (const s of ['ENTSO-E', 'yesterday source', 'tomorrow source', 'Nord Pool via second']) assert.ok(credit.includes(s), s + ': ' + credit);
       // five hours back: that hour's price, from the day that holds it
       const max = Number(await p.locator('#wmTime input').getAttribute('max')); assert.ok(max >= 6, 'hours: ' + max);
