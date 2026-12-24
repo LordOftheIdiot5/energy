@@ -177,6 +177,30 @@
     if (wantReal) { const r = near(['sim-real'], 12); if (r && reals()[r.properties.n]) return { real: reals()[r.properties.n] }; const t = L.hit(point); return t && t.of === 'station' ? { real: t } : null; }
     const l = near(['sim-link-hit'], 2); return l ? l.properties.id : f ? f.properties.id : null;
   }
+  // while the map swaps its data for new data, MapLibre can throw "feature index out of bounds" for a moment. For the pointer's shape and a drag that is nothing found
+  const swapping = e => /feature index out of bounds/.test(e && e.message), quiet = fn => { try { return fn(); } catch (e) { if (swapping(e)) return null; throw e; } };
+  // L.hit keeps that to itself, so a press asks its layers first: then the press is asked again, not taken for the empty map
+  const steady = p => { const layers = map.getStyle().layers.filter(l => l.source === 'real-here').map(l => l.id); if (layers.length) map.queryRenderedFeatures([[p.x - 12, p.y - 12], [p.x + 12, p.y + 12]], { layers }); };
+  /* A press is not lost: the same place on the map is asked again on the next frames, for up to 300 ms. Then it is the empty map, except while connecting:
+     there that would add a corner nobody asked for, so the visitor is told to press again */
+  let presses = 0;
+  function press(e) {
+    if (placing) { presses++; put(e.lngLat); return; }
+    const mine = ++presses, end = performance.now() + 300, busy = joining, answer = (hit, t) => {
+      if (busy) reach(hit, e.lngLat); else if (t) L.card(t); else if (hit === null && window.NordlWhere && NordlWhere.shown) { select(null); NordlWhere.tap([e.lngLat.lng, e.lngLat.lat]); } else { if (window.NordlWhere) NordlWhere.forget(); select(hit); }
+    };
+    const ask = point => {
+      let hit, t = null;
+      try { steady(point); hit = at(point, !!busy); if (!busy && hit === null) t = L.hit(point); } catch (x) {
+        if (!swapping(x)) throw x;
+        if (performance.now() < end) requestAnimationFrame(() => { if (mine === presses && on && !placing && joining === busy) ask(map.project(e.lngLat)); });
+        else if (busy) api.status('The map was busy for a moment. Press once more.'); else answer(null, null);
+        return;
+      }
+      answer(hit, t);
+    };
+    ask(e.point);
+  }
   // the details opening on a phone change the size of the map, and that stops any movement: move once the new size is in place
   let soon = 0; const settled = fn => { clearTimeout(soon); soon = setTimeout(() => { if (on && !drag) fn(); }, 180); };
   const goTo = i => settled(() => map.flyTo({ center: [i.lon, i.lat], zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 }));
@@ -486,7 +510,8 @@
       if (!p.isConnected || !item(i.id)) return;
       const ids = map.getStyle().layers.filter(l => l['source-layer'] === 'water' && l.type === 'fill').map(l => l.id), q = map.project([i.lon, i.lat]), c = map.getCanvas();
       if (!ids.length || map.getZoom() < 9 || q.x < 0 || q.y < 0 || q.x > c.clientWidth || q.y > c.clientHeight) return;
-      const wet = map.queryRenderedFeatures(q, { layers: ids }).length > 0, wrong = AT_SEA.has(i.kind) ? !wet : wet && i.kind !== 'dam' && i.kind !== 'hydro' && i.kind !== 'pylon' && i.kind !== 'gauge';
+      const found = quiet(() => map.queryRenderedFeatures(q, { layers: ids })); if (!found) { map.once('idle', look); map.triggerRepaint(); return; }      // not known just now is not the same as no water: look again
+      const wet = found.length > 0, wrong = AT_SEA.has(i.kind) ? !wet : wet && i.kind !== 'dam' && i.kind !== 'hydro' && i.kind !== 'pylon' && i.kind !== 'gauge';
       p.hidden = !wrong; p.textContent = AT_SEA.has(i.kind) ? 'This stands on land. It belongs in the sea.' : 'This stands in water. Move it to land.';
     };
     if (map.loaded() && !map.isMoving()) look(); else map.once('idle', look);
@@ -673,16 +698,16 @@
     document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => set(b.dataset.mode === 'sim'));
     $('#wmPlace [data-middle]').onclick = () => put(map.getCenter());
     const cancel = () => { stop(); draw(); panel(); info(); }; $('#wmPlace [data-cancel]').onclick = cancel;
-    map.on('click', e => { if (!on || Date.now() - dragged < 300) return; if (placing) put(e.lngLat); else if (joining) reach(at(e.point, true), e.lngLat); else { const hit = at(e.point), t = hit === null ? L.hit(e.point) : null; if (t) L.card(t); else if (hit === null && window.NordlWhere && NordlWhere.shown) { select(null); NordlWhere.tap([e.lngLat.lng, e.lngLat.lat]); } else { if (window.NordlWhere) NordlWhere.forget(); select(hit); } } });
+    map.on('click', e => { if (on && Date.now() - dragged >= 300) press(e); });
     map.on('mousemove', e => {
       if (!on || drag) return;
-      map.getCanvas().style.cursor = placing || joining ? 'crosshair' : at(e.point) ? (item(at(e.point)) || { real: 1 }).real ? 'pointer' : 'grab' : L.hit(e.point) ? 'pointer' : '';
+      const id = placing || joining ? null : quiet(() => at(e.point)); map.getCanvas().style.cursor = placing || joining ? 'crosshair' : id ? (item(id) || { real: 1 }).real ? 'pointer' : 'grab' : L.hit(e.point) ? 'pointer' : '';
       if (joining && joining.from) { const s = map.getSource('sim-draft'); if (s) s.setData(draft([e.lngLat.lng, e.lngLat.lat])); }
     });
     // drag to move: with a mouse anything, with a finger only what is already chosen, so that the map can still be pushed around
     const down = (e, touch) => {
       if (!on || placing || joining || (touch ? e.points.length !== 1 : e.originalEvent.button !== 0)) { drag = null; return; }
-      const id = at(e.point), i = item(id); if (!i || i.real || (touch && id !== chosen)) return;      // a real thing stays where it is
+      const id = quiet(() => at(e.point)), i = item(id); if (!i || i.real || (touch && id !== chosen)) return;      // a real thing stays where it is
       e.preventDefault(); drag = { id, from: e.point, dlon: i.lon - e.lngLat.lng, dlat: i.lat - e.lngLat.lat, moved: false };
     };
     const to = e => {
