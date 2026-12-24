@@ -38,12 +38,16 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
       if (width < 640) {   // a phone: the larger map of the UK, where a finger can hit one power cut
         const mark = p.locator('#ov2 .ov2-cutzoom .ov2-cut').last(), b = await mark.boundingBox(); assert.ok(b.width >= 8, `a mark of ${b.width} px`);
         assert.ok(await p.evaluate(() => { const z = document.querySelector('#ov2 .ov2-cutsvg').getBoundingClientRect(); return [...document.querySelectorAll('#ov2 .ov2-cutsvg .ov2-cut')].every(c => { const r = c.getBoundingClientRect(); return r.left >= z.left && r.right <= z.right && r.top >= z.top && r.bottom <= z.bottom; }); }), 'every mark is inside the larger map');
-        await mark.dispatchEvent('pointerdown', {pointerType: 'touch', clientX: b.x, clientY: b.y, bubbles: true}); assert.match(await p.locator('#ov2 .ov2-tip:not([hidden])').innerText(), /Customers without power/);
+        // shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box
+        const tip = await mark.evaluate((n, b) => { n.dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'touch', clientX: b.x, clientY: b.y, bubbles: true})); const t = document.querySelector('#ov2 .ov2-tip:not([hidden])'); return t ? t.innerText : ''; }, b);
+        assert.match(tip, /Customers without power/);
       }
       if (width > 900) {
-        const at = await p.evaluate(() => { const hit = [...document.querySelectorAll('#ov2 .ov2-cut')].map(c => { c.scrollIntoView({block: 'center'}); const r = c.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return document.elementFromPoint(x, y) === c ? [x, y] : null; }).filter(Boolean); return hit[hit.length - 1]; });
-        await p.mouse.move(...at); await p.locator('#ov2 .ov2-tip:not([hidden])').waitFor();
-        assert.match(await p.locator('#ov2 .ov2-tip').innerText(), /Power cut: (fault|planned work)[\s\S]*Customers without power[\s\S]*Postcode[\s\S]*Grid company[\s\S]*Rough place/);
+        // shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box
+        const tip = await p.evaluate(() => { const hit = [...document.querySelectorAll('#ov2 .ov2-cut')].map(c => { c.scrollIntoView({block: 'center'}); const r = c.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return document.elementFromPoint(x, y) === c ? c : null; }).filter(Boolean), c = hit[hit.length - 1]; if (!c) return 'no mark on top';
+          c.scrollIntoView({block: 'center'}); const r = c.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+          document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: x, clientY: y})); const t = document.querySelector('#ov2 .ov2-tip:not([hidden])'); return t ? t.innerText : ''; });
+        assert.match(tip, /Power cut: (fault|planned work)[\s\S]*Customers without power[\s\S]*Postcode[\s\S]*Grid company[\s\S]*Rough place/);
       }
       await chip.click(); assert.equal(await dots.count(), 0); assert.equal(await line.innerText(), ''); assert.equal(await chip.getAttribute('aria-pressed'), 'false');
       await chip.click(); assert.equal(await dots.count(), drawn);

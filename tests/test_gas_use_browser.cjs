@@ -54,8 +54,12 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       if (shots) await p.locator('#ov2 .ov2-side').screenshot({ path: `${shots}/gas-sweden-${width}.png` });
       const no = await press('NO'); assert.match(no, /Gas use not known\. .*Norway.*51 TWh/s); assert.match(no, /do not fit the official yearly figure/); await press('NO');
       if (width > 900) {
-        const col = p.locator('#ov2 .ov2-svg .ov2-col[data-sel=FR]'); await col.scrollIntoViewIfNeeded(); const b = await col.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-        await p.locator('#ov2 .ov2-tip:not([hidden])').waitFor(); assert.ok((await p.locator('#ov2 .ov2-tip').innerText()).includes('gas day ' + last)); await p.mouse.move(2, 2);
+        const col = p.locator('#ov2 .ov2-svg .ov2-col[data-sel=FR]'); await col.scrollIntoViewIfNeeded(); 
+        // shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box
+        const tip = await col.evaluate(n => { const b = n.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+          document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: x, clientY: y}));
+          const t = document.querySelector('#ov2 .ov2-tip:not([hidden])'); return t ? t.innerText : ''; });
+        assert.ok(tip.includes('gas day ' + last), tip); await p.mouse.move(2, 2);
       }
       // the supply panel: the newest day that every country has completed
       const gas = await p.locator('#ov2-gas').innerText(); assert.ok(gas.includes(`Gas day ${prev}, the newest with all 4 reporting countries complete`), gas); assert.doesNotMatch(gas, /GWh\/h|per hour/);
