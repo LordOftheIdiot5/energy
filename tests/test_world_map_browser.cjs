@@ -64,7 +64,9 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await view('grid').click(); await view('weather').click(); assert.deepEqual((await mine()).sort(), ['grid', 'plants', 'price', 'snow', 'stations', 'weather']); assert.deepEqual(await pressed(), ['grid', 'weather']);
       await view('market').click(); await view('grid').click(); assert.deepEqual((await mine()).sort(), ['flows', 'grid', 'price', 'snow', 'weather'], 'the lines stay: prices and flows show them too'); assert.deepEqual(await pressed(), ['market', 'weather']);
       // a press still counts when a layer arrives, and the list is due to be rebuilt, between press and release
-      const box = await view('grid').boundingBox(); await p.mouse.move(box.x + 20, box.y + 10); await p.mouse.down();
+      // the list is rebuilt whenever a layer arrives, and a button that is just being replaced has no place: ask again
+      let box = null; for (let i = 0; i < 100 && !(box = await view('grid').boundingBox()); i++) await p.waitForTimeout(50); assert.ok(box, 'the button of the ready-made view is there');
+      await p.mouse.move(box.x + 20, box.y + 10); await p.mouse.down();
       await p.evaluate(() => { const c = document.querySelector('[data-layer=stations]'); c.checked = true; c.onchange(); }); await p.waitForTimeout(150); await p.mouse.up(); await p.waitForTimeout(100);
       assert.deepEqual((await pressed()).sort(), ['grid', 'market', 'weather'], 'the press was not lost');
       await p.locator('[data-clear]').click(); assert.deepEqual(await mine(), []); assert.equal(await p.locator('[data-clear]').count(), 0); assert.deepEqual(await pressed(), []);
