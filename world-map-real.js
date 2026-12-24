@@ -84,7 +84,7 @@
   // one country; a file that fails is asked for again at the next press
   function country(get, land) {
     if (sets.has(land)) return Promise.resolve(true);
-    if (!asked.has(land)) asked.set(land, Promise.resolve().then(() => get(FILE(land))).then(d => !!d && d.schemaVersion === 1 && d.country === land && ['plants', 'stations', 'lines'].every(k => Array.isArray(d[k])) && read(F.unpack(d), land)).catch(() => false).then(ok => { asked.delete(land); return ok; }));
+    list(get); if (!asked.has(land)) asked.set(land, Promise.resolve().then(() => get(FILE(land))).then(d => !!d && d.schemaVersion === 1 && d.country === land && ['plants', 'stations', 'lines'].every(k => Array.isArray(d[k])) && read(F.unpack(d), land)).catch(() => false).then(ok => { asked.delete(land); return ok; }));
     return asked.get(land);
   }
   // without lands: those that the copies in the plan came from
@@ -103,6 +103,14 @@
     }
     return best && best.land;
   }
+  // how much of a country's power is on this map, in plain words; '' where we have not worked it out (the Nordic countries) or where nearly all is here
+  function about(c) {
+    const s = c && c.share; if (!s || s.all === null || s.all >= 90) return '';
+    const part = (v, what) => v === null || v > 85 ? [] : [[v < 40 ? 'most' : v < 60 ? 'about half of the' : 'some', what]], p = [...part(s.solar, 'solar'), ...part(s.wind, 'wind')];
+    const gone = p.length === 2 && p[0][0] === p[1][0] ? `${p[0][0]} solar and wind` : p.map(q => q.join(' ')).join(' and ');
+    return `About ${s.all}% of ${c.name}’s installed power is on this map${gone ? `; ${gone} is missing` : ''}.`;
+  }
+  const share = (x, y) => { const l = index && where(x, y); return l ? about(index.find(c => c.land === l)) : ''; };      // for the answer about a place, on the page and in the report
   const nameOf = land => land ? ((index || []).find(c => c.land === land) || { name: land }).name : 'the Nordic countries';
   const get = id => { const m = /^([a-z]+)(\d+)$/.exec(id || ''); return all && m && Object.hasOwn(OF, m[1]) ? all[m[1]][+m[2]] || null : null; };
 
@@ -176,8 +184,8 @@
 
   // ------------------------------------------------------------------ on the map and in the panel
   const NONE = { type: 'FeatureCollection', features: [] }, LIST = 12, opened = new Set(['plant']), fc = f => ({ type: 'FeatureCollection', features: f });
-  let map, api, sim, on = false, busy = false, failed = false, view = null, shown = null, missed = ''; const told = new Set();      // missed: the country that did not load
-  const pt = t => ({ type: 'Feature', properties: { id: t.id, of: t.of, small: t.from === 'nve', name: `Real: ${title(t)}` }, geometry: { type: 'Point', coordinates: [t.lon, t.lat] } });
+  let map, api, sim, on = false, busy = false, failed = false, view = null, shown = null, missed = '', coming = ''; const told = new Set();      // missed: the country that did not load; coming: the one on its way
+  const pt = t => ({ type: 'Feature', properties: { id: t.id, of: t.of, small: t.from === 'nve', rough: !!t.rough, name: `Real: ${title(t)}${t.rough ? ' (place not exact)' : ''}` }, geometry: { type: 'Point', coordinates: [t.lon, t.lat] } });
   const ln = t => ({ type: 'Feature', properties: { id: t.id, of: 'line', kv: t.kv, cable: t.type === 'cable' }, geometry: { type: 'LineString', coordinates: t.path } });
   function look() {      // what is in view, without what is already in the build
     if (!on || !all) { view = null; return; }
@@ -191,7 +199,7 @@
     map.addSource('real-here', { type: 'geojson', data: NONE, attribution: '© OpenStreetMap contributors (ODbL), via Overture Maps; Global Energy Monitor (CC BY 4.0); NVE (NLOD 1.0)' });
     map.addLayer({ id: 'real-here-line', type: 'line', source: 'real-here', filter: line, layout: { 'line-join': 'round' }, paint: { 'line-color': amber, 'line-opacity': .7, 'line-width': ['step', ['get', 'kv'], 1.2, 100, 1.8, 200, 2.6, 380, 3.4] } });
     map.addLayer({ id: 'real-here-station', type: 'circle', source: 'real-here', filter: of('station'), paint: { 'circle-color': '#06101a', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 2.5, 10, 5], 'circle-stroke-color': amber, 'circle-stroke-width': 2 } });
-    map.addLayer({ id: 'real-here-plant', type: 'circle', source: 'real-here', filter: of('plant'), paint: { 'circle-color': amber, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 10, ['case', ['get', 'small'], 5.5, 8]], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5 } });
+    map.addLayer({ id: 'real-here-plant', type: 'circle', source: 'real-here', filter: of('plant'), paint: { 'circle-color': amber, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 10, ['case', ['get', 'small'], 5.5, 8]], 'circle-opacity': ['case', ['get', 'rough'], .25, 1], 'circle-stroke-color': ['case', ['get', 'rough'], amber, '#06101a'], 'circle-stroke-width': 1.5 } });
     map.addLayer({ id: 'real-here-station-name', type: 'symbol', source: 'real-here', filter: of('station'), ...label(9.5) });
     map.addLayer({ id: 'real-here-plant-name', type: 'symbol', source: 'real-here', filter: of('plant'), ...label(7) });
     draw();
@@ -214,23 +222,23 @@
   async function show(to) {
     on = to; failed = false; missed = ''; if (!to) { if (shown) api.closeInfo(); refresh(); return; }
     busy = true; panel(); await list(api.get); const c = map.getCenter(), first = seen()[0], land = first !== undefined ? first : F.possible(c.lng, c.lat) ? '' : null;
-    const ok = land === null ? !!index : await load(api.get, [land]).catch(() => false); busy = false; if (!ok) { on = false; failed = true; }
+    if (land) { coming = land; panel(); } const ok = land === null ? !!index : await load(api.get, [land]).catch(() => false); busy = false; coming = ''; if (!ok) { on = false; failed = true; missed = land ? nameOf(land) : ''; }
     if (on && sim.on() && document.body.classList.contains('wm-open')) { document.body.classList.remove('wm-open'); api.panelState(); }      // on a phone the panel covers the map
     refresh();
   }
   // one more country, on its own button
-  async function more(land) { if (busy) return; busy = true; missed = ''; panel(); const ok = await load(api.get, [land]); busy = false; if (!ok) missed = nameOf(land); refresh(); }
+  async function more(land) { if (busy) return; busy = true; missed = ''; coming = land; panel(); const ok = await load(api.get, [land]); busy = false; coming = ''; if (!ok) missed = nameOf(land); refresh(); }
   const outside = () => middle() === null, and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0], works = () => and(index ? index.map(c => c.name) : ['Norway', 'Sweden', 'Finland', 'Denmark']);
   const weight = land => { const c = (index || []).find(x => x.land === land); return land && c && c.kb ? ` (${c.kb < 100 ? c.kb + ' kB' : (c.kb / 1000).toFixed(1) + ' MB'})` : ''; };
   function panel() {
     const box = document.querySelector('[data-here]'); if (!box) return;
     const e = api.esc, held = box.contains(document.activeElement) ? document.activeElement.dataset : null, c = map.getCenter(), away = t => t.of === 'line' ? F.off(t.path, c.lng, c.lat) : F.km([c.lng, c.lat], [t.lon, t.lat]), count = view ? view.plant.length + view.station.length + view.line.length : 0;
     const lands = on && !busy ? seen() : [], rest = lands.filter(l => !sets.has(l)), here = lands.filter(l => l && sets.has(l)).map(l => (index || []).find(c => c.land === l)).filter(c => c && c.share), waits = on && !busy && rest.includes(middle()), nordic = sets.has(''), pc = v => v === null ? 'an unknown part' : `${v}%`;
-    const sub = t => t.of === 'plant' ? (t.mw === null ? 'size not known' : `${api.fmt(t.mw, Number.isInteger(t.mw) ? 0 : 1)} MW`) : t.of === 'station' ? `${t.kvs.join('/')} kV` : `${t.km < 10 ? t.km.toFixed(1) : Math.round(t.km)} km`;
+    const sub = t => t.of === 'plant' ? (t.mw === null ? 'size not known' : `${api.fmt(t.mw, Number.isInteger(t.mw) ? 0 : 1)} MW`) + (t.rough ? ' · place not exact' : '') : t.of === 'station' ? `${t.kvs.join('/')} kV` : `${t.km < 10 ? t.km.toFixed(1) : Math.round(t.km)} km`;
     box.innerHTML = `<button type="button" class="wm-btn wm-herebtn${on ? ' on' : ''}" data-real="show" aria-pressed="${on}" aria-busy="${busy}">${busy ? 'Loading…' : on ? 'Hide what’s here' : 'Show what’s here'}</button>
-      <p class="wm-note" role="status">${failed ? 'The real data could not load. Press the button to try again.' : !on || busy ? 'See the real plants, substations and lines, and add them to your plan.' : waits ? `What is in ${nameOf(middle())} is not loaded yet.` : count ? 'Press a real thing on the map, or pick one from a list below.' : outside() ? `This works in ${works()} so far. Move the map there.` : 'Nothing in our data in this view. That does not mean nothing is there.'}</p>
-      ${rest.map(l => `<button type="button" class="wm-btn wm-herebtn" data-real-more="${l}">Show ${e(nameOf(l))} too${weight(l)}</button>`).join('')}${missed ? `<p class="wm-note" role="status">${e(missed[0].toUpperCase() + missed.slice(1))} did not load. Press the button to try again.</p>` : ''}
-      ${here.filter(c => c.share.all === null || c.share.all < 90).map(c => `<p class="wm-note" data-real-share="${c.code}">${e(c.name)} is not complete: the power plants here are about ${pc(c.share.all)} of its installed power. <em class="wm-kind-calculated">Calculated</em></p>`).join('')}
+      <p class="wm-note" role="status">${failed ? `${missed ? `The real data for ${e(missed)}` : 'The real data'} could not load. Press the button to try again.` : coming ? `Loading ${e(nameOf(coming))}${weight(coming)}. On a slow line this can take a while. You can go on using the map.` : !on || busy ? 'See the real plants, substations and lines, and add them to your plan.' : waits ? `What is in ${nameOf(middle())} is not loaded yet.` : count ? 'Press a real thing on the map, or pick one from a list below.' : outside() ? `We have no data here yet. This works in ${works()} so far. Move the map there.` : 'Nothing in our data in this view. That does not mean nothing is there.'}</p>
+      ${rest.map(l => `<button type="button" class="wm-btn wm-herebtn" data-real-more="${l}">Show ${e(nameOf(l))} too${weight(l)}</button>`).join('')}${missed && !failed ? `<p class="wm-note" role="status">${e(missed[0].toUpperCase() + missed.slice(1))} did not load. Press the button to try again.</p>` : ''}
+      ${here.filter(about).map(c => `<p class="wm-note" data-real-share="${c.code}">${e(about(c))} <em class="wm-kind-calculated">Calculated</em></p>`).join('')}
       ${on && view && count ? Object.entries(OF).map(([of, name]) => { const l = view[of]; if (!l.length) return ''; const top = opened.has(of) ? l.map(t => [away(t), t]).sort((p, q) => p[0] - q[0]).slice(0, LIST).map(x => x[1]) : [];
         return `<details data-real-of="${of}"${opened.has(of) ? ' open' : ''}><summary>${name}<span class="wm-n">${api.fmt(l.length)}</span></summary>${top.map(t => `<button type="button" class="wm-item" data-real="${t.id}"><span>${e(title(t))}<small>Real · ${e(sub(t))}</small></span></button>`).join('')}${l.length > LIST ? `<p class="wm-src">The ${LIST} nearest to the middle of the map. Zoom in or move the map for others.</p>` : ''}</details>`; }).join('') : ''}
       ${on && view ? `<details class="wm-src"><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV: zoom in to see them. ${nordic && small ? 'Zoom in for Norway’s hydro plants under 20 MW too. ' : ''}` : ''}${!nordic ? 'Power plants under 20 MW' : small ? `In Norway, ${small.leftOut.tooSmall} hydro units under 0.1 MW, and ${small.leftOut.maybeCounted.length} small ones that a large plant nearby may already include. In the other countries and for other kinds, plants under 20 MW` : '<b>Norway’s hydro plants under 20 MW did not load. Hide and show again to retry.</b> Other plants under 20 MW'}, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p>${here.map(c => `<p>${e(c.name)}: we show about ${pc(c.share.solar)} of the solar power and ${pc(c.share.wind)} of the wind power. We worked this out from Ember’s figures for ${c.share.year} (CC BY 4.0).</p>`).join('')}<p>${[...new Set([...sets.values()].flatMap(s => Object.values(s.from).map(f => f.source)))].map(e).join('; ')}.</p></details>` : ''}`;
@@ -246,7 +254,7 @@
   const mwText = v => api.fmt(v, Number.isInteger(+v.toFixed(1)) ? 0 : 1) + ' MW', circuitsText = n => n === 1 ? ['1, or the map does not say', 'estimated'] : [String(n), 'source'];
   // the original values of a thing, from a row of ours or from the copy's memory
   function original(of, w, kinds) {
-    return of === 'plant' ? [['Kind', kinds(w.kind), 'source'], ['Size', w.mw === null ? '' : mwText(w.mw), w.mw === null ? 'unknown' : 'source'], ...('gwh' in w ? [['Makes in a normal year', w.gwh === null ? '' : `${api.fmt(w.gwh, w.gwh < 100 ? 1 : 0)} GWh, average of 1991–2020`, w.gwh === null ? 'unknown' : 'source']] : []), ...(w.rough ? [['Place', 'About right, not exact', 'source']] : [])]
+    return of === 'plant' ? [['Kind', kinds(w.kind), 'source'], ['Size', w.mw === null ? '' : mwText(w.mw), w.mw === null ? 'unknown' : 'source'], ...('gwh' in w ? [['Makes in a normal year', w.gwh === null ? '' : `${api.fmt(w.gwh, w.gwh < 100 ? 1 : 0)} GWh, average of 1991–2020`, w.gwh === null ? 'unknown' : 'source']] : []), ...(w.rough ? [['Place', 'About right, not exact. Distances from it are not exact either', 'source']] : [])]
       : of === 'station' ? [['Voltage', w.kvs.length ? w.kvs.join('/') + ' kV' : '', w.kvs.length ? 'source' : 'unknown'], ['Size', '', 'unknown'], ...(w.operator ? [['Operator', w.operator.split(';').join(', '), 'source']] : [])]
         : [['Voltage', w.kv + ' kV', 'source'], ['Circuits', ...circuitsText(w.circuits)], ['Length', `${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km`, 'source'], ['Load today', '', 'unknown']];
   }
@@ -267,6 +275,6 @@
     if (l !== null && !busy && !sets.has(l) && !told.has(l)) { told.add(l); api.status(`To see what is in ${nameOf(l)}, press “Show ${nameOf(l)} too” under Build.`); }
   }); }
 
-  root.NordlReal = { read, load, list, where, get, title, copy, clean, state, words, fits, taken, gone, entry, within, thin, attach, add, hit, card, panel, refresh, facts, original, pieced,
+  root.NordlReal = { read, load, list, where, share, get, title, copy, clean, state, words, fits, taken, gone, entry, within, thin, attach, add, hit, card, panel, refresh, facts, original, pieced,
     off() { on = false; shown = null; failed = false; view = null; draw(); }, forget() { shown = null; }, get on() { return on; }, get all() { return all; }, get lands() { return [...sets.keys()]; }, get view() { return view; } };
 })(typeof window === 'undefined' ? globalThis : window);

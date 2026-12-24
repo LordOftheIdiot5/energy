@@ -1,7 +1,7 @@
 // Real things country by country on the Simulated map, the part without drawing: which country a place is in, that only the asked file is fetched,
 // that a copy remembers its country and is looked for only there, and that a failed or damaged file breaks nothing.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
-require('../world-map-find.js'); require('../world-map-real.js');
+require('../world-map-find.js'); require('../world-map-real.js'); require('../world-map-result.js');
 const L = globalThis.NordlReal, MAKES = new Set(['turbine', 'offshore', 'solar', 'hydro', 'nuclear', 'gas', 'coal', 'bio']);
 const file = u => JSON.parse(fs.readFileSync(path.join(root, u), 'utf8')), asked = [], get = async u => { asked.push(u.replace('data/world-map/', '')); return file(u); };
 const pathOf = x => x.real.of === 'line' ? [x.a.at, ...x.via, x.b.at] : undefined;
@@ -14,6 +14,9 @@ const pathOf = x => x.real.of === 'line' ? [x.a.at, ...x.via, x.b.at] : undefine
   const places = { DE: [[13.4, 52.5], [8.7, 50.1], [6.6, 54.0], [9.4, 54.7]], PL: [[21, 52.2], [18.6, 54.3]], EE: [[24.75, 59.4], [22.5, 58.4]], LV: [[24.1, 56.95]], LT: [[25.3, 54.7]], '': [[10.7, 59.9], [18, 59.3], [25, 60.3], [12.5, 55.7], [14.9, 55.15]] };
   for (const [land, list] of Object.entries(places)) for (const [x, y] of list) assert.equal(L.where(x, y), land, [x, y].join());
   for (const [x, y] of [[2.3, 48.8], [4.9, 52.3], [30.3, 59.9], [27.6, 53.9], [-30, 50]]) assert.equal(L.where(x, y), null, 'nothing of ours at ' + [x, y].join());
+
+  // how much of a country is here, in plain words; nothing claimed for the Nordic countries or where we have nothing
+  assert.match(L.share(13.4, 52.5), /^About \d+% of Germany’s installed power is on this map; most solar and about half of the wind is missing\.$/); assert.match(L.share(24.75, 59.4), /^About \d+% of Estonia’s installed power is on this map; most solar is missing\.$/); assert.deepEqual([L.share(10.7, 59.9), L.share(2.3, 48.8)], ['', '']);
 
   // one country, and only its file; asked for twice at the same time it is still fetched once
   asked.length = 0; let t0 = Date.now(); assert.deepEqual(await Promise.all([L.load(get, ['EE']), L.load(get, ['EE'])]), [true, true]); assert.deepEqual(asked, ['real-ee-v1.json']); assert.deepEqual(L.lands, ['EE']);
@@ -34,7 +37,13 @@ const pathOf = x => x.real.of === 'line' ? [x.a.at, ...x.via, x.b.at] : undefine
 
   // at sea and roughly known, as the file says; never "exact" for a rough place
   const sea = L.all.plant.filter(p => p.land === 'DE' && p.sea && p.kind === 'turbine'); assert.ok(sea.length > 15 && sea.every(p => L.copy(p).kind === 'offshore')); assert.equal(L.gone(L.copy(sea[0])), false);
-  const rough = L.copy(L.all.plant.find(p => p.rough)), place = was => L.original('plant', was, k => k).find(r => r[0] === 'Place'); assert.deepEqual(place(rough.real.was).slice(1), ['About right, not exact', 'source']); assert.equal(place(c.real.was), undefined); assert.equal(L.clean({ ...rough.real, was: { ...rough.real.was, rough: 'yes' } }, MAKES).was.rough, undefined);
+  const rough = L.copy(L.all.plant.find(p => p.rough)), place = was => L.original('plant', was, k => k).find(r => r[0] === 'Place'); assert.deepEqual(place(rough.real.was).slice(1), ['About right, not exact. Distances from it are not exact either', 'source']); assert.equal(place(c.real.was), undefined); assert.equal(L.clean({ ...rough.real, was: { ...rough.real.was, rough: 'yes' } }, MAKES).was.rough, undefined);
+
+  // the answer for a site, which the report prints too: how much is here, that empty is not nothing, and that a length to a roughly known plant is not exact
+  const plan = (lon, lat, was) => { const items = [{ id: 1, kind: 'datacentre', name: 'Site', lon, lat, size: 50 }, { id: 2, kind: 'coal', name: 'Old plant', lon: lon + .1, lat, size: 300, real: { of: 'plant', was } }], links = [{ id: 1, type: 'line', a: { item: 1 }, b: { item: 2 }, via: [], kv: 110, circuits: 1 }];
+    const build = { items, links, length: () => 7, name: () => 'Line', mw: () => 50 }, c = { item: items[0], role: 'use', area: null, climate: null, fmt: (v, d) => v.toFixed(d), far: v => v + ' km', faults: [], build, flows: { groups: [{ nodes: [1, 2], items, links, real: [], uses: 50, makes: 300, stores: 0 }], link: new Map([[1, 50]]) } };
+    return globalThis.NordlResult.answer(c).rows.find(r => r.id === 'grid').more.join(' '); };
+  let said = plan(13.4, 52.5, { rough: true }); assert.match(said, /About \d+% of Germany’s installed power is on this map; .*An empty place on the map does not mean that nothing is there/); assert.match(said, /The place of Old plant is only roughly known, so the lengths of lines to it are not exact/); said = plan(10.7, 59.9, {}); assert.doesNotMatch(said, /installed power|roughly/);
 
   // copies in a plan ask for their own country and nothing else; the Nordic set beside the others is as it is alone
   asked.length = 0; const before = L.all.plant.length; assert.equal(await L.load(get, ['']), true); assert.deepEqual(asked, ['nordic-power-v1.json', 'norway-small-hydro-v1.json'].sort()); const north = L.all.plant.slice(before); assert.ok(north.length > 2000 && north.every(p => p.land === '')); assert.ok(!('land' in L.copy(north[0]).real)); assert.equal(L.gone(L.copy(north[0])), false);

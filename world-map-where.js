@@ -151,7 +151,7 @@
 
   // ------------------------------------------------------------------ in the background: load once, answer every question
   if (typeof window === 'undefined') {
-    let ready = null; importScripts('world-map-find.js?v=5', 'world-map-result.js?v=5');
+    let ready = null; importScripts('world-map-find.js?v=5', 'world-map-result.js?v=6');
     const load = () => ready || (ready = (async () => {
       const [a, b] = await Promise.all([fetch('data/world-map/nordic-where-v1.bin'), fetch('data/world-map/nordic-power-v1.json'), NordlFind.loadRoom(u => fetch(u).then(r => r.ok ? r.json() : null)).catch(() => false)]); if (!a.ok || !b.ok) throw new Error('no data');
       return { g: read(await new Response(a.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), stations: stationsOf(await b.json()) };
