@@ -26,6 +26,11 @@ on:
       - tests/test_outage_history_browser.cjs
       - data/world-map/uk-grid-areas-v1.json
       - tests/test_outages_now.cjs
+      - outages-large.js
+      - data/world-map/europe-countries-v1.json
+      - tests/test_outages_large.cjs
+      - tests/fixtures/outages-large-sample.json
+      - tests/test_outages_large_browser.cjs
       - tests/test_outages_maps_browser.cjs
       - world-map.css
       - tests/test_world_map_browser.cjs
@@ -119,6 +124,8 @@ jobs:
           python3 -m unittest discover -s tests -p test_publication_policy.py
           python3 -m unittest discover -s tests -p test_nordic_grid_capacity.py
           node tests/test_outages_now.cjs
+          node tests/test_outages_large.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_large_browser.cjs
           node tests/test_outage_history_map.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_maps_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outage_history_browser.cjs
