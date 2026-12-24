@@ -488,7 +488,13 @@
   const keysOn = () => { const on = ['cuthistory', ...Object.keys(OUT)].filter(id => st.on.has(id) && st.json[id] && !simulated()), low = phone.matches && ['wm-detail', 'wm-open'].some(c => document.body.classList.contains(c));
     return low && on.length > 1 ? [on.includes(st.info) ? st.info : on[0]] : on; };
   const cutKey = () => { const on = keysOn(); NordlOutageHistory.mapKey(map, on.includes('cuthistory'));
-    Object.entries(OUT).forEach(([id, o]) => o.mapKey(map, on.includes(id), (st.json[id] || {}).cuts)); };
+    Object.entries(OUT).forEach(([id, o]) => o.mapKey(map, on.includes(id), (st.json[id] || {}).cuts)); tidy(); };
+  // on a phone the keys and the open credits can meet, sooner with a wide font: the credits fold. When the visitor opens them, a key that they reach steps aside until they are closed
+  let asked = false;
+  const tidy = () => { const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return;
+    const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
+    if (met.length && !asked) line.classList.remove('maplibregl-compact-show');
+    keys.forEach(k => { k.style.visibility = asked && met.includes(k) ? 'hidden' : ''; }); };
   const simulated = () => !!(window.NordlSim && NordlSim.on);   // the Simulated map never shows real layers
   function applyVisibility() {
     cutKey();
@@ -708,6 +714,9 @@
     if (window.NordlMap3D) NordlMap3D.attach(map, { get, onChange: n => { $('#wm3dNote').hidden = !n; } });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+    { const line = document.querySelector('.maplibregl-ctrl-attrib'), left = document.querySelector('.maplibregl-ctrl-bottom-left');
+      if (line) line.addEventListener('click', () => { asked = line.classList.contains('maplibregl-compact-show'); tidy(); });
+      if (line && left && typeof ResizeObserver === 'function') { const watch = new ResizeObserver(tidy); [line, left, map.getContainer()].forEach(x => watch.observe(x)); } }
     // desktop starts with the credits folded; a phone shows them until the map is first moved
     if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
     map.setStyle(BASES.dark, { transformStyle: latin });
