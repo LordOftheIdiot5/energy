@@ -7,9 +7,10 @@ export allowlist.
 from urllib.parse import urlsplit
 OPEN_ZONES=frozenset("AT BE CH CZ DE-LU DE-AT-LU DK1 DK2 FR HU IT-North NL NO2 PL SE4 SI".split())
 # Energi Data Service DayAheadPrices: free reuse incl. commercial, credit "Source: Energinet"
-# (https://www.energidataservice.dk/terms-and-conditions). Deliberately one zone: SE3 is not
-# among the open Energy-Charts zones; zones already served by Energy-Charts stay on that source.
-EDS_ZONES=frozenset({"SE3"})
+# (https://www.energidataservice.dk/terms-and-conditions). The only source for SE3; for the other
+# zones the backup when Energy-Charts has no price (its dataset covers these six areas).
+EDS_AREAS={"SE3":"SE3","SE4":"SE4","NO2":"NO2","DK1":"DK1","DK2":"DK2","DE-LU":"DE"}
+EDS_ZONES=frozenset(EDS_AREAS)
 EDS_HOST="api.energidataservice.dk"
 EDS_PATH="/dataset/DayAheadPrices"
 EDS_TERMS="https://www.energidataservice.dk/terms-and-conditions"
@@ -23,6 +24,15 @@ ATTRIBUTED_ZONES=frozenset({"FI","ES"})
 ATTRIBUTED_SOURCE="Energy-Charts.info (Fraunhofer ISE)"
 RIGHTS_BASIS=("Source: Energy-Charts.info (Fraunhofer ISE). Shown with attribution under the Nordl owner's data-use "
               "decision of 19 Dec 2026; the upstream terms for this zone (licenseInfo) are not an open licence.")
+# ENTSO-E day-ahead prices (12.1.D), collected by Stockwatch. Outside ENTSO-E's free re-use list, so never "open":
+# display with credit under the owner's 19 Dec 2026 decision, and out of the open price history and archive.
+ENTSOE_ZONES=frozenset("""AL AT BE BG CH CZ DE-LU DK1 DK2 EE ES FI FR GR HR HU IE-SEM IT-North IT-Centre-North IT-Centre-South
+ IT-South IT-Calabria IT-Sicily IT-Sardinia LT LV ME MK NL NO2 PL PT RO RS SE3 SE4 SI SK""".split())
+ENTSOE_URL="https://stocks.nordl.dev/data/entsoe-prices-v1.json"
+ENTSOE_SOURCE="ENTSO-E Transparency Platform"
+ENTSOE_LICENSE="ENTSO-E 12.1.D day-ahead prices: outside ENTSO-E's free re-use list"
+ENTSOE_BASIS=("Source: ENTSO-E Transparency Platform. Shown with attribution under the Nordl owner's data-use "
+              "decision of 19 Dec 2026; not an open licence.")
 def attributed(zone,rights_basis):
     """Restricted Energy-Charts zone, explicitly marked for attributed display."""
     return zone in ATTRIBUTED_ZONES and zone not in OPEN_ZONES and rights_basis==RIGHTS_BASIS
@@ -36,3 +46,14 @@ def eds_permitted(zone,license_info,source_url):
     return p.scheme=="https" and p.netloc==EDS_HOST and p.path==EDS_PATH
 def eur_mwh(unit):
     return str(unit or "").replace(" ","").replace("€","EUR").lower()=="eur/mwh"
+def entsoe_permitted(zone,rights_basis,source_url):
+    return zone in ENTSOE_ZONES and rights_basis==ENTSOE_BASIS and source_url==ENTSOE_URL
+def displayable(zone,day):
+    """May this zone's price day be shown? Judged on the source the day really came from."""
+    if not isinstance(day,dict):return False
+    url=day.get("sourceUrl")
+    if not isinstance(url,str):return False
+    p=urlsplit(url)
+    if p.scheme=="https" and p.netloc=="api.energy-charts.info":
+        return permitted(zone,day.get("licenseInfo")) or attributed(zone,day.get("rightsBasis"))
+    return eds_permitted(zone,day.get("licenseInfo"),url) or entsoe_permitted(zone,day.get("rightsBasis"),url)

@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-EUROPE_FIELDS = ("date", "complete", "intervalSeconds", "startsUtc", "cents", "min", "max", "mean",
-                 "sourceUrl", "retrievedAt")
+EUROPE_FIELDS = ("date", "complete", "marketType", "intervalSeconds", "startsUtc", "cents", "points", "min", "max", "mean",
+                 "priceSource", "licenseInfo", "rightsBasis", "sourceUrl", "retrievedAt")
 
 
 def _day_before(today: date | str) -> str:
@@ -31,6 +31,13 @@ def nordic_yesterday(previous_row: dict | None, today: date | str) -> dict | Non
         if isinstance(day, dict) and day.get("date") == want and day.get("hourStartsUtc") and day.get("eur"):
             return day
     return None
+
+
+def nordic_tomorrow_now_today(previous_row: dict | None, today: date | str) -> dict | None:
+    """The day the previous run stored as "tomorrow", once that day has begun, or None."""
+    day = (previous_row or {}).get("tomorrow")
+    want = today if isinstance(today, str) else today.isoformat()
+    return day if isinstance(day, dict) and day.get("date") == want and day.get("local") and day.get("eur") else None
 
 
 def europe_previous_day(previous_row: dict | None, today: date | str) -> dict | None:

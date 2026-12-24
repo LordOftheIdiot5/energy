@@ -23,10 +23,10 @@ import time
 import urllib.parse
 import urllib.request
 from flow_direction import FLOW_SIGN_TURNED, watch
-from price_rights import OPEN_ZONES, EDS_ZONES, ATTRIBUTED_ZONES, ATTRIBUTED_SOURCE, RIGHTS_BASIS, permitted, attributed, eds_permitted, eur_mwh
+import europe_prices
 from datetime import date, datetime, timedelta, timezone
-from delivery_prices import nordic_day, european_day, bounds, LOCAL, number
-from price_history import nordic_yesterday, europe_previous_day
+from delivery_prices import nordic_day, LOCAL, number
+from price_history import nordic_tomorrow_now_today, nordic_yesterday
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -48,30 +48,11 @@ ZONES = [
     ("SE4", "SE", "Malmö", "elprisetjustnu.se", "SEK_per_kWh"),
 ]
 
-# The rest of Europe, from Fraunhofer's energy-charts. Prices come as EUR/MWh
-# against the Nordic feeds' local currency per kWh, but both convert to euro
-# cents per kWh, so everything lands on one honest axis.
+# The rest of Europe: zones, sources and their order are in europe_prices.py. Prices are euro cents per kWh there
+# and local currency per kWh here, plus euro, so everything lands on one honest axis.
 #
 # Iceland is deliberately absent: an isolated grid with no day-ahead market,
 # so there is no price to publish rather than a source we failed to find.
-EUROPE_ZONES = [
-    ("DK1", "Denmark west", "DK"), ("DK2", "Denmark east", "DK"),
-    ("FI", "Finland", "FI"), ("DE-LU", "Germany", "DE"),
-    ("NL", "Netherlands", "NL"), ("BE", "Belgium", "BE"),
-    ("FR", "France", "FR"), ("AT", "Austria", "AT"),
-    ("CH", "Switzerland", "CH"), ("ES", "Spain", "ES"),
-    ("PL", "Poland", "PL"), ("IT-North", "Italy north", "IT"),
-    ("NO2", "Southern Norway", "NO"), ("SE4", "Southern Sweden", "SE"),
-]
-
-# Zones Energy-Charts does not openly cover, from Energi Data Service
-# (Energinet, free reuse incl. commercial with credit). Same row shape.
-EDS_EUROPE_ZONES = [("SE3", "Central Sweden", "SE")]
-
-# energy-charts throttles hard - a tight loop gets 429 after three or four
-# calls - so requests are spaced and retried. A zone that still fails keeps
-# its previous value rather than blanking, which would read as "free power".
-EUROPE_GAP_SECONDS = 31
 
 # NVE's EL areas map one-to-one onto the Norwegian price zones.
 RESERVOIR_AREAS = {1: "NO1", 2: "NO2", 3: "NO3", 4: "NO4", 5: "NO5"}
@@ -153,7 +134,7 @@ def collect_spot(previous=None) -> list[dict]:
     tomorrow = today + timedelta(days=1)
     out = []
     for zone, country, label, host, field in ZONES:
-        day = spot_day(zone, host, field, today)
+        day = spot_day(zone, host, field, today) or nordic_tomorrow_now_today(previous.get(zone), today)
         if not day:
             print(f"  ! {zone}: no prices for today")
             old=previous.get(zone)
@@ -288,42 +269,6 @@ def _previous_europe() -> dict:
         return {}
 
 
-def _euro_zone(code: str, name: str, country: str) -> dict | None:
-    shown = code in ATTRIBUTED_ZONES and code not in OPEN_ZONES  # owner decision 21 Dec 2026, see price_rights
-    if code not in OPEN_ZONES and not shown:
-        print(f"  ! {code}: Energy-Charts price reuse not permitted; omitted")
-        return None
-    day=datetime.now(LOCAL).date()
-    start,end=bounds(day)
-    url = f"https://api.energy-charts.info/price?bzn={code}&start={start.strftime('%Y-%m-%dT%H:%MZ')}&end={(end-timedelta(minutes=1)).strftime('%Y-%m-%dT%H:%MZ')}"
-    for attempt in range(2):
-        try:
-            d = get_json(url, timeout=25)
-            break
-        except Exception as e:
-            if attempt:
-                print(f"  ! {code}: {e}")
-                return None
-            retry = getattr(e,"headers",None)
-            raw_wait = retry.get("Retry-After","") if retry else ""
-            time.sleep(max(EUROPE_GAP_SECONDS * 2,int(raw_wait)) if raw_wait.isdigit() else EUROPE_GAP_SECONDS * 2)
-    else:
-        return None
-
-    lic=d.get("license_info")
-    if not eur_mwh(d.get("unit")) or not (permitted(code,lic) or (shown and isinstance(lic,str) and lic.strip())):
-        print(f"  ! {code}: unverified price license or units; omitted")
-        return None
-    try:
-        row=european_day(d,day)
-    except ValueError as e:
-        print(f"  ! {code}: {e}")
-        return None
-    if shown and not permitted(code,lic):
-        return {**row,"zone":code,"name":name,"country":country,"unit":"eurocent/kWh","priceSource":ATTRIBUTED_SOURCE,"licenseInfo":lic,"rightsBasis":RIGHTS_BASIS,"sourceUrl":url,"retrievedAt":datetime.now(timezone.utc).isoformat(),"stale":False}
-    return {**row,"zone":code,"name":name,"country":country,"unit":"eurocent/kWh","priceSource":"Energy-Charts.info / Bundesnetzagentur | SMARD.de","licenseInfo":d["license_info"],"sourceUrl":url,"retrievedAt":datetime.now(timezone.utc).isoformat(),"stale":False}
-
-
 def _great_britain() -> dict | None:
     """GB separately: energy-charts does not carry it since Brexit.
 
@@ -374,58 +319,8 @@ def _great_britain() -> dict | None:
     }
 
 
-def _eds_zone(code: str, name: str, country: str) -> dict | None:
-    from eds_prices import url as eds_url, delivery_row
-    day = datetime.now(LOCAL).date()
-    try:
-        source = eds_url(code, day)
-        return delivery_row(get_json(source, timeout=25), code, name, country, day,
-                            source, datetime.now(timezone.utc).isoformat())
-    except Exception as e:
-        print(f"  ! {code} (Energi Data Service): {type(e).__name__}: {e}")
-        return None
-
-
 def collect_europe() -> list[dict]:
-    previous = _previous_europe()
-    out, reused = [], 0
-    for code, name, country in EUROPE_ZONES:
-        if code not in OPEN_ZONES and code not in ATTRIBUTED_ZONES:
-            continue
-        row = _euro_zone(code, name, country)
-        prior = previous.get(code) or {}
-        if row is not None and row.get("date"):
-            row["previousDay"] = europe_previous_day(prior, row["date"])
-        if row is None and prior and (permitted(code,prior.get("licenseInfo")) or attributed(code,prior.get("rightsBasis"))):
-            row = dict(previous[code], stale=True)
-            reused += 1
-        if row:
-            out.append(row)
-            flag = " (kept from last run)" if row.get("stale") else ""
-            print(f"  {code:<9}{name:<16}{row['min']:>6.2f}-{row['max']:>6.2f} "
-                  f"c/kWh{flag}")
-        time.sleep(EUROPE_GAP_SECONDS)
-
-    for code, name, country in EDS_EUROPE_ZONES:
-        if code not in EDS_ZONES or code in OPEN_ZONES:
-            continue
-        row = _eds_zone(code, name, country)
-        prior = previous.get(code)
-        if row is not None and row.get("date"):
-            row["previousDay"] = europe_previous_day(prior, row["date"])
-        if row is None and prior and eds_permitted(code, prior.get("licenseInfo"), prior.get("sourceUrl")):
-            row = dict(prior, stale=True)
-            reused += 1
-        if row:
-            out.append(row)
-            flag = " (kept from last run)" if row.get("stale") else ""
-            print(f"  {code:<9}{name:<16}{row['min']:>6.2f}-{row['max']:>6.2f} "
-                  f"c/kWh (Energi Data Service){flag}")
-
-    if reused:
-        print(f"  ({reused} kept from the previous run after throttling)")
-    return out
-
+    return europe_prices.collect(_previous_europe(), get_json)
 
 
 # ------------------------------------------------- margins and equities

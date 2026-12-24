@@ -6,9 +6,10 @@ import argparse,json,math
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
-from price_rights import permitted,eds_permitted,attributed
+from price_rights import displayable
 from shared_energy import validate_shared
 
+DAY_FIELDS=("date","complete","intervalSeconds","startsUtc","cents","min","max","mean","priceSource","licenseInfo","rightsBasis","sourceUrl","retrievedAt")
 PRICE_FIELDS=("date","complete","marketType","intervalSeconds","startsUtc","cents","points","min","max","mean","zone","name","country","unit","priceSource","licenseInfo","rightsBasis","sourceUrl","retrievedAt","stale")
 WEATHER_FIELDS=("place","tempNow","windNow","windPoint","windFromDegrees","windValidAt","windVectorSource","windVectorLicense","tempMin","tempMax","windMean","heatingDegreeHours","hours","forecastStart","forecastEnd","precipCoverageHours","precipMm","coldPrecipMm","positiveDegreeHours","method","sourceUpdatedAt","retrievedAt","stale")
 GAS_FIELDS=("code","name","fullPct","changePct","twh","date","stale")
@@ -156,12 +157,13 @@ def project_fuel(f):
 def project_snapshot(d):
     prices=[]
     for r in d.get("europe",[]):
-        # Open CC BY zones, or a restricted zone explicitly marked for attributed display (owner decision 21 Dec 2026).
-        energy_charts=(permitted(r.get("zone"),r.get("licenseInfo")) or attributed(r.get("zone"),r.get("rightsBasis"))) and approved_url(r.get("sourceUrl"),"api.energy-charts.info")
-        # Separate explicit Energi Data Service allowlist (zone set, licence text, host and path).
-        eds=eds_permitted(r.get("zone"),r.get("licenseInfo"),r.get("sourceUrl"))
-        if r.get("marketType")=="day_ahead" and r.get("complete") is True and (energy_charts or eds) and r.get("unit")=="eurocent/kWh":
-            prices.append(fields(r,PRICE_FIELDS))
+        if r.get("marketType")=="day_ahead" and r.get("complete") is True and displayable(r.get("zone"),r) and r.get("unit")=="eurocent/kWh":
+            row=fields(r,PRICE_FIELDS)
+            # Yesterday (24-hour playback) and tomorrow (so the map has a price at midnight), each on its own source's terms.
+            for k in ("previousDay","nextDay"):
+                day=r.get(k)
+                if displayable(r.get("zone"),day) and day.get("complete") is True:row[k]=fields(day,DAY_FIELDS)
+            prices.append(row)
     gas=d.get("gasStorage") or {}
     # Retain the supported renderer schema, not unapproved values or derivatives.
     return {"generated":d["generated"],"zones":reference_zones(d.get("zones",[])),"europe":prices,

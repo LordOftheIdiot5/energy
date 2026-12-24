@@ -104,16 +104,20 @@ class Collectors(unittest.TestCase):
         self.assertIn(TODAY - timedelta(days=1), asked)
         self.assertEqual(out[0]["yesterday"]["date"], YDAY)
 
-    def test_collect_europe_attaches_previous_day(self):
+    def test_collect_spot_uses_the_stored_tomorrow_when_the_source_is_down_after_midnight(self):
         f = self.fetch
-        zone = ("FI", "Finland", "FI")
-        with mock.patch.object(f, "EUROPE_ZONES", [zone]), mock.patch.object(f, "EDS_EUROPE_ZONES", []), \
-             mock.patch.object(f, "OPEN_ZONES", {"FI"}), mock.patch.object(f, "EUROPE_GAP_SECONDS", 0), \
-             mock.patch.object(f, "_previous_europe", return_value={"FI": euro(YDAY)}), \
-             mock.patch.object(f, "_euro_zone", return_value=euro("2026-12-22")):
-            out = f.collect_europe()
-        self.assertEqual(out[0]["previousDay"]["date"], YDAY)
-        self.assertEqual(out[0]["date"], "2026-12-22")
+
+        class FakeNow:
+            @staticmethod
+            def now(tz=None):
+                from datetime import datetime
+                return datetime(2026, 12, 22, 0, 10, tzinfo=tz)
+
+        prev = [{"zone": "NO1", "today": nordic(YDAY), "tomorrow": dict(nordic("2026-12-22"), max=0.6)}]
+        with mock.patch.object(f, "ZONES", [("NO1", "NO", "Oslo", "hvakosterstrommen.no", "NOK_per_kWh")]), \
+             mock.patch.object(f, "spot_day", return_value=None), mock.patch.object(f, "datetime", FakeNow):
+            out = f.collect_spot(prev)
+        self.assertEqual((out[0]["today"]["date"], out[0]["stale"], out[0]["yesterday"]["date"]), ("2026-12-22", False, YDAY))
 
 
 if __name__ == "__main__":
