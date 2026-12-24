@@ -727,12 +727,15 @@
   function setBase(b) {
     st.base = b; s2Calm(); s2.seen = s2.slow = false; s2.miss = 0;
     document.querySelectorAll('[data-base]').forEach(x => { const on = x.dataset.base === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-    map.setStyle(baseStyle(), { transformStyle: latin }); satNote();
+    drawBase(); satNote();
   }
   // The sharper pictures: asked for only while Satellite is chosen, from zoom 6 on, and never on the Simulated map (its report carries the picture with another credit).
   // When they do not answer, the coarse picture stays and they are left alone for ten minutes, until the visitor chooses Satellite again.
   const s2 = { off: 0, seen: false, slow: false, miss: 0, wait: 0, quit: 0 }, s2On = () => st.base === 'satellite' && Date.now() > s2.off && !simulated();
   const baseStyle = () => { const b = BASES[st.base]; if (st.base !== 'satellite' || Date.now() > s2.off) return b; const { s2: _, ...sources } = b.sources; return { ...b, sources, layers: b.layers.filter(l => l.id !== 's2') }; };
+  // the background as chosen; what the map says while it does not come is shown in the same place as the notes on the satellite picture (map-start.js)
+  let back = null, away = '';
+  const drawBase = (options = {}) => { const s = baseStyle(); back.show(s, typeof s === 'string' ? options : { ...options, transformStyle: latin }); };
   const s2Calm = () => { clearTimeout(s2.wait); clearTimeout(s2.quit); s2.wait = s2.quit = 0; };
   function s2Stop() { s2Calm(); if (!map.getSource('s2')) return; s2.off = Date.now() + 600000; if (map.getLayer('s2')) map.removeLayer('s2'); map.removeSource('s2'); satNote(); }
   function watchS2() {
@@ -744,11 +747,11 @@
   }
   function satNote() {
     const n = $('#wmSat'), z = map.getZoom(), sharp = s2On(), end = sharp ? S2.end : SAT.end, soft = sharp && s2.seen ? S2.soft : SAT.soft;
-    let t = '';
+    let t = st.base === 'satellite' ? '' : away;
     if (st.base === 'satellite' && z >= S2.from) t = z >= end ? 'No satellite picture this close.' + (sharp || simulated() ? '' : ' The sharper pictures do not answer now.')
       : sharp && s2.seen ? 'Satellite pictures from 2016' + (z >= soft ? `, coarse this close: one dot is ${S2.dot}.` : '') : sharp && s2.slow ? 'The sharper pictures are slow to come. Until then this one is coarse.'
       : !sharp && !simulated() ? `The sharper pictures do not answer now. This one is coarse: one dot is ${SAT.dot}.` : z >= soft ? `The satellite picture is coarse here: one dot is ${SAT.dot}.` : '';
-    const s = n.querySelector('span'); if (s.textContent !== t) s.textContent = t; n.querySelector('button').hidden = z < soft; if (n.hidden !== !t) { n.hidden = !t; tidy(); }
+    const s = n.querySelector('span'); if (s.textContent !== t) s.textContent = t; n.querySelector('button').hidden = z < soft || st.base !== 'satellite'; if (n.hidden !== !t) { n.hidden = !t; tidy(); }
   }
   function setProj(p) {
     st.proj = p;
@@ -801,11 +804,11 @@
       map.getCanvasContainer().addEventListener('pointerdown', foldCredits, { once: true }); const seen = () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a && a.textContent.includes('OpenStreetMap')) { map.off('sourcedata', seen); setTimeout(foldCredits, 5000); } };
       map.on('sourcedata', seen); }
     if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
-    map.setStyle(BASES.dark, { transformStyle: latin });
+    back = NordlMapStart(map, { get, change: s => latin(null, s), say: t => { away = t; satNote(); } });
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
     // The browser may take the graphics away (little memory, a computer that slept) and give them back empty: build the map again, or it stays blank
-    NordlMapLost.watch(map, () => map.setStyle(baseStyle(), { diff: false, transformStyle: latin }));
-    map.getContainer().append($('#wmSat')); $('#wmSat button').onclick = () => setBase('relief'); watchS2();
+    NordlMapLost.watch(map, () => drawBase({ diff: false }));
+    map.getContainer().append($('#wmSat')); $('#wmSat button').onclick = () => setBase('relief'); watchS2(); drawBase();
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     map.on('moveend', () => { cutKey(); map.once('render', cutKey); });      // the key follows the country in view
     setInterval(refreshLive, 600000);

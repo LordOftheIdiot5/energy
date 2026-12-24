@@ -52,6 +52,7 @@ on:
       - tests/test_map_flow_ages_browser.cjs
       - tests/test_phone_maps_browser.cjs
       - tests/test_satellite_2016_browser.cjs
+      - tests/test_map_start_browser.cjs
       - tests/test_map_press_browser.cjs
       - tests/test_gas_map_labels_browser.cjs
       - world-map.css
@@ -102,6 +103,7 @@ on:
       - power-map.js
       - power-map.css
       - map-lost.js
+      - map-start.js
       - data/region-power-v1.json
       - scripts/region_power.py
       - tests/test_power_map_browser.cjs
@@ -216,6 +218,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_flow_ages_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_phone_maps_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_satellite_2016_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_start_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_press_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_gas_map_labels_browser.cjs
       - name: Building map
