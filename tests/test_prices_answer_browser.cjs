@@ -27,19 +27,37 @@ const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
       return {p, ctx, errors, text: s => p.locator(s).innerText()};
     }
     const i = Math.floor((Date.now() - start) / HOUR), left = T.length - i;
+    // every way in lands on the answer, also when the page grows later, and lets go when the visitor scrolls
+    for (const width of [1200, 390]) {
+      const {p, ctx, errors} = await open(width, doc()), top = () => p.evaluate(() => Math.round(document.querySelector('#priceNow').getBoundingClientRect().top));
+      const landed = async how => { await p.locator('#priceNow .pa-big').waitFor({timeout: 30000}); await p.waitForTimeout(2500); const t = await top(); assert.ok(t >= 0 && t < 450, `${width} ${how}: the answer stands at ${t}`); };
+      const down = async () => { await p.mouse.move(width / 2, 500); await p.mouse.wheel(0, 1500); await p.waitForFunction(() => scrollY > 900); };
+      await landed('address');
+      await p.evaluate(() => { const x = document.createElement('div'); x.id = 'late'; x.style.height = '900px'; document.querySelector('#priceNow').after(x); }); await landed('address, page grown'); await p.evaluate(() => document.querySelector('#late').remove());
+      await down(); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => scrollY) > 900, 'a visitor who scrolled is left alone');
+      await p.reload({waitUntil: 'domcontentloaded'}); await landed('reload'); await down();
+      const menu = async () => { if (width < 700) await p.locator('#enMenu').click(); await p.locator('#enNav a[href="#prices"]').click(); };
+      await menu(); await landed('menu on the page itself');
+      await p.evaluate(() => { location.hash = 'overview'; }); await p.waitForTimeout(500); await menu(); await landed('menu from the overview'); await down();
+      await p.evaluate(() => { location.hash = 'gas'; }); await p.waitForTimeout(500); await p.goBack(); await landed('back');
+      const quick = p.locator('.v901-quick-links a[href="#prices"]'); if (await quick.isVisible()) { await down(); await quick.evaluate(a => a.click()); await landed('phone button'); }
+      await p.goto(base + 'us-grid.html', {waitUntil: 'domcontentloaded'}); await p.goto(base + 'index.html#prices', {waitUntil: 'domcontentloaded'}); await landed('from another page'); await down();
+      await p.goto(base + 'us-grid.html', {waitUntil: 'domcontentloaded'}); await p.goBack({waitUntil: 'domcontentloaded'}); await landed('back from another page');
+      assert.deepEqual(errors, []); await ctx.close();
+    }
     for (const width of [1200, 390]) {
       const {p, ctx, errors, text} = await open(width, doc()); await p.locator('#priceNow .pa-big').waitFor({timeout: 30000});
       // 1. the answer, in the first screen
       assert.match(await text('#paTitle'), /NO1/); assert.equal(await p.locator('#paZone').inputValue(), 'NO1'); assert.match(await text('#paGuess'), /We guessed NO1.*cannot tell the zones in Norway apart.*Change it here/);
       const now = await text('#paAnswer'); assert.ok(now.includes(`${(i + 1) * 10 < 100 ? ((i + 1) * 10).toFixed(1) : (i + 1) * 10} EUR/MWh`), now); assert.match(now, /euro cents per kWh/); assert.match(now, /NOK per kWh/); assert.match(await text('.pa-kwh'), /without tax, grid fee and support/);
       assert.match(await text('.pa-level'), i < 8 ? /^Cheap/ : i >= 16 ? /^Dear/ : /^(In the middle|Close to today)/); assert.match(now, /Fetched 7 h ago/);
-      if (left > 1) { assert.match(now, /Cheapest left today/); assert.match(now, /Dearest left today/); } assert.match(now, /Cheapest tomorrow/);
+      assert.ok(left < 2 || await p.locator('.pa-card em').count() === 1, 'the hour that is now is marked once'); if (left > 1) { assert.match(now, /Cheapest left today/); assert.match(now, /Dearest left today/); } assert.match(now, /Cheapest tomorrow/);
       assert.ok((await p.locator('.pa-level').boundingBox()).y < 900, 'the verdict is on the first screen');
       assert.equal(await p.locator('#energyMap').isVisible(), false); assert.equal(await p.locator('#enNav a[href="#prices"], #enNav a[href="#day"]').count(), 1, 'one menu item');
       // 2. what belongs to it, without a claim of cause
       const why = await text('#paWhy'); assert.match(why, /Same price: NO5/); assert.match(why, /Cheaper: SE3 \(1\.0\)/); assert.match(why, /do not prove/); assert.doesNotMatch(why, /because|caused/i);
       // 3. the proof: nothing is gone
-      const order = await p.evaluate(() => ['#priceNow', '#day', '#prices'].map(s => document.querySelector(s).getBoundingClientRect().top)); assert.ok(order[0] < order[1] && order[1] < order[2]);
+      const order = await p.evaluate(() => ['#priceNow', '#day', '#priceZones'].map(s => document.querySelector(s).getBoundingClientRect().top)); assert.ok(order[0] < order[1] && order[1] < order[2]);
       await p.locator('#priceZonesFold > summary').click(); assert.equal(await p.locator('#zones .zone').count(), 4); assert.ok(await p.locator('#zones .zone').first().isVisible());
       await p.locator('#priceModelFold > summary').click(); assert.ok(await p.locator('#priceModelResearch').isVisible()); assert.ok(await p.locator('#gbMarketIndex').isVisible());
       await p.locator('#paTableFold > summary').click(); await p.locator('#paTable tbody tr').first().waitFor(); assert.equal(await p.locator('#paTable tbody tr').count(), T.length + 24);

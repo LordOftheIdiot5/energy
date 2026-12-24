@@ -60,7 +60,7 @@
     if (!hour || day.length < 20) return null;
     const v = day.map(x => x.eur), avg = mean(v), lower = v.filter(x => x < hour.eur - 1e-9).length, higher = v.filter(x => x > hour.eur + 1e-9).length, n = v.length;
     const flat = Math.max(...v) - Math.min(...v) < Math.max(5, Math.abs(avg) * .1), cheap = lower < n / 3, dear = higher < n / 3;
-    return { avg, n, lower, higher, kind: flat ? 'flat' : Math.abs(hour.eur - avg) < Math.max(2.5, Math.abs(avg) * .05) ? 'near' : cheap && !dear ? 'cheap' : dear && !cheap ? 'dear' : 'middle' };
+    return { eur: hour.eur, lo: Math.min(...v), hi: Math.max(...v), avg, n, lower, higher, kind: flat ? 'flat' : Math.abs(hour.eur - avg) < Math.max(2.5, Math.abs(avg) * .05) ? 'near' : cheap && !dear ? 'cheap' : dear && !cheap ? 'dear' : 'middle' };
   }
   function ends(hours) {   // up to three cheapest and three dearest, never the same hour in both
     const k = Math.min(3, Math.floor(hours.length / 2)), s = hours.slice().sort((a, b) => a.eur - b.eur || a.t - b.t);
@@ -94,13 +94,25 @@
       local: list.map(h => h.eur / 10), max: Math.max(...list.map(h => h.eur / 10)) } : null;
     return V.today.length ? { zone, currency: 'euro cents', today: part(V.today), tomorrow: part(V.tomorrow) } : null;
   }
-  const api = { Z, LINES, nextTo, hoursOf, level, ends, view, neighbours, generation, guess, forChart, clock, dayOf, ago };
+  const n1 = v => { const a = Math.abs(v), d = a < 100 ? 1 : 0; return v.toFixed(d).replace(/^-/, '\u2212').replace(/^\u2212(0(\.0)?)$/, '$1'); };
+  const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  // One sentence, one answer: a price near the average is never also called "the dearest"
+  function levelText(L) {
+    if (!L) return '<p class="pa-level">Too few of today\u2019s hours are known to call it cheap or dear.</p>';
+    const d = L.eur - L.avg, small = Math.abs(L.avg) < 20, pct = small ? 0 : Math.round(Math.abs(d / L.avg) * 100), by = small ? n1(Math.abs(d)) + ' EUR/MWh' : pct + ' %', at = small ? Math.abs(d) < .05 : !pct, side = d > 0 ? 'over' : 'under';
+    const place = L.lower < L.higher ? (L.lower ? `the ${nth(L.lower + 1)} cheapest` : 'the cheapest') : L.higher ? `the ${nth(L.higher + 1)} dearest` : 'the dearest', lo = n1(L.lo), hi = n1(L.hi);
+    const text = L.kind === 'flat' ? `<b>About the same all day:</b> ${lo === hi ? lo : `${lo} to ${hi}`} EUR/MWh. ${at ? 'This hour is at the average' : `This ${!L.higher ? 'is the highest hour,' : !L.lower ? 'is the lowest hour,' : 'hour is'} ${by} ${side} the average`}.`
+      : L.kind === 'near' ? `<b>Close to today\u2019s average:</b> ${at ? 'the same as' : `${by} ${side}`} the ${n1(L.avg)} EUR/MWh. Today goes from ${lo} to ${hi}.`
+      : `<b>${{ cheap: 'Cheap for today', dear: 'Dear for today', middle: 'In the middle for today' }[L.kind]}</b> It is ${place} of today\u2019s ${L.n} hours. Today\u2019s average is ${n1(L.avg)} EUR/MWh.`;
+    return `<p class="pa-level pa-${L.kind}">${text}</p>`;
+  }
+  const api = { Z, levelText, LINES, nextTo, hoursOf, level, ends, view, neighbours, generation, guess, forChart, clock, dayOf, ago };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
 
   /* ---------- the page ---------- */
   const $ = id => document.getElementById(id), box = $('priceNow'); if (!box) return;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const n1 = v => { const a = Math.abs(v), d = a < 100 ? 1 : 0; return v.toFixed(d).replace(/^-/, '\u2212').replace(/^\u2212(0(\.0)?)$/, '$1'); }, gw = v => (v / 1000).toFixed(1) + ' GW';
+  const gw = v => (v / 1000).toFixed(1) + ' GW';
   const KEY = 'energy-price-zone', EG = 'data/europe-grid-v1.json', sel = $('paZone');
   const S = { d: null, gone: false, eg: undefined, zone: null, guessed: false, sig: '' };
   let saved = null; try { saved = localStorage.getItem(KEY); } catch { /* private window: not remembered */ }
@@ -111,15 +123,8 @@
   sel.innerHTML = multi.slice(0, 3).map(c => group(LAND[c], of(c))).join('') + group('Italy', of('IT')) + group('Other countries', Object.keys(Z).filter(k => !multi.includes(Z[k][1])).sort((a, b) => Z[a][0].localeCompare(Z[b][0])));
   sel.value = S.zone;
   const open = () => !box.hidden, code = z => (/^[A-Z]{2}\d$/.test(z) ? z : Z[z][0]), title = z => (/^[A-Z]{2}\d$/.test(z) ? `${z}, ${Z[z][0]}` : Z[z][0]);
-  const li = (hours, V) => `<ol>${hours.map(h => `<li><span>${span(h.t, V.tz)}</span><b>${n1(h.eur)}</b></li>`).join('')}</ol>`;
-  const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  const li = (hours, V) => `<ol>${hours.map(h => `<li><span>${h === V.hour ? `<em>Now</em>, to ${clock(h.t + HOUR, V.tz)}` : span(h.t, V.tz)}</span><b>${n1(h.eur)}</b></li>`).join('')}</ol>`;
 
-  function levelText(L) {
-    if (!L) return '<p class="pa-level">Too few of today\u2019s hours are known to call it cheap or dear.</p>';
-    const place = L.lower < L.higher ? (L.lower ? `the ${nth(L.lower + 1)} cheapest` : 'the cheapest') : L.higher ? `the ${nth(L.higher + 1)} dearest` : 'the dearest';
-    const word = { cheap: 'Cheap for today', dear: 'Dear for today', middle: 'In the middle for today', near: 'Close to today\u2019s average', flat: 'About the same all day' }[L.kind];
-    return `<p class="pa-level pa-${L.kind}"><b>${word}</b> ${L.kind === 'flat' ? '' : `It is ${place} of today\u2019s ${L.n} hours. `}Today\u2019s average is ${n1(L.avg)} EUR/MWh.</p>`;
-  }
   function answer(V, now) {
     const z = V.zone, where = `<h2 id="paTitle">Power price now: ${esc(title(z))}</h2>`;
     if (S.gone && !S.d) return where + '<p class="pa-miss"><b>The prices could not be loaded.</b> The figures exist, but did not reach this page.</p><button type="button" class="pa-again" data-pa-again>Try again</button>';

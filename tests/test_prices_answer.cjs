@@ -15,7 +15,12 @@ assert.deepEqual([V.level.kind, V.level.lower, V.level.higher], ['dear', 17, 6])
 assert.deepEqual(V.ends.cheap.map(h => P.clock(h.t, V.tz)), ['17:00', '18:00', '19:00']); assert.deepEqual(V.ends.dear.map(h => P.clock(h.t, V.tz)), ['23:00', '22:00', '21:00']);
 assert.equal(V.tomorrow.length, 24); assert.equal(P.view(d, 'NO1', start + 2.5 * HOUR).level.kind, 'cheap'); assert.equal(P.view(d, 'NO1', start + 13 * HOUR).level.kind, 'middle');
 assert.equal(P.view(d, 'NO1', start + 12 * HOUR).level.kind, 'near');
-{ const day = [147, ...Array(20).fill(145), 105, 118, 119].map(eur => ({ eur })), L = P.level(day[0], day); assert.deepEqual([L.kind, L.higher], ['near', 0], 'the dearest hour, but only a little above the average'); }
+{ const day = [147, ...Array(20).fill(145), 105, 118, 119].map(eur => ({ eur })), L = P.level(day[0], day); assert.deepEqual([L.kind, L.higher], ['near', 0], 'the dearest hour, but only a little above the average');
+  assert.match(P.levelText(L), /Close to today.s average:<\/b> 4 % over the 14\d EUR\/MWh\. Today goes from 105 to 147\./); assert.doesNotMatch(P.levelText(L), /dearest/); }
+{ const day = [147, 137, ...Array(22).fill(140)].map(eur => ({ eur })), say = i => P.levelText(P.level(day[i], day)).replace(/<[^>]+>/g, '');
+  assert.equal(say(0), 'About the same all day: 137 to 147 EUR/MWh. This is the highest hour, 5 % over the average.'); assert.equal(say(1), 'About the same all day: 137 to 147 EUR/MWh. This is the lowest hour, 2 % under the average.');
+  assert.equal(say(2), 'About the same all day: 137 to 147 EUR/MWh. This hour is at the average.'); }
+{ const day = [-1, ...Array(23).fill(1)].map(eur => ({ eur })); assert.match(P.levelText(P.level(day[0], day)), /\u22121\.0 to 1\.0 EUR.*lowest hour, 1\.9 EUR\/MWh under/); }
 // midnight: the stored tomorrow is the day in force
 V = P.view(d, 'NO1', start + 24.5 * HOUR); assert.equal(Math.round(V.hour.eur), 20); assert.equal(V.yesterday.length, 24); assert.equal(V.tomorrow.length, 0);
 // after the last hour we have: no price, not an old one and not zero
