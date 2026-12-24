@@ -212,16 +212,17 @@
     return null;
   }
   const refresh = () => { look(); draw(); panel(); sim.note(); };
-  // the lands in view, the one in the middle first
+  // the lands in view, the one in the middle first; far out by their outer limits, close by at 25 points of the view
   function seen() {
     const c = map.getCenter(), b = map.getBounds(), out = new Set([where(c.lng, c.lat)]);
-    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) out.add(where(b.getWest() + (b.getEast() - b.getWest()) * (i + .5) / 5, b.getSouth() + (b.getNorth() - b.getSouth()) * (j + .5) / 5));
+    if (map.getZoom() < 6) { for (const l of index || []) if (l.box[0] < b.getEast() && l.box[2] > b.getWest() && l.box[1] < b.getNorth() && l.box[3] > b.getSouth()) out.add(l.land); }
+    else for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) out.add(where(b.getWest() + (b.getEast() - b.getWest()) * (i + .5) / 5, b.getSouth() + (b.getNorth() - b.getSouth()) * (j + .5) / 5));
     out.delete(null); return [...out];
   }
   const middle = () => { const c = map.getCenter(); return where(c.lng, c.lat); };
   async function show(to) {
     on = to; failed = false; missed = ''; if (!to) { if (shown) api.closeInfo(); refresh(); return; }
-    busy = true; panel(); await list(api.get); const c = map.getCenter(), first = seen()[0], land = first !== undefined ? first : F.possible(c.lng, c.lat) ? '' : null;
+    busy = true; panel(); await list(api.get); const c = map.getCenter(), near = seen(), land = middle() !== null ? middle() : near.includes('') || F.possible(c.lng, c.lat) ? '' : near.length ? near[0] : null;      // with the whole world in view: the Nordic countries first
     if (land) { coming = land; panel(); } const ok = land === null ? !!index : await load(api.get, [land]).catch(() => false); busy = false; coming = ''; if (!ok) { on = false; failed = true; missed = land ? nameOf(land) : ''; }
     if (on && sim.on() && document.body.classList.contains('wm-open')) { document.body.classList.remove('wm-open'); api.panelState(); }      // on a phone the panel covers the map
     refresh();

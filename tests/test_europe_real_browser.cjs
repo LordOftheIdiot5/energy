@@ -9,6 +9,7 @@ async function run(width, height) {
   try {
     const c = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce' }), p = await c.newPage(), errors = [], files = []; let broken = '';
     p.on('pageerror', e => errors.push(String(e.stack || e).slice(0, 400))); p.on('request', q => { const m = /world-map\/((?:real|nordic-power|norway-small)[a-z-]*-v1\.json)/.exec(q.url()); if (m) files.push(m[1]); });
+    p.on('requestfailed', q => { if (q.url().includes('real-')) files.push(`failed: ${(q.failure() || {}).errorText}`); });
     await p.route('**/real-*-v1.json*', r => broken && r.request().url().includes(broken) ? r.abort() : r.continue());
     tell = async () => JSON.stringify({ errors, files, here: await p.locator('[data-here]').innerText().catch(String), status: await p.locator('#wmStatus').textContent().catch(String) });
     const start = async () => { await p.goto(base + 'map.html?map=simulated', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.NordlSim && NordlSim.on && window.__wm && window.__wm.getLayer && window.__wm.getLayer('sim-dot') && window.__wm.getLayer('real-here-line'), null, { timeout: 60000 }); };
@@ -41,6 +42,8 @@ async function run(width, height) {
 
     // 5. in Norway: the Nordic files and the small list, no other country
     await p.evaluate(() => { NordlSim.read(JSON.stringify({ schemaVersion: 1, items: [], links: [] })); }); files.length = 0; await start(); await look([10.4, 59.9], 9.2); await menu(); await click('[data-real="show"]'); await loaded(''); assert.deepEqual([...new Set(files)].sort(), ['nordic-power-v1.json', 'norway-small-hydro-v1.json', 'real-countries-v1.json']); assert.deepEqual(await lands(), ['']); assert.doesNotMatch(await here(), /installed power/);
+    // pressed on the map as it opens, with the whole world in view: the Nordic countries, as before, and the others on their buttons
+    await start(); await menu(); files.length = 0; await click('[data-real="show"]'); await loaded(''); assert.deepEqual(await lands(), ['']); assert.ok(await p.evaluate(() => NordlReal.view.line.length > 100)); assert.equal(await p.locator('[data-real-more]').count(), 5);
     // the list itself fails: the Nordic countries still work
     broken = 'real-countries'; await start(); await look([10.4, 59.9], 9.2); await menu(); await click('[data-real="show"]'); await loaded(''); assert.ok(await p.evaluate(() => NordlReal.view.line.length > 50)); assert.equal(await p.locator('[data-real-more]').count(), 0);
     // 6. Germany on a slow phone line (1.6 Mbit/s and slow to answer; the test server sends the file unpacked, so this is like 0.4 Mbit/s on the site): it says what is coming, the map still moves,
