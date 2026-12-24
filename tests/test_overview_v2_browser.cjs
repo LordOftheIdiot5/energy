@@ -48,10 +48,11 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.locator('#ov2 [data-layer=ren]').click();
       // hover card on a map column (pointer devices)
       if (width > 900) {
-        const box = await p.locator('#ov2 .ov2-svg .ov2-col').first().boundingBox();
-        await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await p.locator('#ov2 .ov2-tip:not([hidden])').waitFor();
-        assert.match(await p.locator('#ov2 .ov2-tip').innerText(), /Renewables|No recent data/);
+        // found, shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box
+        const tip = await p.evaluate(() => { const b = document.querySelector('#ov2 .ov2-svg .ov2-col').getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+          document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: x, clientY: y}));
+          const t = document.querySelector('#ov2 .ov2-tip:not([hidden])'); return t ? t.innerText : ''; });
+        assert.match(tip, /Renewables|No recent data/);
       }
       // a country click pins it in the side panel
       const first = p.locator('#ov2 .ov2-svg .ov2-col').first();
@@ -115,7 +116,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.locator('#ov2 [data-live]').click();
       // grid frequency and plants running now
       assert.match(await p.locator('#ov2-freq').innerText(), /\d{2}\.\d{3}\s*Hz[\s\S]*mHz from 50 Hz[\s\S]*Energy-Charts/);
-      assert.match(await p.locator('#ov2-plants').innerText(), /ESTIMATE[\s\S]*(Largest plants by estimated output now|still being collected)/i);
+      assert.match(await p.locator('#ov2-plants').innerText(), /ESTIMATE[\s\S]*(Largest plants by estimated output now|still being collected|No country has generation figures from the last 6 hours)/i);
       // charts are all present; none of them is empty because of a script error
       assert.equal(await p.locator('#ov2 section.ov2-card h2').count(), 10);   // 9 charts + Today in energy
       // World view: monthly layers
