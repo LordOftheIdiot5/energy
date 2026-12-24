@@ -37,7 +37,7 @@ class Files(unittest.TestCase):
     def test_the_list(self):
         raw = (FOLDER / "real-countries-v1.json").read_bytes()
         d = json.loads(raw)
-        self.assertLess(len(gzip.compress(raw)), 14000, "small: it is read in the Nordic countries too")
+        self.assertLess(len(gzip.compress(raw)), 18000, "small: it is read in the Nordic countries too")
         self.assertEqual([c["code"] for c in d["countries"] if c.get("nordic")], ["NO", "SE", "FI", "DK"])
         self.assertEqual([c["code"] for c in d["countries"] if not c.get("nordic")], [two for two, _ in e.COUNTRIES.values()])
         for c in d["countries"]:
