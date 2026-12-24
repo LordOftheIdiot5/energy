@@ -97,7 +97,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
         assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^(Now|Latest)$/);
       }
       // freshness under the heading: age only when the newest data is over 2 hours old
-      assert.match(await p.locator('#ov2 .ov2-fresh').innerText(), /^(Data|Newest:) \d\d:\d\d UTC( \(\d+ (h|days) ago\))? · \d+ of \d+ countries up to date$/);
+      assert.match(await p.locator('#ov2 .ov2-fresh').innerText(), /^(Data|Newest:) \d\d:\d\d UTC( \(\d+ (h|days) ago\))? · \d+ of \d+ countries from the last 2 hours$/);
       // why it's like this: one or two plain sentences, from our data
       const why = await p.locator('#ov2 .ov2-why').innerText();
       assert.match(why, /Renewables (supply \d+ % of the power generated right now|supplied \d+ % of the power generated around )/);

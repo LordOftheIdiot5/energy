@@ -21,7 +21,7 @@
   const sum = a => a.reduce((x, y) => x + y, 0);
   // Use the latest real value a source has, even if it is hours or a day old; only drop values older than 3 days.
   // Values more than 2 hours old carry their age ("as of 09:00 UTC · 5 h ago"); grey means no real value at all.
-  const STALE_MS = 72 * 3600e3, AGE_NOTE_MS = 2 * 3600e3;
+  const STALE_MS = 72 * 3600e3, AGE_NOTE_MS = (window.OvInsights ? window.OvInsights.FRESH_HOURS : 2) * 3600e3;
   function ageNote(t) {
     const ms = Date.now() - Date.parse(t); if (!(ms > AGE_NOTE_MS)) return '';
     const d = new Date(t), today = new Date().toISOString().slice(0, 10), hm = d.toUTCString().slice(17, 22);
@@ -402,17 +402,19 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
     const fr = X && isEU ? X.freshness(times, euCodes.length) : null, pic = X && isEU && X.picture(euCodes.map(k => st.d.C[k]).filter(c => c && c.mix && c.genMw).map(c => ({ t: c.time, mw: c.genMw })));
     const old = st.old = pic && pic.old ? pic : null, why = X && isEU ? X.explain(T, S, old && 'around ' + old.at) : '';
     st.marks = X && isEU ? X.markers({ hours: st.d.hours, series: S, flows: st.eg && st.eg.flows, zh: st.d.zh, names: NAMES, zoneName: z => (st.d.zinfo[z] || {}).name || z }) : [];
+    // Prices are often in for some zones only; the cheapest and dearest are then said to be among those
+    const nz = Object.keys(st.geo.europe.zones || {}).length, some = Z.length < nz ? `${Z.length} of ${nz} price zones` : '';
     const title = isEU ? (old ? 'Europe\u2019s power around ' + old.at : 'Europe\u2019s power, right now') : (st.label === 'World' || st.label === 'Europe' ? 'The world\u2019s power' : st.label + '\u2019s power');
     const head = isEU
       ? (T.ren != null ? `${Math.round(T.ren)} % of the electricity generated in ${T.n} reporting countries ${old ? 'was renewable. Most of these figures are from ' + old.at + ' or earlier (' + old.ago + ')' : 'is renewable right now'}.` : 'Live generation data is still arriving.') +
-        (cheap ? ` ${old ? 'This hour, power is' : 'Power is'} cheapest in ${esc(cheap.name)} (€${fmt(cheap.eur)}/MWh)${dear && dear !== cheap ? ` and dearest in ${esc(dear.name)} (€${fmt(dear.eur)}/MWh)` : ''}${old ? '' : ' this hour'}.` : '')
+        (cheap ? ` ${some ? `Among the ${some} with a price this hour, power is` : old ? 'This hour, power is' : 'Power is'} cheapest in ${esc(cheap.name)} (€${fmt(cheap.eur)}/MWh)${dear && dear !== cheap ? ` and dearest in ${esc(dear.name)} (€${fmt(dear.eur)}/MWh)` : ''}${old || some ? '' : ' this hour'}.` : '')
       : OIL_LAYERS.includes(st.layer) ? 'Where the world\u2019s crude oil is produced and refined, from the latest month each country has reported to JODI. Monthly data with reporting lags.'
       : 'How much of each country\u2019s electricity came from wind and sun last month (Ember, monthly data). Switch to Europe for live, quarter-hourly data.';
     const flowNow = st.d.flows.reduce((a, f) => a + f.mw, 0) / 1000;
     const kp = isEU ? [
-      ['Demand', fmt(T.load / 1000, 1), 'GW', `${T.n} of ${T.of} countries reporting`, S.map(s => s.gw), '#5aa9e6'],
+      ['Demand', fmt(T.load / 1000, 1), 'GW', fr && fr.upToDate < T.n ? `${T.n} countries, ${fr.upToDate} of them from the last ${X.FRESH_HOURS} hours` : `${T.n} of ${T.of} countries reporting`, S.map(s => s.gw), '#5aa9e6'],
       ['Renewables', T.ren != null ? fmt(T.ren) : '–', '%', old ? 'share of generation, latest figures' : 'share of generation now', S.map(s => s.ren), '#3ddbb0'],
-      ['Day-ahead price', Z.length ? `${fmt(cheap.eur)}–${fmt(dear.eur)}` : '–', '€/MWh', 'cheapest to dearest zone; line = average', S.map(s => s.price), '#f2a541'],
+      ['Day-ahead price', Z.length ? `${fmt(cheap.eur)}–${fmt(dear.eur)}` : '–', '€/MWh', `cheapest to dearest ${some ? 'of ' + some : 'zone'}; line = average`, S.map(s => s.price), '#f2a541'],
       ['CO₂ per kWh', T.co2 != null ? fmt(T.co2) : '–', 'g', 'our estimate from the mix', S.map(s => s.co2), '#ff8a73'],
       ['Cross-border flows', fmt(flowNow, 1), 'GW', `${st.d.flows.length} measured links`, S.map(s => s.flows), '#9fd4ff']
     ] : [];
@@ -708,7 +710,7 @@ ${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${isEU && l =
 <section class="ov2-card"><h2>Day-ahead price by zone</h2><p class="ov2-sub">This hour, €/MWh · each dot is one bidding zone</p>${priceDots()}</section>
 </div>
 <div class="ov2-grid2">
-<section class="ov2-card"><h2>Where the power comes from</h2><p class="ov2-sub">${T.n} reporting countries · ${st.old ? 'latest figures' : 'now'}, and through the day</p>${mixCard(T)}</section>
+<section class="ov2-card"><h2>Where the power comes from</h2><p class="ov2-sub">${T.n} countries · ${st.old ? 'latest figures' : 'now'}, and through the day</p>${mixCard(T)}</section>
 <section class="ov2-card"><h2>Net exporters and importers</h2><p class="ov2-sub">Cross-border balance ${st.old ? 'in the latest figures' : 'right now'}, GW · left sends power out, right takes power in</p>${netBars()}</section>
 </div>
 <div class="ov2-grid2">
@@ -717,7 +719,7 @@ ${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${isEU && l =
 </div>
 <div class="ov2-grid2">
 <section class="ov2-card" id="ov2-freq"><h2>Grid frequency</h2><p class="ov2-sub">Continental Europe, measured in Freiburg (Germany) · the target is 50.000 Hz</p>${freqCard()}</section>
-<section class="ov2-card" id="ov2-plants"><h2>Plants running now</h2><p class="ov2-sub">How hard each fuel is running, and Europe\u2019s largest plants · <span class="ov2-est">estimate</span></p>${plantsCard()}</section>
+<section class="ov2-card" id="ov2-plants"><h2>${st.old ? 'Plants running, latest figures' : 'Plants running now'}</h2><p class="ov2-sub">How hard each fuel is running, and Europe\u2019s largest plants · <span class="ov2-est">estimate</span></p>${plantsCard()}</section>
 </div>
 <section class="ov2-card"><h2>Norway — price zones this hour</h2><p class="ov2-sub">NOK/kWh, excl. grid fees and taxes</p>${noTable()}</section>`;
   }
@@ -883,6 +885,7 @@ ${gauge}<p class="ov2-meaning ov2-lv-${F.level}">${esc(F.meaning)}</p>${line}
     const now = Date.now(), mix = {};
     Object.entries(eg.countries || {}).forEach(([k, c]) => { const L = c.latest; if (L && L.mixMw && now - Date.parse(L.timeUtc) <= 6 * 3600e3) mix[k] = L.mixMw; });
     const U = X.utilisation(eg.installed, mix), nC = Object.keys(U.u).length;
+    if (!U.byFuel.length && Object.keys(eg.installed || {}).length) return '<p class="ov2-empty">No country has generation figures from the last 6 hours, so nothing can be shown here now.</p>';
     if (!U.byFuel.length) return '<p class="ov2-empty">Installed capacity per country is still being collected; this card fills in as countries arrive.</p>';
     const COL = { nuclear: '#a493ff', hydro: '#3ddbb0', windOnshore: '#5aa9e6', windOffshore: '#5aa9e6', solar: '#f2c879', gas: '#ff7d66', coal: '#9b8a78', biomass: '#7fbf6a', oil: '#6b7f90' };
     const FN = Object.fromEntries(X.FUELS);

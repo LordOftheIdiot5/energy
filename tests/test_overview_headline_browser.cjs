@@ -16,7 +16,7 @@ const ago = h => new Date(Math.floor((Date.now() - h * 3600e3) / 900e3) * 900e3)
       const clock = doc.countries.DE.latest.timeUtc.slice(11, 16);
       p.on('pageerror', e => errors.push(String(e)));
       await p.route('**/data/europe-grid-v1.json*', r => r.fulfill({json: doc}));
-      await p.route('**/data/energy.json*', r => r.fulfill({json: {...energy, grid: undefined}}));
+      await p.route('**/data/energy.json*', r => r.fulfill({json: {...energy, zones: [], europe: energy.europe.slice(0, 13), grid: undefined}}));
       await p.goto(base, {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       const text = s => p.locator('#ov2 ' + s).innerText(), head = await text('.ov2-head'), title = await text('.ov2-title'), all = head + await text('.ov2-kpis') + await text('.ov2-why');
@@ -25,10 +25,14 @@ const ago = h => new Date(Math.floor((Date.now() - h * 3600e3) / 900e3) * 900e3)
         assert.ok(!/LIVE|right now|generation now/i.test(all), `${label}: ${all}`);
         assert.ok(/latest figures/i.test(head) && head.includes(clock + ' UTC or earlier (8 h ago)') && head.includes('Newest: '), `${label}: ${head}`);
         assert.equal(await p.locator('#ov2 .ov2-live').count(), 0, label);
+        assert.ok(all.includes('countries, 2 of them from the last 2 hours') || all.includes('countries, 3 of them from the last 2 hours'), `${label}: ${all}`);   // Great Britain is a third
+        assert.ok(!/right now/.test(await p.locator('#ov2').innerText().then(t => t.replace(/Today in energy[\s\S]*?Europe\n/, ''))), label + ': "right now" elsewhere on the page');
       } else {
         assert.equal(title, 'Europe\u2019s power, right now', label);
         assert.ok(/LIVE/.test(head) && head.includes('is renewable right now') && head.includes('Data '), `${label}: ${head}`);
       }
+      const lede = await text('.ov2-lede'), zones = lede.match(/Among the (\d+) of (\d+) price zones with a price this hour, power is cheapest in /);
+      assert.ok(zones ? +zones[1] < +zones[2] : !lede.includes('cheapest'), `${label}: ${lede}`);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), label + ': no sideways scroll');
       if (shots) await p.screenshot({path: `${shots}/${width}-${old ? 'old' : 'fresh'}.png`});
       assert.deepEqual(errors, [], label); await p.close();
