@@ -5,6 +5,13 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
 const PLANT = { id: 1, kind: 'gas', name: 'Unknown size', lon: 10.8, lat: 59.95, size: null, real: { of: 'plant', source: 'Old source', date: '2020-01', was: { kind: 'gas', name: 'Unknown size', mw: null } } };
 const outside = (p, sel) => p.evaluate(sel => [...document.querySelectorAll(sel)].filter(e => !e.closest('.wm-sr') && !e.matches('option')).map(e => [e.tagName + '.' + e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < -1 || r.right > innerWidth + 1)).map(x => x[0]), sel);
 
+const UNJOINED = /not connected|not (on|to) the real grid/i;
+async function joined(p, title, why) {
+  await p.waitForFunction(() => document.querySelector('[data-result] [data-row="grid"]'), null, { timeout: 30000 });
+  const [line, wires] = await p.locator('[data-result] [data-row="grid"]').evaluate(r => [r.querySelector('summary').textContent, [...r.querySelectorAll('dt')].map(x => x.textContent)]);
+  assert.doesNotMatch(line, UNJOINED, why); assert.ok(wires.some(w => w.includes(title.slice(0, 60))), `${why}: ${title} is not in ${JSON.stringify([line, wires])}`);
+}
+
 async function run(width, height) {
   const phone = width < 760, HOME = phone ? [10.00, 59.93] : [10.4, 59.9],      // on a phone the view is narrow: next to a few power plants
     browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -51,8 +58,7 @@ async function run(width, height) {
     await menu(); const pick = p.locator('[data-pick="datacentre"]'); if (!await pick.isVisible()) await p.locator('#wmSim details', { has: pick }).locator('summary').click(); await pick.click(); await look({ center: [s.lon + .05, s.lat + .02], zoom: 11, pitch: 0 }); await p.locator('[data-middle]').click();
     await p.waitForFunction(() => document.querySelector('[data-find] [data-build]') || document.querySelector('[data-find] ul'), null, { timeout: 30000 }); await click('[data-from="line"]'); await p.locator('#wmPlace select').selectOption(String(i.id));
     let l = await links(); assert.deepEqual([l.length, l[0].a, l[0].b], [1, { item: 3 }, { item: 2 }]); assert.ok(s.kvs.includes(l[0].kv), 'the voltage is one the real substation has'); assert.match(await list(), /New, placed by you/); assert.ok(!(await p.evaluate(() => NordlSim.faults)).some(f => /too small: .* through transformers/.test(f.text)), 'no verdict on a size we do not know');
-    await click('[data-go="3"]'); // what a visitor can see of the answer names the real substation (in "Room on the grid"); the same demand as before, but the answer may take a moment
-    await p.waitForFunction(t => { const r = document.querySelector('[data-result]'); return r && r.querySelector('[data-row="grid"]') && r.innerText.includes(t); }, s.title, { timeout: 30000 }).catch(async e => { throw new Error(`the answer does not say it is connected to ${s.title}: ${await p.locator('[data-result]').innerText()}`, { cause: e }); });
+    await click('[data-go="3"]'); await joined(p, s.title, 'the answer knows it is connected to the real grid');
     await click('[data-go="2"]'); await click('[data-r="close"]'); assert.ok((await p.evaluate(() => NordlSim.faults)).some(f => f.bad && f.text.includes('taken away in your plan'))); await click('[data-act="undo"]');
     // taken out of the plan: the new line stays, on the real substation; undo brings the copy back
     const full = [await items(), await links()]; await click('[data-r="out"]'); l = await links(); assert.deepEqual([(await items()).length, l.length, l[0].b.name], [2, 1, s.title.slice(0, 60)]); assert.ok(l[0].b.at); await click('[data-act="undo"]'); assert.deepEqual([await items(), await links()], full);
