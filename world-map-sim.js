@@ -166,7 +166,8 @@
     map.addLayer({ id: 'sim-dot', type: 'circle', source: 'sim', paint: { 'circle-color': ['match', ['get', 'role'], 'make', '#ffd166', 'use', '#7cc4ff', 'store', '#8ee68a', '#c9d3df'], 'circle-radius': zoom(2, 5, 12, 8), 'circle-opacity': ['case', ['get', 'closed'], .2, 1], 'circle-stroke-color': ['case', ['get', 'real'], '#f2a541', '#06101a'], 'circle-stroke-width': ['case', ['get', 'real'], 3, 1.5] } });
     map.addLayer({ id: 'sim-link-label', type: 'symbol', source: 'sim-links', layout: { ...font, 'text-size': 11, 'symbol-placement': 'line-center', 'text-field': ['get', 'text'], 'text-offset': [0, -1] }, paint: halo });
     map.addLayer({ id: 'sim-real-label', type: 'symbol', source: 'sim-real', filter: isPoint, layout: { ...font, 'text-field': ['get', 'name'], 'text-anchor': 'top', 'text-offset': [0, .9] }, paint: { ...halo, 'text-color': '#ffc877' } });
-    map.addLayer({ id: 'sim-label', type: 'symbol', source: 'sim', layout: { ...font, 'text-field': ['get', 'name'], 'text-anchor': 'top', 'text-offset': ['interpolate', ['exponential', 2], ['zoom'], 12, ['literal', [0, 1]], 12.3, ['literal', [0, 2.6]], 15, ['literal', [0, 4.2]], 18, ['literal', [0, 26]]], 'text-allow-overlap': true, 'text-max-width': 12 }, paint: halo });
+    // names never cover each other: the map leaves out those without room, and places the chosen one first
+    map.addLayer({ id: 'sim-label', type: 'symbol', source: 'sim', layout: { ...font, 'text-field': ['get', 'name'], 'text-anchor': 'top', 'text-offset': ['interpolate', ['exponential', 2], ['zoom'], 12, ['literal', [0, 1]], 12.3, ['literal', [0, 2.6]], 15, ['literal', [0, 4.2]], 18, ['literal', [0, 26]]], 'symbol-sort-key': ['case', ['get', 'chosen'], 0, 1], 'text-max-width': 12 }, paint: halo });
   }
   // under the pointer: a thing, a connection ('L4') or, while connecting, a real substation ({ real })
   function at(point, wantReal) {

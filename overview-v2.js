@@ -131,30 +131,37 @@
     Object.entries(mix).forEach(([t, v]) => { if (v == null || v < 0) return; gen += v; if (RENEW.includes(t)) ren += v; co2 += v * (EF[t] != null ? EF[t] : 300); g[groupOf(t)] = (g[groupOf(t)] || 0) + v; });
     return gen > 0 ? { gen, ren: ren / gen * 100, co2: co2 / gen, groups: g } : null;
   }
+  // how many countries an hour has from each source: { 'ENTSO-E': 14, Elexon: 1 }
+  const srcCount = (C, h, codes) => codes.reduce((n, k) => { const x = C[k].byHour[h]; if (x && x.gen != null) n[x.src] = (n[x.src] || 0) + 1; return n; }, {});
+  const srcText = n => Object.keys(n).sort((a, b) => n[b] - n[a]).map(s => `${s} ${n[s]}`).join(', ');
   function model(eg, en, gb, arch) {
     const C = {}, now = Date.now();
     const put = (k, rec) => { C[k] = Object.assign(C[k] || { code: k, name: NAMES[k] || k, byHour: {} }, rec); };
-    const F = eg && eg.hourlyFields, mixFields = F ? F.filter(f => f.endsWith('Mw') && !['loadMw', 'netImportMw'].includes(f)) : [];
+    const X = window.OvInsights, rowsOf = X && eg ? X.hourRows(eg) : {};   // each hour from one source, src says which
     // 1) Energy-Charts: latest mix + hourly rows
     //    A country in eg.backup is shown from ENTSO-E as a whole while Energy-Charts is hours behind (scripts/grid_backup.py)
     if (eg && eg.countries) Object.entries(Object.assign({}, eg.countries, eg.backup && eg.backup.countries)).forEach(([k, c]) => {
       const L = c.latest; if (!L || !L.mixMw || now - Date.parse(L.timeUtc) > STALE_MS) return;
-      put(k, { mix: L.mixMw, loadMw: L.loadMw, netImportMw: L.netImportMw, time: L.timeUtc, src: c.source ? c.source + (c.area ? ', ' + c.area : '') : 'Energy-Charts', backup: !!c.source });
-      (c.hourly || []).forEach(row => {
-        const mix = {}; mixFields.forEach(fld => { const v = row[F.indexOf(fld) + 1]; if (v != null) mix[fld.slice(0, -2)] = v; });
-        const s = mixStats(mix); if (!s) return;
-        const ld = row[F.indexOf('loadMw') + 1];
-        C[k].byHour[hk(row[0])] = Object.assign(s, { loadMw: ld != null ? ld : s.gen });
+      put(k, { mix: L.mixMw, loadMw: L.loadMw, netImportMw: L.netImportMw, time: L.timeUtc, src: c.source ? c.source + (c.area ? ', ' + c.area : '') : 'Energy-Charts', area: c.area, backup: !!c.source });
+      // an hour without one of the country's main groups has no share, CO2 or total, only its demand
+      (rowsOf[k] || []).forEach(r => {
+        const s = r.gap.length ? null : mixStats(r.mix); if (!s && r.load == null) return;
+        C[k].byHour[r.h] = Object.assign(s || { gen: null, ren: null, co2: null, groups: null }, { loadMw: r.load != null ? r.load : s.gen, src: r.src });
       });
     });
     // 2) Statnett Nordic + Baltic, and Denmark from Energinet, only where Energy-Charts has nothing fresh (no history).
     //    The time is when the production last changed: Statnett's own stamp is fresh even when a country stands still.
     //    Thermal power is not split by fuel here, so the renewable share is a lower limit.
+    //    Norway alone also goes before the ENTSO-E backup while Statnett's reading is newer than the backup's hour and has not
+    //    stood still for 2 hours: the two agree within 1 point (96 hours, 20-24 Dec 2026). Its earlier hours stay ENTSO-E's.
+    //    Not Sweden (production incomplete) or Finland (bioenergy not split out).
     const g = en && en.grid;
+    const newer = (k, m) => { const c = C[k], t = Date.parse((g.since || {})[k]);
+      return k === 'NO' && c && c.backup && m.hydro > 0 && m.consumption > 0 && t > Date.parse(c.time) + 3600e3 && Date.parse(g.checkedAt) - t <= AGE_NOTE_MS; };
     if (g && g.byCountry) Object.entries(g.byCountry).forEach(([k, m]) => {
-      const time = (g.since || {})[k] || g.checkedAt, dk = k === 'DK';
-      if (C[k] && C[k].mix || (dk && !g.denmark) || !(now - Date.parse(time) < STALE_MS)) return;
-      put(k, { mix: { hydro: m.hydro, wind: m.wind, solar: m.solar, nuclear: m.nuclear, thermal: m.thermal, other: m.other }, loadMw: m.consumption, time, src: dk ? 'Energinet' : 'Statnett', atLeast: m.thermal > 0 });
+      const time = (g.since || {})[k] || g.checkedAt, dk = k === 'DK', over = newer(k, m);
+      if (C[k] && C[k].mix && !over || (dk && !g.denmark) || !(now - Date.parse(time) < STALE_MS)) return;
+      put(k, { mix: { hydro: m.hydro, wind: m.wind, solar: m.solar, nuclear: m.nuclear, thermal: m.thermal, other: m.other }, loadMw: m.consumption, time, src: dk ? 'Energinet' : 'Statnett', atLeast: m.thermal > 0, backup: false, backupHours: over });
     });
     // 3) Great Britain from Elexon (transmission-metered), half-hours averaged to hours
     const gbMix = F2 => ({ wind: F2.WIND || 0, hydro: F2.NPSHYD || 0, biomass: F2.BIOMASS || 0, nuclear: F2.NUCLEAR || 0, gas: (F2.CCGT || 0) + (F2.OCGT || 0), coal: F2.COAL || 0, oil: F2.OIL || 0, other: F2.OTHER || 0 });
@@ -164,7 +171,7 @@
         put('GB', { mix: gbMix(r.fuels || {}), time: r.startUtc, src: 'Elexon', gbNote: true });
         const acc = {}; gb.rows.forEach(x => { const h = hk(x.startUtc); (acc[h] = acc[h] || []).push(gbMix(x.fuels || {})); });
         Object.entries(acc).forEach(([h, list]) => { if (list.length < 2) return; const m = {}; list.forEach(x => Object.entries(x).forEach(([t, v]) => { m[t] = (m[t] || 0) + v / list.length; }));
-          const s = mixStats(m); if (s) C.GB.byHour[h] = Object.assign(s, { loadMw: s.gen }); });
+          const s = mixStats(m); if (s) C.GB.byHour[h] = Object.assign(s, { loadMw: s.gen, src: 'Elexon' }); });
       }
     }
     Object.values(C).forEach(c => { if (!c.mix) return; const s = mixStats(c.mix); if (s) Object.assign(c, { genMw: s.gen, ren: s.ren, co2: s.co2, groups: s.groups }); if (c.loadMw == null) c.loadMw = c.genMw; });
@@ -242,16 +249,19 @@
     // 6) Hourly flow volume (sum of |flows| reported by each country, halved for double counting)
     const fvol = {};
     if (eg && eg.flows) Object.values(eg.flows).forEach(f => (f.hourly || []).forEach(row => { const h = hk(row[0]); fvol[h] = (fvol[h] || 0) + sum(row.slice(1).filter(v => v != null).map(Math.abs)) / 2; }));
-    // 7) The hour axis for charts and playback: hours at least 80 % of the best-covered hour reported, last 24
-    const cnt = {}; Object.values(C).forEach(c => Object.keys(c.byHour).forEach(h => { cnt[h] = (cnt[h] || 0) + 1; }));
-    const mx = Math.max(0, ...Object.values(cnt)), hours = Object.keys(cnt).filter(h => cnt[h] >= mx * 0.8).sort().slice(-24);
+    // 7) The hour axis for charts and playback: up to 24 hours in a row, chosen by how much generation has every hour
+    const hours = X ? X.lineHours(C) : [];
+    // The European line holds the same countries in every hour, so a country that comes or goes does not move it
+    const same = X ? X.sameCountries(C, hours) : { codes: [], n: 0, of: 0, share: 0, enough: false, whole: false, missing: [] };
+    const loads = Object.keys(C).filter(k => hours.every(h => C[k].byHour[h] && C[k].byHour[h].loadMw != null));
     const series = hours.map(h => {
       let gen = 0, ren = 0, co2 = 0, load = 0; const groups = {};
-      Object.values(C).forEach(c => { const x = c.byHour[h]; if (!x) return; gen += x.gen; ren += x.ren * x.gen / 100; co2 += x.co2 * x.gen; load += x.loadMw || 0; Object.entries(x.groups).forEach(([t, v]) => { groups[t] = (groups[t] || 0) + v; }); });
+      loads.forEach(k => { load += C[k].byHour[h].loadMw; });
+      if (same.enough) same.codes.forEach(k => { const x = C[k].byHour[h]; gen += x.gen; ren += x.ren * x.gen / 100; co2 += x.co2 * x.gen; Object.entries(x.groups).forEach(([t, v]) => { groups[t] = (groups[t] || 0) + v; }); });
       const ps = zones.map(z => zh[z.zone][h]).filter(v => v != null);
-      return { h, n: cnt[h], ren: gen ? ren / gen * 100 : null, co2: gen ? co2 / gen : null, gw: load / 1000, groups, price: ps.length ? sum(ps) / ps.length : null, flows: fvol[h] != null ? fvol[h] / 1000 : null };
+      return { h, n: same.n, nLoad: loads.length, src: srcCount(C, h, same.codes), ren: gen ? ren / gen * 100 : null, co2: gen ? co2 / gen : null, gw: load / 1000, groups, price: ps.length ? sum(ps) / ps.length : null, flows: fvol[h] != null ? fvol[h] / 1000 : null };
     });
-    return { C, zones, zh, zinfo, priceAt, nz, flows, flowsAt, hours, series, nowKey };
+    return { C, zones, zh, zinfo, priceAt, nz, flows, flowsAt, hours, series, same, nowKey };
   }
   function hydroModel(h, nat) {
     if (!h || !Array.isArray(h.rows)) return null;
@@ -401,12 +411,20 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
     return `<svg viewBox="-4 0 168 36" role="img" aria-label="${esc(label)}" class="ov2-spark"><path class="ov2-draw" d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/><circle cx="${f1(X(li))}" cy="${f1(Y(arr[li]))}" r="3" fill="${color}"/></svg>`;
   }
   /* ---------- render ---------- */
-  function europeNow() {
-    const C = st.d.C, eu = Object.keys(st.geo.europe.anchors);
+  function europeNow(only) {
+    const C = st.d.C, eu = only || Object.keys(st.geo.europe.anchors);
     let load = 0, gen = 0, ren = 0, co2 = 0, n = 0; const groups = {};
     eu.forEach(k => { const c = C[k]; if (!c || !c.mix || !c.genMw) return; n++; load += c.loadMw || 0; gen += c.genMw; ren += c.ren * c.genMw / 100; co2 += c.co2 * c.genMw;
       Object.entries(c.groups || {}).forEach(([t, v]) => { groups[t] = (groups[t] || 0) + v; }); });
     return { n, of: eu.length, load, gen, ren: gen ? ren / gen * 100 : null, co2: gen ? co2 / gen : null, groups };
+  }
+  // Which countries the hourly European lines hold, in words
+  function lineNote(d) {
+    const s = d.same, used = new Set(s.codes.flatMap(k => d.hours.map(h => d.C[k].byHour[h].src))), both = used.has('ENTSO-E') && used.has('Energy-Charts') ? ' Hours are joined from ENTSO-E and Energy-Charts: one source per country and hour, named in the details.' : '';
+    if (s.whole) return `The same ${s.n} countries in every hour.${both}`;
+    const m = s.missing, left = `${m.slice(0, 4).join(', ')}${m.length > 4 ? ` and ${m.length - 4} more` : ''}`;
+    return s.enough ? `The same ${s.n} of ${s.of} countries in every hour, with ${Math.round(s.share * 100)} % of the generation shown now. Not in it, because hours or main sources are missing: ${left}.${both}`
+      : `Only ${s.n} of ${s.of} countries have figures for every hour, with ${Math.round(s.share * 100)} % of the generation shown now. That is too little for a European line.`;
   }
   function render() {
     tips = [];
@@ -415,8 +433,9 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
     const X = window.OvInsights, euCodes = Object.keys(st.geo.europe.anchors), times = {};
     euCodes.forEach(k => { const c = st.d.C[k]; if (c && c.time) times[k] = c.time; });
     const fr = X && isEU ? X.freshness(times, euCodes.length) : null, pic = X && isEU && X.picture(euCodes.map(k => st.d.C[k]).filter(c => c && c.mix && c.genMw).map(c => ({ t: c.time, mw: c.genMw })));
-    const old = st.old = pic && pic.old ? pic : null, why = X && isEU ? X.explain(T, S, old && 'around ' + old.at) : '';
-    st.marks = X && isEU ? X.markers({ hours: st.d.hours, series: S, flows: st.eg && st.eg.flows, zh: st.d.zh, names: NAMES, zoneName: z => (st.d.zinfo[z] || {}).name || z }) : [];
+    const old = st.old = pic && pic.old ? pic : null, Q = st.d.same, part = isEU && Q && !Q.whole ? Q : null;
+    const why = X && isEU ? X.explain(T, S, old && 'around ' + old.at, part && Object.assign({ n: part.n, enough: part.enough }, (({ ren, groups }) => ({ ren, groups }))(europeNow(part.codes)))) : '';
+    st.marks = X && isEU ? X.markers({ hours: st.d.hours, series: S, flows: st.eg && st.eg.flows, zh: st.d.zh, names: NAMES, scope: part ? ` in ${part.n} countries` : '', zoneName: z => (st.d.zinfo[z] || {}).name || z }) : [];
     // Prices are often in for some zones only; the cheapest and dearest are then said to be among those
     // "Reporting" = figures at most 7 hours old; the totals also hold older ones, and then the text says how many are recent
     const late = fr && fr.upToDate < T.n;
@@ -428,11 +447,12 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
       : OIL_LAYERS.includes(st.layer) ? 'Where the world\u2019s crude oil is produced and refined, from the latest month each country has reported to JODI. Monthly data with reporting lags.'
       : 'How much of each country\u2019s electricity came from wind and sun last month (Ember, monthly data). Switch to Europe for live, quarter-hourly data.';
     const flowNow = st.d.flows.reduce((a, f) => a + f.mw, 0) / 1000;
+    const lineOf = part && part.enough ? `; line = ${part.n} countries` : '';
     const kp = isEU ? [
-      ['Demand', fmt(T.load / 1000, 1), 'GW', late ? `${T.n} countries, ${fr.upToDate} of them from the last ${X.REPORT_HOURS} hours` : `${T.n} of ${T.of} countries reporting`, S.map(s => s.gw), '#5aa9e6'],
-      ['Renewables', T.ren != null ? fmt(T.ren) : '–', '%', old ? 'share of generation, latest figures' : 'share of generation now', S.map(s => s.ren), '#3ddbb0'],
+      ['Demand', fmt(T.load / 1000, 1), 'GW', (late ? `${T.n} countries, ${fr.upToDate} of them from the last ${X.REPORT_HOURS} hours` : `${T.n} of ${T.of} countries reporting`) + (S.length && S[0].nLoad < T.n ? `; line = ${S[0].nLoad} countries` : ''), S.map(s => s.gw), '#5aa9e6'],
+      ['Renewables', T.ren != null ? fmt(T.ren) : '–', '%', (old ? 'share of generation, latest figures' : 'share of generation now') + lineOf, S.map(s => s.ren), '#3ddbb0'],
       ['Day-ahead price', Z.length ? `${fmt(cheap.eur)}–${fmt(dear.eur)}` : '–', '€/MWh', `cheapest to dearest ${some ? 'of ' + some : 'zone'}; line = average`, S.map(s => s.price), '#f2a541'],
-      ['CO₂ per kWh', T.co2 != null ? fmt(T.co2) : '–', 'g', 'our estimate from the mix', S.map(s => s.co2), '#ff8a73'],
+      ['CO₂ per kWh', T.co2 != null ? fmt(T.co2) : '–', 'g', 'our estimate from the mix' + lineOf, S.map(s => s.co2), '#ff8a73'],
       ['Cross-border flows', fmt(flowNow, 1), 'GW', `${st.d.flows.length} measured links`, S.map(s => s.flows), '#9fd4ff']
     ] : [];
     const layers = isEU ? EU_LAYERS : WORLD_LAYERS;
@@ -441,7 +461,7 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
 <div class="ov2-head"><p class="ov2-eyebrow">${isEU ? (old ? 'LATEST FIGURES · Europe' : '<span class="ov2-live" aria-hidden="true"></span>LIVE · Europe') : 'MONTHLY · Ember monthly data'}</p>
 <h1 class="ov2-title">${title}</h1>${isEU && fr ? `<p class="ov2-fresh">${esc(old ? `Newest: ${fr.text.slice(5)}` : fr.text)}</p>` : ''}<p class="ov2-lede">${head}</p></div>
 ${kp.length ? `<div class="ov2-kpis">${kp.map(k => `<div class="ov2-card ov2-kpi"><div class="ov2-k">${k[0]}</div><div class="ov2-v">${k[1]}<span>${k[2]}</span></div><div class="ov2-s">${k[3]}</div>${spark(k[4], k[5], k[0] + ' over the last ' + k[4].length + ' hours')}</div>`).join('')}</div>` : ''}
-${isEU && why ? `<p class="ov2-why"><span class="ov2-why-k">Why it\u2019s like this</span> ${esc(why)} <span class="ov2-why-src">From Energy-Charts, ${backupNames().length ? 'ENTSO-E, ' : ''}Statnett, Energinet and Elexon data</span></p>` : ''}
+${isEU && why ? `<p class="ov2-why"><span class="ov2-why-k">Why it\u2019s like this</span> ${esc(why)} <span class="ov2-why-src">From Energy-Charts, ${backupNames(true).length ? 'ENTSO-E, ' : ''}Statnett, Energinet and Elexon data</span></p>` : ''}
 ${isEU ? briefPanel() : ''}
 <section class="ov2-card ov2-mapcard" aria-label="Map">
   <div class="ov2-bar"><div role="group" aria-label="Map area">${[['europe', 'Europe'], ['world', 'World']].map(([v, n]) => `<button type="button" class="ov2-chip${st.view === v ? ' on' : ''}" data-view="${v}" aria-pressed="${st.view === v}">${n}</button>`).join('')}</div>
@@ -572,7 +592,7 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
       return tipRows([['Renewables', v('ren') != null ? least(k) + fmt(v('ren')) + ' %' : null], ['Price', v('price') != null ? '€' + fmt(v('price')) + '/MWh' : null],
         ['Demand', v('demand') != null ? fmt(v('demand'), 1) + ' GW' : null], ['CO₂ (est.)', v('co2') != null ? fmt(v('co2')) + ' g/kWh' : null],
         ['Gas use', v('gas') != null ? fmt(v('gas')) + ' GWh a day' : null], ['Net import', st.hour == null && c && c.netImportMw != null ? fmt(c.netImportMw / 1000, 1) + ' GW' : null]]) +
-        (st.hour != null ? `<div class="ov2-tn">${esc(hl(st.d.hours[st.hour]))} UTC</div>` : st.layer === 'gas' ? `<div class="ov2-tn">${esc(v('gas') != null ? 'ENTSOG, ' + gasDay(k) + '. ' + gasShare(k) : (gasMonth(k) ? 'Average' + gasMonth(k).text.slice(7) + '. ' : '') + gasWhy(k))}</div>` : c && c.time ? `<div class="ov2-tn">${esc(c.src || '')}${ageNote(c.time) ? ' · ' + esc(ageNote(c.time)) : ''}</div>` : '');
+        (st.hour != null ? `<div class="ov2-tn">${esc(hl(st.d.hours[st.hour]))} UTC${srcAt(c) ? ' · ' + esc(srcAt(c)) : ''}</div>` : st.layer === 'gas' ? `<div class="ov2-tn">${esc(v('gas') != null ? 'ENTSOG, ' + gasDay(k) + '. ' + gasShare(k) : (gasMonth(k) ? 'Average' + gasMonth(k).text.slice(7) + '. ' : '') + gasWhy(k))}</div>` : c && c.time ? `<div class="ov2-tn">${esc(c.src || '')}${ageNote(c.time) ? ' · ' + esc(ageNote(c.time)) : ''}</div>` : '');
     };
     const gap = zoneMode ? priceGap() : [];
     const card = (k, v) => `<div class="ov2-tt">${esc(nameOf(k))}</div>${v == null ? `<div class="ov2-tn">${isEU && st.layer === 'gas' ? gasMonth(k) ? 'Monthly figure: ' + fmt(gasMonth(k).value) + ' GWh a day' : gasLittle(k) || 'Gas use not known' : gap.some(z => zoneCountry(z) === k) ? st.hour == null ? 'Today\u2019s price has not arrived' : 'No price for this hour' : 'No data for this layer'}</div>` : ''}${detail(k)}`;
@@ -688,7 +708,7 @@ ${shapes}<path d="${V.borders}" fill="none" stroke="#2f566e" stroke-width=".7" p
     const gasNote = h ? '' : v('gas') != null ? `Gas use: ENTSOG, ${gasDay(k)}. ${gasShare(k)}` : gasLittle(k) || gasMonth(k) || st.layer === 'gas' ? gasText(k) : '';
     const groups = h ? x && x.groups : c && c.groups;
     return `<div class="ov2-eyebrow">SELECTED${h ? ' · ' + esc(hl(h)) + ' UTC' : c && c.time && ageNote(c.time) ? ' · ' + esc(ageNote(c.time).toUpperCase()) : ''}</div><div class="ov2-selname">${esc(NAMES[k] || k)}</div>
-${rows(r)}${groups ? mixBar(groups) : ''}<p class="ov2-note">Source: ${esc(c && c.src || 'ENTSOG')}${c && c.gbNote ? ' (transmission-metered; excludes embedded solar and most embedded wind)' : ''}.${!h && c && c.atLeast ? ' Thermal power is not split by fuel, so bioenergy is not counted as renewable and CO₂ is a rough estimate.' : ''}${!h && c && c.src === 'Energinet' ? ' Demand = production + net import.' : ''}</p>${gasNote ? `<p class="ov2-note">${esc(gasNote)}</p>` : ''}`;
+${rows(r)}${groups ? mixBar(groups) : ''}${x && !x.groups ? '<p class="ov2-note">A main source is missing in this hour, so there is no renewable share or CO₂ figure.</p>' : ''}<p class="ov2-note">Source: ${esc(c && (h ? srcAt(c) || c.src : c.src) || 'ENTSOG')}${c && c.gbNote ? ' (transmission-metered; excludes embedded solar and most embedded wind)' : ''}.${!h && c && c.atLeast ? ' Thermal power is not split by fuel, so bioenergy is not counted as renewable and CO₂ is a rough estimate.' : ''}${!h && c && c.src === 'Energinet' ? ' Demand = production + net import.' : ''}</p>${gasNote ? `<p class="ov2-note">${esc(gasNote)}</p>` : ''}`;
   }
   function overviewPanel(T) {
     if (st.view !== 'europe' && st.ember === null) return '<div class="ov2-eyebrow">WORLD</div><p class="ov2-loading">Loading world data…</p>';
@@ -696,10 +716,11 @@ ${rows(r)}${groups ? mixBar(groups) : ''}<p class="ov2-note">Source: ${esc(c && 
     const rows = r => r.filter(x => x[1] != null).map(([a, b]) => `<div class="ov2-row"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('');
     const items = (st.items || []).slice().sort((a, b) => b.v - a.v), n = items.length;
     let head = null, sub = '';
+    const inOf = s && !st.d.same.whole ? `, ${s.n} of ${st.d.same.of} countries` : '';
     if (isEU) {
-      if (l === 'ren') { head = s ? s.ren : T.ren; sub = 'renewable share of generation'; }
-      if (l === 'co2') { head = s ? s.co2 : T.co2; sub = 'average, weighted by generation'; }
-      if (l === 'demand') { head = s ? s.gw : T.load / 1000; sub = `total of ${n} countries`; }
+      if (l === 'ren') { head = s ? s.ren : T.ren; sub = 'renewable share of generation' + inOf; }
+      if (l === 'co2') { head = s ? s.co2 : T.co2; sub = 'average, weighted by generation' + inOf; }
+      if (l === 'demand') { head = s ? s.gw : T.load / 1000; sub = `total of ${s ? s.nLoad : n} countries`; }
       if (l === 'price') { head = n ? sum(items.map(x => x.v)) / n : null; sub = `average of ${n} bidding zones`; }
       if (l === 'gas') { head = n ? sum(items.map(x => x.v)) : null; sub = `total of ${n} countries, not all of Europe`; }
     } else if (OIL_LAYERS.includes(l)) { head = n ? sum(items.map(x => x.v)) : null; sub = `total of ${n} reporting countries`; }
@@ -725,11 +746,11 @@ ${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${isEU && l =
   /* ---------- charts ---------- */
   function charts(T) {
     return `<div class="ov2-grid2">
-<section class="ov2-card"><h2>Renewable share, last ${st.d.series.length} hours</h2><p class="ov2-sub">Hours that most reporting countries have published (Energy-Charts, Elexon); the number of countries is in each hour's details</p>${renChart()}</section>
+<section class="ov2-card"><h2>Renewable share, last ${st.d.series.length} hours</h2><p class="ov2-sub" id="ov2-line-note">${esc(lineNote(st.d))}</p>${renChart()}</section>
 <section class="ov2-card"><h2>Day-ahead price by zone</h2><p class="ov2-sub">This hour, €/MWh · each dot is one bidding zone</p>${priceDots()}</section>
 </div>
 <div class="ov2-grid2">
-<section class="ov2-card"><h2>Where the power comes from</h2><p class="ov2-sub">${T.n} countries · ${st.old ? 'latest figures' : 'now'}, and through the day</p>${mixCard(T)}</section>
+<section class="ov2-card"><h2>Where the power comes from</h2><p class="ov2-sub">${T.n} countries · ${st.old ? 'latest figures' : 'now'}${st.d.same.enough ? `, and through the day${st.d.same.whole ? '' : ` for the ${st.d.same.n} with figures for every hour`}` : ''}</p>${mixCard(T)}</section>
 <section class="ov2-card"><h2>Net exporters and importers</h2><p class="ov2-sub">Cross-border balance ${st.old ? 'in the latest figures' : 'right now'}, GW · left sends power out, right takes power in</p>${netBars()}</section>
 </div>
 <div class="ov2-grid2">
@@ -743,11 +764,11 @@ ${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${isEU && l =
 <section class="ov2-card"><h2>Norway — price zones this hour</h2><p class="ov2-sub">NOK/kWh, excl. grid fees and taxes</p>${noTable()}</section>`;
   }
   function renChart() {
-    const s = st.d.series.filter(p => p.ren != null); if (s.length < 2) return '<p class="ov2-empty">Hourly history is still building up.</p>';
+    const s = st.d.series.filter(p => p.ren != null); if (s.length < 2) return st.d.hours.length < 2 || st.d.same.enough ? '<p class="ov2-empty">Hourly history is still building up.</p>' : '';
     const vs = s.map(p => p.ren), hi = Math.min(100, Math.ceil((Math.max(...vs) + 5) / 10) * 10), lo = Math.max(0, Math.floor((Math.min(...vs) - 5) / 10) * 10);
     const step = 546 / (s.length - 1), X = i => 44 + i * step, Y = v => 200 - (v - lo) / (hi - lo) * 180;
     const d = 'M' + s.map((p, i) => f1(X(i)) + ' ' + f1(Y(p.ren))).join(' L'), pk = vs.indexOf(Math.max(...vs)), last = s.length - 1;
-    const hit = s.map((p, i) => `<rect x="${f1(X(i) - step / 2)}" y="10" width="${f1(step)}" height="190" fill="transparent"${tip(`<div class="ov2-tt">${hl(p.h)} UTC</div>${tipRows([['Renewable share', fmt(p.ren, 1) + ' %'], ['Demand', fmt(p.gw, 1) + ' GW'], ['Countries', String(p.n)]])}`)}/>`).join('');
+    const hit = s.map((p, i) => `<rect x="${f1(X(i) - step / 2)}" y="10" width="${f1(step)}" height="190" fill="transparent"${tip(`<div class="ov2-tt">${hl(p.h)} UTC</div>${tipRows([['Renewable share', fmt(p.ren, 1) + ' %'], ['Demand', fmt(p.gw, 1) + ' GW'], ['Countries', String(p.n)], ['From', srcText(p.src)]])}`)}/>`).join('');
     const cur = st.hour != null ? s.findIndex(p => p.h === st.d.hours[st.hour]) : -1;
     return `<svg viewBox="0 0 600 230" role="img" aria-label="Renewable share over the last ${s.length} hours, from ${fmt(Math.min(...vs))} to ${fmt(Math.max(...vs))} percent" class="ov2-chart">
 <defs><linearGradient id="ov2ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddbb0" stop-opacity=".5"/><stop offset="1" stop-color="#3ddbb0" stop-opacity="0"/></linearGradient><filter id="ov2blur"><feGaussianBlur stdDeviation="4"/></filter></defs>
@@ -775,7 +796,7 @@ ${Z.map((z, i) => { const y = 26 + i * rh, x = X(z.eur), c = shade(P.ramp[stepOf
 <text x="${f1(right ? x - 12 : x + 12)}" y="${y + 4}" class="ov2-val" text-anchor="${right ? 'end' : 'start'}">${fmt(z.eur)}</text></g>`; }).join('')}</svg>`;
   }
   function mixCard(T) {
-    const m = st.hour != null ? st.d.series[st.hour].groups : T.groups, tot = sum(Object.values(m)); if (!tot) return '<p class="ov2-empty">No generation data yet.</p>';
+    const m = st.hour != null ? st.d.series[st.hour].groups : T.groups, tot = sum(Object.values(m)); if (!tot) return `<p class="ov2-empty">${st.hour != null && !st.d.same.enough ? 'Too few countries have figures for every hour to show a European mix for this one.' : 'No generation data yet.'}</p>`;
     const parts = MIXCOL.filter(x => m[x[0]] > 0).map(x => [x[1], m[x[0]] / tot * 100, x[2], m[x[0]]]);
     const cx = 110, cy = 72, rx = 92, ry = 48, ir = .56, dep = 14, P = (a, k, dy) => [cx + rx * k * Math.cos(a), cy + ry * k * Math.sin(a) + (dy || 0)];
     let a0 = -Math.PI / 2, tops = '', sides = '';
@@ -792,7 +813,7 @@ ${Z.map((z, i) => { const y = 26 + i * rh, x = X(z.eur), c = shade(P.ramp[stepOf
 <text x="110" y="70" text-anchor="middle" class="ov2-big">${Math.round(top[1])} %</text><text x="110" y="84" text-anchor="middle" class="ov2-ax">${esc(top[0].toLowerCase())}, largest</text></svg>`;
     // stacked area through the day
     const S = st.d.series; let area = '';
-    if (S.length > 2) {
+    if (S.length > 2 && st.d.same.enough) {
       const totals = S.map(s => sum(MIXCOL.map(x => s.groups[x[0]] || 0))), ymax = Math.max(...totals) || 1, step = 554 / (S.length - 1);
       const X = i => 36 + i * step, Y = v => 150 - v / ymax * 130;
       let base = S.map(() => 0); const layersSvg = [];
@@ -915,14 +936,18 @@ ${gauge}<p class="ov2-meaning ov2-lv-${F.level}">${esc(F.meaning)}</p>${line}
     const yrs = [...new Set(Object.values(eg.installed || {}).map(r => r.year))].sort().join(', ');
     return `${util}${list}<p class="ov2-note">${nC} countries with known installed capacity and output from the last 6 hours (each country's newest published quarter-hour; capacity years ${esc(yrs)}). Plant figures are estimates: plant size × the share of that fuel\u2019s capacity running in that country now, so plants under maintenance are not seen. Output and capacity: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0. Plant list: ${esc((st.plants && st.plants.attribution) || 'Global Energy Monitor, CC BY 4.0')}.</p>`;
   }
-  // Countries shown from ENTSO-E now, by name
-  const backupNames = () => Object.values(st.d.C).filter(c => c.backup).map(c => c.name).sort();
-  const backupNote = () => { const n = st.view === 'europe' && ['ren', 'demand', 'co2'].includes(st.layer) ? backupNames().length : 0;
+  // Countries shown from ENTSO-E now, by name; hours: also those whose earlier hours alone are from there
+  const backupNames = hours => Object.values(st.d.C).filter(c => c.backup || hours && c.backupHours).map(c => c.name).sort();
+  // the source of a country's figures in the hour that is played back
+  const srcAt = c => { const x = c && st.hour != null && c.byHour[st.d.hours[st.hour]]; return !x ? '' : x.src === 'ENTSO-E' && c.area ? x.src + ', ' + c.area : x.src || ''; };
+  const backupNote = () => { if (st.view === 'europe' && st.hour != null && ['ren', 'demand', 'co2'].includes(st.layer)) { const t = srcText(srcCount(st.d.C, st.d.hours[st.hour], Object.keys(st.d.C))); const none = st.d.flows.length && !(st.d.flowsAt[st.d.hours[st.hour]] || []).length;
+      return (t ? ` Countries in this hour by source: ${t}.` : '') + (none ? ' No cross-border flows are reported for this hour yet.' : ''); }
+    const n = st.view === 'europe' && ['ren', 'demand', 'co2'].includes(st.layer) ? backupNames(st.hour != null).length : 0;
     return n ? ` ${n} ${n === 1 ? 'country is' : 'countries are'} from ENTSO-E now, because Energy-Charts is hours behind.` : ''; };
   function sources() {
-    const bk = backupNames();
+    const bk = backupNames(), past = backupNames(true).filter(n => !bk.includes(n));
     const a = st.view === 'europe'
-      ? ['Generation, demand and flows: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0, largely based on ENTSO-E data', ...(bk.length ? ['Generation and demand from ENTSO-E Transparency Platform now, because Energy-Charts is hours behind: ' + bk.join(', ')] : []), 'Nordic and Baltic: Statnett driftsdata', 'Denmark: Energinet, Energi Data Service', 'Great Britain: Elexon BMRS',
+      ? ['Generation, demand and flows: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0, largely based on ENTSO-E data', ...(bk.length ? ['Generation and demand from ENTSO-E Transparency Platform now, because Energy-Charts is hours behind: ' + bk.join(', ') + '. Earlier hours ENTSO-E does not have are from Energy-Charts where the two agree'] : []), ...(past.length ? ['Earlier hours from ENTSO-E Transparency Platform: ' + past.join(', ')] : []), 'Nordic and Baltic: Statnett driftsdata', 'Denmark: Energinet, Energi Data Service', 'Great Britain: Elexon BMRS',
         'Prices: Energy-Charts / Bundesnetzagentur SMARD (CC BY 4.0) and Hva koster strømmen', 'Grid frequency and installed capacity: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0', 'Power plants: Global Energy Monitor, Global Integrated Power Tracker, CC BY 4.0', 'Gas: ' + (st.gas && st.gas.attribution || 'ENTSOG TP https://transparency.entsog.eu/') + ' (Nordl is not sponsored or endorsed by ENTSOG)', 'Reservoirs: NVE (NLOD)']
       : ['Ember, Monthly Electricity Data (CC BY 4.0), adapted by Nordl', 'US grid: EIA Form EIA-930 (public domain)', (st.oil && st.oil.attribution) || 'Source: JODI Oil World Database (jodidata.org), adapted by Nordl'];
     return a.map(esc).join(' · ') + (st.view === 'europe' ? ' · CO₂ is our estimate from the generation mix (IPCC lifecycle medians).' : '') + ' · Map: Natural Earth (public domain). Each country shows its own data time; countries without recent data are left grey.';

@@ -21,17 +21,95 @@
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const eur = v => (v < 0 ? '−€' : '€') + r0(Math.abs(v));
 
+  /* ---------- 0. Hourly generation: hours with a hole, and the same countries in every hour ---------- */
+  // c: a country of europe-grid-v1.json; fields: its hourlyFields. One entry per hour: { h, mix (MW per group), load, gap }.
+  // gap names the groups that are missing in that hour although the country reports them and they are normally over 5 % of
+  // its generation (the newest reading or the middle hour, whichever is higher). With a gap the rest is not the country's mix:
+  // no share, CO2 or total may be made from it. A group the country never reports is no gap; a small one is left out.
+  const MAIN_GROUP = 0.05, HALF = 0.5;
+  function hourMix(c, fields) {
+    const rows = (c && c.hourly) || [], now = (c && c.latest && c.latest.mixMw) || {}, at = {};
+    fields.forEach((f, i) => { if (f.endsWith('Mw') && f !== 'loadMw' && f !== 'netImportMw') at[f.slice(0, -2)] = i + 1; });
+    const load = fields.indexOf('loadMw') + 1, size = {};
+    ((c && c.groupsReported) || Object.keys(now)).filter(g => at[g]).forEach(g => {
+      const v = rows.map(r => r[at[g]]).filter(num).sort((a, b) => a - b);
+      size[g] = Math.max(0, num(now[g]) ? now[g] : 0, v.length ? v[Math.floor(v.length / 2)] : 0);
+    });
+    const all = Object.values(size).reduce((a, b) => a + b, 0), main = Object.keys(size).filter(g => size[g] > MAIN_GROUP * all);
+    return rows.map(r => {
+      const mix = {}; Object.keys(at).forEach(g => { if (num(r[at[g]])) mix[g] = r[at[g]]; });
+      return { h: hk(r[0]), mix, load: num(r[load]) ? r[load] : null, gap: main.filter(g => mix[g] == null) };
+    });
+  }
+  // Two sources hold hours: Energy-Charts (eg.countries) and ENTSO-E for countries shown from it (eg.backup). They are joined hour by
+  // hour, one source per country and hour, never an average. The source of the country's newest figure wins an hour that both have
+  // whole, so the line ends where the headline is and changes source once at most, far back; the other fills what it lacks.
+  // JOIN: the countries where the two were compared (20-24 Dec 2026, 12-90 shared hours each) and 9 of 10 shared hours are within
+  // 3 points of renewable share and 5 % of generation and demand. Slovenia is not (demand 7 %). The rest have no ENTSO-E hours here.
+  // Germany: ENTSO-E's area includes Luxembourg, which is within the limit (generation 1.4 % less, demand 1.0 % more).
+  const JOIN = 'AT BA BE CZ DE ES FI FR HR HU IT LT LV MK NO PL PT RO SE SK'.split(' '), JOIN_SHARE = 3, JOIN_PCT = 5;
+  const RENEW = ['hydro', 'windOnshore', 'windOffshore', 'wind', 'solar', 'biomass'], plus = v => (v > 0 ? v : 0);
+  const genOf = m => Object.values(m).reduce((a, v) => a + plus(v), 0), renOf = m => Object.keys(m).reduce((a, g) => a + (RENEW.includes(g) ? plus(m[g]) : 0), 0) / genOf(m) * 100;
+  const wholeHour = r => !!r && !r.gap.length && genOf(r.mix) > 0;
+  // the hours both have whole in this file must agree too (from 3 hours on, by the middle one): figures can go wrong later
+  function agree(a, b) {
+    const d = [[], [], []];
+    Object.keys(a).forEach(h => { const x = a[h], y = b[h]; if (!wholeHour(x) || !wholeHour(y)) return;
+      d[0].push(Math.abs(renOf(x.mix) - renOf(y.mix))); d[1].push(Math.abs(genOf(x.mix) / genOf(y.mix) - 1) * 100);
+      if (x.load > 0 && y.load > 0) d[2].push(Math.abs(x.load / y.load - 1) * 100); });
+    const mid = v => v.sort((p, q) => p - q)[Math.floor(v.length / 2)];
+    return d[0].length < 3 || (mid(d[0]) <= JOIN_SHARE && mid(d[1]) <= JOIN_PCT && !(mid(d[2]) > JOIN_PCT));
+  }
+  // code -> hours in order: { h, mix, load, gap, src }
+  function hourRows(eg) {
+    const F = eg && eg.hourlyFields, main = (eg && eg.countries) || {}, back = (eg && eg.backup && eg.backup.countries) || {}, out = {}; if (!F) return out;
+    new Set(Object.keys(main).concat(Object.keys(back))).forEach(k => {
+      const read = (c, src) => Object.fromEntries(hourMix(c, F).map(r => [r.h, Object.assign(r, { src })]));
+      const a = read(main[k], 'Energy-Charts'), b = read(back[k], 'ENTSO-E'), lead = back[k] ? b : a, rest = back[k] && JOIN.includes(k) && agree(a, b) ? a : {};
+      out[k] = [...new Set(Object.keys(lead).concat(Object.keys(rest)))].sort().map(h => (!wholeHour(lead[h]) && wholeHour(rest[h]) ? rest[h] : lead[h] || rest[h]));
+    });
+    return out;
+  }
+  // The hours the European lines cover: at most 24 in a row. Countries start and end at different hours and the line holds only those
+  // with every hour, so more hours cost countries. Taken is the run with the most hours x generation; of the runs within 2 % of
+  // that, the newest. Runs under 6 hours, or with under half of the generation, count only when there is no other.
+  function lineHours(C, most) {
+    const all = Object.values(C).filter(c => c.genMw > 0), sum = a => a.reduce((x, c) => x + c.genMw, 0), whole = (c, h) => !!c.byHour[h] && num(c.byHour[h].gen);
+    const seen = [...new Set(all.flatMap(c => Object.keys(c.byHour).filter(h => whole(c, h))))].sort(); if (!seen.length) return [];
+    const t = h => Date.parse(h + ':00:00Z'), axis = []; for (let x = t(seen[0]); x <= t(seen[seen.length - 1]); x += 3600e3) axis.push(hk(x));
+    const runs = [], half = HALF * sum(all);
+    axis.forEach((h, e) => { let left = all; for (let n = 1; n <= (most || 24) && n <= e + 1 && left.length; n++) { left = left.filter(c => whole(c, axis[e - n + 1])); const mw = sum(left); if (mw) runs.push({ e, n, mw, score: mw * n }); } });
+    const good = runs.filter(r => r.mw >= half && r.n >= 6), ok = good.length ? good : runs, best = Math.max(...ok.map(r => r.score));
+    const r = ok.filter(x => x.score >= 0.98 * best).sort((a, b) => b.e - a.e || b.score - a.score)[0];
+    return axis.slice(r.e - r.n + 1, r.e + 1);
+  }
+  // The countries with a whole mix in every one of these hours. C: code -> { name, genMw (now), byHour: { h: { gen } } }.
+  // share: their part of the generation of all countries with a figure now. Under half of it, no European line or average.
+  function sameCountries(C, hours) {
+    const all = Object.keys(C).filter(k => C[k].genMw > 0), total = k => k.reduce((a, x) => a + C[x].genMw, 0);
+    const codes = hours.length ? all.filter(k => hours.every(h => C[k].byHour[h] && num(C[k].byHour[h].gen))) : [];
+    const share = all.length ? total(codes) / total(all) : 0;
+    return { codes, n: codes.length, of: all.length, share, enough: share >= HALF, whole: codes.length === all.length,
+      missing: all.filter(k => !codes.includes(k)).sort((a, b) => C[b].genMw - C[a].genMw).map(k => C[k].name || k) };
+  }
+
   /* ---------- 1. Why it's like this ---------- */
   // now: { ren (% of generation), groups: { wind, solar, ... } in MW }; series: hourly [{ h, ren, groups }]; when: "at 01:45 UTC" when the figures are old
-  function explain(now, series, when) {
+  // same: set when the series does not hold every country: { n, enough, ren, groups } of its own countries now. The comparison is then
+  // between those countries and themselves, and says so; with under half of the generation there is none.
+  function explain(now, series, when, same) {
     if (!now || !num(now.ren) || !Array.isArray(series)) return '';
-    const S = series.filter(s => s && num(s.ren));
+    const S = same && !same.enough ? [] : series.filter(s => s && num(s.ren)), ref = same || now;
     const avg = mean(S.map(s => s.ren));
-    const d = avg == null ? 0 : now.ren - avg, dir = avg == null || Math.abs(d) < 3 ? 0 : d > 0 ? 1 : -1;
+    const d = avg == null || !num(ref.ren) ? 0 : ref.ren - avg, dir = avg == null || Math.abs(d) < 3 ? 0 : d > 0 ? 1 : -1;
     let first = when ? `Renewables supplied ${r0(now.ren)} % of the power generated ${when}` : `Renewables supply ${r0(now.ren)} % of the power generated right now`;
-    if (avg != null && S.length >= 6) first += dir === 0 ? `, close to the ${S.length}-hour average of ${r0(avg)} %` : `, ${dir > 0 ? 'above' : 'below'} the ${S.length}-hour average of ${r0(avg)} %`;
+    if (same && !same.enough) return first + '.';
+    if (avg != null && S.length >= 6) {
+      if (same && num(same.ren)) first += `; in the ${same.n} countries with figures for every hour it ${when ? 'was' : 'is'} ${r0(same.ren)} %`;
+      first += `, ${dir === 0 ? 'close to' : dir > 0 ? 'above' : 'below'} ${same ? 'their' : 'the'} ${S.length}-hour average of ${r0(avg)} %`;
+    }
     first += '.';
-    const G = now.groups || {}, reasons = [];
+    const G = ref.groups || {}, reasons = [];
     // wind against its own average over the same hours
     const wAvg = mean(S.map(s => (s.groups || {}).wind)), w = G.wind;
     if (num(w) && wAvg > 1000) {
@@ -53,23 +131,23 @@
 
   /* ---------- 2. Notable hours ---------- */
   // inp: { hours: ['2026-12-22T05', ...], series, flows (europe-grid flows section), zh: { zone: { hourKey: eur } },
-  //        zoneName: zone -> label, names: code -> country name }
+  //        zoneName: zone -> label, names: code -> country name, scope: ' in 24 countries' when the series is not all of Europe }
   const RANK = { negative: 100, flowMax: 80, solarPeak: 70, windPeak: 65, renMax: 60, renMin: 55, reversal: 50, priceHigh: 45, priceLow: 40 };
   function markers(inp) {
     const H = (inp && inp.hours) || [], idx = {}; H.forEach((h, i) => { idx[h] = i; });
-    const S = inp.series || [], names = inp.names || {}, nm = c => names[c] || c, out = [];
+    const S = inp.series || [], names = inp.names || {}, of = inp.scope || '', nm = c => names[c] || c, out = [];
     // details name the day when the hour is not on the newest hour's day ("at 20:00 UTC yesterday")
     const today = (H[H.length - 1] || '').slice(0, 10), at = h => `at ${hl(h)} UTC${h.slice(0, 10) < today ? ' yesterday' : ''}`;
     const add = (kind, h, chip, detail) => { if (idx[h] == null) return; out.push({ kind, i: idx[h], h, chip, detail, rank: RANK[kind] }); };
     const argmax = f => { let b = null; S.forEach(s => { const v = f(s); if (num(v) && (!b || v > b.v)) b = { v, h: s.h }; }); return b; };
     const sp = argmax(s => (s.groups || {}).solar);
-    if (sp && sp.v >= 500) add('solarPeak', sp.h, `Solar peak ${hl(sp.h)}`, `Solar output peaked at ${gw(sp.v)} GW ${at(sp.h)}`);
+    if (sp && sp.v >= 500) add('solarPeak', sp.h, `Solar peak ${hl(sp.h)}`, `Solar output${of} peaked at ${gw(sp.v)} GW ${at(sp.h)}`);
     const wp = argmax(s => (s.groups || {}).wind);
-    if (wp && wp.v >= 500) add('windPeak', wp.h, `Wind peak ${hl(wp.h)}`, `Wind output peaked at ${gw(wp.v)} GW ${at(wp.h)}`);
+    if (wp && wp.v >= 500) add('windPeak', wp.h, `Wind peak ${hl(wp.h)}`, `Wind output${of} peaked at ${gw(wp.v)} GW ${at(wp.h)}`);
     const rx = argmax(s => s.ren), rn = argmax(s => num(s.ren) ? -s.ren : null);
     if (rx && rn && rx.v + rn.v >= 2) {
-      add('renMax', rx.h, `Most renewable ${hl(rx.h)}`, `The greenest hour: ${r0(rx.v)} % renewable ${at(rx.h)}`);
-      add('renMin', rn.h, `Least renewable ${hl(rn.h)}`, `The least renewable hour: ${r0(-rn.v)} % ${at(rn.h)}`);
+      add('renMax', rx.h, `Most renewable ${hl(rx.h)}`, `The greenest hour${of}: ${r0(rx.v)} % renewable ${at(rx.h)}`);
+      add('renMin', rn.h, `Least renewable ${hl(rn.h)}`, `The least renewable hour${of}: ${r0(-rn.v)} % ${at(rn.h)}`);
     }
     // cross-border flows: Energy-Charts sign, positive = import into the reporting country
     let big = null; const rev = {};
@@ -181,6 +259,6 @@
       .filter(function (p) { const k = p.country + p.fuel; this[k] = (this[k] || 0) + 1; return this[k] <= 2; }, {}).slice(0, n || 8);
   }
 
-  const api = { FRESH_HOURS, REPORT_HOURS, explain, markers, pickChips, freshness, picture, frequency, utilisation, plantsNow, FUELS };
+  const api = { FRESH_HOURS, REPORT_HOURS, hourMix, hourRows, lineHours, sameCountries, explain, markers, pickChips, freshness, picture, frequency, utilisation, plantsNow, FUELS };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.OvInsights = api;
 })(typeof window !== 'undefined' ? window : this);
