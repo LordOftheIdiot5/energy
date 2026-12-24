@@ -38,7 +38,8 @@ const placed = new Set(sample.outages.filter(o => o.plantRef && Date.parse(o.sta
       // a press: a plant, a country without a source, a country that was read
       const press = async (ll, layers, zoom, says) => {
         await p.evaluate(([c, z]) => window.__wm.jumpTo({center: c, zoom: z}), [ll, zoom]);
-        await p.waitForFunction(([c, l]) => window.__wm.queryRenderedFeatures(window.__wm.project(c), {layers: l}).length, [ll, layers], {timeout: 60000});
+        // right after a jump the map can still answer with what stood there before: wait for this country, or a mark at this place
+        await p.waitForFunction(([c, l, n]) => window.__wm.queryRenderedFeatures(window.__wm.project(c), {layers: l}).some(f => n ? f.properties.name === n : f.geometry.type === 'Point' && Math.hypot(f.geometry.coordinates[0] - c[0], f.geometry.coordinates[1] - c[1]) < 0.02), [ll, layers, says], {timeout: 60000});
         await p.mouse.click(...await p.evaluate(c => { const m = window.__wm, b = m.getCanvas().getBoundingClientRect(), q = m.project(c); return [q.x + b.x, q.y + b.y]; }, ll));
         await p.locator('#wmInfo h2', {hasText: says}).waitFor({timeout: 20000}); return info.innerText(); };
       const one = sample.outages.find(o => o.plantRef && o.kind === 'fault' && Date.parse(o.start) <= made && Date.parse(o.end) > made);
