@@ -1,7 +1,7 @@
 """Norway's hydro plants under 20 MW in one small file, for "Show what's here" on the Simulated map (world-map-real.js).
 
 Two open sources of NVE, the Norwegian Water Resources and Energy Directorate, both under NLOD 1.0 and with the same plant numbers:
-  data/hydro-plants-v1.json   NVE's register of hydro plants in operation: name size and normal yearly production, 1991-2020 (fetched every week by scripts/hydro_extended.py)
+  the live register           NVE's register of hydro plants in operation: name size and normal yearly production, 1991-2020 (read as in scripts/hydro_extended.py)
   the map service below       where each power station stands
 Only plants that are in both are kept. The plants of 20 MW and more come from another source, data/world-map/nordic-power-v1.json.
 
@@ -25,8 +25,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from hydro_extended import PLANTS, plant_records  # noqa: E402
+
 OUT = ROOT / "data/world-map/norway-small-hydro-v1.json"
-REGISTER, LARGE = ROOT / "data/hydro-plants-v1.json", ROOT / "data/world-map/nordic-power-v1.json"
+LARGE = ROOT / "data/world-map/nordic-power-v1.json"
 LAYER = "https://gis3.nve.no/map/rest/services/Mapservices/VassdragsreguleringVannkraft/MapServer/1/query"
 AGENT = "Mozilla/5.0 (compatible; open-data-reader/1.0)"
 MIN_MW, MAX_MW, PAGE = .1, 20, 1000
@@ -36,22 +39,26 @@ def km(a, b) -> float:
     return math.hypot((a[0] - b[0]) * 111.32 * math.cos(math.radians(a[1])), (a[1] - b[1]) * 110.57)
 
 
+def read(url: str, saved: Path | None, name: str):
+    """NVE's answer; with a folder it is kept there and read again from it."""
+    kept = saved / name if saved else None
+    if kept and kept.exists():
+        return json.loads(kept.read_bytes())
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=60) as r:
+        raw = r.read()
+    if kept:
+        saved.mkdir(parents=True, exist_ok=True)
+        kept.write_bytes(raw)
+    time.sleep(1)
+    return json.loads(raw)
+
+
 def places(saved: Path | None = None) -> list[dict]:
     """Every power station of the layer: [{nr, mw, lon, lat}]. NVE answers a thousand at a time."""
     out, start = [], 0
     while True:
         url = f"{LAYER}?where=1%3D1&outFields=vannkraftverkNr,maksYtelse_MW&orderByFields=OBJECTID&outSR=4326&f=json&resultOffset={start}&resultRecordCount={PAGE}"
-        kept = saved / f"nve-{start}.json" if saved else None
-        if kept and kept.exists():
-            raw = kept.read_bytes()
-        else:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=60) as r:
-                raw = r.read()
-            if kept:
-                saved.mkdir(parents=True, exist_ok=True)
-                kept.write_bytes(raw)
-            time.sleep(1)
-        d = json.loads(raw)
+        d = read(url, saved, f"nve-{start}.json")
         if "features" not in d:
             raise ValueError(f"NVE: {str(d.get('error'))[:200]}")
         for f in d["features"]:
@@ -105,8 +112,8 @@ def main() -> int:
     ap.add_argument("--accept", action="store_true")
     ap.add_argument("--report", type=Path)
     a = ap.parse_args()
-    reg, large = json.loads(REGISTER.read_text(encoding="utf-8")), json.loads(LARGE.read_text(encoding="utf-8"))["plants"]
-    made, today = build(places(a.saved), reg["rows"], large), datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    large = json.loads(LARGE.read_text(encoding="utf-8"))["plants"]
+    made, today = build(places(a.saved), plant_records(read(PLANTS, a.saved, "register.json")), large), datetime.now(timezone.utc).strftime("%Y-%m-%d")
     old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else None
     if old and len(made["plants"]) < .9 * len(old["plants"]) and not a.accept:
         print(f"Only {len(made['plants'])} plants instead of {len(old['plants'])}. The last good file stays.", file=sys.stderr)
