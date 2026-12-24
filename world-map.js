@@ -53,7 +53,7 @@
       { id: 'stations', name: 'Substations', kind: 'tiles', file: 'grid.pmtiles', note: 'Shown from zoom 4 (largest first)' },
       { id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, read every 15 minutes. No live source elsewhere' },
       { id: 'large', name: 'Large outages in Europe', kind: 'json', url: NordlLargeOutages.URL, color: NordlLargeOutages.COLORS.live, live: true, note: 'What companies report to ENTSO-E, read about every hour' },
-      { id: 'cuthistory', mb: 0.2, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden and the United States, per area and year, from the authorities. No figures for other places' }] },
+      { id: 'cuthistory', mb: 0.3, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden, Norway (2025) and the United States, per area, from the authorities. No figures for other places' }] },
     { group: 'Power plants', items: [
       { id: 'plants', name: 'Every power plant', on: true, kind: 'tiles', file: 'plants.pmtiles', note: 'Size = capacity; faded = not operating', legend: TYPES.map(t => [t[1], t[2]]) }] },
     { group: 'Oil and gas', items: [
@@ -93,7 +93,7 @@
       { id: 'weather', name: 'Temperature and wind', kind: 'json', url: 'data/energy.json', color: '#ffd166', live: true, note: 'Forecast for this hour in nine cities. The pointer shows where the wind blows to' },
       { id: 'snow', name: 'Snow water, five mountain points', kind: 'json', url: 'data/weather-geography-v1.json', color: '#ffffff', live: true, note: 'Modelled mm of water in the snow at single points' }] }
   ];
-  // ready-made sets of layers that add up; one that covers part of the world also moves the map there when it is looking elsewhere
+  // ready-made sets of layers; one takes the place of the one before. One that covers part of the world also moves the map there when it is looking elsewhere
   const VIEWS = [
     { id: 'grid', name: 'Power grid', layers: ['grid', 'stations', 'plants'] },
     { id: 'market', name: 'Prices and flows', layers: ['grid', 'flows', 'price'], area: [-11, 35, 32, 71], at: [11, 53], z: 3.3 },
@@ -225,7 +225,8 @@
       if (c != null) rows.push([z.zone, z.name, c * 10, z.priceSource]); });
     (d.zones || []).forEach(z => { if (z.stale || !ZONES[z.zone]) return; const n = z.today, y = z.yesterday, c = (n ? pick(n.hourStartsUtc, n.eur) : null) ?? (t != null && y ? pick(y.hourStartsUtc, y.eur) : null);
       if (c != null) rows.push([z.zone, z.label, c * 1000, z.displaySource]); });
-    return fc(rows.map(([zone, name, eur, src]) => pt(ZONES[zone], { name: zone + (name ? ' · ' + name : ''), zone, eur: Math.round(eur), label: '€' + Math.round(eur), src, time: t == null ? 'this hour' : hourText(t) })));
+    // some zones come from two sources: one price each, the later one, or two numbers stand on each other
+    return fc([...new Map(rows.map(r => [r[0], r])).values()].map(([zone, name, eur, src]) => pt(ZONES[zone], { name: zone + (name ? ' · ' + name : ''), zone, eur: Math.round(eur), label: '€' + Math.round(eur), src, time: t == null ? 'this hour' : hourText(t) })));
   }
   const hourText = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + ', ' + new Date(t).toISOString().slice(11, 16) + '–' + new Date(t + 3600e3).toISOString().slice(11, 16) + ' UTC';
   // what a layer shows at the selected time (st.at = null: the latest)
@@ -238,7 +239,7 @@
 
   // ------------------------------------------------------------------ state
   const START = CAT.flatMap(g => g.items).filter(i => i.on).map(i => i.id), KEEP = 'nordl-map-layers';
-  const st = { open: new Set(), base: 'dark', proj: 'globe', on: new Set(START), json: {}, tiles: null,
+  const st = { open: new Set(), base: 'dark', proj: 'globe', on: new Set(START), own: new Set(), json: {}, tiles: null,
     minKv: 0, types: new Set(TYPES.map(t => t[0])), statuses: new Set(['operating', 'construction']), minMw: 0, nveGrid: 'all', at: null, info: null };
   let map;
 
@@ -325,8 +326,11 @@
       map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#06101a' } });
     } else if (id === 'price') {
       map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': ['interpolate', ['linear'], ['get', 'eur'], 0, '#3ddbb0', 80, '#ffd166', 160, '#ff8a3d', 260, '#ff4d6d'],
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3.5, 3.5, 9, 6, 15], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.92 } });
-      map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-allow-overlap': true },
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3.5, 3.5, 7, 6, 8], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.92 } });
+      // closer, the price stands on a plate in its own colour that is as wide as the text; the circle is under it
+      PLATES.forEach(eur => { if (!map.hasImage('price-' + eur)) map.addImage('price-' + eur, pricePlate(eur), { pixelRatio: 2, stretchX: [[18, 22]], stretchY: [[18, 22]], content: [10, 6, 30, 34] }); });
+      map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 3.4, 11, 6, 13], 'text-allow-overlap': true, 'icon-allow-overlap': true,
+        'icon-image': ['concat', 'price-', ['to-string', ['*', 20, ['round', ['/', ['max', 0, ['min', 260, ['get', 'eur']]], 20]]]]], 'icon-text-fit': 'both', 'icon-text-fit-padding': [0, 1, 0, 1], 'symbol-z-order': 'source' },
         paint: { 'text-color': '#06101a' } });
     } else if (id === 'cuthistory') {
       NordlOutageHistory.addLayers(map, id);
@@ -403,6 +407,13 @@
     }
     orderLayers();
   }
+  // the plates under the prices: one for every 20 €/MWh, in the colours of the circles
+  const PLATES = Array.from({ length: 14 }, (_, i) => i * 20);
+  function pricePlate(eur) {
+    const S = [[0, 61, 219, 176], [80, 255, 209, 102], [160, 255, 138, 61], [260, 255, 77, 109]], i = Math.max(1, S.findIndex(x => x[0] >= eur)), [a, b] = [S[i - 1], S[i]], t = (eur - a[0]) / (b[0] - a[0]);
+    const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.beginPath(); x.roundRect(2, 2, 36, 36, 15);
+    x.fillStyle = `rgb(${[1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * t)).join(',')})`; x.fill(); x.lineWidth = 3; x.strokeStyle = '#06101a'; x.stroke(); return x.getImageData(0, 0, 40, 40);
+  }
   function plateImage() {   // dark rounded plate behind the weather numbers, so flow lines do not cross them out
     const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d');
     x.beginPath(); x.roundRect(1, 1, 38, 38, 12); x.fillStyle = 'rgba(6,16,26,.88)'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = 'rgba(200,220,240,.35)'; x.stroke();
@@ -425,7 +436,7 @@
     if (document.hidden) return;
     for (const id of Object.keys(st.json).filter(k => ITEMS[k].live)) {
       let j = await readLayer(id);
-      if (OUT[id]) { if (!j.cuts) j = OUT[id].layer(st.json[id].cuts); if (!j.count && st.info === id) closeInfo(); }   // an old file runs out, even when no new one can be read
+      if (OUT[id]) { if (!j.cuts) j = OUT[id].layer(st.json[id].cuts); if (!j.count && st.info === id) closeInfo(); if (!j.count) document.querySelectorAll(`#wmInfo [data-also=${id}]`).forEach(x => x.remove()); }   // an old file runs out, even when no new one can be read
       else if (j.error || !j.count || (j.partial && !st.json[id].partial)) continue;   // keep what is shown if a read fails
       try { st.json[id] = j; if (st.at != null && !hours().includes(st.at)) setTime(null); showData(id); } catch { /* the map is changing its base: addOverlays draws the new data */ }
     }
@@ -474,18 +485,33 @@
     phone.addEventListener('change', place); place();
   }
   const viewOn = v => v.layers.every(id => st.on.has(id));
+  // the layers after a press on a view: it replaces whatever a view shows; what the visitor ticked (st.own), or no view has, stays. Pressed again it goes away
+  function pressView(v) {
+    const inView = new Set(VIEWS.flatMap(x => x.layers)), kept = [...st.on].filter(id => st.own.has(id) || !inView.has(id));
+    if (!viewOn(v)) return new Set([...kept, ...v.layers]);
+    const rest = [...st.on].filter(id => !v.layers.includes(id) || st.own.has(id)); return new Set(v.layers.every(id => rest.includes(id)) ? rest.filter(id => !v.layers.includes(id)) : rest);
+  }
   const LAYER_IDS = { flows: ['flows-case', 'flows-unsure', 'flows', 'flows-arrow', 'flows-label'], reservoirs: ['reservoirs', 'reservoirs-label'], grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'],
     weather: ['weather', 'weather-arrow', 'weather-label'], snow: ['snow', 'snow-label'], catchments: ['catchments', 'catchments-edge'], magasin: ['magasin', 'magasin-edge'], outages: NordlOutages.LAYERS, large: NordlLargeOutages.LAYERS, cuthistory: NordlOutageHistory.LAYERS, nvegrid: ['nvegrid-credit', 'nve-grid-national-image', 'nve-published-grid-overlay'] };
   // the visitor's own choice: remembered on this device only
   async function setLayers(next) {
     const fresh = [...next].filter(id => !st.on.has(id));
-    st.on = next; try { localStorage.setItem(KEEP, JSON.stringify([...next])); } catch { /* storage is off */ }
+    st.on = next; st.own.forEach(id => { if (!next.has(id)) st.own.delete(id); }); try { localStorage.setItem(KEEP, JSON.stringify([...next])); } catch { /* storage is off */ }
     renderPanel(); applyVisibility();
     for (const id of fresh) await ensureJson(id);
     applyVisibility(); renderPanel();
   }
-  const cutKey = () => { NordlOutageHistory.mapKey(map, st.on.has('cuthistory') && !!st.json.cuthistory && !simulated());
-    Object.entries(OUT).forEach(([id, o]) => o.mapKey(map, st.on.has(id) && !!st.json[id] && !simulated(), (st.json[id] || {}).cuts)); };
+  // which layers show their key on the map. On a phone with a sheet open the map is low: one key, that of what is open
+  const keysOn = () => { const on = ['cuthistory', ...Object.keys(OUT)].filter(id => st.on.has(id) && st.json[id] && !simulated()), low = phone.matches && ['wm-detail', 'wm-open'].some(c => document.body.classList.contains(c));
+    return low && on.length > 1 ? [on.includes(st.info) ? st.info : on[0]] : on; };
+  const cutKey = () => { const on = keysOn(); NordlOutageHistory.mapKey(map, on.includes('cuthistory'));
+    Object.entries(OUT).forEach(([id, o]) => o.mapKey(map, on.includes(id), (st.json[id] || {}).cuts)); tidy(); };
+  // on a phone the keys and the open credits can meet, sooner with a wide font: the credits fold. When the visitor opens them, a key that they reach steps aside until they are closed
+  let asked = false;
+  const tidy = () => { const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return;
+    const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
+    if (met.length && !asked) line.classList.remove('maplibregl-compact-show');
+    keys.forEach(k => { k.style.visibility = asked && met.includes(k) ? 'hidden' : ''; }); };
   const simulated = () => !!(window.NordlSim && NordlSim.on);   // the Simulated map never shows real layers
   function applyVisibility() {
     cutKey();
@@ -545,21 +571,17 @@
       + (st.tiles ? `<p class="wm-note">Grid: OpenStreetMap via Overture ${esc(st.tiles.grid.release)} · Plants: GEM ${esc(st.tiles.plants.release)} (${fmt(st.tiles.plants.plants)} plants)</p>` : '');
     timeBar();
     $('#wmLayers').querySelectorAll('[data-layer]').forEach(c => c.onchange = async () => {
-      const next = new Set(st.on); if (c.checked) next.add(c.dataset.layer); else next.delete(c.dataset.layer); await setLayers(next);
+      const next = new Set(st.on); if (c.checked) { next.add(c.dataset.layer); st.own.add(c.dataset.layer); } else next.delete(c.dataset.layer); await setLayers(next);
     });
     $('#wmLayers').querySelectorAll('[data-remove]').forEach(b => b.onclick = () => { const next = new Set(st.on); next.delete(b.dataset.remove); setLayers(next); });
     $('#wmLayers').querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
       const v = VIEWS.find(x => x.id === b.dataset.view), c = map.getCenter(), a = v.area;
-      const next = new Set(st.on), off = viewOn(v);
-      // pressed again it takes its own layers away, but not those another pressed view also shows
-      const others = new Set(VIEWS.filter(x => x !== v && viewOn(x)).flatMap(x => x.layers));
-      v.layers.forEach(id => { if (!off) next.add(id); else if (!others.has(id)) next.delete(id); });
-      setLayers(next);
+      const off = viewOn(v); setLayers(pressView(v));
       if (!off && a && (c.lng < a[0] || c.lat < a[1] || c.lng > a[2] || c.lat > a[3] || map.getZoom() < 2.4)) map.flyTo({ center: v.at, zoom: v.z, essential: false });
     });
     $('#wmLayers').querySelectorAll('.wm-group, .wm-more').forEach(d => d.ontoggle = () => { d.open ? st.open.add(d.dataset.group) : st.open.delete(d.dataset.group); });
     const clear = $('#wmLayers [data-clear]'); if (clear) clear.onclick = () => { setLayers(new Set()); $('#wmLayers [data-view]').focus({ preventScroll: true }); };
-    $('#wmLayers [data-reset]').onclick = () => { setLayers(new Set(START)); try { localStorage.removeItem(KEEP); } catch { /* storage is off */ } };
+    $('#wmLayers [data-reset]').onclick = () => { st.own.clear(); setLayers(new Set(START)); try { localStorage.removeItem(KEEP); } catch { /* storage is off */ } };
     $('#wmLayers [data-copy]').onclick = async e => {
       const b = e.currentTarget, u = location.origin + location.pathname + '?layers=' + [...st.on].join(',') + location.hash;
       try { await navigator.clipboard.writeText(u); b.textContent = 'Link copied'; } catch { prompt('Copy this link', u); }
@@ -568,7 +590,7 @@
     if (back) { const f = $('#wmLayers ' + back); if (f) f.focus({ preventScroll: true }); }   // the list was rebuilt: keep the keyboard's place
     const kv = $('#wmLayers [data-kv]'); if (kv) kv.onchange = () => { st.minKv = +kv.value; [['grid', 'line'], ['grid-cable', 'cable'], ['grid-glow'], ['stations']].forEach(([l, c]) => map.getLayer(l) && map.setFilter(l, gridFilter(c))); };
     $('#wmLayers').querySelectorAll('[data-hist]').forEach(s => s.onchange = () => { st.json.cuthistory = NordlOutageHistory.set(s.dataset.hist, s.value); if (st.info === 'cuthistory') closeInfo(); showData('cuthistory'); renderPanel(); });
-    $('#wmLayers').querySelectorAll('[data-histgo]').forEach(b => b.onclick = () => { const c = NordlOutageHistory.SHOWN.find(x => x.country === b.dataset.histgo); map.flyTo({ center: c.at, zoom: phone.matches ? c.z - .8 : c.z, essential: false }); });
+    $('#wmLayers').querySelectorAll('[data-histgo]').forEach(b => b.onclick = () => { const c = NordlOutageHistory.SHOWN.find(x => x.country === b.dataset.histgo); map.flyTo({ center: phone.matches ? c.at : c.wide || c.at, zoom: phone.matches ? c.z - .8 : c.z, essential: false }); });
     const nve = $('#wmLayers [data-nve]'); if (nve) nve.onchange = () => { st.nveGrid = nve.value; addRaster('nvegrid'); };
     const mw = $('#wmLayers [data-mw]'); if (mw) mw.onchange = () => { st.minMw = +mw.value; if (map.getLayer('plants')) map.setFilter('plants', plantFilter()); };
     $('#wmLayers').querySelectorAll('[data-type],[data-status]').forEach(b => b.onclick = () => {
@@ -615,16 +637,21 @@
   };
   const compass = d => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(d / 45) % 8];
   const SRC = { grid: () => st.tiles.grid.attribution, stations: () => st.tiles.grid.attribution, plants: () => st.tiles.plants.attribution, canals: () => st.tiles.water.attribution, towers: () => st.tiles.water.attribution };
-  function showInfo(f) {
-    const id = f.layer.id.replace(/-(label|cable|arrow|case|area|cover|gap|unsure)$/, ''), p = f.properties || {}, rows = (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
+  const rowsOf = (id, p) => (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
+  const listOf = rows => `<dl>${rows.map(r => { const w = Array.isArray(r[1]) ? ' class="wm-wide"' : ''; return `<dt${w}>${esc(r[0])}</dt>${[].concat(r[1]).map(v => `<dd${w}>${esc(v)}</dd>`).join('')}`; }).join('')}</dl>`;
+  // the country around a smaller area, folded, with its own source
+  const below = f => `<details class="wm-also" data-also="large"><summary>${esc(ITEMS.large.name)}: ${esc(f.properties.name)}</summary>${listOf(rowsOf('large', f.properties))}<p class="wm-src">Source: ${esc(st.json.large.attribution)}</p></details>`;
+  function showInfo(f, country) {
+    const id = f.layer.id.replace(/-(label|cable|arrow|case|area|cover|gap|unsure)$/, ''), p = f.properties || {}, rows = rowsOf(id, p);
     const name = p.name || (id === 'grid' ? (p.kv ? fmt(p.kv) + ' kV ' : '') + (p.cls === 'cable' ? 'cable' : 'power line') : id === 'stations' ? 'Substation' : ITEMS[id] ? ITEMS[id].one ? ITEMS[id].one + ' (no name mapped)' : ITEMS[id].name : 'Feature');
     st.info = id; const src = SRC[id] ? SRC[id]() : st.json[id] ? st.json[id].attribution : '';
     $('#wmInfo').innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker">${esc(ITEMS[id] ? ITEMS[id].name : '')}</p><h2>${esc(name)}</h2>
-      <dl>${rows.map(r => { const w = Array.isArray(r[1]) ? ' class="wm-wide"' : ''; return `<dt${w}>${esc(r[0])}</dt>${[].concat(r[1]).map(v => `<dd${w}>${esc(v)}</dd>`).join('')}`; }).join('')}</dl>
+      ${listOf(rows)}
       ${p.wiki && /^https:\/\/www\.gem\.wiki\//.test(p.wiki) ? `<p><a href="${esc(p.wiki)}" target="_blank" rel="noopener">GEM wiki page</a></p>` : ''}
-      <p class="wm-src">Source: ${esc(src)}</p>`;
+      <p class="wm-src">Source: ${esc(src)}</p>${country ? below(country) : ''}`;
     $('#wmInfo').hidden = false; $('#wmInfo .wm-x').onclick = closeInfo;
     document.body.classList.add('wm-detail'); document.body.classList.remove('wm-open'); panelState();   // one sheet at a time on a phone
+    if (phone.matches) document.querySelectorAll('.maplibregl-ctrl-attrib').forEach(a => a.classList.remove('maplibregl-compact-show'));   // room for the map; the i button opens the credits again
   }
 
   // ------------------------------------------------------------------ search (plants list loaded on first use, plus loaded layers), in the background reader
@@ -670,9 +697,9 @@
   const phone = matchMedia('(max-width: 760px)');
   function panelState() {
     const b = document.body.classList, open = phone.matches ? b.contains('wm-open') : !b.contains('wm-closed');
-    $('.wm-panel-toggle').setAttribute('aria-expanded', open);
+    $('.wm-panel-toggle').setAttribute('aria-expanded', open); cutKey();
   }
-  function closeInfo() { st.info = null; $('#wmInfo').hidden = true; document.body.classList.remove('wm-detail'); if (window.NordlSim) NordlSim.deselect(); }
+  function closeInfo() { st.info = null; $('#wmInfo').hidden = true; document.body.classList.remove('wm-detail'); cutKey(); if (window.NordlSim) NordlSim.deselect(); }
   function bindPanel() {
     $('.wm-panel-toggle').onclick = () => {
       if (phone.matches) { closeInfo(); document.body.classList.toggle('wm-open'); } else document.body.classList.toggle('wm-closed');
@@ -700,6 +727,9 @@
     if (window.NordlMap3D) NordlMap3D.attach(map, { get, onChange: n => { $('#wm3dNote').hidden = !n; } });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+    { const line = document.querySelector('.maplibregl-ctrl-attrib'), left = document.querySelector('.maplibregl-ctrl-bottom-left');
+      if (line) line.addEventListener('click', () => { asked = line.classList.contains('maplibregl-compact-show'); tidy(); });
+      if (line && left && typeof ResizeObserver === 'function') { const watch = new ResizeObserver(tidy); [line, left, map.getContainer()].forEach(x => watch.observe(x)); } }
     // desktop starts with the credits folded; a phone shows them until the map is first moved
     if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
     map.setStyle(BASES.dark, { transformStyle: latin });
@@ -709,8 +739,29 @@
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     map.on('moveend', () => { cutKey(); map.once('render', cutKey); });      // the key follows the country in view
     setInterval(refreshLive, 600000);
-    const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'flows-arrow', 'flows-unsure', 'weather-label', 'snow-label', 'outages-area', 'outages-cover', 'outages-gap', 'large-cover', 'large-gap', ...Object.keys(st.json)].filter(l => map.getLayer(l));
-    map.on('click', e => { if (simulated()) return; const f = (window.NordlMap3D && NordlMap3D.hit(e.point)) || map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: clickable() })[0]; if (f) showInfo(f); });
+    const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'price-label', 'flows-arrow', 'flows-unsure', 'weather-label', 'snow-label', 'outages-area', 'outages-cover', 'outages-gap', 'large-cover', 'large-gap', ...Object.keys(st.json)].filter(l => map.getLayer(l));
+    // What a press opens: a mark or line near the finger, else the area under it. A whole country comes last, and stays reachable below the smaller area's details.
+    const whole = f => ['large-cover', 'large-gap'].includes(f.layer.id), sure = f => !whole(f);
+    // the country at a place, from the outlines themselves: its cover can be drawn seconds later than the smaller areas
+    const inRing = (ring, x, y) => ring.reduce((n, [a, b], i) => { const [c, d] = ring[(i || ring.length) - 1]; return (b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a ? !n : n; }, false);
+    const countryAt = ({ lng, lat }) => st.on.has('large') && st.json.large ? st.json.large.data.features.find(f => f.properties.is === 'cover' && (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).some(([out, ...holes]) => inRing(out, lng, lat) && !holes.some(h => inRing(h, lng, lat)))) : null;
+    // For a moment after the map has moved, MapLibre still answers with the places where the marks stood before. So a power cut or a large plant is
+    // looked up in its own data, where it stands now; and an answer with a mark that is no longer there is not used.
+    const off = (at, q) => { const c = map.project(at); return Math.hypot(c.x - q.x, c.y - q.y); }, isMark = f => !!OUT[f.layer.id];
+    const markAt = e => { const z = map.getZoom(), size = z < 5 ? .45 + .55 * Math.max(0, z - 1) / 4 : 1 + .5 * Math.min(5, z - 5) / 5, here = e.lngLat.wrap(); let best = null, d = 4 + 6.6 * size;
+      Object.keys(OUT).forEach(id => { const l = map.getLayer(id); if (!l || !st.on.has(id) || !st.json[id] || z < (l.minzoom || 0) || z >= (l.maxzoom || 24)) return;
+        st.json[id].data.features.forEach(f => { if (f.geometry.type !== 'Point' || here.distanceTo(new maplibregl.LngLat(...f.geometry.coordinates)) > 2e6) return;      // not one behind the globe
+          const n = off(f.geometry.coordinates, e.point); if (n <= d) { d = n; best = { layer: { id, type: 'symbol' }, properties: f.properties, geometry: f.geometry }; } }); });
+      return best; };
+    const onTop = f => f.layer.type !== 'fill' && ABOVE.slice(1).includes(f.layer.id.split('-')[0]);      // drawn as high as the marks, or higher
+    map.on('click', e => {
+      if (simulated()) return;
+      const solid = window.NordlMap3D && NordlMap3D.hit(e.point); if (solid) { showInfo(solid); return; }
+      const layers = clickable(), near = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers }).filter(f => !isMark(f) || off(f.geometry.coordinates, e.point) < 40);
+      let f = near.find(sure), country = null; if (!f || !onTop(f)) f = markAt(e) || f;
+      if (!f || f.layer.type === 'fill') { const at = map.queryRenderedFeatures(e.point, { layers }); f = at.find(sure) || at[0] || f || near[0]; if (f && sure(f)) country = countryAt(e.lngLat.wrap()); }
+      if (f) showInfo(f, country);
+    });
     map.on('mousemove', e => { if (simulated()) return; map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
     const tilt = document.querySelector('[data-tilt]');
     tilt.onclick = () => map.easeTo({ pitch: map.getPitch() > 10 ? 0 : 60, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700 });

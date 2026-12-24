@@ -89,6 +89,9 @@ button, input, select { font: inherit; color: inherit; }
 .wm-info dd { margin: 0; overflow-wrap: anywhere; }
 .wm-info a { color: var(--acc); }
 .wm-src { color: var(--ink3); font-size: 12px; margin: 8px 0 0; }
+.wm-also { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.wm-also summary { padding: 4px 0; color: var(--acc); cursor: pointer; }
+.wm-also dl { margin-top: 6px; }
 .wm-x { position: absolute; top: 8px; right: 10px; border: 0; background: transparent; font-size: 22px; line-height: 1; color: var(--ink2); cursor: pointer; }
 .wm-status { position: fixed; z-index: 2; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; padding: 0 12px; color: var(--ink2); font-size: 12px; text-shadow: 0 1px 3px #000; pointer-events: none; }
 .wm-timed .wm-status { bottom: 84px; }

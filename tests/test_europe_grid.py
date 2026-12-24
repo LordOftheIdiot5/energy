@@ -124,6 +124,56 @@ class Projection(unittest.TestCase):
         self.assertEqual(p["latest"]["timeUtc"], "2026-12-21T06:15:00Z")
         self.assertIsNone(p["hourly"][-1][1])  # the 06:00 hour lost a load point: blank, not averaged
 
+    def test_half_reported_points_wait(self):
+        # Serbia, 23 Dec 2026: coal fell from 1,962 to 304 MW in two hours while demand stayed the same
+        def tail(d):
+            for p in d[-6:]:
+                p["values"]["fossil_gas"] = 3000.0
+        p = g.project_power(power(tail=tail), "de", NOW)
+        self.assertEqual(p["latest"]["timeUtc"], "2026-12-21T05:15:00Z")
+        self.assertGreater(p["latest"]["mixMw"]["gas"], 9000)
+        last, gas = p["hourly"][-1], 1 + g.HOURLY_FIELDS.index("gasMw")
+        self.assertEqual(last[0], "2026-12-21T06:00:00Z")
+        self.assertEqual(last[1], 20000.0)                   # demand was reported and stays
+        self.assertIsNone(last[gas])                         # generation is not known yet: blank, never the low sum
+        self.assertIsNone(p["hourly"][-2][gas])              # an hour with only some half reported points too
+        self.assertIsNotNone(p["hourly"][-3][gas])
+
+    def test_a_real_fall_covered_by_import_is_shown(self):
+        def tail(d):
+            for p in d[-6:]:
+                p["values"].update(fossil_gas=3000.0, cross_border_electricity_trading=4900.0)
+        p = g.project_power(power(tail=tail), "de", NOW)
+        self.assertEqual(p["latest"]["timeUtc"], "2026-12-21T06:45:00Z")
+        self.assertEqual(p["latest"]["mixMw"]["gas"], 3000.0)
+
+    def test_a_late_import_figure_does_not_hold_back_good_generation(self):
+        # Sweden: every plant is in, but the trade figure is not up to date yet
+        def tail(d):
+            for p in d[-6:]:
+                p["values"]["cross_border_electricity_trading"] = -6000.0
+        p = g.project_power(power(tail=tail), "de", NOW)
+        self.assertEqual(p["latest"]["timeUtc"], "2026-12-21T06:45:00Z")
+        self.assertIsNotNone(p["hourly"][-1][1 + g.HOURLY_FIELDS.index("gasMw")])
+
+    def test_a_lasting_change_of_level_is_not_held_back(self):
+        def tail(d):
+            for p in d[-40:]:                                # ten hours, longer than SHORT_HOURS
+                p["values"]["fossil_gas"] = 3000.0
+        p = g.project_power(power(tail=tail), "de", NOW)
+        self.assertEqual(p["latest"]["timeUtc"], "2026-12-21T06:45:00Z")
+        self.assertIsNotNone(p["hourly"][-1][1 + g.HOURLY_FIELDS.index("gasMw")])
+
+    def test_no_verdict_without_trade_or_history(self):
+        def no_trade(d):
+            for p in d:
+                p["values"]["cross_border_electricity_trading"] = None
+            d[-1]["values"]["fossil_gas"] = 3000.0
+        def short(d):
+            d[-1]["values"]["fossil_gas"] = 3000.0
+        for data in (power(tail=no_trade), power(n=20, tail=short)):
+            self.assertEqual(g.project_power(data, "de", NOW)["latest"]["timeUtc"], "2026-12-21T06:45:00Z")
+
     def test_minor_missing_series_is_named(self):
         def tail(d):
             d[-1]["values"]["hydro_pumped_storage"] = None
