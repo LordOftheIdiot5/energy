@@ -83,6 +83,9 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
         return free && r.width > 50 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; });
       assert.match(await key.innerText(), /\d+ power cuts, \d\d:\d\d UTC[\s\S]*grey = not known/); assert.ok(await seen());
       if (shots) await p.screenshot({path: `${shots}/map-closed-${width}.png`});
+      // on a phone the map learns a moment later that the list or the details have given or taken half of it: a place worked out before that is another place when it is pressed
+      const sized = () => p.waitForFunction(() => { const m = window.__wm; return m.getCanvas().clientHeight === m.getContainer().clientHeight; }, null, {timeout: 60000});
+      await sized();
       const spot = await p.evaluate(() => { const m = window.__wm, box = m.getCanvas().getBoundingClientRect();
         for (const f of m.queryRenderedFeatures({layers: ['outages']})) { const q = m.project(f.geometry.coordinates), x = q.x + box.x, y = q.y + box.y; if (document.elementFromPoint(x, y) === m.getCanvas()) return [x, y]; } return null; });
       assert.ok(spot, 'a power cut that can be pressed'); await p.mouse.click(...spot); await p.locator('#wmInfo:not([hidden])').waitFor();
@@ -98,8 +101,7 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
         m.jumpTo({center: [-2.6, 54.2], zoom: 5}); return out; });
       assert.deepEqual(moved, [], 'pressed while the map moves');
       // a press on an area without a live source says so; close up, a rough area takes the place of the mark
-      // on a phone the open details take half of the map, which learns its new size a moment later: a place worked out before that lies under the details
-      const press = async (lon, lat) => { await p.waitForFunction(() => { const m = window.__wm; return m.getCanvas().clientHeight === m.getContainer().clientHeight; }, null, {timeout: 60000}); await p.evaluate(ll => window.__wm.jumpTo({center: ll, zoom: 7}), [lon, lat]);
+      const press = async (lon, lat) => { await sized(); await p.evaluate(ll => window.__wm.jumpTo({center: ll, zoom: 7}), [lon, lat]);
         await p.waitForFunction(ll => window.__wm.queryRenderedFeatures(window.__wm.project(ll), {layers: ['outages-cover', 'outages-gap']}).length, [lon, lat], {timeout: 60000});
         // until the map has drawn the new place, it still answers with the mark that stood there before: press only when the mark is gone
         await p.waitForFunction(ll => { const m = window.__wm, c = m.project(ll); return !m.queryRenderedFeatures([[c.x - 4, c.y - 4], [c.x + 4, c.y + 4]], {layers: ['outages']}).length; }, [lon, lat], {timeout: 60000}); const was = await p.locator('#wmInfo').innerText();

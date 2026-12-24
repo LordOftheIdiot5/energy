@@ -25,6 +25,7 @@ const ago = h => new Date(Date.now() - h * 3600e3).toISOString(), hour = h => ne
       p.on('pageerror', e => errors.push(String(e)));
       await p.route('**/data/energy.json*', r => r.fulfill({json: {...energy, grid: g}}));
       await p.route('**/data/europe-grid-v1.json*', r => r.fulfill({json: doc}));
+      await p.route('**/data/gb-fuel-mix-v1.json*', r => r.fulfill({json: {rows: []}}));   // the hour axis must not hang on Britain's hours
       await p.goto(base, {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       await p.locator('#ov2 [data-layer=ren]').click();
@@ -39,9 +40,9 @@ const ago = h => new Date(Date.now() - h * 3600e3).toISOString(), hour = h => ne
       assert.equal(all.includes('Earlier hours from ENTSO-E Transparency Platform: Norway'), statnett, label);
       assert.equal((await legend()).match(/(\d) countr\S+ (is|are) from ENTSO-E now/)?.[1], only ? undefined : statnett ? '2' : '3', `${label}: ${await legend()}`);
       // an earlier hour: Norway's figures and the credit are ENTSO-E's
-      await p.locator('#ov2-hour').evaluate(n => { n.value = 3; n.dispatchEvent(new Event('input', {bubbles: true})); n.dispatchEvent(new Event('change', {bubbles: true})); });
+      await p.locator('#ov2-hour').evaluate(n => { n.value = 20; n.dispatchEvent(new Event('input', {bubbles: true})); n.dispatchEvent(new Event('change', {bubbles: true})); });
       const past = await tip('NO'); assert.ok(past.includes('Renewables 50 %') && past.includes('Demand 11.0 GW') && !past.includes('Statnett'), `${label} earlier: ${past}`);
-      assert.match(await legend(), only ? /1 country is from ENTSO-E/ : /3 countries are from ENTSO-E/, label + ' earlier');
+      assert.match(await legend(), only ? /in this hour by source: .*ENTSO-E 1\b/ : /in this hour by source: .*ENTSO-E 3\b/, label + ' earlier');
       assert.deepEqual(errors, [], label); await p.close();
     }
     console.log('PASS Norway from the fresher source');

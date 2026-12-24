@@ -16,7 +16,7 @@
         A row that does not belong to a thing (the yearly energy of a line) is not there. That is not the same as not known. */
 (function (root) {
   'use strict';
-  const R = root.NordlResult, M = 'measured', C = 'calculated', E = 'estimated', U = 'not known', Y = 'yours', NONE = { v: null, kind: U };
+  const R = root.NordlResult, M = 'source', C = 'calculated', E = 'estimated', U = 'not known', Y = 'yours', NONE = { v: null, kind: U };
   // plants that make power, their fuel in the climate file (the same as in world-map-result.js) and their name in a sentence
   const PLANT = { turbine: ['wind', 'wind farm'], offshore: ['wind', 'offshore wind farm'], solar: ['solar', 'solar park'], hydro: ['hydro', 'hydro plant'], nuclear: ['nuclear', 'nuclear plant'], smr: ['nuclear', 'plant with small reactors'],
     gas: ['gas', 'gas plant'], coal: ['coal', 'coal plant'], bio: ['bioenergy', 'bioenergy plant'], geothermal: [null, 'geothermal plant'], tidal: [null, 'tidal power plant'] };
@@ -167,7 +167,7 @@
 
   // ------------------------------------------------------------------ the text for the details panel
   // r: from explain() with the one change; all: from explain() with every change in the plan; e: escapes text; opened: the ids that are unfolded
-  const WORD = { [M]: 'Measured', [C]: 'Calculated', [E]: 'Estimated', [Y]: 'Yours', [U]: 'Not known' }, mark = k => `<em class="wm-kind-${k === U ? 'unknown' : k}">${WORD[k]}</em>`;
+  const WORD = { [M]: 'From source', [C]: 'Calculated', [E]: 'Estimated', [Y]: 'Yours', [U]: 'Not known' }, mark = k => `<em class="wm-kind-${k === U ? 'unknown' : k}">${WORD[k]}</em>`;
   function html(r, all, e, opened = new Set()) {
     const x = r.changes[0]; if (!x) return '';
     const together = all && all.changes.length > 1 && all.total.some(t => t.of > 1) ? `<p class="wm-src"><b>All your changes to real plants:</b> ${e(all.answer)}${known(all.total[0].diff) ? ' Estimated.' : ''}</p>` : '';

@@ -144,6 +144,22 @@ class ChoiceTests(unittest.TestCase):
         on = {"countries": choose({"FR": main_row(12)}, None, document(newest=2))}
         self.assertEqual(choose({"FR": main_row(12)}, on, document(newest=5))["FR"]["latest"]["timeUtc"], hour(2))
 
+    def test_earlier_hours_are_kept_up_to_36(self):
+        first = {"countries": choose({}, None, document(newest=14))}
+        second = choose({"FR": main_row(12)}, first, document(newest=2))["FR"]
+        times, new = [r[0] for r in second["hourly"]], [r[0] for r in b.project(document(newest=2), "FR", GROUPS, g.HOURLY_FIELDS, NOW)["hourly"]]
+        old = [r[0] for r in first["countries"]["FR"]["hourly"]]
+        self.assertEqual(times, [t for t in old if t < new[0]][-(b.HOURS - len(new)):] + new)
+        self.assertGreater(len(times), len(new))
+        self.assertLessEqual(len(times), b.HOURS)
+        self.assertEqual(second["latest"]["timeUtc"], hour(2))
+        self.assertTrue(b.validate({"provider": b.PROVIDER, "attribution": b.ATTRIBUTION, "countries": {"FR": second}}, GROUPS, g.HOURLY_FIELDS, NOW))
+
+    def test_an_hour_the_source_leaves_out_now_does_not_come_back(self):
+        row = b.project(document(), "FR", GROUPS, g.HOURLY_FIELDS, NOW)
+        without = {**row, "hourly": row["hourly"][:5] + row["hourly"][6:]}
+        self.assertEqual(b.keep_earlier(without, row)["hourly"], without["hourly"])
+
     def test_countries_that_do_not_agree_stay_out(self):
         for code in ("CH", "NL", "GR", "IE", "RS", "ME", "BG", "EE", "LU"):
             self.assertNotIn(code, b.COUNTRIES)
