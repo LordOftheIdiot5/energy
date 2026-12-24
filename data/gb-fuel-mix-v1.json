@@ -6,13 +6,13 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "81845e0313b194925375c76c3c2a90c00f7a4ce22f73699bd2d1b421fe2aa49b",
- "collectedAt": "2026-12-24T17:23:37.129399+00:00",
- "latestSourceTime": "2026-12-24T16:30:00Z",
+ "sourceSha256": "c560c2aa79839501486edb7267b7f81266bd7c0c50add8f9107d676964b7c760",
+ "collectedAt": "2026-12-24T17:43:55.309082+00:00",
+ "latestSourceTime": "2026-12-24T17:00:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
- "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero). Half-hours before 2026-12-23T17:30:00Z are kept from earlier answers; sourceSha256 is of the newest answer.",
+ "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero). Half-hours before 2026-12-23T18:00:00Z are kept from earlier answers; sourceSha256 is of the newest answer.",
  "rows": [
   {
    "startUtc": "2026-12-23T16:30:00Z",
@@ -1102,6 +1102,30 @@
     "OTHER": 2342,
     "PS": 1040,
     "WIND": 17006
+   }
+  },
+  {
+   "startUtc": "2026-12-24T17:00:00Z",
+   "settlementPeriod": 35,
+   "fuels": {
+    "BIOMASS": 742,
+    "CCGT": 5224,
+    "COAL": 0,
+    "INTELEC": 378,
+    "INTEW": 0,
+    "INTFR": 530,
+    "INTIFA2": 326,
+    "INTIRL": 0,
+    "INTNED": 184,
+    "INTNEM": 182,
+    "INTVKL": 76,
+    "NPSHYD": 818,
+    "NUCLEAR": 5333,
+    "OCGT": 100,
+    "OIL": 0,
+    "OTHER": 2187,
+    "PS": 1148,
+    "WIND": 16795
    }
   }
  ]
