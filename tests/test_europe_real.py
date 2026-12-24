@@ -22,11 +22,13 @@ class Rules(unittest.TestCase):
         self.assertFalse(any(e.ordinary([kv], None) for kv in (250, 300, 320, 450, 525, 600)))
         self.assertFalse(e.ordinary([110], "DB Energie GmbH") or e.ordinary([], None))
 
-    def test_circuits_where_masts_carry_several_voltages(self):
-        n = lambda v, c, w=None: e.nordic.circuits(*(e.circuits_at_the_top({"voltage": v, "circuits": c, "cables": w})[k] for k in ("circuits", "cables")))  # noqa: E731
-        self.assertEqual([n("380000", "4"), n("380000", None, "12"), n("380000;380000", "2")], [4, 4, 2], "one voltage: as the map says")
-        self.assertEqual([n("380000;110000", "2"), n("380000;380000;110000", "3"), n("380000;380000;110000;110000", None, "12")], [1, 2, 2], "a voltage for every circuit")
-        self.assertEqual([n("380000;110000", "4"), n("380000;220000;110000", None, "18")], [1, 1], "not told which are which: never all of them")
+    def test_shared_masts_keep_their_number_in_each_country(self):
+        class Land:
+            at = staticmethod(lambda x, y: ("EST" if y < 59 else "LVA", 0))
+        row = lambda y, v, n: {"class": "line", "voltage": v, "circuits": n, "cables": None, "operator": None, "name": None, "kind": None, "frequency": None, "g": json.dumps({"type": "LineString", "coordinates": [[25, y], [25.1, y]]})}  # noqa: E731
+        got = e.grid_of([row(58, "110000", "2"), row(58.5, "330000;110000", "2"), row(60, "330000;110000", "4")], Land, {"stations": [], "lines": []})
+        self.assertEqual([[x[0:3:2] for x in got["EST"][1]], got["EST"][2]], [[[110, 2], [330, 1]], [[1, "110", 1]]])
+        self.assertEqual([[x[0:3:2] for x in got["LVA"][1]], got["LVA"][2]], [[[330, 1]], [[0, "110", 0]]])
 
     def test_the_newest_year_without_the_sums(self):
         row = lambda y, s, total, gw: {"ISO 3 code": "EST", "Year": y, "Electricity source": s, "Is aggregated source": total, "Capacity (GW)": gw}  # noqa: E731

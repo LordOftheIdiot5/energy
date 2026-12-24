@@ -55,19 +55,19 @@
     const joins = { made: 0, sharp: 0 }, turn = (a, b, c) => { const w = Math.cos(b[1] * Math.PI / 180), t = Math.abs(Math.atan2((b[0] - a[0]) * w, b[1] - a[1]) - Math.atan2((c[0] - b[0]) * w, c[1] - b[1])) * 180 / Math.PI; return Math.min(t, 360 - t); };
     const at = new Map(), yard = k => { if (!at.has(k)) at.set(k, near(yards, k.split(',').map(Number), NEAR)); return at.get(k); };
     L.forEach((l, i) => {
-      if (used.has(i)) return; used.add(i); let path = l.p, pieces = 1;
+      if (used.has(i)) return; used.add(i); let path = l.p, pieces = 1; const mix = { kvs: new Set(), km: 0, known: true }, with_ = x => { if (x.shared) { x.shared.kvs.forEach(v => mix.kvs.add(v)); mix.km += long(x.p); mix.known = mix.known && x.shared.known; } }; with_(l);
       for (let side = 0; side < 2; side++) {      // on from the last point; then turned round, on from the other end
         for (let now = i; ;) {
           const k = path[path.length - 1].join(), meet = ends.get(k); if (yard(k) || meet.length !== 2 || points.get(k) !== 2) break;
           const n = meet[0] === now ? meet[1] : meet[0], m = L[n]; if (used.has(n) || m.kv !== l.kv || m.cable !== l.cable || m.circuits !== l.circuits) break;
           const more = first(m) === k ? m.p : [...m.p].reverse(); joins.made++; pieces++; if (turn(path[path.length - 2], path[path.length - 1], more[1]) > 60) joins.sharp++;
-          used.add(n); path = path.concat(more.slice(1)); now = n;
+          used.add(n); with_(m); path = path.concat(more.slice(1)); now = n;
         }
         path = [...path].reverse();
       }
       const km = long(path); if (km < SHORT) return;
       const xs = path.map(q => q[0]), ys = path.map(q => q[1]);
-      lines.push({ of: 'line', land, from: 'grid', pieces, type: l.cable ? 'cable' : 'line', kv: l.kv, circuits: Math.max(1, l.circuits || 1), km, path, ends: [yard(path[0].join()), yard(path[path.length - 1].join())], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+      lines.push({ of: 'line', land, from: 'grid', pieces, type: l.cable ? 'cable' : 'line', kv: l.kv, circuits: Math.max(1, l.circuits || 1), ...(mix.kvs.size ? { shared: { kvs: [...mix.kvs].sort((a, b) => b - a), km: Math.min(km, mix.km), known: mix.known } } : {}), km, path, ends: [yard(path[0].join()), yard(path[path.length - 1].join())], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
     });
     return { data: d, small, from, plant: plants, station: stations, line: lines, joins };
   }
@@ -127,7 +127,7 @@
     if (t.of === 'line') {
       const p = thin(t.path, POINTS).map(r6), end = (s, q) => s ? { at: r6([s.lon, s.lat]), name: (s.name || 'Substation without a name').slice(0, 60), kvs: s.kvs.slice(0, 4) } : { at: q, name: 'End of the mapped line', kvs: [] };
       const via = p.slice(t.ends[0] ? 0 : 1, t.ends[1] ? p.length : -1);
-      return { type: t.type, a: end(t.ends[0], p[0]), b: end(t.ends[1], p[p.length - 1]), via, kv: t.kv, circuits: t.circuits, real: record(t, { pieces: t.pieces, type: t.type, kv: t.kv, circuits: t.circuits, km: +t.km.toFixed(2) }) };
+      return { type: t.type, a: end(t.ends[0], p[0]), b: end(t.ends[1], p[p.length - 1]), via, kv: t.kv, circuits: t.circuits, real: record(t, { pieces: t.pieces, type: t.type, kv: t.kv, circuits: t.circuits, km: +t.km.toFixed(2), ...(t.shared ? { shared: { ...t.shared, km: +t.shared.km.toFixed(2) } } : {}) }) };
     }
     const kind = t.of === 'station' ? 'substation' : t.kind === 'turbine' && sea(t) ? 'offshore' : t.kind, name = title(t).slice(0, 60).trim();
     return { kind, name, lon: +t.lon.toFixed(6), lat: +t.lat.toFixed(6), size: t.of === 'plant' ? t.mw : null, turn: 0, real: record(t, t.of === 'plant' ? { kind, name, mw: t.mw, ...(t.from === 'nve' ? { gwh: t.gwh } : {}), ...(t.rough ? { rough: true } : {}) } : { name, kvs: t.kvs.slice(0, 6), operator: t.operator.slice(0, 80).trim(), mva: null }) };
@@ -139,7 +139,8 @@
     const w = r.was, kvs = (Array.isArray(w.kvs) ? w.kvs : []).filter(v => real(v) && v >= 1 && v <= 1500).slice(0, 6), num = v => real(v) && v > 0 && v <= 1e9 ? v : null; let was;
     if (r.of === 'plant') { if (!makes.has(w.kind)) return null; was = { kind: w.kind, name: text(w.name, 60) || 'Power plant', mw: num(w.mw), ...('gwh' in w ? { gwh: num(w.gwh) } : {}), ...(w.rough === true ? { rough: true } : {}) }; }      // gwh: only where the source gives a normal year; rough: the source knows the place only roughly
     else if (r.of === 'station') was = { name: text(w.name, 60) || 'Substation', kvs, operator: text(w.operator, 80), mva: null };
-    else { if ((w.type !== 'line' && w.type !== 'cable') || !(w.kv >= 1 && w.kv <= 1500) || !Number.isInteger(w.circuits) || w.circuits < 1 || w.circuits > 40) return null; was = { type: w.type, kv: w.kv, circuits: w.circuits, km: num(w.km) || 0, pieces: Number.isInteger(w.pieces) && w.pieces > 1 ? w.pieces : 1 }; }
+    else { if ((w.type !== 'line' && w.type !== 'cable') || !(w.kv >= 1 && w.kv <= 1500) || !Number.isInteger(w.circuits) || w.circuits < 1 || w.circuits > 40) return null; was = { type: w.type, kv: w.kv, circuits: w.circuits, km: num(w.km) || 0, pieces: Number.isInteger(w.pieces) && w.pieces > 1 ? w.pieces : 1 };
+      const m = w.shared, v = m && Array.isArray(m.kvs) ? m.kvs.filter(v => real(v) && v >= 1 && v <= 1500).slice(0, 6) : []; if (v.length) was.shared = { kvs: v, km: num(m.km) || 0, known: m.known === true }; }      // other voltages on the same masts
     const land = /^[A-Z]{2}$/.test(r.land) ? r.land : ''; wanted.add(land);
     return { of: r.of, source: text(r.source, 200) || 'Source not named', date: /^\d{4}-\d\d(-\d\d)?$/.test(r.date) ? r.date : '', ...(land ? { land } : {}), was };
   }
@@ -162,7 +163,7 @@
     const spots = [.25, .5, .75].map(f => along(path, f)), on = l => spots.every(q => q[0] >= l.box[0] - .01 && q[0] <= l.box[2] + .01 && q[1] >= l.box[1] - .01 && q[1] <= l.box[3] + .01 && F.off(l.path, q[0], q[1]) < .25);
     const fit = all.line.filter(l => l.type === w.type && like(l.kv, w.kv) && on(l)); if (fit.length < 2) return only(fit);
     // side by side: the very same line, or none. A copy that ends at a substation has the mapped end as its second point
-    const ends = [path[0], path[1], path[path.length - 2], path[path.length - 1]], same = l => l.kv === w.kv && l.circuits === w.circuits && Math.abs(l.km - w.km) < .02 && [l.path[0], l.path[l.path.length - 1]].every(q => ends.some(r => F.km(q, r) < .012));
+    const ends = [path[0], path[1], path[path.length - 2], path[path.length - 1]], same = l => l.kv === w.kv && (l.circuits === w.circuits || !!l.shared) && Math.abs(l.km - w.km) < .02 && [l.path[0], l.path[l.path.length - 1]].every(q => ends.some(r => F.km(q, r) < .012));
     return fit.filter(same);
   }
   function along(p, f) { let left = long(p) * f; for (let i = 1; i < p.length; i++) { const d = F.km(p[i - 1], p[i]); if (d >= left && d > 0) return [p[i - 1][0] + left / d * (p[i][0] - p[i - 1][0]), p[i - 1][1] + left / d * (p[i][1] - p[i - 1][1])]; left -= d; } return p[p.length - 1]; }
@@ -257,7 +258,7 @@
   function original(of, w, kinds) {
     return of === 'plant' ? [['Kind', kinds(w.kind), 'source'], ['Size', w.mw === null ? '' : mwText(w.mw), w.mw === null ? 'unknown' : 'source'], ...('gwh' in w ? [['Makes in a normal year', w.gwh === null ? '' : `${api.fmt(w.gwh, w.gwh < 100 ? 1 : 0)} GWh, average of 1991–2020`, w.gwh === null ? 'unknown' : 'source']] : []), ...(w.rough ? [['Place', 'About right, not exact. Distances from it are not exact either', 'source']] : [])]
       : of === 'station' ? [['Voltage', w.kvs.length ? w.kvs.join('/') + ' kV' : '', w.kvs.length ? 'source' : 'unknown'], ['Size', '', 'unknown'], ...(w.operator ? [['Operator', w.operator.split(';').join(', '), 'source']] : [])]
-        : [['Voltage', w.kv + ' kV', 'source'], ['Circuits', ...circuitsText(w.circuits)], ['Length', `${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km`, 'source'], ['Load today', '', 'unknown']];
+        : [['Voltage', w.kv + ' kV', 'source'], ['Circuits', ...(!w.shared ? circuitsText(w.circuits) : w.shared.known ? [`${w.circuits} at ${w.kv} kV`, 'source'] : [`At least ${w.circuits} at ${w.kv} kV. The map does not say how many`, 'estimated'])], ...(w.shared ? [['On the same masts', `${w.shared.kvs.join(' and ')} kV${w.shared.km < w.km * .95 ? `, for ${w.shared.km < 10 ? w.shared.km.toFixed(1) : Math.round(w.shared.km)} km of the way` : ''}`, 'source']] : []), ['Length', `${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km`, 'source'], ['Load today', '', 'unknown']];
   }
   const pieced = n => n > 1 ? `Pieced together from ${n} pieces of map data. The real line may start or end elsewhere.` : 'One piece of map data. The real line may go on beyond it.';
   function card(t) {

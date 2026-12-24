@@ -79,6 +79,19 @@ def circuits(tag: str | None, cables: str | None) -> int:
     return n or (max(1, c // 3) if c else 1)
 
 
+def at_the_top(voltage: str | None, tag: str | None, cables: str | None) -> tuple[int, str, bool]:
+    """(circuits at the highest voltage, the other voltages on the same masts as '132/66', whether the map says so).
+
+    Masts often carry several voltages, and the map gives one number of circuits for all of them. Only where it lists a voltage for
+    every circuit do we know how many run at the highest one. Otherwise it is counted as one, the least there can be."""
+    n, kvs = circuits(tag, cables), voltages(voltage)
+    if len(kvs) < 2:
+        return n, "", True
+    every = [v for part in re.split("[;,/]", voltage) for v in voltages(part)]
+    known = len(every) == n
+    return every.count(kvs[0]) if known else 1, "/".join(map(str, kvs[1:4])), known
+
+
 def ask(url: str, method: str = "GET"):
     """The answer, or None when it is not there. Anything else that goes wrong is tried three times."""
     for wait in (5, 20, None):
@@ -165,8 +178,9 @@ def rows(path: Path) -> list[dict]:
     return [dict(zip(names, r)) for r in cur.fetchall()]
 
 
-def grid(found: list[dict], near) -> tuple[list, list]:
-    """near(lon, lat): whether a point belongs to the Nordic price areas or the sea right outside them."""
+def grid(found: list[dict], near) -> tuple[list, list, list]:
+    """near(lon, lat): whether a point belongs to the Nordic price areas or the sea right outside them.
+    The third list says which lines share their masts: [number of the line, the other voltages, 1 if the map says how many circuits run at the highest]."""
     from shapely.geometry import shape
     stations, lines = [], []
     for r in found:
@@ -191,8 +205,10 @@ def grid(found: list[dict], near) -> tuple[list, list]:
                 if a != b:
                     flat += [b[0] - a[0], b[1] - a[1]]
             if len(flat) > 2:
-                lines.append([kv[0], 1 if r["class"] == "cable" else 0, circuits(r["circuits"], r["cables"])] + flat)
-    return sorted(stations), sorted(lines)
+                n, others, known = at_the_top(r["voltage"], r["circuits"], r["cables"])
+                lines.append(([kv[0], 1 if r["class"] == "cable" else 0, n] + flat, others, int(known)))
+    lines.sort()
+    return sorted(stations), [x[0] for x in lines], [[i, others, known] for i, (_, others, known) in enumerate(lines) if others]
 
 
 def outline(geometry, tolerance: float) -> list:
@@ -215,7 +231,7 @@ def build(found, plants, zones: dict, others: list, release: str, gem_release: s
     def near(x, y):
         p = Point(x, y)
         return whole.contains(p) or (reach.contains(p) and not (land is not None and land.contains(p)))
-    stations, lines = grid(found, near)
+    stations, lines, shared = grid(found, near)
     big = [[p["lon"], p["lat"], p["type"], p["mw_operating"], p["name"]] for p in plants if p["country"] in NORDIC and p["status"] == "operating" and p["mw_operating"] >= MIN_MW]
     return {"schemaVersion": 1, "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "note": "Mapped lines and substations of 45 kV and more. Direct-current links, railway supply and industrial substations are left out. "
@@ -225,11 +241,12 @@ def build(found, plants, zones: dict, others: list, release: str, gem_release: s
                         "areas": "Price area outlines: entsoe-py (EnergieID, Frank Boerman), MIT, simplified; neighbouring land: Natural Earth, public domain"},
             "stationFields": ["lon", "lat", "kv", "name", "operator", "atPowerPlant"], "plantFields": ["lon", "lat", "type", "mw", "name"],
             "lineFormat": "kv, 1 for a cable, circuits, then lon and lat in ten-thousandths of a degree and the steps from there",
+            "sharedFormat": "number of the line, the other voltages on the same masts, 1 if the map says how many circuits run at the highest voltage; if 0, one is counted",
             # Aland is Finnish but is priced with SE3
             "areas": [{"zone": z, "country": ZONES[z], "rings": outline(g, 0.005)} for z, g in zones.items()]
             + ([{"zone": "SE3", "country": "Finland", "rings": outline(aland, 0.005)}] if aland is not None else []),
             "outside": [r for g in others for r in outline(g, 0.01)],
-            "stations": stations, "lines": lines, "plants": big}
+            "stations": stations, "lines": lines, "shared": shared, "plants": big}
 
 
 def main(argv=None) -> int:

@@ -18,10 +18,13 @@
   function need(mw) { const c = [...CARRY].reverse().find(x => x[0] >= 45 && x[1] >= mw) || CARRY[0]; return { kv: c[0], name: CLASS[c[0]], circuits: Math.max(1, Math.ceil(mw / c[1])), small: mw <= 10 }; }
 
   // the lines of a file, steps back to degrees, with a box around each line so that far ones are skipped quickly
-  const unpack = d => ({ ...d, lines: d.lines.map(l => {
+  const unpack = d => { const out = { ...d, lines: d.lines.map(l => {
     let x = l[3], y = l[4]; const p = [[x / 1e4, y / 1e4]]; for (let i = 5; i < l.length; i += 2) { x += l[i]; y += l[i + 1]; p.push([x / 1e4, y / 1e4]); }
     const xs = p.map(q => q[0]), ys = p.map(q => q[1]); return { kv: l[0], cable: !!l[1], circuits: l[2], p, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
-  }) });
+  }) };
+    // lines that share their masts with other voltages: others is '132/66'; known: the map says how many circuits run at the highest
+    for (const [i, others, known] of Array.isArray(d.shared) ? d.shared : []) if (out.lines[i]) out.lines[i].shared = { kvs: others.split('/').map(Number), known: !!known };
+    return out; };
   function load(get) {
     return loading || (loading = get('data/world-map/nordic-power-v1.json').then(d => {
       if (!d || d.schemaVersion !== 1 || !Array.isArray(d.lines)) { loading = null; return false; }
