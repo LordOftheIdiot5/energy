@@ -7,11 +7,11 @@ const outside = (p, sel) => p.evaluate(sel => [...document.querySelectorAll(sel)
 async function run(width, height) {
   const phone = width < 760, browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let tell = async () => '';
   try {
-    const c = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce' }), p = await c.newPage(), errors = [], files = []; let broken = '';
+    const c = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce' }), p = await c.newPage(), errors = [], files = [], failed = []; let broken = '';
     p.on('pageerror', e => errors.push(String(e.stack || e).slice(0, 400))); p.on('request', q => { const m = /world-map\/((?:real|nordic-power|norway-small)[a-z-]*-v1\.json)/.exec(q.url()); if (m) files.push(m[1]); });
-    p.on('requestfailed', q => { if (q.url().includes('real-')) files.push(`failed: ${(q.failure() || {}).errorText}`); });
+    p.on('requestfailed', q => { if (q.url().includes('real-')) failed.push(`${q.url().split('/').pop()}: ${(q.failure() || {}).errorText}`); });
     await p.route('**/real-*-v1.json*', r => broken && r.request().url().includes(broken) ? r.abort() : r.continue());
-    tell = async () => JSON.stringify({ errors, files, here: await p.locator('[data-here]').innerText().catch(String), status: await p.locator('#wmStatus').textContent().catch(String) });
+    tell = async () => JSON.stringify({ errors, files, failed, here: await p.locator('[data-here]').innerText().catch(String), status: await p.locator('#wmStatus').textContent().catch(String) });
     const start = async () => { await p.goto(base + 'map.html?map=simulated', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.NordlSim && NordlSim.on && window.__wm && window.__wm.getLayer && window.__wm.getLayer('sim-dot') && window.__wm.getLayer('real-here-line'), null, { timeout: 60000 }); };
     const look = async (center, zoom) => { await p.waitForTimeout(400); await p.waitForFunction(() => !window.__wm.isMoving()); await p.evaluate(v => { window.__wm.jumpTo(v); }, { center, zoom, pitch: 0 }); await p.waitForFunction(() => !window.__wm.isMoving()); };
     const click = s => p.locator(s).first().evaluate(b => b.click()), here = () => p.locator('[data-here]').evaluate(e => e.textContent), lands = () => p.evaluate(() => NordlReal.lands), loaded = l => p.waitForFunction(l => NordlReal.lands.includes(l) && NordlReal.view, l, { timeout: 30000 });
