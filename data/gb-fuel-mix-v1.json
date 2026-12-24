@@ -6,39 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "7dbf748217dbf86500e81422b92a09f1f4e7d04c1e6ee72b1df770e3d56e68d0",
- "collectedAt": "2026-12-24T12:23:23.344293+00:00",
- "latestSourceTime": "2026-12-24T11:30:00Z",
+ "sourceSha256": "7f10a033ff42f9947f40aa9bfe1f595c8c7d8062006ba04a03d717e3b4010e00",
+ "collectedAt": "2026-12-24T12:43:35.919071+00:00",
+ "latestSourceTime": "2026-12-24T12:00:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
  "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero).",
  "rows": [
-  {
-   "startUtc": "2026-12-23T12:30:00Z",
-   "settlementPeriod": 26,
-   "fuels": {
-    "BIOMASS": 1338,
-    "CCGT": 4002,
-    "COAL": 0,
-    "INTELEC": 218,
-    "INTEW": 46,
-    "INTFR": 1184,
-    "INTGRNL": 0,
-    "INTIFA2": 158,
-    "INTIRL": 0,
-    "INTNED": 512,
-    "INTNEM": 228,
-    "INTVKL": 1060,
-    "NPSHYD": 632,
-    "NUCLEAR": 5145,
-    "OCGT": 0,
-    "OIL": 0,
-    "OTHER": 467,
-    "PS": 232,
-    "WIND": 17968
-   }
-  },
   {
    "startUtc": "2026-12-23T13:00:00Z",
    "settlementPeriod": 27,
@@ -1066,6 +1041,31 @@
     "OTHER": 442,
     "PS": 356,
     "WIND": 17315
+   }
+  },
+  {
+   "startUtc": "2026-12-24T12:00:00Z",
+   "settlementPeriod": 25,
+   "fuels": {
+    "BIOMASS": 744,
+    "CCGT": 2094,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTEW": 0,
+    "INTFR": 1500,
+    "INTGRNL": 22,
+    "INTIFA2": 992,
+    "INTIRL": 0,
+    "INTNED": 1042,
+    "INTNEM": 1016,
+    "INTVKL": 1426,
+    "NPSHYD": 688,
+    "NUCLEAR": 5336,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 558,
+    "PS": 198,
+    "WIND": 17831
    }
   }
  ]
