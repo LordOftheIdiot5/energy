@@ -13,8 +13,10 @@ on:
     paths:
       - scripts/europe_grid.py
       - scripts/grid_backup.py
+      - scripts/live_history.py
       - tests/test_europe_grid.py
       - tests/test_grid_backup.py
+      - tests/test_live_history.py
       - .github/workflows/europe-grid.yml
 permissions:
   contents: write
@@ -32,6 +34,8 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_europe_grid.py -v
       - run: python -m unittest discover -s tests -p test_grid_backup.py -v
+      - run: python -m unittest discover -s tests -p test_live_history.py -v
+        if: github.event_name == 'pull_request'   # a fault in the history must never hold back the live data
       - name: Collect
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: python scripts/europe_grid.py --root data --budget 780
@@ -47,3 +51,28 @@ jobs:
             git pull --rebase -q origin main && git push -q origin HEAD:main && break
             sleep $((i * 10))
           done
+      # Last, after the live data is out: what the live files overwrite is added to data/history/ (docs/LIVE-HISTORY.md), every 6 hours.
+      # A fault is reported on the run but does not fail it, and the next run catches up.
+      - name: Keep the history
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          code=0
+          python scripts/live_history.py europe outages --every 6 | tee -a "$GITHUB_STEP_SUMMARY" || code=$?
+          git add -- data/history
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -qm "live history: $(date -u +'%Y-%m-%d %H:%M') UTC"
+            pushed=no
+            for i in 1 2 3 4 5; do
+              git pull --rebase -q origin main && git push -q origin HEAD:main && pushed=yes && break
+              sleep $((i * 5))
+            done
+            if [ "$pushed" = no ]; then echo "::error title=History not saved::could not push"; code=1; fi
+          fi
+          exit $code
+        shell: bash
