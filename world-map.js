@@ -106,16 +106,18 @@
   const OUT = { outages: NordlOutages, large: NordlLargeOutages };
   const ITEMS = Object.fromEntries(CAT.flatMap(g => g.items).map(i => [i.id, i]));
   const ZONES = { NO1: [10.75, 59.91], NO2: [8.0, 58.15], NO3: [10.4, 63.43], NO4: [18.96, 69.65], NO5: [5.32, 60.39], SE1: [22.15, 65.58], SE2: [17.31, 62.39],
-    SE3: [18.07, 59.33], SE4: [13, 55.6], DK1: [9.9, 56.16], DK2: [12.57, 55.68], FI: [25, 62], GB: [-1.5, 53.4], NL: [5.3, 52.2], BE: [4.7, 50.8], FR: [2.5, 46.6],
-    AT: [14.4, 47.5], CH: [8.2, 46.8], ES: [-3.7, 40.4], PL: [19.4, 52.1], 'DE-LU': [10.2, 51.15], 'IT-North': [10.2, 45.5], EE: [25, 58.7], LT: [24, 55.2], LV: [24.6, 56.9] };
+    SE3: [18.07, 59.33], SE4: [13, 55.6], DK1: [9.9, 56.16], DK2: [11.3, 55], FI: [25, 62], GB: [-1.5, 53.4], NL: [5.3, 52.2], BE: [4.7, 50.8], FR: [2.5, 46.6],
+    AT: [14.4, 47.5], CH: [8.2, 46.8], ES: [-3.7, 40.4], PL: [19.4, 52.1], 'DE-LU': [10.2, 51.15], 'IT-North': [10.2, 45.5], EE: [25, 58.7], LT: [24, 55.2], LV: [24.6, 56.9],
+    'IT-Centre-North': [11.25, 43.8], 'IT-Centre-South': [13.2, 41.7], 'IT-South': [16.2, 40.9], 'IT-Calabria': [16.4, 39], 'IT-Sicily': [14.1, 37.5], 'IT-Sardinia': [9, 40.1] };
 
-  // Approximate centres that flow lines join (areas without a price dot of their own). They are references, not grid nodes.
+  // Approximate centres that flow lines join. They are references, not grid nodes. A country that is one price zone has its price here too.
   const AREAS = { DE: ['Germany', 10.2, 51.15], DK: ['Denmark', 10, 56], NO: ['Norway', 9.5, 61.5], SE: ['Sweden', 16, 61.5], IT: ['Italy', 12.5, 42.8], PT: ['Portugal', -8, 39.6], IE: ['Ireland', -8, 53.2],
     LU: ['Luxembourg', 6.1, 49.75], CZ: ['Czechia', 15.4, 49.8], SK: ['Slovakia', 19.5, 48.7], HU: ['Hungary', 19.4, 47.2], SI: ['Slovenia', 14.8, 46.1], HR: ['Croatia', 16.4, 45.4], BA: ['Bosnia and Herzegovina', 17.8, 44.2],
     RS: ['Serbia', 20.8, 44.2], ME: ['Montenegro', 19.3, 42.8], XK: ['Kosovo', 20.9, 42.6], MK: ['North Macedonia', 21.7, 41.6], AL: ['Albania', 20.1, 41.1], GR: ['Greece', 22.5, 39.4], BG: ['Bulgaria', 25.3, 42.7], RO: ['Romania', 25, 45.9],
     MD: ['Moldova', 28.5, 47.2], UA: ['Ukraine', 31.2, 48.8], TR: ['Türkiye', 35, 39.1], RU: ['Russia', 37.6, 55.7], BY: ['Belarus', 28, 53.5], MT: ['Malta', 14.4, 35.9] };
   const AREA_NAMES = { GB: 'Great Britain', NL: 'Netherlands', BE: 'Belgium', FR: 'France', AT: 'Austria', CH: 'Switzerland', ES: 'Spain', PL: 'Poland', EE: 'Estonia', LT: 'Lithuania', LV: 'Latvia', FI: 'Finland' };
   const areaAt = k => AREAS[k] ? AREAS[k].slice(1) : ZONES[k], areaName = k => AREAS[k] ? AREAS[k][0] : AREA_NAMES[k] || k;
+  const ONE_ZONE = ['PT', 'IE-SEM', 'CZ', 'SK', 'HU', 'SI', 'HR', 'RS', 'ME', 'MK', 'AL', 'GR', 'BG', 'RO'], priceAt = k => ZONES[k] || areaAt(k === 'IE-SEM' ? 'IE' : k);
   // Reservoir circles sit in each zone's hydro country, clear of the price dots
   const HYDRO_AT = { NO1: [9.3, 61.2], NO2: [7.5, 59.2], NO3: [9.2, 62.5], NO4: [15.3, 66.8], NO5: [6.9, 60.8] };
   const FLOW_MAX_AGE = 72 * 3600e3;   // the same limit as the overview map: older measurements are not drawn
@@ -191,10 +193,8 @@
       attribution: 'Snow model: NVE (NLOD)' }),
     ...Object.fromEntries(Object.entries(OUT).map(([id, o]) => [id, async d => o.layer(await o.load(u => u === o.URL ? d : get(u)))])),
     cuthistory: d => NordlOutageHistory.layer(d, get),
-    price: async d => ({ data: priceShapes(d, null), raw: d,
-      attribution: 'Day-ahead prices: Energy-Charts / SMARD.de, Nord Pool via Hva koster strømmen and Elpriset just nu' })
+    price: async d => priceLayer(d)
   };
-  function nowIndex(starts, now = Date.now()) { let k = -1; starts.forEach((s, i) => { if (Date.parse(s) <= now) k = i; }); return k; }
   // rows: [from, to, MW, time, source, true for an hourly mean]
   function flowShapes(rows) {
     const lines = rows.filter(r => areaAt(r[0]) && areaAt(r[1])).sort((a, b) => a[2] - b[2]).map(([a, b, v, t, src, hour, unsure]) => { const mw = Math.round(Math.abs(v));
@@ -217,22 +217,40 @@
     const hours = Object.keys(at).map(Number).filter(t => t > Date.now() - 27 * 3600e3 && Object.keys(at[t]).length >= most / 2).sort((a, b) => a - b).slice(-24);
     return { hours, at: Object.fromEntries(hours.map(t => [t, Object.values(at[t])])) };
   }
-  // t = null: the price now. A past hour is drawn only where that very hour is in the file (yesterday's day is kept next to today's).
+  // The price of each zone in one hour (t = null: the hour that runs now), as the overview reads it: the mean of the hour's quarters, from
+  // yesterday's, today's or tomorrow's day, whichever holds the hour. Around midnight "today" in the file can still be yesterday.
+  // Each day has its own source. A zone without a price for the hour is grey and named, never zero and never left out.
+  function pricesAt(d, t) {
+    const from = Math.floor((t == null ? Date.now() : t) / 3600e3) * 3600e3, out = {}, name = {};
+    const read = (z, label, days, starts, vals, times, src) => { name[z.zone] = label; if (z.stale) return;
+      days.forEach(y => { if (!y || !Array.isArray(y[starts]) || !Array.isArray(y[vals])) return;
+        const a = y[vals].filter((v, i) => { const s = Date.parse(y[starts][i]); return v != null && isFinite(v) && s >= from && s < from + 3600e3; });
+        if (a.length) out[z.zone] = { eur: a.reduce((x, v) => x + v, 0) / a.length * times, src: y.priceSource || src }; }); };
+    (d.europe || []).forEach(z => read(z, z.name, [z.previousDay, z, z.nextDay], 'startsUtc', 'cents', 10, z.priceSource));
+    // the Nordic files come second: where both have the hour there is one price, this one
+    (d.zones || []).forEach(z => read(z, z.label, [z.yesterday, z.today, z.tomorrow], 'hourStartsUtc', 'eur', 1000, z.displaySource));
+    return { out, name };
+  }
   function priceShapes(d, t) {
-    const rows = [], pick = (starts, vals) => { if (!Array.isArray(starts) || !vals) return null; const i = nowIndex(starts, t == null ? Date.now() : t);
-      return i >= 0 && vals[i] != null && (t == null || t - Date.parse(starts[i]) < 3600e3) ? vals[i] : null; };
-    (d.europe || []).forEach(z => { if (z.stale || !ZONES[z.zone]) return; const y = z.previousDay, c = pick(z.startsUtc, z.cents) ?? (t != null && y ? pick(y.startsUtc, y.cents) : null);
-      if (c != null) rows.push([z.zone, z.name, c * 10, z.priceSource]); });
-    (d.zones || []).forEach(z => { if (z.stale || !ZONES[z.zone]) return; const n = z.today, y = z.yesterday, c = (n ? pick(n.hourStartsUtc, n.eur) : null) ?? (t != null && y ? pick(y.hourStartsUtc, y.eur) : null);
-      if (c != null) rows.push([z.zone, z.label, c * 1000, z.displaySource]); });
-    // some zones come from two sources: one price each, the later one, or two numbers stand on each other
-    return fc([...new Map(rows.map(r => [r[0], r])).values()].map(([zone, name, eur, src]) => pt(ZONES[zone], { name: zone + (name ? ' · ' + name : ''), zone, eur: Math.round(eur), label: '€' + Math.round(eur), src, time: t == null ? 'this hour' : hourText(t) })));
+    const { out, name } = pricesAt(d, t), all = [...new Set([...Object.keys(ZONES), ...ONE_ZONE, ...Object.keys(name)])], time = t == null ? 'this hour' : hourText(t), none = [], unplaced = [];
+    const rows = all.filter(k => priceAt(k) || (out[k] && unplaced.push(k), false)).map(k => { const p = out[k], full = name[k] || areaName(k === 'IE-SEM' ? 'IE' : k); if (!p) none.push(full);
+      return pt(priceAt(k), { name: k + (full !== k ? ' · ' + full : ''), zone: k, ...(p ? { eur: Math.round(p.eur) + 0, label: '€' + (Math.round(p.eur) + 0), src: p.src } : { label: '–' }), time }); });
+    return { data: fc(rows.sort((a, b) => ('eur' in a.properties) - ('eur' in b.properties))), count: rows.length - none.length, none, unplaced };      // prices lie on top of the grey ones
+  }
+  function priceLayer(d) {
+    const src = new Set(); (d.europe || []).forEach(z => [z.previousDay, z, z.nextDay].forEach(y => { if (y && !z.stale && (y.priceSource || z.priceSource)) src.add(y.priceSource || z.priceSource); }));
+    (d.zones || []).forEach(z => { if (!z.stale && z.displaySource) src.add('Nord Pool via ' + z.displaySource); });
+    return { ...priceShapes(d, null), raw: d, attribution: 'Day-ahead prices: ' + [...src].map(esc).join(', ') };
+  }
+  function noPrice() {
+    const v = st.json.price && view('price'); if (!v) return '';
+    return [v.none.length ? `No price for ${st.at == null ? 'this hour' : 'the chosen hour'} (grey): ${v.none.join(', ')}` : '', v.unplaced.length ? `Has a price, but no place on this map yet: ${v.unplaced.join(', ')}` : ''].filter(Boolean).join('. ');
   }
   const hourText = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + ', ' + new Date(t).toISOString().slice(11, 16) + '–' + new Date(t + 3600e3).toISOString().slice(11, 16) + ' UTC';
   // what a layer shows at the selected time (st.at = null: the latest)
   function view(id) {
     const j = st.json[id]; if (st.at == null || !TIMED.includes(id)) return j;
-    if (id === 'price') return { data: priceShapes(j.raw, st.at) };
+    if (id === 'price') return priceShapes(j.raw, st.at);
     return flowShapes((j.hist && j.hist.at[st.at]) || []);
   }
   const TIMED = ['flows', 'price'];
@@ -325,12 +343,12 @@
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 4, 3.5, 12, 6, 20], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.6, 'circle-opacity': 0.95 } });
       map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#06101a' } });
     } else if (id === 'price') {
-      map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': ['interpolate', ['linear'], ['get', 'eur'], 0, '#3ddbb0', 80, '#ffd166', 160, '#ff8a3d', 260, '#ff4d6d'],
+      map.addLayer({ id, type: 'circle', source: id, paint: { 'circle-color': ['case', ['has', 'eur'], ['interpolate', ['linear'], ['get', 'eur'], 0, '#3ddbb0', 80, '#ffd166', 160, '#ff8a3d', 260, '#ff4d6d'], NO_PRICE],
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3.5, 3.5, 7, 6, 8], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.92 } });
       // closer, the price stands on a plate in its own colour that is as wide as the text; the circle is under it
-      PLATES.forEach(eur => { if (!map.hasImage('price-' + eur)) map.addImage('price-' + eur, pricePlate(eur), { pixelRatio: 2, stretchX: [[18, 22]], stretchY: [[18, 22]], content: [10, 6, 30, 34] }); });
+      ['none', ...PLATES].forEach(eur => { if (!map.hasImage('price-' + eur)) map.addImage('price-' + eur, pricePlate(eur), { pixelRatio: 2, stretchX: [[18, 22]], stretchY: [[18, 22]], content: [10, 6, 30, 34] }); });
       map.addLayer({ id: id + '-label', type: 'symbol', source: id, minzoom: 3.4, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 3.4, 11, 6, 13], 'text-allow-overlap': true, 'icon-allow-overlap': true,
-        'icon-image': ['concat', 'price-', ['to-string', ['*', 20, ['round', ['/', ['max', 0, ['min', 260, ['get', 'eur']]], 20]]]]], 'icon-text-fit': 'both', 'icon-text-fit-padding': [0, 1, 0, 1], 'symbol-z-order': 'source' },
+        'icon-image': ['case', ['has', 'eur'], ['concat', 'price-', ['to-string', ['*', 20, ['round', ['/', ['max', 0, ['min', 260, ['get', 'eur']]], 20]]]]], 'price-none'], 'icon-text-fit': 'both', 'icon-text-fit-padding': [0, 1, 0, 1], 'symbol-z-order': 'source' },
         paint: { 'text-color': '#06101a' } });
     } else if (id === 'cuthistory') {
       NordlOutageHistory.addLayers(map, id);
@@ -408,11 +426,11 @@
     orderLayers();
   }
   // the plates under the prices: one for every 20 €/MWh, in the colours of the circles
-  const PLATES = Array.from({ length: 14 }, (_, i) => i * 20);
-  function pricePlate(eur) {
+  const NO_PRICE = '#8a94a3', PLATES = Array.from({ length: 14 }, (_, i) => i * 20);
+  function pricePlate(eur) {      // 'none' = grey: no price for this hour
     const S = [[0, 61, 219, 176], [80, 255, 209, 102], [160, 255, 138, 61], [260, 255, 77, 109]], i = Math.max(1, S.findIndex(x => x[0] >= eur)), [a, b] = [S[i - 1], S[i]], t = (eur - a[0]) / (b[0] - a[0]);
     const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.beginPath(); x.roundRect(2, 2, 36, 36, 15);
-    x.fillStyle = `rgb(${[1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * t)).join(',')})`; x.fill(); x.lineWidth = 3; x.strokeStyle = '#06101a'; x.stroke(); return x.getImageData(0, 0, 40, 40);
+    x.fillStyle = eur === 'none' ? NO_PRICE : `rgb(${[1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * t)).join(',')})`; x.fill(); x.lineWidth = 3; x.strokeStyle = '#06101a'; x.stroke(); return x.getImageData(0, 0, 40, 40);
   }
   function plateImage() {   // dark rounded plate behind the weather numbers, so flow lines do not cross them out
     const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d');
@@ -436,6 +454,8 @@
     if (document.hidden) return;
     for (const id of Object.keys(st.json).filter(k => ITEMS[k].live)) {
       let j = await readLayer(id);
+      if (id === 'price') { if (j.error) j = priceLayer(st.json.price.raw); }      // the hour moves on, also when the file cannot be read: never an old price as this hour's
+      else
       if (OUT[id]) { if (!j.cuts) j = OUT[id].layer(st.json[id].cuts); if (!j.count && st.info === id) closeInfo(); if (!j.count) document.querySelectorAll(`#wmInfo [data-also=${id}]`).forEach(x => x.remove()); }   // an old file runs out, even when no new one can be read
       else if (j.error || !j.count || (j.partial && !st.json[id].partial)) continue;   // keep what is shown if a read fails
       try { st.json[id] = j; if (st.at != null && !hours().includes(st.at)) setTime(null); showData(id); } catch { /* the map is changing its base: addOverlays draws the new data */ }
@@ -457,12 +477,13 @@
   }
   function stopPlay() { clearInterval(timer); timer = null; timeBar(); }
   function timeBar() {
+    const none = $('#wmLayers [data-no-price]'); if (none) none.textContent = noPrice();
     const bar = $('#wmTime'), H = hours(), on = H.length > 1 && st.on.has('flows');
     if (!on && timer) { clearInterval(timer); timer = null; }
     if (!on && st.at != null) { setTime(null); return; }
     bar.hidden = !on; document.body.classList.toggle('wm-timed', on); if (!on) { $('#wmStatus').dataset.time = ''; return; }
     const r = bar.querySelector('input'), i = st.at == null ? H.length : H.indexOf(st.at), n = st.at == null ? st.json.flows.data.features.length : view('flows').data.features.length;
-    const p = st.at != null && st.json.price && st.on.has('price') ? priceShapes(st.json.price.raw, st.at).features.length : null;
+    const p = st.at != null && st.json.price && st.on.has('price') ? view('price').count : null;
     r.max = H.length; r.value = i; const text = st.at == null ? 'Latest measured' : hourText(st.at); r.setAttribute('aria-valuetext', text);
     bar.querySelector('b').textContent = text;
     bar.querySelector('small').textContent = st.at == null ? `Slide back for the last ${H.length} hours` : `${n} borders, country to country` + (p == null ? '' : p ? ` · ${p} prices` : ' · no prices held for this hour');
@@ -561,7 +582,7 @@
     // colours and filters stay folded until asked for, so that the list of layers is short
     const more = it => { const x = extra(it).trim(); return x ? `<details class="wm-more" data-group="more-${it.id}"${st.open.has('more-' + it.id) ? ' open' : ''}><summary>${it.id === 'large' ? NordlLargeOutages.fold((st.json.large || {}).cuts) : it.id === 'canals' || it.id === 'hydrowaste' ? 'Colours' : 'Colours and filters'}</summary>${x}</details>` : ''; };
     $('#wmLayers').innerHTML = `<div class="wm-views" role="group" aria-label="Ready-made views">${VIEWS.map(v => { const on = viewOn(v); return `<button type="button" class="wm-tchip${on ? ' on' : ''}" data-view="${v.id}" aria-pressed="${on}">${esc(v.name)}</button>`; }).join('')}</div>
-      <section class="wm-on"><div class="wm-head"><h2>On your map</h2>${chosen.length ? '<button type="button" class="wm-btn" data-clear>Clear all</button>' : ''}</div>${chosen.length ? chosen.map(it => `<div class="wm-row" data-on="${it.id}">${sw(it)}<span>${esc(it.name)}${counts(it.id)}${tileOk(it) ? '' : `<small>${wait}</small>`}${OUT[it.id] && st.json[it.id] ? `<small class="wm-cuts">${OUT[it.id].html(st.json[it.id].cuts)}</small>` : ''}${it.id === 'cuthistory' ? `<small>${NordlOutageHistory.words()}</small>` : ''}</span><button type="button" class="wm-rm" data-remove="${it.id}" aria-label="Remove ${esc(it.name)}" title="Remove">×</button></div>${more(it)}`).join('') : '<p class="wm-note">Nothing yet. Pick a view above or a layer below.</p>'}</section>
+      <section class="wm-on"><div class="wm-head"><h2>On your map</h2>${chosen.length ? '<button type="button" class="wm-btn" data-clear>Clear all</button>' : ''}</div>${chosen.length ? chosen.map(it => `<div class="wm-row" data-on="${it.id}">${sw(it)}<span>${esc(it.name)}${counts(it.id)}${tileOk(it) ? '' : `<small>${wait}</small>`}${OUT[it.id] && st.json[it.id] ? `<small class="wm-cuts">${OUT[it.id].html(st.json[it.id].cuts)}</small>` : ''}${it.id === 'cuthistory' ? `<small>${NordlOutageHistory.words()}</small>` : ''}${it.id === 'price' && st.json.price ? `<small data-no-price>${esc(noPrice())}</small>` : ''}</span><button type="button" class="wm-rm" data-remove="${it.id}" aria-label="Remove ${esc(it.name)}" title="Remove">×</button></div>${more(it)}`).join('') : '<p class="wm-note">Nothing yet. Pick a view above or a layer below.</p>'}</section>
       <h2 class="wm-add">Add a layer</h2>`
       + CAT.map(g => { const n = g.items.filter(it => st.on.has(it.id)).length; return `<details class="wm-group" data-group="${esc(g.group)}"${st.open.has(g.group) ? ' open' : ''}><summary><h2>${esc(g.group)}</h2><span class="wm-n">${n ? n + ' of ' : ''}${g.items.length}</span></summary>${g.items.map(it => `
       <label class="wm-layer${tileOk(it) ? '' : ' off'}"><input type="checkbox" data-layer="${it.id}"${st.on.has(it.id) && tileOk(it) ? ' checked' : ''}${tileOk(it) ? '' : ' disabled'}>
@@ -631,7 +652,7 @@
     waterworks: waterRows, wastewater: waterRows, desalination: waterRows,
     outages: p => NordlOutages.details(p), large: p => NordlLargeOutages.details(p),
     cuthistory: p => NordlOutageHistory.details(p),
-    price: p => [['Day-ahead price', fmt(p.eur) + ' €/MWh'], ['Hour', p.time], ['Source', p.src]],
+    price: p => [['Day-ahead price', p.eur != null ? fmt(p.eur) + ' €/MWh' : 'no price for this hour'], ['Hour', p.time], ['Source', p.src]],
     _: p => [['Type', p.kind], ['Capacity', p.mw != null ? fmt(p.mw, 1) + ' MW' : p.cap], ['Status', p.status], ['Owner', p.owner || p.operator], ['River', p.river],
       ['Reservoir', p.reservoir], ['Mapped area', p.area ? fmt(p.area) + ' m²' : null], ['Place', p.place || p.region || p.state || p.country], ['Target', p.target]]
   };

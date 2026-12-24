@@ -1,4 +1,6 @@
-"""Elexon Insights generation outturn by fuel (FUELHH summary), last 24 h.
+"""Elexon Insights generation outturn by fuel (FUELHH summary), last 36 h.
+
+Elexon gives the last 24 h; the half-hours before that are kept from our own last file.
 
 Half-hourly average MW per fuel type as reported by Elexon BMRS. Scope is
 transmission-metered generation: embedded (distribution-connected) solar and wind
@@ -22,6 +24,8 @@ UNIT="MW"
 FUELS=("BIOMASS","CCGT","COAL","NPSHYD","NUCLEAR","OCGT","OIL","OTHER","PS","WIND")
 INTERCONNECTOR=re.compile(r"INT[A-Z0-9]{2,8}")
 STEP=timedelta(minutes=30)
+KEEP=timedelta(hours=36)
+MAX_ROWS=80
 MAX=1_000_000
 def utc(v):
     if not isinstance(v,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z",v):raise ValueError("Elexon timestamp")
@@ -69,7 +73,7 @@ def validate(d,now=None):
     collected=datetime.fromisoformat(str(d["collectedAt"]).replace("Z","+00:00"))
     if collected.utcoffset()!=timedelta(0) or collected>now+timedelta(minutes=2):raise ValueError("Elexon vintage")
     rows=d["rows"]
-    if not isinstance(rows,list) or not 1<=len(rows)<=60:raise ValueError("Elexon projection count")
+    if not isinstance(rows,list) or not 1<=len(rows)<=MAX_ROWS:raise ValueError("Elexon projection count")
     prev=None
     for r in rows:
         if set(r)!={"startUtc","settlementPeriod","fuels"} or not isinstance(r["fuels"],dict) or not r["fuels"]:raise ValueError("Elexon projection schema")
@@ -85,6 +89,13 @@ def refresh(root,get=fetch,now=None):
         old=json.loads(p.read_text())
         validate(old,now)
         if utc(doc["latestSourceTime"])<utc(old["latestSourceTime"]):raise ValueError("Elexon source time regressed")
+        # Only half-hours older than everything in the answer: what Elexon still gives always comes from Elexon now.
+        first=utc(doc["rows"][0]["startUtc"]);limit=utc(doc["latestSourceTime"])-KEEP
+        earlier=[r for r in old["rows"] if limit<utc(r["startUtc"])<first]
+        if earlier:
+            doc["rows"]=earlier+doc["rows"]
+            doc["note"]+=" Half-hours before "+doc["rows"][len(earlier)]["startUtc"]+" are kept from earlier answers; sourceSha256 is of the newest answer."
+            validate(doc,now)
     write_json(p,doc)
     last=doc["rows"][-1]
     print("ELEXON_GB_FUEL "+json.dumps({"latest":doc["latestSourceTime"],"periods":len(doc["rows"]),"fuels":len(last["fuels"]),"sourceSha256":doc["sourceSha256"]}))

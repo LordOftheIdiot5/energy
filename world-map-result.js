@@ -1,6 +1,6 @@
 /* What happens when something is built on the Simulated map: line types and transformers, the power that runs in each line,
    and the effect on cost, climate, nature, land and water. No drawing here, so it can be tested on its own.
-   Every figure says what it is: measured (from a source), calculated (from sources, by the method given) or estimated (a rule of thumb).
+   Every figure says what it is: from a source (read there), calculated (from sources, by the method given) or estimated (a rule of thumb).
    What we do not know is said as unknown, never as good. */
 (function (root) {
   'use strict';
@@ -228,7 +228,7 @@
     const c = climate && climate.countries[country], real = c && c.fullPowerShare[FLEET[i.kind]];
     return real ? { share: real, year: c.year } : RUN[i.kind] ? { share: RUN[i.kind], example: true } : null;
   }
-  const M = 'measured', C = 'calculated', E = 'estimated';
+  const M = 'source', C = 'calculated', E = 'estimated';
   /* c: { item, role, build, flows, faults, found (NordlFind.near), area, price, supply, climate, nature, room (NordlFind.room), now, fmt, far }
      -> { verdict, dot, rows: [{ id, title, dot, line, more: [..], facts: [[what, value, kind, from]], links: [[words, address]] }], open: [..] }
      dot: good, look, bad, unknown, or '' for a plain fact that is neither good nor bad */
@@ -256,21 +256,23 @@
     rows.push(grid);
     if (country) rows.push(roomRow(c, g));
 
-    const run = running(i, climate, country), gwh = run && role !== 'store' ? i.size * 8.76 * run.share / 100 : null, k = climate && climate.countries[country];
+    // a new hydro plant: the river decides what it makes in a year, and no source of ours knows this river. Only the visitor's own share gives a year
+    const river = i.kind === 'hydro' && role === 'make', noYear = river && !i.load, run = noYear ? null : running(i, climate, country), gwh = run && role !== 'store' ? i.size * 8.76 * run.share / 100 : null, k = climate && climate.countries[country];
     if (gwh != null) {
       const from = run.own ? 'Your own number' : run.year ? `What ${country}’s plants really made in ${run.year}. ${climate.source}` : 'An example. Set your own';
       const facts = [['Runs at full power', `${n(run.share, run.share % 1 ? 1 : 0)}% of the year`, run.year ? C : run.own ? 'yours' : E, from], [role === 'make' ? 'Makes in a year' : 'Uses in a year', `${n(gwh)} GWh`, C, 'Size × hours in a year × share of the year']];
       const share = k && gwh / (k.demandTwh * 1000) * 100; if (k) facts.push([`All of ${country}, ${k.year}`, `${n(k.demandTwh, 1)} TWh`, M, climate.source]);
-      rows.push({ id: 'energy', title: role === 'make' ? 'Power it makes' : 'Power it uses', dot: '', line: `${n(gwh)} GWh a year${k ? `, ${share < .1 ? n(share, 2) : n(share, 1)}% of ${country}’s use` : ''}`, more: [], facts });
-    }
-    if (c.price && role !== 'store') rows.push({ id: 'money', title: role === 'make' ? 'What it earns' : 'What it costs', dot: '', line: `About €${n(three(c.price.mean * i.size), 0)} an hour at full power, at today’s price`, more: ['Without grid fees, taxes and the cost of building it. One day says little about a year.'],
+      rows.push({ id: 'energy', title: role === 'make' ? 'Power it makes' : 'Power it uses', dot: '', line: `${n(gwh)} GWh a year${k ? `, ${share < .1 ? n(share, 2) : n(share, 1)}% of ${country}’s use` : ''}${river ? ', if the river has the water' : ''}`, more: river ? ['This is your own number. We do not know how much water the river has here.'] : [], facts });
+    } else if (noYear) rows.push({ id: 'energy', title: 'Power it makes', dot: 'unknown', line: 'What it makes in a year is not known. The water decides', facts: [],
+      more: [`It can give up to ${n(i.size)} MW at a time, but only when there is enough water.`, 'A hydro plant needs a river with enough water and fall. Whether there is one here is not in our data.', 'If you have a figure from a study of the river, write it below as a share of the year at full power.'] });
+    if (c.price && role !== 'store') rows.push({ id: 'money', title: role === 'make' ? 'What it earns' : 'What it costs', dot: '', line: `About €${n(three(c.price.mean * i.size), 0)} an hour at full power, at today’s price`, more: ['Without grid fees, taxes and the cost of building it. One day says little about a year.', ...(river ? ['It earns this only in hours with enough water.'] : [])],
       facts: [[`Price in ${area.zone}, average today`, `€${n(c.price.mean, 0)} per MWh`, M, c.price.source], ['Over the day', `€${n(c.price.min, 0)} to €${n(c.price.max, 0)}`, M, c.price.source]] });
     if (gwh != null && k) {
       if (role === 'use') rows.push({ id: 'climate', title: 'Climate', dot: '', line: `About ${big(gwh * k.gramsPerKwh)} tonnes of CO₂ a year from the power it uses`, more: [`Counted with the average of what ${country} makes. What really starts up to feed a new user can be cleaner or dirtier.`],
         facts: [[`Emissions per kWh made in ${country}, ${k.year}`, `${n(k.gramsPerKwh, 1)} g`, M, climate.source], ['In a year', `${big(gwh * k.gramsPerKwh)} tonnes`, C, 'GWh × grams per kWh']] });
       else { const x = climate.plants.gramsPerKwh[FUEL[i.kind]]; if (x) rows.push({ id: 'climate', title: 'Climate', dot: '', line: `About ${n(x)} g of CO₂ per kWh it makes. ${country}’s average is ${n(k.gramsPerKwh)} g`, more: ['Over the whole life of the plant: building it, fuel and running it.'],
         facts: [[`World average for ${FUEL[i.kind]}, ${climate.plants.year}`, `${n(x)} g per kWh`, M, climate.source], ['In a year', `${big(gwh * x)} tonnes`, C, 'GWh × grams per kWh']] }); }
-    }
+    } else if (noYear) rows.push({ id: 'climate', title: 'Climate', dot: 'unknown', line: 'CO₂ in a year is not known, because what it makes in a year is not known', more: [], facts: [] });
     if (country) {
       const w = c.nature, src = 'European Environment Agency: nationally designated areas and Natura 2000 (2024)', cl = 'Corine Land Cover 2018, European Environment Agency and Copernicus';
       if (w === 'ask') rows.push({ id: 'nature', title: 'Nature and land', dot: 'unknown', ask: true, line: 'Not checked yet', more: [], facts: [] });
@@ -296,7 +298,7 @@
         facts: [['Water per kWh, lowest and highest EU country', '0.07 to 1.28 litres', M, eu], ['Water in a year', `${big(gwh * 70)} to ${big(gwh * 1280)} m³`, E, 'GWh × litres per kWh, counting all power as computer power'], ['Heat', `up to ${n(i.size)} MW`, E, 'Nearly all power a data centre uses ends as heat']] });
     }
     const reds = rows.filter(r => r.dot === 'bad').length, ambers = rows.filter(r => r.dot === 'look').length, wait = rows.some(r => r.dot === 'wait');
-    const nat = rows.find(r => r.id === 'nature'), blind = !country ? 'Connected. Cost, climate and nature are only checked in the Nordic countries so far' : nat && nat.dot === 'unknown' ? 'The power works. Nature is not checked' : '';
+    const nat = rows.find(r => r.id === 'nature'), blind = noYear ? 'The power line works. Whether the river has enough water is not known' : !country ? 'Connected. Cost, climate and nature are only checked in the Nordic countries so far' : nat && nat.dot === 'unknown' ? 'The power works. Nature is not checked' : '';
     const verdict = reds ? ['bad', reds === 1 ? 'One problem to solve' : `${reds} problems to solve`] : !linked ? ['look', 'Not connected yet'] : ambers ? ['look', ambers === 1 ? 'Could work, with one thing to look at' : `Could work, with ${ambers} things to look at`] : wait ? ['wait', 'Working it out…'] : blind ? ['unknown', blind] : ['good', 'Works, as far as we can check'];
     return { verdict: verdict[1], dot: verdict[0], share: run ? n(run.share, run.share % 1 ? 1 : 0) : "", rows, open: ['What happens when a line fails', 'Homes and noise nearby', 'Effect on power prices', 'Cost of building it', 'Permits'] };
   }

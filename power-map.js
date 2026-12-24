@@ -6,7 +6,15 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (v, d = 0) => v == null || !isFinite(v) ? null : v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const FRESH_MS = 7 * 3600e3;            // same "up to date" rule as the Overview
+  const FRESH_MS = 7 * 3600e3;            // up to 7 hours counts as up to date (older is not shown) ...
+  const NOTE_MS = 2 * 3600e3;             // ... but over 2 hours a figure shows its age and is never called live or "now"
+  const isOld = t => Date.now() - Date.parse(t) > NOTE_MS, hoursAgo = t => Math.round((Date.now() - Date.parse(t)) / 3600e3) + ' h ago';
+  // "as of 09:00 UTC \u00b7 5 h ago", with the date when it was yesterday; nothing for a figure of the last two hours
+  function ageNote(t) {
+    if (!t || !isOld(t)) return ''; const d = new Date(t).toUTCString(), today = new Date().toUTCString();
+    return 'as of ' + (d.slice(0, 16) === today.slice(0, 16) ? '' : d.slice(5, 11) + ' ') + d.slice(17, 22) + ' UTC \u00b7 ' + hoursAgo(t);
+  }
+  const oldest = ts => ts.filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   const NONE = '#5b6470';                 // grey = no data
   const FUEL = {                          // same colours as the Overview
     coal: ['Coal', '#9b8a78'], gas: ['Gas', '#ff7d66'], oil: ['Oil', '#6b7f90'], nuclear: ['Nuclear', '#a493ff'], hydro: ['Hydro', '#3ddbb0'],
@@ -79,7 +87,7 @@
         const nb = code[id]; if (!nb || mw == null) return;
         const k = [cc, nb].sort().join('-'); if (flows[k]) return;
         // positive = import into the reporting country
-        flows[k] = mw >= 0 ? { from: nb, to: cc, mw } : { from: cc, to: nb, mw: -mw };
+        flows[k] = mw >= 0 ? { from: nb, to: cc, mw, at: l.timeUtc } : { from: cc, to: nb, mw: -mw, at: l.timeUtc };
       });
     });
     let freq = null; const fq = eg && eg.frequency && eg.frequency.latest;
@@ -111,12 +119,15 @@
       const gen = lv.reduce((a, c) => a + c.live.genMw, 0), ren = lv.reduce((a, c) => a + c.live.genMw * c.live.ren / 100, 0);
       const pr = cs.filter(c => c.live && c.live.price != null), avgP = pr.length ? pr.reduce((a, c) => a + c.live.price, 0) / pr.length : null;
       const big = D.eu.flows.slice().sort((a, b) => b.mw - a.mw)[0];
-      badge.textContent = 'Live · ' + R.name; badge.className = 'pm-eyebrow';
-      $('pmLede').textContent = `${lv.length} of ${cs.length} countries reporting live generation (newest data ≤ 7 h old).`;
-      kp.push(kpi('Generation now', gen ? fmt(gen / 1000) + ' GW' : null, lv.length + ' countries'));
-      kp.push(kpi('Renewable share now', gen ? fmt(100 * ren / gen) + ' %' : null, 'hydro, wind, solar, biomass'));
+      // one figure over two hours old is enough: the sum is then not from now
+      const old = lv.filter(c => isOld(c.live.at)), first = oldest(lv.map(c => c.live.at)), now = lv.length > 0 && !old.length, part = old.length ? ', ' + (old.length < lv.length ? 'oldest ' : '') + ageNote(first) : '';
+      badge.textContent = (now ? 'Live · ' : lv.length ? 'Latest figures · ' : 'No recent generation figures · ') + R.name; badge.className = 'pm-eyebrow';
+      $('pmLede').textContent = now ? `${lv.length} of ${cs.length} countries reporting live generation.`
+        : `${lv.length} of ${cs.length} countries have generation figures from the last 7 hours.` + (old.length ? ` ${old.length === lv.length ? 'All' : old.length} over 2 hours old (oldest: ${ageNote(first)}).` : '');
+      kp.push(kpi(now ? 'Generation now' : 'Generation, latest', gen ? fmt(gen / 1000) + ' GW' : null, lv.length + ' countries' + part));
+      kp.push(kpi(now ? 'Renewable share now' : 'Renewable share, latest', gen ? fmt(100 * ren / gen) + ' %' : null, 'hydro, wind, solar, biomass' + part));
       kp.push(kpi('Average day-ahead price', avgP != null ? '€' + fmt(avgP) + '/MWh' : null, pr.length + ' countries, this hour'));
-      kp.push(kpi('Largest flow', big ? fmt(big.mw / 1000, 1) + ' GW' : null, big ? name(big.from) + ' → ' + name(big.to) : ''));
+      kp.push(kpi('Largest flow', big ? fmt(big.mw / 1000, 1) + ' GW' : null, big ? name(big.from) + ' → ' + name(big.to) + (isOld(big.at) ? ', ' + ageNote(big.at) : '') : ''));
       kp.push(kpi('Grid frequency', D.eu.freq ? fmt(D.eu.freq.hz, 3) + ' Hz' : null, D.eu.freq ? 'Continental Europe, ' + hhmm(D.eu.freq.timeUtc) + ' UTC' : ''));
       kp.push(kpi('Operating capacity', fmt(totalGw) + ' GW', fmt(plants) + ' plants (GEM)'));
     } else {
@@ -138,11 +149,12 @@
     // layers + legends
     const L = [`<label class="pm-layer"><input type="checkbox" data-layer="countries" ${st.layers.countries ? 'checked' : ''}> Countries <small>size = capacity</small></label>
       <div class="pm-scale" style="background:linear-gradient(90deg,${SEQ.map(s => s[1]).join(',')})" aria-hidden="true"></div>
-      <div class="pm-scale-lab"><span>0 %</span><span>${R.live ? 'Renewable share of generation now' : 'Wind + solar share, latest year'}</span><span>100 %</span></div>
+      <div class="pm-scale-lab"><span>0 %</span><span>${R.live ? (cs.some(c => c.live && c.live.at) && !cs.some(c => c.live && c.live.at && isOld(c.live.at)) ? 'Renewable share of generation now' : 'Renewable share, latest figures') : 'Wind + solar share, latest year'}</span><span>100 %</span></div>
       <div class="pm-keys"><span class="pm-key"><span class="pm-sw" style="background:${NONE}"></span>No data</span></div>`];
     L.push(`<label class="pm-layer"><input type="checkbox" data-layer="plants" ${st.layers.plants ? 'checked' : ''}> Power plants <small>${R.live ? '≥ 250 MW, GEM 2026' : '≥ ' + R.plantsMinMw + ' MW, WRI 2021 snapshot'}</small></label>
       <div class="pm-keys">${Object.keys(FUEL).filter(f => f !== 'other').map(f => `<span class="pm-key"><span class="pm-sw" style="background:${FUEL[f][1]}"></span>${FUEL[f][0]}</span>`).join('')}</div>`);
-    if (R.live) L.push(`<label class="pm-layer"><input type="checkbox" data-layer="flows" ${st.layers.flows ? 'checked' : ''}> Cross-border flows now <small>GW</small></label>
+    const flowAt = R.live ? oldest(D.eu.flows.map(x => x.at)) : null;
+    if (R.live) L.push(`<label class="pm-layer"><input type="checkbox" data-layer="flows" ${st.layers.flows ? 'checked' : ''}> Cross-border flows${flowAt && !isOld(flowAt) ? ' now' : ''} <small>GW${!flowAt ? ', no figures from the last 7 hours' : isOld(flowAt) ? ', oldest ' + ageNote(flowAt) : ''}</small></label>
       <div class="pm-keys">${FLOW.ramp.map((c, i) => `<span class="pm-key"><span class="pm-sw" style="background:${c}"></span>${FLOW.steps[i]}</span>`).join('')}</div>`);
     $('pmLayers').innerHTML = L.join('');
     $('pmLayers').querySelectorAll('input[data-layer]').forEach(i => i.addEventListener('change', () => { st.layers[i.dataset.layer] = i.checked; applyVisibility(); }));
@@ -152,10 +164,10 @@
       `<div class="pm-cap-row"><b>${FUEL[f][0]}</b><span class="pm-cap-bar" style="width:${(100 * capGw[f] / max).toFixed(1)}%;background:${FUEL[f][1]}"></span><span>${fmt(capGw[f], capGw[f] < 10 ? 1 : 0)} GW</span></div>`).join('')
       || '<p class="pm-na">No data</p>';
     // countries table
-    const shareH = R.live ? 'Renew. now' : 'Wind+solar';
+    const shareH = R.live ? 'Renewable' : 'Wind+solar';
     $('pmTop').innerHTML = `<table class="pm-table"><thead><tr><th>Country</th><th>GW</th><th>${shareH}</th>${R.live ? '<th>€/MWh</th>' : '<th>Plants</th>'}</tr></thead><tbody>${
       cs.slice(0, R.country ? 1 : 15).map(c => { const s = shareOf(c), tot = Object.values(c.gw).reduce((a, v) => a + v, 0);
-        return `<tr><td><button type="button" data-code="${esc(c.code)}">${esc(c.name)}</button></td><td>${fmt(tot, tot < 10 ? 1 : 0)}</td><td>${s == null ? '<span class="pm-na">no data</span>' : fmt(s) + ' %'}</td>${
+        return `<tr><td><button type="button" data-code="${esc(c.code)}">${esc(c.name)}</button></td><td>${fmt(tot, tot < 10 ? 1 : 0)}</td><td>${s == null ? '<span class="pm-na">no data</span>' : fmt(s) + ' %' + (R.live && isOld(c.live.at) ? `<small class="pm-old">${hoursAgo(c.live.at)}</small>` : '')}</td>${
           R.live ? `<td>${c.live && c.live.price != null ? fmt(c.live.price) : '<span class="pm-na">no data</span>'}</td>` : `<td>${fmt(c.plants)}</td>`}</tr>`; }).join('')}</tbody></table>`
       + (cs.length > 15 && !R.country ? `<p class="pm-na" style="font-size:11px;margin:4px 0 0">Largest 15 of ${cs.length} by capacity; all are on the map.</p>` : '');
     $('pmTop').querySelectorAll('button[data-code]').forEach(b => b.addEventListener('click', () => focusCountry(b.dataset.code)));
@@ -165,7 +177,7 @@
     $('pmMissing').innerHTML = miss.map(m => `<li>${esc(m)}</li>`).join('');
     const src = ['<a href="https://globalenergymonitor.org/projects/global-integrated-power-tracker/">Global Energy Monitor</a> (capacity' + (R.live ? ', plants' : '') + ', CC BY 4.0)',
       '<a href="https://ember-energy.org/">Ember</a> (wind and solar share, CC BY 4.0)'];
-    if (R.live) src.push('<a href="https://www.energy-charts.info/">Energy-Charts</a> (live mix, flows, frequency, CC BY 4.0)', 'day-ahead prices as on the Overview');
+    if (R.live) src.push('<a href="https://www.energy-charts.info/">Energy-Charts</a> (generation mix, flows, frequency, CC BY 4.0)', 'day-ahead prices as on the Overview');
     else src.push('<a href="https://datasets.wri.org/datasets/global-power-plant-database">WRI Global Power Plant Database</a> (plants, 2021 snapshot, CC BY 4.0)');
     if (R.us) src.push('<a href="https://www.eia.gov/electricity/gridmonitor/">EIA-930</a> (US demand and generation)');
     $('pmSources').innerHTML = 'Sources: ' + src.join(' · ') + '. Country markers sit at the middle of each country\'s plants; they are not facility locations.';
@@ -203,7 +215,7 @@
     const f = [];
     if (R.live) st.data.eu.flows.forEach(x => {
       const a = st.byCode2[x.from], b = st.byCode2[x.to]; if (!a || !b || !a.at || !b.at || x.mw < 50) return;
-      f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [a.at, b.at] }, properties: { mw: x.mw, label: a.name + ' → ' + b.name } });
+      f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [a.at, b.at] }, properties: { mw: x.mw, at: x.at, label: a.name + ' → ' + b.name } });
     });
     f.sort((p, q) => p.properties.mw - q.properties.mw);   // largest drawn last, on top
     return { type: 'FeatureCollection', features: f };
@@ -248,7 +260,7 @@
     const tot = Object.values(c.gw).reduce((a, v) => a + v, 0), top = Object.entries(c.gw).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const rows = [`<p>Operating capacity ${fmt(tot, tot < 10 ? 1 : 0)} GW · ${fmt(c.plants)} plants</p>`,
       `<p>Largest: ${top.map(([f, v]) => FUEL[f][0] + ' ' + fmt(v, v < 10 ? 1 : 0) + ' GW').join(', ')}</p>`];
-    if (R.live) rows.push(c.live && c.live.ren != null ? `<p>Renewable share now ${fmt(c.live.ren)} % of ${fmt(c.live.genMw / 1000, 1)} GW (${hhmm(c.live.at)} UTC)</p>` : '<p class="pm-na">No live generation data</p>',
+    if (R.live) rows.push(c.live && c.live.ren != null ? `<p>Renewable share ${isOld(c.live.at) ? '' : 'now '}${fmt(c.live.ren)} % of ${fmt(c.live.genMw / 1000, 1)} GW (${ageNote(c.live.at) || hhmm(c.live.at) + ' UTC'})</p>` : '<p class="pm-na">No generation figures from the last 7 hours</p>',
       c.live && c.live.price != null ? `<p>Day-ahead price now €${fmt(c.live.price)}/MWh</p>` : '<p class="pm-na">No price this hour</p>');
     rows.push(c.ember && c.ember.share != null ? `<p>Wind + solar ${fmt(c.ember.share, 1)} % of generation (${esc(c.ember.year)})</p>` : '<p class="pm-na">No yearly wind and solar data</p>');
     return `<div class="pm-pop"><h3>${esc(c.name)}</h3>${rows.join('')}</div>`;
@@ -257,7 +269,7 @@
     const f = e.features && e.features[0]; if (!f) return; const p = f.properties; let html;
     if (id === 'countries') html = countryHtml(st.byCode[p.code]);
     else if (id === 'plants') html = `<div class="pm-pop"><h3>${esc(p.name)}</h3><p>${FUEL[p.fuel][0]} · ${fmt(+p.mw)} MW</p><p>Source: ${esc(p.src)}</p></div>`;
-    else html = `<div class="pm-pop"><h3>${esc(p.label)}</h3><p>${fmt(+p.mw)} MW now (Energy-Charts)</p></div>`;
+    else html = `<div class="pm-pop"><h3>${esc(p.label)}</h3><p>${fmt(+p.mw)} MW ${isOld(p.at) ? ageNote(p.at) : 'now'} (Energy-Charts)</p></div>`;
     new maplibregl.Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(e.lngLat).setHTML(html).addTo(st.map);
   }
   function focusCountry(code) {
@@ -291,6 +303,12 @@
       .sort((a, b) => Object.values(b.gw).reduce((x, y) => x + y, 0) - Object.values(a.gw).reduce((x, y) => x + y, 0));
     st.countries.forEach(c => { st.byCode[c.code] = c; if (c.a2) st.byCode2[c.a2] = c; });
     renderPanel();
+    // a page left open gets older too: read again every ten minutes, and count the ages from the time it is then
+    if (R.live) setInterval(async () => {
+      if (document.hidden) return; const [g, n] = await Promise.all([get('data/europe-grid-v1.json'), get('data/energy.json')]); if (g) st.data.eg = g; if (n) st.data.en = n;
+      st.data.eu = europeLive(st.data.eg, st.data.en, Date.now()); st.countries.forEach(c => { c.live = (c.a2 && st.data.eu.live[c.a2]) || undefined; }); renderPanel();
+      const m = st.map; if (m && m.getSource('flows')) m.getSource('flows').setData(flowGeo()); if (m && m.getSource('countries')) m.getSource('countries').setData(countryGeo());
+    }, 600000);
     if (!window.maplibregl) { $('pmStatus').textContent = 'The map library could not load; the figures still apply.'; return; }
     const map = st.map = new maplibregl.Map({ container: 'pmMap', style: 'https://tiles.openfreemap.org/styles/dark',
       ...(R.globe ? { center: innerWidth < 760 ? [20, 30] : [-5, 25], zoom: innerWidth < 760 ? 1.1 : 2.1 } : { bounds: R.bounds }),

@@ -64,7 +64,7 @@
 <div class="ov2-head"><p class="ov2-eyebrow">EUROPE AND THE WORLD</p><h2 class="ov2-title ov2-title-2">The bigger picture</h2>
 <p class="ov2-lede">Every price zone through the day, every country\u2019s renewable share hour by hour, a month of gas, two decades of wind and sun, and the oil that moves through the world\u2019s narrowest sea lanes.</p></div>
 <section class="ov2-card"><h2>Prices across Europe today</h2><p class="ov2-sub">Day-ahead price by bidding zone and quarter-hour, €/MWh (UTC). Darker = cheaper, lighter = dearer; grey = not published.</p>${priceHeat()}</section>
-<section class="ov2-card"><h2>Renewable share, country by country</h2><p class="ov2-sub">Share of each country\u2019s generation from hydro, wind, solar and biomass, by hour (UTC). Grey = not reported yet, or one of the country\u2019s main sources is missing in that hour. The average needs at least half of the hours.</p>${renHeat()}</section>
+<section class="ov2-card"><h2>Renewable share, country by country</h2><p class="ov2-sub">Share of each country\u2019s generation from hydro, wind, solar and biomass, by hour (UTC). Grey = not reported yet, or one of the country\u2019s main sources is missing in that hour. The average needs at least half of the hours.${D.eg && D.eg.backup && Object.keys(D.eg.backup.countries || {}).length ? ' Hours are from ENTSO-E or Energy-Charts, one source per country and hour.' : ''}</p>${renHeat()}</section>
 <div class="ov2-grid2">
 <section class="ov2-card"><h2>A month of gas</h2><p class="ov2-sub">Where Europe\u2019s gas came from each gas day, GWh per day (ENTSOG)</p>${gasMonth()}</section>
 <section class="ov2-card"><h2>Wind and solar, worldwide</h2><p class="ov2-sub">Share of the world\u2019s electricity, 2011 onwards (Ember, yearly)</p>${emberWorld()}</section>
@@ -124,11 +124,11 @@ ${legendRamp(RAMP_PRICE, '€' + fmt(lo), '€' + fmt(hi) + '/MWh')}`;
     const eg = D.eg; if (!eg || !eg.countries || !eg.hourlyFields || !window.OvInsights) return empty('No hourly generation data available.');
     const REN = ['hydro', 'windOnshore', 'windOffshore', 'wind', 'solar', 'biomass'];
     const rows = [];
-    Object.entries(eg.countries).forEach(([k, c]) => {
-      const m = {};
-      // the same rule as the overview: no share for an hour without one of the country's main groups (m[h] = null)
-      OvInsights.hourMix(c, eg.hourlyFields).forEach(x => { let g = 0, r = 0; Object.entries(x.mix).forEach(([t, v]) => { if (v < 0) return; g += v; if (REN.includes(t)) r += v; }); if (x.gap.length) m[x.h] = null; else if (g > 0) m[x.h] = r / g * 100; });
-      if (Object.keys(m).length) rows.push({ k, m });
+    Object.entries(OvInsights.hourRows(eg)).forEach(([k, list]) => {
+      const m = {}, src = {};
+      // the same hours, sources and rule as the overview: no share for an hour without one of the country's main groups (m[h] = null)
+      list.forEach(x => { let g = 0, r = 0; src[x.h] = x.src; Object.entries(x.mix).forEach(([t, v]) => { if (v < 0) return; g += v; if (REN.includes(t)) r += v; }); if (x.gap.length) m[x.h] = null; else if (g > 0) m[x.h] = r / g * 100; });
+      if (Object.keys(m).length) rows.push({ k, m, src });
     });
     if (!rows.length) return empty('No hourly generation data available.');
     const hours = [...new Set(rows.flatMap(r => Object.keys(r.m)))].sort().slice(-24), n = hours.length;
@@ -139,7 +139,7 @@ ${legendRamp(RAMP_PRICE, '€' + fmt(lo), '€' + fmt(hi) + '/MWh')}`;
     let cells = '';
     rows.forEach((r, j) => { const y = 6 + j * rh, name = NAMES[r.k] || r.k;
       hours.forEach((h, i) => { const v = r.m[h];
-        cells += `<rect x="${f1(L + i * cw)}" y="${y}" width="${f1(cw - 1)}" height="${rh - 2}" rx="2" fill="${v == null ? MISSING : rampAt(RAMP_REN, v / 100)}"${tip(`<div class="ov2-tt">${esc(name)}</div>${tipRows([['Hour (UTC)', h.slice(11, 13) + ':00'], ['Renewable share', v === null ? 'a main source is missing' : v == null ? 'not reported yet' : fmt(v, 1) + ' %']])}`)}/>`; });
+        cells += `<rect x="${f1(L + i * cw)}" y="${y}" width="${f1(cw - 1)}" height="${rh - 2}" rx="2" fill="${v == null ? MISSING : rampAt(RAMP_REN, v / 100)}"${tip(`<div class="ov2-tt">${esc(name)}</div>${tipRows([['Hour (UTC)', h.slice(11, 13) + ':00'], ['Renewable share', v === null ? 'a main source is missing' : v == null ? 'not reported yet' : fmt(v, 1) + ' %'], ...(v == null ? [] : [['Source', r.src[h]]])])}`)}/>`; });
       cells += `<text x="${L - 8}" y="${y + 12}" class="ov2-ax" text-anchor="end">${esc(name)}</text><text x="${W - R + 8}" y="${y + 12}" class="ov2-val ov2-val-l">${r.avg != null ? fmt(r.avg) + ' %' : '–'}</text>`; });
     return `<div class="ov2-scrollx"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Renewable share by country and hour over the last ${n} hours${esc(ends)}" class="ov2-chart ov2-heat">
 ${cells}${hours.map((h, i) => +h.slice(11, 13) % 3 === 0 ? `<text x="${f1(L + i * cw)}" y="${H - 2}" class="ov2-ax">${h.slice(11, 13)}:00</text>` : '').join('')}<text x="${W - R + 8}" y="${H - 2}" class="ov2-ax">average</text></svg></div>
@@ -309,7 +309,7 @@ ${H.map((h, i) => `<rect x="${f1(X(i) - step / 2)}" y="8" width="${f1(step)}" he
   }
   function sources() {
     return ['Prices: Energy-Charts / Bundesnetzagentur SMARD (CC BY 4.0) and Nord Pool day-ahead via Hva koster strømmen',
-      'Generation: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0', (D.gas && D.gas.attribution) || 'ENTSOG TP https://transparency.entsog.eu/',
+      'Generation: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0', ...(D.eg && D.eg.backup && Object.keys(D.eg.backup.countries || {}).length ? ['Generation, countries Energy-Charts is behind on: ENTSO-E Transparency Platform'] : []), (D.gas && D.gas.attribution) || 'ENTSOG TP https://transparency.entsog.eu/',
       'Wind and solar: Ember (CC BY 4.0), adapted by Nordl', 'Oil prices and US grid: U.S. Energy Information Administration (public domain)',
       (D.oil && D.oil.portwatch && D.oil.portwatch.attribution) || 'IMF PortWatch', (D.oil && D.oil.jodi && D.oil.jodi.attribution) || 'JODI Oil World Database'].join(' · ');
   }

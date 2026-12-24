@@ -29,7 +29,7 @@ const small = () => ({ schemaVersion: 1, generated: '2026-12-23T01:16:59Z', sour
   const s = L.copy(station[0]); assert.deepEqual([s.kind, s.size, s.real.date, s.real.was], ['substation', null, '2026-12-16', { name: 'Alfa', kvs: [420, 300, 132], operator: 'Company A', mva: null }]);
   const l = L.copy(lines[0]); assert.deepEqual([l.a, l.b.name, l.via.length], [{ at: [10, 60], name: 'Alfa', kvs: [420, 300, 132] }, 'Substation without a name', 3]); l.kv = 420; assert.equal(L.state(l), 'changed');
   const loose = L.copy(lines[1]); assert.deepEqual([loose.b, loose.via.length], [{ at: [10, 60.3], name: 'End of the mapped line', kvs: [] }, 1]);
-  const words = L.original('station', s.real.was, k => k); assert.deepEqual(words.find(r => r[0] === 'Size'), ['Size', '', 'unknown']); assert.deepEqual(L.original('line', l.real.was, k => k).filter(r => r[2] !== 'measured').map(r => [r[0], r[2]]), [['Circuits', 'estimated'], ['Load today', 'unknown']]);
+  const words = L.original('station', s.real.was, k => k); assert.deepEqual(words.find(r => r[0] === 'Size'), ['Size', '', 'unknown']); assert.deepEqual(L.original('line', l.real.was, k => k).filter(r => r[2] !== 'source').map(r => [r[0], r[2]]), [['Circuits', 'estimated'], ['Load today', 'unknown']]);
 
   // the shape for "before and after"
   assert.deepEqual(L.entry({ id: 4, ...p }), { id: 4, of: 'plant', state: 'closed', gone: false, was: { kind: 'hydro', name: 'Falls', mw: 200 }, now: null, source: 'Plant source (2026-09), CC BY 4.0', date: '2026-09' });

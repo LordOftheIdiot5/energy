@@ -17,6 +17,7 @@ on:
       - tests/test_net_import_browser.cjs
       - tests/test_norway_fresher_browser.cjs
       - tests/test_hour_gaps_browser.cjs
+      - tests/test_hours_joined_browser.cjs
       - tests/test_overview_prices_browser.cjs
       - tests/test_grid_backup_browser.cjs
       - tests/test_global_overview_browser.cjs
@@ -40,6 +41,7 @@ on:
       - tests/test_outages_large_browser.cjs
       - tests/test_outages_maps_browser.cjs
       - tests/test_light_and_labels_browser.cjs
+      - tests/test_map_prices_age_browser.cjs
       - world-map.css
       - tests/test_world_map_browser.cjs
       - 'data/world-map/model-*.json'
@@ -58,6 +60,7 @@ on:
       - tests/test_world_where.cjs
       - tests/test_world_change.cjs
       - tests/test_world_change_browser.cjs
+      - tests/test_sim_labels_browser.cjs
       - tests/test_world_where_browser.cjs
       - scripts/nordic_climate.py
       - data/world-map/nordic-climate-v1.json
@@ -158,6 +161,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_net_import_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_norway_fresher_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_hour_gaps_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_hours_joined_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_map_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_page_maps_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_global_overview_browser.cjs
@@ -177,6 +181,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_maps_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outage_history_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_light_and_labels_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_prices_age_browser.cjs
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
@@ -186,6 +191,7 @@ jobs:
           node tests/test_sim_real.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_real_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_change_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_labels_browser.cjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:

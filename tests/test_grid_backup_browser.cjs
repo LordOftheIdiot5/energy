@@ -23,7 +23,7 @@ const HOUR = 3600e3, whole = Math.floor(Date.now() / HOUR) * HOUR, at = back => 
       await p.route('**/data/europe-grid-v1.json*', r => r.fulfill({json: doc}));
       await p.goto(base, {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
-      // found, shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box
+      // found, shown and read inside the page in one go: it redraws when a late data file comes, and a country found before that is no longer on the page
       const tip = k => p.evaluate(k => { document.querySelector(`#ov2 .ov2-shape[data-sel=${k}]`).dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300})); return document.querySelector('#ov2 .ov2-tip').innerText; }, k);
       const on = name === 'backup', legend = () => p.locator('#ov2 .ov2-legend').innerText(), said = '2 countries are from ENTSO-E now, because Energy-Charts is hours behind.';
       for (const [layer, main, second] of [['ren', '20 %', '90 %'], ['demand', '10.0 GW', '12.0 GW'], ['co2', '394 g', '59 g']]) {
