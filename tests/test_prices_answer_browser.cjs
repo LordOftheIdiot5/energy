@@ -1,0 +1,86 @@
+// The Prices page answers first: price now, cheap or dear, the cheapest and dearest hours, then what belongs to it, then the proof.
+// Prices are made here, relative to the real clock; the rest of the page uses the public build at ENERGY_TEST_URL.
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = process.env.PRICE_SHOTS;
+const HOUR = 3600e3, OSLO = 'Europe/Oslo';
+const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
+(async () => {
+  const browser = await chromium.launch({args: ['--no-sandbox']});
+  try {
+    const real = await (await fetch(new URL('data/energy.json', base))).json();
+    // the whole local day around now and the next one, whatever the time of day
+    let start = Math.floor(Date.now() / HOUR) * HOUR; const today = dayIn(start); while (dayIn(start - HOUR) === today) start -= HOUR;
+    let end = start; while (dayIn(end) === today) end += HOUR;
+    const hours = (from, n) => Array.from({length: n}, (_, i) => from + i * HOUR), T = hours(start, (end - start) / HOUR), M = hours(end, 24);
+    const eur = (list, f) => ({date: dayIn(list[0]), complete: true, currency: 'NOK', hours: list.map((_, i) => i), hourLabels: list.map((_, i) => String(i).padStart(2, '0') + ':00'), hourStartsUtc: list.map(t => new Date(t).toISOString()),
+      eur: list.map(f), local: list.map((t, i) => f(t, i) * 10), max: Math.max(...list.map(f)) * 10, min: 0, mean: 1, sourceUrl: 'https://example.com/prices', retrievedAt: new Date(Date.now() - 7 * HOUR).toISOString()});
+    const cents = (list, f) => ({date: dayIn(list[0]), complete: true, marketType: 'day_ahead', intervalSeconds: 3600, startsUtc: list.map(t => new Date(t).toISOString()), cents: list.map(f), priceSource: 'Test feed', retrievedAt: new Date().toISOString()});
+    const zone = (z, f, tomorrow) => ({zone: z, country: z.slice(0, 2), label: 'Zone ' + z, currency: 'NOK', stale: false, today: eur(T, f), tomorrow: tomorrow ? eur(M, f) : null});
+    const doc = (over = {}) => ({...real, generated: new Date(Date.now() - 60e3).toISOString(), zones: [zone('NO1', (t, i) => (i + 1) / 100, true), zone('NO5', (t, i) => (i + 1) / 100, true), zone('SE3', () => .001, true)],
+      europe: [{...cents(T, (t, i) => i - 3), zone: 'FR', name: 'France', country: 'FR', unit: 'eurocent/kWh', stale: false}], ...over});
+    async function open(width, d, opt = {}) {
+      const ctx = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce', timezoneId: opt.tz || OSLO, hasTouch: width < 700}), p = await ctx.newPage(), errors = [];
+      p.on('pageerror', e => errors.push(String(e)));
+      await p.route('**/data/energy.json*', r => { const x = typeof d === 'function' ? d() : d; return x ? r.fulfill({json: x}) : r.abort(); });
+      await p.goto(base + (opt.hash || '#prices'), {waitUntil: 'domcontentloaded'});
+      return {p, ctx, errors, text: s => p.locator(s).innerText()};
+    }
+    const i = Math.floor((Date.now() - start) / HOUR), left = T.length - i;
+    for (const width of [1200, 390]) {
+      const {p, ctx, errors, text} = await open(width, doc()); await p.locator('#priceNow .pa-big').waitFor({timeout: 30000});
+      // 1. the answer, in the first screen
+      assert.match(await text('#paTitle'), /NO1/); assert.equal(await p.locator('#paZone').inputValue(), 'NO1'); assert.match(await text('#paGuess'), /We guessed NO1.*cannot tell the zones in Norway apart.*Change it here/);
+      const now = await text('#paAnswer'); assert.ok(now.includes(`${(i + 1) * 10 < 100 ? ((i + 1) * 10).toFixed(1) : (i + 1) * 10} EUR/MWh`), now); assert.match(now, /euro cents per kWh/); assert.match(now, /NOK per kWh/); assert.match(await text('.pa-kwh'), /without tax, grid fee and support/);
+      assert.match(await text('.pa-level'), i < 8 ? /^Cheap/ : i >= 16 ? /^Dear/ : /^(In the middle|Close to today)/); assert.match(now, /Fetched 7 h ago/);
+      if (left > 1) { assert.match(now, /Cheapest left today/); assert.match(now, /Dearest left today/); } assert.match(now, /Cheapest tomorrow/);
+      assert.ok((await p.locator('.pa-level').boundingBox()).y < 900, 'the verdict is on the first screen');
+      assert.equal(await p.locator('#energyMap').isVisible(), false); assert.equal(await p.locator('#enNav a[href="#prices"], #enNav a[href="#day"]').count(), 1, 'one menu item');
+      // 2. what belongs to it, without a claim of cause
+      const why = await text('#paWhy'); assert.match(why, /Same price: NO5/); assert.match(why, /Cheaper: SE3 \(1\.0\)/); assert.match(why, /do not prove/); assert.doesNotMatch(why, /because|caused/i);
+      // 3. the proof: nothing is gone
+      const order = await p.evaluate(() => ['#priceNow', '#day', '#prices'].map(s => document.querySelector(s).getBoundingClientRect().top)); assert.ok(order[0] < order[1] && order[1] < order[2]);
+      await p.locator('#priceZonesFold > summary').click(); assert.equal(await p.locator('#zones .zone').count(), 4); assert.ok(await p.locator('#zones .zone').first().isVisible());
+      await p.locator('#priceModelFold > summary').click(); assert.ok(await p.locator('#priceModelResearch').isVisible()); assert.ok(await p.locator('#gbMarketIndex').isVisible());
+      await p.locator('#paTableFold > summary').click(); await p.locator('#paTable tbody tr').first().waitFor(); assert.equal(await p.locator('#paTable tbody tr').count(), T.length + 24);
+      // the hour chart is one Tab stop, with arrow keys, a mark and a line that says the price
+      const bars = p.locator('#curves .pro-hour-bar'); assert.equal(await bars.count(), T.length + 24); assert.equal(await p.locator('#curves [tabindex="0"]').count(), 1);
+      const at = () => p.evaluate(() => [...document.querySelectorAll('#curves .pro-hour-bar')].indexOf(document.activeElement));
+      await p.locator('#curves [tabindex="0"]').focus(); assert.equal(await at(), i, 'starts at this hour');
+      await p.keyboard.press('ArrowRight'); assert.equal(await at(), i + 1); assert.match(await text('#curveReadout'), /NOK\/kWh/); await p.keyboard.press('End'); assert.equal(await at(), T.length + 23); await p.keyboard.press('Home'); assert.equal(await at(), 0);
+      assert.ok(parseFloat(await p.evaluate(() => getComputedStyle(document.activeElement).strokeWidth)) >= 2, 'focus is seen'); await p.keyboard.press('Tab'); assert.equal(await at(), -1, 'one Tab leaves the chart');
+      // readable, and inside the screen, in both themes
+      for (const theme of ['dark', 'light']) {
+        await p.evaluate(t => { document.body.dataset.theme = t; }, theme);
+        const r = await p.evaluate(() => { const small = [], w = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
+          while (w.nextNode()) { const n = w.currentNode, e = n.parentElement; if (!n.data.trim() || /^(script|style|title|option|optgroup)$/i.test(e.tagName) || !e.getClientRects().length || !e.checkVisibility()) continue;
+            let f = parseFloat(getComputedStyle(e).fontSize); const s = e.closest('svg'); if (s && s.viewBox.baseVal.width) f *= s.getBoundingClientRect().width / s.viewBox.baseVal.width; if (f < 11) small.push(f.toFixed(1) + ' ' + n.data.trim().slice(0, 30)); }
+          return {small, wide: document.documentElement.scrollWidth - innerWidth}; });
+        assert.deepEqual(r.small, [], width + ' ' + theme + ': texts under 11 px'); assert.ok(r.wide <= 0, width + ' ' + theme + ': sideways scroll ' + r.wide);
+        if (shots) { await p.evaluate(() => { document.querySelectorAll('.pa-fold').forEach(f => { f.open = false; }); scrollTo(0, 0); }); await p.screenshot({path: `${shots}/prices-${width}-${theme}.png`, fullPage: true}); await p.evaluate(() => { document.querySelectorAll('.pa-fold').forEach(f => { f.open = true; }); }); }
+      }
+      // another zone: negative prices as they are, its own chart, and remembered
+      await p.locator('#paZone').selectOption('FR'); assert.match(await text('#paTitle'), /France/); const v = i - 3;
+      assert.ok((await text('.pa-kwh')).includes((v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(2)), 'France now'); assert.doesNotMatch(await text('#paAnswer'), /NOK/); assert.match(await text('#paAnswer'), /Tomorrow\u2019s prices/);
+      assert.equal(await bars.count(), T.length); assert.match(await text('#curves'), /euro cents\/kWh/);
+      await p.reload({waitUntil: 'domcontentloaded'}); await p.locator('#priceNow .pa-big').waitFor(); assert.equal(await p.locator('#paZone').inputValue(), 'FR'); assert.equal(await text('#paGuess'), '');
+      // a zone without prices is said, not shown as zero
+      await p.locator('#paZone').selectOption('PL'); assert.match(await text('#paAnswer'), /no price for this hour/i); assert.equal(await p.locator('.pa-big').count(), 0); assert.match(await text('#curves'), /No hourly prices/);
+      await p.locator('#paZone').selectOption('GB'); assert.match(await text('#paAnswer'), /no day-ahead price for Great Britain/);
+      assert.deepEqual(errors, []); await ctx.close();
+    }
+    { // old file: its age is said; the old address of the hour chart still leads to it
+      const {p, ctx, errors, text} = await open(1200, doc({generated: new Date(Date.now() - 5 * HOUR).toISOString()}), {hash: '#day', tz: 'Europe/Stockholm'});
+      await p.locator('#priceNow .pa-big').waitFor(); assert.equal(await p.locator('#paZone').inputValue(), 'SE3'); assert.match(await text('#paAnswer'), /data file is from 5 h ago/); assert.match(await text('.pa-level'), /^About the same all day/);
+      await p.evaluate(() => { location.hash = 'overview'; }); await p.waitForTimeout(200); await p.evaluate(() => { location.hash = 'day'; });
+      await p.waitForFunction(() => { const t = document.querySelector('#day').getBoundingClientRect().top; return t > -40 && t < 400; }); assert.equal(await p.locator('#enNav a[aria-current]').getAttribute('href'), '#prices');
+      assert.deepEqual(errors, []); await ctx.close();
+    }
+    { // the file does not arrive: that is said, and the button brings it
+      let up = false; const {p, ctx, errors, text} = await open(390, () => (up ? doc() : null)); await p.locator('[data-pa-again]').waitFor({timeout: 30000});
+      assert.match(await text('#paAnswer'), /could not be loaded/); up = true; await p.locator('[data-pa-again]').click(); await p.locator('#priceNow .pa-big').waitFor();
+      assert.deepEqual(errors, []); await ctx.close();
+    }
+    console.log('prices answer page ok');
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

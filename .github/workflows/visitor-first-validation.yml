@@ -13,6 +13,11 @@ on:
       - tests/test_energy_dashboard.cjs
       - tests/test_energy_dashboard_browser.cjs
       - tests/test_overview_v2_browser.cjs
+      - prices-answer.js
+      - prices-answer.css
+      - portal.js
+      - tests/test_prices_answer.cjs
+      - tests/test_prices_answer_browser.cjs
       - tests/test_overview_headline_browser.cjs
       - tests/test_net_import_browser.cjs
       - tests/test_norway_fresher_browser.cjs
@@ -155,6 +160,7 @@ jobs:
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
           sleep 1
           node tests/test_overview_insights.cjs
+          node tests/test_prices_answer.cjs
           node tests/test_gas_use.cjs
           python3 -m unittest discover -s tests -p "test_gas_use_check.py"
           python3 -m unittest discover -s tests -p "test_gas_use_yearly.py"
@@ -165,6 +171,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_region_power.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_prices_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_prices_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_denmark_mix_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_grid_backup_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_headline_browser.cjs
