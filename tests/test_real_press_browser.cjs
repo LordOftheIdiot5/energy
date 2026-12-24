@@ -20,7 +20,8 @@ async function run(width, height) {
     const q = await aim(SPOT); let [asked, card] = await pressing(q, 100); assert.ok(asked > 0, 'the swap was hit'); assert.match(card, /^400 kV line/, 'the press opens the card, although the map swapped its data just then'); await shot('opened');
     await aim(SPOT); [asked, card] = await pressing(await aim(SPOT), 100, 200); assert.ok(asked > 0); assert.match(card, /^400 kV line/, 'the place that was pressed, not the old point on the screen');
     // on empty map: the open card closes, also when the swap lasts; it does not go on asking
-    [asked, card] = await pressing(await aim([21.2, 62.3]), 100); assert.equal(card, '', 'empty map closes the card'); [asked, card] = await pressing(await aim(SPOT), 5000); const after = asked; await p.waitForTimeout(300); assert.deepEqual([card, await p.evaluate(() => window.swap.asked) - after], ['', 0], 'given up after a while'); await p.evaluate(() => { window.swap.until = 0; });
+    [asked, card] = await pressing(await aim([21.2, 62.3]), 100); assert.equal(card, '', 'empty map closes the card'); [asked, card] = await pressing(await aim(SPOT), 5000); // a slow machine asks its last time later: wait for the stop, which must come while the swap still lasts
+    let after = -1; while (after !== asked) { after = asked; await p.waitForTimeout(400); asked = await p.evaluate(() => window.swap.asked); } assert.ok(asked > 0); assert.ok(await p.evaluate(() => performance.now() < window.swap.until), 'given up while the swap still lasts'); assert.equal(await p.locator('#wmInfo').isVisible(), false); await p.evaluate(() => { window.swap.until = 0; });
     assert.deepEqual(errors, []);
 
     // 2. a plan saved before the correction: said, never changed by itself, taken over with a button, and undone
