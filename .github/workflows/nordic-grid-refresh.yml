@@ -12,7 +12,7 @@ on:
         options: [auto, 'yes', 'no']
         default: auto
       accept:
-        description: Take a large change after you have looked at it. Source names with spaces (wattapp vattenfall kapacitetskort elenia epv jse kss svk), or power
+        description: Take a large change after you have looked at it. Source names with spaces (wattapp vattenfall kapacitetskort elenia epv jse kss svk), power or hydro
         type: string
         default: ''
   pull_request:
@@ -22,10 +22,13 @@ on:
       - scripts/nordic_power.py
       - scripts/nordic_grid_capacity.py
       - scripts/gem_power_plants.py
+      - scripts/norway_small_hydro.py
       - tests/test_nordic_power.py
       - tests/test_nordic_grid_capacity.py
+      - tests/test_norway_small_hydro.py
       - data/world-map/nordic-power-v1.json
       - data/world-map/nordic-grid-capacity-v1.json
+      - data/world-map/norway-small-hydro-v1.json
 permissions:
   contents: read
 concurrency:
@@ -34,6 +37,7 @@ concurrency:
 env:
   POWER: data/world-map/nordic-power-v1.json
   CAPACITY: data/world-map/nordic-grid-capacity-v1.json
+  HYDRO: data/world-map/norway-small-hydro-v1.json
 jobs:
   check:
     if: github.event_name == 'pull_request'
@@ -49,6 +53,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p test_nordic_power.py
           python -m unittest discover -s tests -p test_nordic_grid_capacity.py
+          python -m unittest discover -s tests -p test_norway_small_hydro.py
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
@@ -88,7 +93,7 @@ jobs:
       - name: Room on the grid
         id: capacity
         run: |
-          accept=(); for s in $ACCEPT; do [ "$s" = power ] || accept+=("$s"); done
+          accept=(); for s in $ACCEPT; do [ "$s" = power ] || [ "$s" = hydro ] || accept+=("$s"); done
           code=0
           python scripts/nordic_grid_capacity.py --out "$CAPACITY" --report "$RUNNER_TEMP/capacity.md" ${accept[@]:+--accept "${accept[@]}"} || code=$?
           case "$code" in
@@ -96,10 +101,20 @@ jobs:
             3) echo "kept=1" >> "$GITHUB_OUTPUT" ;;
             *) exit "$code" ;;
           esac
+      - name: Small hydro plants in Norway
+        id: hydro
+        run: |
+          accept=(); case " $ACCEPT " in *" hydro "*) accept=(--accept) ;; esac
+          if ! python scripts/norway_small_hydro.py --report "$RUNNER_TEMP/hydro.md" "${accept[@]}"; then
+            git checkout -- "$HYDRO"
+            echo "failed=1" >> "$GITHUB_OUTPUT"
+            printf '**The small hydro plants could not be read.** The last good file stays. The reason is in the log of the run.\n' > "$RUNNER_TEMP/hydro.md"
+          fi
       - name: Tests on the new files
         run: |
           python -m unittest discover -s tests -p test_nordic_power.py
           python -m unittest discover -s tests -p test_nordic_grid_capacity.py
+          python -m unittest discover -s tests -p test_norway_small_hydro.py
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
@@ -108,14 +123,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          cat "$RUNNER_TEMP/capacity.md" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/capacity.md" "$RUNNER_TEMP/hydro.md" >> "$GITHUB_STEP_SUMMARY"
           [ ! -f "$RUNNER_TEMP/power.md" ] || cat "$RUNNER_TEMP/power.md" >> "$GITHUB_STEP_SUMMARY"
-          if git diff --quiet -- "$POWER" "$CAPACITY"; then echo "Nothing changed, so no pull request."; exit 0; fi
+          if git diff --quiet -- "$POWER" "$CAPACITY" "$HYDRO"; then echo "Nothing changed, so no pull request."; exit 0; fi
           title="Nordic grid: new figures $(date -u +%F)"
           {
             echo "Made by [a scheduled run]($RUN). Nothing is live until this is merged."
             echo
             cat "$RUNNER_TEMP/capacity.md"
+            echo; cat "$RUNNER_TEMP/hydro.md"
             if [ -f "$RUNNER_TEMP/power.md" ]; then echo; cat "$RUNNER_TEMP/power.md"; fi
             echo
             echo "The tests for these files passed in the run. The browser tests do not start by themselves on a pull request made by a workflow: close and reopen it to start them."
@@ -123,7 +139,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git add -- "$POWER" "$CAPACITY"
+          git add -- "$POWER" "$CAPACITY" "$HYDRO"
           git commit -m "$title"
           # only this branch, which belongs to this workflow; each run starts again from main
           git push --force origin "HEAD:refs/heads/$BRANCH"
@@ -139,7 +155,7 @@ jobs:
             if [ -n "$issue" ]; then gh issue edit "$issue" --body-file "$RUNNER_TEMP/issue.md"; else gh issue create --title "$name" --body-file "$RUNNER_TEMP/issue.md"; fi
           fi
       - name: Say so when something was not refreshed
-        if: steps.power.outputs.failed || steps.capacity.outputs.kept
+        if: steps.power.outputs.failed || steps.capacity.outputs.kept || steps.hydro.outputs.failed
         run: |
           echo "::error::Part of the files kept their last good content. See the summary of this run."
           exit 1

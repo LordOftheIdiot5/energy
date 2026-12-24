@@ -1,15 +1,16 @@
 /* Real things on the Simulated map: "Show what's here" draws the real power plants, substations and lines in the view, and one of them
    can be added to the build as a copy (world-map-sim.js). The copy remembers its source, date and original values; the real data never changes.
-   Nordic countries only so far, from the data world-map-find.js holds. The upper part has no drawing in it, so it can be tested on its own.
+   Nordic countries only so far, from the data world-map-find.js holds; Norway's hydro plants under 20 MW come from NVE, in a small file of their own. The upper part has no drawing in it, so it can be tested on its own.
    Our rows have no lasting numbers, so a thing is found again by its place, kind and voltage. What is not known is said as not known. */
 (function (root) {
   'use strict';
   const F = root.NordlFind, YARD = .4, NEAR = .3, SHORT = .3, POINTS = 120;      // km: yards of one substation, a line end at a substation, the shortest line shown; corners kept in a build
   const KIND = { wind: 'turbine', solar: 'solar', hydro: 'hydro', nuclear: 'nuclear', gas: 'gas', coal: 'coal', bioenergy: 'bio', geothermal: 'geothermal' };
-  const OF = { plant: 'Power plants, 20 MW and more', station: 'Substations', line: 'Lines' };
+  const SMALL = 'data/world-map/norway-small-hydro-v1.json';
+  const OF = { plant: 'Power plants', station: 'Substations', line: 'Lines' };
   const real = v => typeof v === 'number' && Number.isFinite(v), text = (s, n) => typeof s === 'string' ? s.trim().slice(0, n) : '';
   const long = p => p.slice(1).reduce((t, q, i) => t + F.km(p[i], q), 0);
-  let all = null, from = null;
+  let all = null, from = null, small = null;      // small: Norway's small hydro plants, null while they are not here
 
   // things kept in squares of about 3 km, so that the ones near a place are found quickly
   const cell = (x, y) => Math.floor(x * 20) + ',' + Math.floor(y * 40);
@@ -37,6 +38,7 @@
   function read(d) {
     const day = s => (/\((\d{4}-\d\d(?:-\d\d)?)/.exec(s || '') || [])[1] || String(d.generated || '').slice(0, 10), plants = [], stations = [], lines = [], yards = new Map();
     from = { gem: { source: d.sources.plants, date: day(d.sources.plants) }, grid: { source: d.sources.grid, date: day(d.sources.grid) } };      // each thing names its own source: a second plant list can join with its own credit and date
+    if (small) { from.nve = { source: small.source, date: day(small.source) }; for (const p of small.plants) plants.push({ of: 'plant', from: 'nve', lon: p[0], lat: p[1], kind: 'hydro', mw: real(p[2]) && p[2] > 0 ? p[2] : null, name: p[3] || '' }); }
     for (const p of d.plants) if (KIND[p[2]]) plants.push({ of: 'plant', from: 'gem', lon: p[0], lat: p[1], kind: KIND[p[2]], mw: real(p[3]) && p[3] > 0 ? p[3] : null, name: p[4] || '' });
     for (const s of d.stations) {
       const kvs = s[2].split('/').map(Number).filter(v => v > 0), one = near(yards, s, YARD);
@@ -67,7 +69,9 @@
     for (const of of Object.keys(OF)) all[of].forEach((t, i) => { t.id = of + i; });      // for this visit only
     return true;
   }
-  const load = get => F.load(get).then(ok => ok ? all && all.data === F.all || (read(F.all), all.data = F.all, true) : false);
+  // the small plants may fail to load: then the rest is shown, the page says so, and the next press tries again
+  const less = get => small || !get ? Promise.resolve() : Promise.resolve().then(() => get(SMALL)).then(d => { if (d && d.schemaVersion === 1 && Array.isArray(d.plants)) small = d; }).catch(() => {});
+  const load = get => Promise.all([F.load(get), less(get)]).then(([ok]) => ok ? all && all.data === F.all && all.small === small || (read(F.all), all.data = F.all, all.small = small, true) : false);
   const get = id => { const m = /^([a-z]+)(\d+)$/.exec(id || ''); return all && m && Object.hasOwn(OF, m[1]) ? all[m[1]][+m[2]] || null : null; };
 
   // the name a person sees; a line has none in our data, so it is named by where it ends
@@ -110,7 +114,9 @@
   const only = l => l.length === 1 ? l : [], like = (a, b) => Math.abs(a - b) <= .03 * Math.max(a, b);
   function fits(x, path) {
     if (!all || !x.real) return null; const w = x.real.was;
-    if (x.real.of === 'plant') { const kind = all.plant.filter(p => (p.kind === w.kind || (p.kind === 'turbine' && w.kind === 'offshore')) && F.km([p.lon, p.lat], [x.lon, x.lat]) < 20), named = kind.filter(p => title(p).slice(0, 60) === w.name); return named.length ? only(named) : only(kind.filter(p => F.km([p.lon, p.lat], [x.lon, x.lat]) < 1)); }
+    if (x.real.of === 'plant') {
+      const nve = x.real.source.startsWith('NVE,'); if (nve && !small) return null;      // each copy is looked for in the source it came from
+      const kind = all.plant.filter(p => (p.from === 'nve') === nve && (p.kind === w.kind || (p.kind === 'turbine' && w.kind === 'offshore')) && F.km([p.lon, p.lat], [x.lon, x.lat]) < (nve ? .5 : 20)), named = kind.filter(p => title(p).slice(0, 60) === w.name); return named.length ? only(named) : only(kind.filter(p => F.km([p.lon, p.lat], [x.lon, x.lat]) < 1)); }
     if (x.real.of === 'station') return only(all.station.filter(s => Math.abs(s.lat - x.lat) < .004 && F.km([s.lon, s.lat], [x.lon, x.lat]) < YARD && (!w.kvs.length || s.kvs.some(a => w.kvs.some(b => like(a, b))))));
     const spots = [.25, .5, .75].map(f => along(path, f)), on = l => spots.every(q => q[0] >= l.box[0] - .01 && q[0] <= l.box[2] + .01 && q[1] >= l.box[1] - .01 && q[1] <= l.box[3] + .01 && F.off(l.path, q[0], q[1]) < .25);
     const fit = all.line.filter(l => l.type === w.type && like(l.kv, w.kv) && on(l)); if (fit.length < 2) return only(fit);
@@ -132,13 +138,13 @@
   // the real things in a box [west, south, east, north]; far out only the high voltages, and less says what is left out
   function within(b, zoom) {
     const min = zoom < 6.5 ? 200 : zoom < 8 ? 100 : 0, in_ = t => t.lon >= b[0] && t.lon <= b[2] && t.lat >= b[1] && t.lat <= b[3];
-    return !all ? null : { min, plant: all.plant.filter(in_), station: all.station.filter(s => in_(s) && s.kvs[0] >= min), line: all.line.filter(l => l.kv >= min && l.box[0] <= b[2] && l.box[2] >= b[0] && l.box[1] <= b[3] && l.box[3] >= b[1]) };
+    return !all ? null : { min, plant: all.plant.filter(p => in_(p) && (p.from !== 'nve' || !min)), station: all.station.filter(s => in_(s) && s.kvs[0] >= min), line: all.line.filter(l => l.kv >= min && l.box[0] <= b[2] && l.box[2] >= b[0] && l.box[1] <= b[3] && l.box[3] >= b[1]) };
   }
 
   // ------------------------------------------------------------------ on the map and in the panel
   const NONE = { type: 'FeatureCollection', features: [] }, LIST = 12, opened = new Set(['plant']), fc = f => ({ type: 'FeatureCollection', features: f });
   let map, api, sim, on = false, busy = false, failed = false, view = null, shown = null;
-  const pt = t => ({ type: 'Feature', properties: { id: t.id, of: t.of, name: `Real: ${title(t)}` }, geometry: { type: 'Point', coordinates: [t.lon, t.lat] } });
+  const pt = t => ({ type: 'Feature', properties: { id: t.id, of: t.of, small: t.from === 'nve', name: `Real: ${title(t)}` }, geometry: { type: 'Point', coordinates: [t.lon, t.lat] } });
   const ln = t => ({ type: 'Feature', properties: { id: t.id, of: 'line', kv: t.kv, cable: t.type === 'cable' }, geometry: { type: 'LineString', coordinates: t.path } });
   function look() {      // what is in view, without what is already in the build
     if (!on || !all) { view = null; return; }
@@ -149,10 +155,10 @@
   function add() {      // called again after every change of map style, before the build's own layers
     if (!map || map.getSource('real-here')) return;
     const line = ['==', ['geometry-type'], 'LineString'], of = k => ['==', ['get', 'of'], k], amber = '#f2a541', label = (min, more) => ({ minzoom: min, layout: { 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-field': ['get', 'name'], 'text-anchor': 'top', 'text-offset': [0, .9] }, paint: { 'text-color': '#ffc877', 'text-halo-color': '#04101a', 'text-halo-width': 1.6 }, ...more });
-    map.addSource('real-here', { type: 'geojson', data: NONE, attribution: '© OpenStreetMap contributors (ODbL), via Overture Maps; Global Energy Monitor (CC BY 4.0)' });
+    map.addSource('real-here', { type: 'geojson', data: NONE, attribution: '© OpenStreetMap contributors (ODbL), via Overture Maps; Global Energy Monitor (CC BY 4.0); NVE (NLOD 1.0)' });
     map.addLayer({ id: 'real-here-line', type: 'line', source: 'real-here', filter: line, layout: { 'line-join': 'round' }, paint: { 'line-color': amber, 'line-opacity': .7, 'line-width': ['step', ['get', 'kv'], 1.2, 100, 1.8, 200, 2.6, 380, 3.4] } });
     map.addLayer({ id: 'real-here-station', type: 'circle', source: 'real-here', filter: of('station'), paint: { 'circle-color': '#06101a', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 2.5, 10, 5], 'circle-stroke-color': amber, 'circle-stroke-width': 2 } });
-    map.addLayer({ id: 'real-here-plant', type: 'circle', source: 'real-here', filter: of('plant'), paint: { 'circle-color': amber, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 10, 8], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5 } });
+    map.addLayer({ id: 'real-here-plant', type: 'circle', source: 'real-here', filter: of('plant'), paint: { 'circle-color': amber, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 10, ['case', ['get', 'small'], 5.5, 8]], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5 } });
     map.addLayer({ id: 'real-here-station-name', type: 'symbol', source: 'real-here', filter: of('station'), ...label(9.5) });
     map.addLayer({ id: 'real-here-plant-name', type: 'symbol', source: 'real-here', filter: of('plant'), ...label(7) });
     draw();
@@ -180,7 +186,7 @@
       <p class="wm-note" role="status">${failed ? 'The real data could not load. Press the button to try again.' : !on || busy ? 'See the real plants, substations and lines, and add them to your plan.' : count ? 'Press a real thing on the map, or pick one from a list below.' : outside() ? 'This works in Norway, Sweden, Finland and Denmark so far. Move the map there.' : 'Nothing in our data in this view. That does not mean nothing is there.'}</p>
       ${on && view && count ? Object.entries(OF).map(([of, name]) => { const l = view[of]; if (!l.length) return ''; const top = opened.has(of) ? l.map(t => [away(t), t]).sort((p, q) => p[0] - q[0]).slice(0, LIST).map(x => x[1]) : [];
         return `<details data-real-of="${of}"${opened.has(of) ? ' open' : ''}><summary>${name}<span class="wm-n">${api.fmt(l.length)}</span></summary>${top.map(t => `<button type="button" class="wm-item" data-real="${t.id}"><span>${e(title(t))}<small>Real · ${e(sub(t))}</small></span></button>`).join('')}${l.length > LIST ? `<p class="wm-src">The ${LIST} nearest to the middle of the map. Zoom in or move the map for others.</p>` : ''}</details>`; }).join('') : ''}
-      ${on && view ? `<details class="wm-src"><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV: zoom in to see them. ` : ''}Plants under 20 MW, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p><p>${Object.values(from).map(s => e(s.source)).join('; ')}.</p></details>` : ''}`;
+      ${on && view ? `<details class="wm-src"><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV${small ? ' and Norway’s hydro plants under 20 MW' : ''}: zoom in to see them. ` : ''}${small ? 'Plants under 20 MW, except hydro plants in Norway from 0.1 MW' : '<b>Norway’s hydro plants under 20 MW did not load. Hide and show again to retry.</b> Other plants under 20 MW'}, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p><p>${Object.values(from).map(s => e(s.source)).join('; ')}.</p></details>` : ''}`;
     box.querySelector('[data-real="show"]').onclick = () => { if (!busy) show(!on); };
     box.querySelectorAll('[data-real-of]').forEach(d => { d.ontoggle = () => { const of = d.dataset.realOf; if (d.open === opened.has(of)) return; d.open ? opened.add(of) : opened.delete(of); panel(); }; });
     box.querySelectorAll('button[data-real]:not([data-real="show"])').forEach(b => { b.onclick = () => { const t = get(b.dataset.real); sim.see(t); card(t); }; });
