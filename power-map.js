@@ -57,14 +57,11 @@
     });
     return out;
   }
-  function europeLive(eg, en, now) {               // live mix, price and flows per country (≤ 7 h old)
+  function europeLive(eg, en, gb, now) {               // live mix, price and flows per country (≤ 7 h old)
     const live = {};
-    Object.entries((eg && eg.countries) || {}).forEach(([cc, c]) => {
-      const l = c.latest; if (!l || !l.mixMw || now - Date.parse(l.timeUtc) > FRESH_MS) return;
-      const m = l.mixMw, tot = Object.values(m).reduce((a, v) => a + (v || 0), 0);
-      const ren = ['hydro', 'windOnshore', 'windOffshore', 'solar', 'biomass'].reduce((a, k) => a + (m[k] || 0), 0);
-      if (tot > 0) live[cc] = { genMw: tot, loadMw: l.loadMw, ren: 100 * ren / tot, at: l.timeUtc };
-    });
+    // the same figure per country as the Overview (generation-now.js); this page shows none over seven hours old
+    Object.entries(NordlGeneration.newest(eg, en, gb, now)).forEach(([cc, c]) => { if (!(c.genMw > 0) || !(now - Date.parse(c.time) <= FRESH_MS)) return;
+      live[cc] = { genMw: c.genMw, loadMw: c.loadMw, ren: c.ren, at: c.time, src: c.src, provider: c.provider, atLeast: !!c.atLeast }; });
     const prices = {};
     ((en && en.europe) || []).forEach(z => {
       if (z.stale || !Array.isArray(z.startsUtc) || !Array.isArray(z.cents)) return;
@@ -106,6 +103,12 @@
   function kpi(label, value, note) {
     return `<div><dt>${esc(label)}</dt>${value == null ? `<dd class="pm-na">No data</dd>` : `<dd>${value}${note ? `<small>${esc(note)}</small>` : ''}</dd>`}</div>`;
   }
+  // whose generation figures are on the page, with the countries
+  const MAKERS = { 'Energy-Charts': 'https://www.energy-charts.info/', 'ENTSO-E': 'https://transparency.entsoe.eu/', Statnett: 'https://www.statnett.no/', Energinet: 'https://www.energidataservice.dk/', Elexon: 'https://bmrs.elexon.co.uk/' };
+  function madeBy(cs) {
+    const by = {}; cs.forEach(c => { if (c.live && c.live.genMw) (by[c.live.provider] = by[c.live.provider] || []).push(c.name); });
+    return Object.keys(by).sort((a, b) => by[b].length - by[a].length).map(p => `generation from <a href="${MAKERS[p] || '#'}">${esc(p)}</a>: ${esc(by[p].sort().join(', '))}`);
+  }
   function renderPanel() {
     const cs = st.countries, D = st.data, ages = [];
     const capGw = {}; cs.forEach(c => Object.entries(c.gw).forEach(([f, v]) => { capGw[f] = (capGw[f] || 0) + v; }));
@@ -127,7 +130,7 @@
       kp.push(kpi(now ? 'Generation now' : 'Generation, latest', gen ? fmt(gen / 1000) + ' GW' : null, lv.length + ' countries' + part));
       kp.push(kpi(now ? 'Renewable share now' : 'Renewable share, latest', gen ? fmt(100 * ren / gen) + ' %' : null, 'hydro, wind, solar, biomass' + part));
       kp.push(kpi('Average day-ahead price', avgP != null ? '€' + fmt(avgP) + '/MWh' : null, pr.length + ' countries, this hour'));
-      kp.push(kpi('Largest flow', big ? fmt(big.mw / 1000, 1) + ' GW' : null, big ? name(big.from) + ' → ' + name(big.to) + (isOld(big.at) ? ', ' + ageNote(big.at) : '') : ''));
+      kp.push(!big ? `<div><dt>Largest flow</dt><dd class="pm-na">Not known<small>no figures from the last 7 hours</small></dd></div>` : kpi('Largest flow', big ? fmt(big.mw / 1000, 1) + ' GW' : null, big ? name(big.from) + ' → ' + name(big.to) + (isOld(big.at) ? ', ' + ageNote(big.at) : '') : ''));
       kp.push(kpi('Grid frequency', D.eu.freq ? fmt(D.eu.freq.hz, 3) + ' Hz' : null, D.eu.freq ? 'Continental Europe, ' + hhmm(D.eu.freq.timeUtc) + ' UTC' : ''));
       kp.push(kpi('Operating capacity', fmt(totalGw) + ' GW', fmt(plants) + ' plants (GEM)'));
     } else {
@@ -167,17 +170,17 @@
     const shareH = R.live ? 'Renewable' : 'Wind+solar';
     $('pmTop').innerHTML = `<table class="pm-table"><thead><tr><th>Country</th><th>GW</th><th>${shareH}</th>${R.live ? '<th>€/MWh</th>' : '<th>Plants</th>'}</tr></thead><tbody>${
       cs.slice(0, R.country ? 1 : 15).map(c => { const s = shareOf(c), tot = Object.values(c.gw).reduce((a, v) => a + v, 0);
-        return `<tr><td><button type="button" data-code="${esc(c.code)}">${esc(c.name)}</button></td><td>${fmt(tot, tot < 10 ? 1 : 0)}</td><td>${s == null ? '<span class="pm-na">no data</span>' : fmt(s) + ' %' + (R.live && isOld(c.live.at) ? `<small class="pm-old">${hoursAgo(c.live.at)}</small>` : '')}</td>${
+        return `<tr><td><button type="button" data-code="${esc(c.code)}">${esc(c.name)}</button></td><td>${fmt(tot, tot < 10 ? 1 : 0)}</td><td>${s == null ? '<span class="pm-na">no data</span>' : (R.live && c.live.atLeast ? '≥ ' : '') + fmt(s) + ' %' + (R.live && isOld(c.live.at) ? `<small class="pm-old">${hoursAgo(c.live.at)}</small>` : '')}</td>${
           R.live ? `<td>${c.live && c.live.price != null ? fmt(c.live.price) : '<span class="pm-na">no data</span>'}</td>` : `<td>${fmt(c.plants)}</td>`}</tr>`; }).join('')}</tbody></table>`
       + (cs.length > 15 && !R.country ? `<p class="pm-na" style="font-size:11px;margin:4px 0 0">Largest 15 of ${cs.length} by capacity; all are on the map.</p>` : '');
     $('pmTop').querySelectorAll('button[data-code]').forEach(b => b.addEventListener('click', () => focusCountry(b.dataset.code)));
     // what is missing here
-    const miss = R.live ? ['Live data for countries outside the ENTSO-E area (UK figures are on the GB pages)', 'Power lines and substations (on the world infrastructure map)']
+    const miss = R.live ? ['Live data for countries outside the ENTSO-E area (Great Britain: large plants only, small solar and wind are not in its figures)', 'Power lines and substations (on the world infrastructure map)']
       : ['Live generation mix', 'Day-ahead prices', 'Cross-border flows', 'Grid frequency'].concat(R.us ? [] : ['Demand'], ['Power lines and substations (on the world infrastructure map)']);
     $('pmMissing').innerHTML = miss.map(m => `<li>${esc(m)}</li>`).join('');
     const src = ['<a href="https://globalenergymonitor.org/projects/global-integrated-power-tracker/">Global Energy Monitor</a> (capacity' + (R.live ? ', plants' : '') + ', CC BY 4.0)',
       '<a href="https://ember-energy.org/">Ember</a> (wind and solar share, CC BY 4.0)'];
-    if (R.live) src.push('<a href="https://www.energy-charts.info/">Energy-Charts</a> (generation mix, flows, frequency, CC BY 4.0)', 'day-ahead prices as on the Overview');
+    if (R.live) src.push(...madeBy(cs), '<a href="https://www.energy-charts.info/">Energy-Charts</a> (flows, frequency, CC BY 4.0)', 'day-ahead prices as on the Overview');
     else src.push('<a href="https://datasets.wri.org/datasets/global-power-plant-database">WRI Global Power Plant Database</a> (plants, 2021 snapshot, CC BY 4.0)');
     if (R.us) src.push('<a href="https://www.eia.gov/electricity/gridmonitor/">EIA-930</a> (US demand and generation)');
     $('pmSources').innerHTML = 'Sources: ' + src.join(' · ') + '. Country markers sit at the middle of each country\'s plants; they are not facility locations.';
@@ -260,7 +263,7 @@
     const tot = Object.values(c.gw).reduce((a, v) => a + v, 0), top = Object.entries(c.gw).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const rows = [`<p>Operating capacity ${fmt(tot, tot < 10 ? 1 : 0)} GW · ${fmt(c.plants)} plants</p>`,
       `<p>Largest: ${top.map(([f, v]) => FUEL[f][0] + ' ' + fmt(v, v < 10 ? 1 : 0) + ' GW').join(', ')}</p>`];
-    if (R.live) rows.push(c.live && c.live.ren != null ? `<p>Renewable share ${isOld(c.live.at) ? '' : 'now '}${fmt(c.live.ren)} % of ${fmt(c.live.genMw / 1000, 1)} GW (${ageNote(c.live.at) || hhmm(c.live.at) + ' UTC'})</p>` : '<p class="pm-na">No generation figures from the last 7 hours</p>',
+    if (R.live) rows.push(c.live && c.live.ren != null ? `<p>Renewable share ${isOld(c.live.at) ? '' : 'now '}${c.live.atLeast ? 'at least ' : ''}${fmt(c.live.ren)} % of ${fmt(c.live.genMw / 1000, 1)} GW (${ageNote(c.live.at) || hhmm(c.live.at) + ' UTC'})</p><p>Source: ${esc(c.live.src)}${c.live.atLeast ? '. Its thermal power is not split by fuel, so biomass is not counted.' : ''}</p>` : '<p class="pm-na">No generation figures from the last 7 hours</p>',
       c.live && c.live.price != null ? `<p>Day-ahead price now €${fmt(c.live.price)}/MWh</p>` : '<p class="pm-na">No price this hour</p>');
     rows.push(c.ember && c.ember.share != null ? `<p>Wind + solar ${fmt(c.ember.share, 1)} % of generation (${esc(c.ember.year)})</p>` : '<p class="pm-na">No yearly wind and solar data</p>');
     return `<div class="pm-pop"><h3>${esc(c.name)}</h3>${rows.join('')}</div>`;
@@ -288,11 +291,11 @@
     const now = Date.now();
     const want = [get('data/region-power-v1.json'), get('data/ember-renewables-v1.json'),
       R.live ? get('data/europe-grid-v1.json') : null, R.live ? get('data/energy.json') : null, R.live ? get('data/europe-large-plants-v1.json') : null,
-      R.us ? get('data/us-grid-v1.json') : null, R.live ? null : get('data/global-plants-wri-v130.json')];
-    const [rp, ember, eg, en, lp, us, wri] = await Promise.all(want);
+      R.us ? get('data/us-grid-v1.json') : null, R.live ? null : get('data/global-plants-wri-v130.json'), R.live ? get('data/gb-fuel-mix-v1.json') : null];
+    const [rp, ember, eg, en, lp, us, wri, gb] = await Promise.all(want);
     if (!rp) { $('pmStatus').textContent = 'Capacity data could not be loaded; try again later.'; }
     const em = emberLatest(ember);
-    st.data = { rp: rp || {}, eg, en, lp, us, wri, eu: R.live ? europeLive(eg, en, now) : { flows: [], live: {} } };
+    st.data = { rp: rp || {}, eg, en, gb, lp, us, wri, eu: R.live ? europeLive(eg, en, gb, now) : { flows: [], live: {} } };
     // Energy-Charts uses two-letter codes; GEM/Ember use three-letter ones
     const A2 = { AUT: 'AT', BIH: 'BA', BEL: 'BE', BGR: 'BG', CHE: 'CH', CZE: 'CZ', DEU: 'DE', DNK: 'DK', EST: 'EE', ESP: 'ES', FIN: 'FI', FRA: 'FR', GRC: 'GR',
       HRV: 'HR', HUN: 'HU', IRL: 'IE', ITA: 'IT', LTU: 'LT', LUX: 'LU', LVA: 'LV', MKD: 'MK', NLD: 'NL', NOR: 'NO', POL: 'PL', PRT: 'PT', ROU: 'RO', SRB: 'RS',
@@ -305,8 +308,8 @@
     renderPanel();
     // a page left open gets older too: read again every ten minutes, and count the ages from the time it is then
     if (R.live) setInterval(async () => {
-      if (document.hidden) return; const [g, n] = await Promise.all([get('data/europe-grid-v1.json'), get('data/energy.json')]); if (g) st.data.eg = g; if (n) st.data.en = n;
-      st.data.eu = europeLive(st.data.eg, st.data.en, Date.now()); st.countries.forEach(c => { c.live = (c.a2 && st.data.eu.live[c.a2]) || undefined; }); renderPanel();
+      if (document.hidden) return; const [g, n, b] = await Promise.all([get('data/europe-grid-v1.json'), get('data/energy.json'), get('data/gb-fuel-mix-v1.json')]); if (g) st.data.eg = g; if (n) st.data.en = n; if (b) st.data.gb = b;
+      st.data.eu = europeLive(st.data.eg, st.data.en, st.data.gb, Date.now()); st.countries.forEach(c => { c.live = (c.a2 && st.data.eu.live[c.a2]) || undefined; }); renderPanel();
       const m = st.map; if (m && m.getSource('flows')) m.getSource('flows').setData(flowGeo()); if (m && m.getSource('countries')) m.getSource('countries').setData(countryGeo());
     }, 600000);
     if (!window.maplibregl) { $('pmStatus').textContent = 'The map library could not load; the figures still apply.'; return; }
