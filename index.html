@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="terminal.css?v=36"/><link rel="stylesheet" href="geography.css?v=36"/>
 <meta name="theme-color" content="#080e18"/><link rel="canonical" href="https://energy.nordl.dev/"/><meta property="og:title" content="Nordl Energy — European energy intelligence"/><meta property="og:description" content="Electricity, hydro storage, weather and source-linked energy infrastructure research."/>
 <link rel="stylesheet" href="visual-terminal.css?v=g07a"/>
-<link rel="stylesheet" href="energy-pro.css?v=pf1"/><link rel="stylesheet" href="overview-v2.css?v=10"/>
+<link rel="stylesheet" href="energy-pro.css?v=pf1"/><link rel="stylesheet" href="overview-v2.css?v=11"/>
 <link rel="stylesheet" href="/brand/nordl-foundation-v1.css?v=1"/>
 <link rel="stylesheet" href="overview-layout.css?v=5c2"/>
 </head>
@@ -835,7 +835,7 @@ fetch("data/energy.json?cb=" + Date.now(),{cache:"no-cache",signal:controller.si
   }).finally(()=>{clearTimeout(deadline);snapshotLoading=false;});}
 refreshPublished();setInterval(()=>{if(!document.hidden)refreshPublished();},300000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshPublished();});
 </script>
-<script src="daily-monitor.js?v=903b" defer></script><script src="visual-terminal.js?v=2h" defer></script>
+<script src="daily-monitor.js?v=903b" defer></script><script src="visual-terminal.js?v=2i" defer></script>
 <script src="public-grid-map.js?v=823" defer></script><script src="atlas-assets.js?v=904a" defer></script><script src="hydro-atlas.js?v=904c" defer></script><script src="atlas-gpu.js?v=906g4d" defer></script><script src="global-atlas.js?v=g06a" defer></script><script src="atlas-measured-flows.js?v=g05q2" defer></script><script src="atlas-gdw.js?v=906g4water" defer></script><script src="atlas-regional-grid.js?v=906f3j" defer></script><script src="atlas-projects.js?v=906f3j" defer></script><script src="atlas-manufacturing.js?v=n57m" defer></script><script src="atlas-uk-projects.js?v=906f4uk" defer></script><script src="atlas-us-generators.js?v=906f4us" defer></script><script src="atlas-nacei-oilgas.js?v=906g1" defer></script><script src="atlas-gem-pipelines.js?v=906g2" defer></script><script src="atlas-wind-vectors.js?v=g05q" defer></script><script src="atlas-world-fallback.js?v=g05q" defer></script><script src="energy-atlas.js?v=g05r" defer></script><script src="atlas-declutter.js?v=g06a" defer></script>
 <script src="energy-topo.js?v=73" defer></script>
 <script src="plant-tile-map.js?v=77" defer></script>
@@ -845,6 +845,6 @@ refreshPublished();setInterval(()=>{if(!document.hidden)refreshPublished();},300
 <script src="plant-profile.js?v=9013" defer></script>
 <script src="release-research.js?v=9011" defer></script>
 <script src="feed-freshness.js?v=9012" defer></script>
-<script src="intl-fuel.js?v=2" defer></script><script src="overview-insights.js?v=1" defer></script><script src="outages-now.js?v=1" defer></script><script src="gas-use.js?v=1" defer></script><script src="overview-v2.js?v=16" defer></script><script src="overview-world.js?v=3" defer></script>
+<script src="intl-fuel.js?v=2" defer></script><script src="overview-insights.js?v=1" defer></script><script src="outages-now.js?v=1" defer></script><script src="gas-use.js?v=2" defer></script><script src="overview-v2.js?v=19" defer></script><script src="overview-world.js?v=3" defer></script>
 </body>
 </html>

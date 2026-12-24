@@ -1,6 +1,6 @@
 # How often and how long the power goes out, per area
 
-Reviewed 24 December 2026. File: `data/outage-history-v1.json`, built by `scripts/outage_history.py`. All figures are yearly averages reported by the authorities. The US state averages are calculated here from each utility's reported figures. No page shows the file yet.
+Reviewed 24 December 2026. File: `data/outage-history-v1.json`, built by `scripts/outage_history.py`. All figures are yearly averages reported by the authorities. The US state averages are calculated here from each utility's reported figures. The layer "How often the power goes out" on the infrastructure map (`outage-history.js`) shows Sweden, Norway's grid companies (2025) and the US.
 
 ## What is in it
 
@@ -69,6 +69,8 @@ Reviewed 24 December 2026. File: `data/outage-history-v1.json`, built by `script
 
 The owner's rule of 19 December is that collected data may be used with attribution. Each source in the file has a credit line and `licenceClear`, so a page can leave out the unclear ones.
 
+**Norway on the map:** on 24 December 2026 the owner decided to show NVE's figures with credit, although the terms are not clear. The map names NVE/RME and says that the reuse terms are not clearly stated. The decision is for the source `nve` only and stands by name in `outage-history.js`; `licenceClear` stays false. Finland, Denmark and Europe stay off the map.
+
 ## Outlines and colours for a map
 
 `geo` in the history file is the same code as `id` in the outline files. Load an outline file only when the layer is on.
@@ -79,6 +81,7 @@ The owner's rule of 19 December is that collected data may be used with attribut
 | `outage-areas-us-v1.json` | 50 states and DC | 71 kB | U.S. Census Bureau, public domain |
 | `outage-areas-no-v1.json` | 44 counties: 18 for 2019, 11 for 2020-2023, 15 from 2024 | 252 kB | Kartverket, CC BY 4.0, credit "© Kartverket"; coast from Natural Earth, public domain |
 | `outage-areas-no-companies-v1.json` | 71 grid companies, for 2025 only | 113 kB | NVE, NLOD 1.0; Rakkestad's border from Kartverket, CC BY 4.0; coast from Natural Earth |
+| `outage-areas-no-gaps-v1.json` | 4 places in Norway where no company is drawn, each with the reason | 3 kB | Made from the two files above by `scripts/outage_gaps_norway.py`; run it again when they change |
 
 - Built by `scripts/outage_areas.py`. The outlines are simplified, for an overview only.
 - **Norway:** borders changed, so show only the counties where `from` <= year <= `to` (`to` is empty for today's). Do not take a middle value across the changes. The coast leaves out small islands, Tromsøya among them, so a click there needs the nearest county.

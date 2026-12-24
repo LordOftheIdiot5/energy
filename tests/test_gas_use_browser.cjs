@@ -14,37 +14,45 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       const doc = flows(Date.now(), ({ countries, days, set }) => { countries.UK.incomplete = { [days.at(-1)]: ['distribution', 'lng'] }; set('UK', days.at(-1), { distribution: 9, lng: 9 }); });
       const [prev, last] = doc.days.slice(-2).map(G.nice);
       await p.route('**/data/entsog-gas-flows-v1.json*', r => r.fulfill({ json: doc }));
+      // the committed yearly and monthly files, dated so that this test does not age
+      const now = new Date(), ago = n => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - n, 15)), ym = d => d.toISOString().slice(0, 7), said1 = ago(1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      const yearly = structuredClone(require('../data/gas-use-yearly-v1.json')), monthly = structuredClone(require('../data/gas-use-monthly-v1.json')), last1 = now.getUTCFullYear() - 1;
+      Object.values(yearly.countries).forEach(c => { c.year = last1; }); Object.values(monthly.countries).forEach(c => { c.month = ym(ago(1)); }); monthly.countries.TR.month = ym(ago(4)); monthly.countries.DE.gwhPerDay = 2930;
+      await p.route('**/data/gas-use-yearly-v1.json*', r => r.fulfill({ json: yearly })); await p.route('**/data/gas-use-monthly-v1.json*', r => r.fulfill({ json: monthly }));
       await p.goto(base, { waitUntil: 'domcontentloaded' });
       await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 });
       await p.locator('#ov2 [data-layer=gas]:not([disabled])').waitFor({ timeout: 30000 });
       if (await p.locator('#ov2-hour').count()) await p.locator('#ov2-hour').evaluate(s => { s.value = 0; s.dispatchEvent(new Event('input', { bubbles: true })); });
       await p.locator('#ov2 [data-layer=gas]').click();
       const cols = await p.locator('#ov2 .ov2-svg .ov2-col').evaluateAll(a => a.map(x => x.getAttribute('aria-label')).sort());
-      assert.deepEqual(cols, ['France: 1,500 GWh', 'Great Britain: 2,500 GWh', 'Latvia: 40 GWh']);
+      assert.deepEqual(cols.filter(c => !c.includes('average')), ['France: 1,500 GWh', 'Great Britain: 2,500 GWh', 'Latvia: 40 GWh']);
+      assert.ok(cols.includes(`Germany: 2,930 GWh, average per day in ${said1}, Eurostat`), cols.join('; ')); assert.ok(cols.some(c => c.startsWith('Switzerland: ')));
       const side = p.locator('#ov2 .ov2-side'), text = await side.innerText();
       assert.ok(text.includes(`EUROPE · GAS DAYS ${prev} TO ${last} · GAS USE`.toUpperCase()), text);
       assert.match(text, /4,040 GWh\s+total of 3 countries, not all of Europe/); assert.match(text, /Highest\s+Great Britain\s+2,500 GWh/i);
-      assert.match(text, /Not known per day: [^.]*Germany[^.]*Norway/); assert.match(text, /Uses no gas, or very little: Albania, Cyprus, Iceland, Kosovo, Montenegro, Sweden \(yearly/);
-      const lists = text.split('Uses no gas')[0]; assert.doesNotMatch(lists, /Sweden|Iceland|Norway/);
+      assert.match(text, /Not known: [^.]*Norway[^.]*Türkiye/); assert.doesNotMatch(text.split('Not known:')[1], /Germany/); assert.match(text, /Monthly average instead, not in the total or the lists: Germany 2,930/); assert.match(text, /Uses no gas, or very little: Albania, Cyprus, Iceland, Kosovo, Montenegro, Sweden \(yearly/);
+      const lists = text.split('Monthly average')[0]; assert.doesNotMatch(lists, /Sweden|Iceland|Norway|Germany/);
       const legend = await p.locator('#ov2 .ov2-legend').innerText();
       assert.match(legend, /GWh per day/); assert.match(legend, /uses no gas, or very little/); assert.match(legend, /not known/);
-      // three looks: colour scale, one calm solid colour, hatching
+      assert.match(legend, /paler: monthly figure/);
+      // four looks: colour scale, the same scale paler, one calm solid colour, hatching
       const fill = k => p.locator(`#ov2 path.ov2-shape[data-sel=${k}]`).getAttribute('fill');
       const [gbF, seF, isF, noF, deF] = [await fill('GB'), await fill('SE'), await fill('IS'), await fill('NO'), await fill('DE')];
-      assert.equal(seF, isF); assert.match(seF, /^#/); assert.notEqual(gbF, seF); assert.match(noF, /ov2hatch/); assert.equal(deF, noF); assert.match(legend, /newest complete day for each country/); assert.doesNotMatch(legend, /per hour|GWh\/h/);
+      assert.equal(seF, isF); assert.match(seF, /^#/); assert.notEqual(gbF, seF); assert.match(noF, /ov2hatch/); assert.equal(deF, gbF);
+      const pale = k => p.locator(`#ov2 path.ov2-shape[data-sel=${k}]`).getAttribute('fill-opacity').then(Number); assert.ok(await pale('DE') < await pale('GB')); assert.match(legend, /newest complete day for each country/); assert.doesNotMatch(legend, /per hour|GWh\/h/);
       // no playback on a daily figure, and the hour that was open is closed
       assert.equal(await p.locator('#ov2-hour').count(), 0); assert.match(await p.locator('#ov2 .ov2-mapcard').innerText(), /shown per day/);
       if (shots) { await p.locator('#ov2 .ov2-mapcard').scrollIntoViewIfNeeded(); await p.locator('#ov2 .ov2-mapcard').screenshot({ path: `${shots}/gas-map-${width}.png` }); }
       // a country with a figure: its day and how it compares; one without: the reason
       const press = async k => { await p.locator(`#ov2 .ov2-svg [data-sel="${k}"]`).first().dispatchEvent('click'); return side.innerText(); };
       const gb = await press('GB'); assert.match(gb, /Gas use\s+2,500 GWh a day/); assert.ok(gb.includes('gas day ' + prev), gb); assert.match(gb, /9\d % of the official one/);
-      const de = await press('DE'); assert.doesNotMatch(de, /GWh a day/); assert.match(de, /Operators report only 2\d% of Germany/);
+      const de = await press('DE'); assert.match(de, /2,930 GWh a day \(month\)/); assert.ok(de.includes(`Monthly figure: 2,930 GWh a day, average per day in ${said1}, Eurostat`), de); assert.match(de, /Operators report only 2\d% of Germany/);
       if (shots) await p.locator('#ov2 .ov2-side').screenshot({ path: `${shots}/gas-germany-${width}.png` });
       await press('DE');
-      const is = await press('IS'); assert.match(is, /Uses no gas\. None used, imported or produced in 2024\. Yearly figure from Eurostat/);
-      const se = await press('SE'); assert.match(se, /Uses very little gas\. 9\.0 TWh in the whole of 2025/); assert.doesNotMatch(se, /GWh a day/);
+      const is = await press('IS'); assert.match(is, /Uses no gas\. None used, imported or produced in \d{4}\. Yearly figure from Eurostat/);
+      const se = await press('SE'); assert.match(se, /Uses very little gas\. 9\.0 TWh in the whole of \d{4}/); assert.doesNotMatch(se, /GWh a day/);
       if (shots) await p.locator('#ov2 .ov2-side').screenshot({ path: `${shots}/gas-sweden-${width}.png` });
-      const no = await press('NO'); assert.match(no, /Gas use not known\. .*Norway.*51 TWh/s); await press('NO');
+      const no = await press('NO'); assert.match(no, /Gas use not known\. .*Norway.*51 TWh/s); assert.match(no, /do not fit the official yearly figure/); await press('NO');
       if (width > 900) {
         const col = p.locator('#ov2 .ov2-svg .ov2-col[data-sel=FR]'); await col.scrollIntoViewIfNeeded(); const b = await col.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
         await p.locator('#ov2 .ov2-tip:not([hidden])').waitFor(); assert.ok((await p.locator('#ov2 .ov2-tip').innerText()).includes('gas day ' + last)); await p.mouse.move(2, 2);

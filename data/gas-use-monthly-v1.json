@@ -1,0 +1,445 @@
+{
+ "schemaVersion": 1,
+ "changedAt": "2026-12-24T08:35:06Z",
+ "unit": "GWh per day, average over the month, gross calorific value",
+ "maxMonths": 3,
+ "sources": {
+  "eurostat": {
+   "name": "Eurostat, monthly gas supply (nrg_cb_gasm)",
+   "short": "Eurostat",
+   "credit": "Eurostat",
+   "url": "https://ec.europa.eu/eurostat/databrowser/product/view/nrg_cb_gasm",
+   "licence": "Eurostat copyright notice: reuse allowed with the source named"
+  },
+  "bfe": {
+   "name": "Swiss Federal Office of Energy, monthly net imports of gas (VSG)",
+   "short": "Swiss Federal Office of Energy, net imports",
+   "credit": "BFE/VSG",
+   "url": "https://opendata.swiss/en/dataset/energiedashboard-ch-monatliche-gas-nettoimporte-vsg",
+   "licence": "opendata.swiss, open use, the source must be named"
+  }
+ },
+ "countries": {
+  "AL": {
+   "name": "Albania",
+   "source": "eurostat",
+   "month": "2026-09",
+   "gwhPerDay": 1.7,
+   "estimated": false,
+   "trusted": false,
+   "yearCheck": {
+    "2025": 1.81,
+    "2024": 1.49,
+    "2023": 2.18
+   }
+  },
+  "AT": {
+   "name": "Austria",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 330.5,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.0,
+    "2023": 1.0
+   }
+  },
+  "BE": {
+   "name": "Belgium",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 648.4,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 0.99,
+    "2023": 1.01
+   }
+  },
+  "BG": {
+   "name": "Bulgaria",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 96.2,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.04,
+    "2023": 1.04
+   }
+  },
+  "CH": {
+   "name": "Switzerland",
+   "source": "bfe",
+   "month": "2026-11",
+   "gwhPerDay": 111.7,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2025": 0.99,
+    "2024": 0.99,
+    "2023": 0.99
+   }
+  },
+  "CZ": {
+   "name": "Czechia",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 266.2,
+   "estimated": true,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.0,
+    "2023": 1.01
+   }
+  },
+  "DE": {
+   "name": "Germany",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 2930.1,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2025": 0.99,
+    "2024": 0.96,
+    "2023": 0.96
+   }
+  },
+  "DK": {
+   "name": "Denmark",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 100.4,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 0.97,
+    "2023": 1.0
+   }
+  },
+  "EE": {
+   "name": "Estonia",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 8.2,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 0.97,
+    "2023": 1.02
+   }
+  },
+  "ES": {
+   "name": "Spain",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 970.8,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2025": 1.0,
+    "2024": 1.0,
+    "2023": 1.0
+   }
+  },
+  "FI": {
+   "name": "Finland",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 42.2,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2025": 0.92,
+    "2024": 1.07,
+    "2023": 1.13
+   }
+  },
+  "FR": {
+   "name": "France",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 1376.8,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2025": 0.99,
+    "2024": 1.0,
+    "2023": 0.98
+   }
+  },
+  "GE": {
+   "name": "Georgia",
+   "source": "eurostat",
+   "month": "2026-10",
+   "gwhPerDay": 63.5,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 0.9,
+    "2023": 1.04
+   }
+  },
+  "GR": {
+   "name": "Greece",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 192.8,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.02,
+    "2023": 1.01
+   }
+  },
+  "HR": {
+   "name": "Croatia",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 96.4,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 0.98,
+    "2023": 0.95
+   }
+  },
+  "HU": {
+   "name": "Hungary",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 381.4,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 0.99,
+    "2023": 0.98
+   }
+  },
+  "IE": {
+   "name": "Ireland",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 197.7,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.0,
+    "2023": 1.0
+   }
+  },
+  "IT": {
+   "name": "Italy",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 2333.7,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.0,
+    "2023": 1.0
+   }
+  },
+  "LT": {
+   "name": "Lithuania",
+   "source": "eurostat",
+   "month": "2026-10",
+   "gwhPerDay": 40.8,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2025": 0.99,
+    "2024": 1.06,
+    "2023": 1.07
+   }
+  },
+  "LU": {
+   "name": "Luxembourg",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 26.0,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.0,
+    "2023": 1.0
+   }
+  },
+  "LV": {
+   "name": "Latvia",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 43.8,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 0.95,
+    "2023": 0.95
+   }
+  },
+  "MD": {
+   "name": "Moldova",
+   "source": "eurostat",
+   "month": "2026-10",
+   "gwhPerDay": 12.8,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.01,
+    "2023": 1.02
+   }
+  },
+  "MK": {
+   "name": "North Macedonia",
+   "source": "eurostat",
+   "month": "2026-09",
+   "gwhPerDay": 6.0,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 0.96,
+    "2023": 0.96
+   }
+  },
+  "MT": {
+   "name": "Malta",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 11.6,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.0,
+    "2023": 1.0
+   }
+  },
+  "NL": {
+   "name": "Netherlands",
+   "source": "eurostat",
+   "month": "2026-10",
+   "gwhPerDay": 643.2,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2025": 1.0,
+    "2024": 1.01,
+    "2023": 1.0
+   }
+  },
+  "NO": {
+   "name": "Norway",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 113.2,
+   "estimated": false,
+   "trusted": false,
+   "yearCheck": {
+    "2024": 1.25,
+    "2023": 1.35
+   }
+  },
+  "PL": {
+   "name": "Poland",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 803.2,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 0.99,
+    "2023": 1.0
+   }
+  },
+  "PT": {
+   "name": "Portugal",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 119.3,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.0,
+    "2023": 1.0
+   }
+  },
+  "RO": {
+   "name": "Romania",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 406.1,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.05,
+    "2023": 1.01
+   }
+  },
+  "RS": {
+   "name": "Serbia",
+   "source": "eurostat",
+   "month": "2026-10",
+   "gwhPerDay": 69.0,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2025": 0.94,
+    "2024": 1.08,
+    "2023": 1.08
+   }
+  },
+  "SE": {
+   "name": "Sweden",
+   "source": "eurostat",
+   "month": "2026-10",
+   "gwhPerDay": 20.0,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2025": 0.98,
+    "2024": 0.88,
+    "2023": 0.94
+   }
+  },
+  "SI": {
+   "name": "Slovenia",
+   "source": "eurostat",
+   "month": "2026-10",
+   "gwhPerDay": 27.8,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2024": 1.03,
+    "2023": 1.02
+   }
+  },
+  "SK": {
+   "name": "Slovakia",
+   "source": "eurostat",
+   "month": "2026-11",
+   "gwhPerDay": 195.2,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2025": 52.5,
+    "2024": 1.01,
+    "2023": 1.01
+   }
+  },
+  "TR": {
+   "name": "Türkiye",
+   "source": "eurostat",
+   "month": "2026-08",
+   "gwhPerDay": 924.0,
+   "estimated": false,
+   "trusted": true,
+   "yearCheck": {
+    "2025": 0.99,
+    "2024": 0.99,
+    "2023": 1.01
+   }
+  }
+ },
+ "rule": "Trusted when twelve months are within 15% of the official year in at least 2 of the newest 3 years. Shown only for the newest 3 finished months."
+}

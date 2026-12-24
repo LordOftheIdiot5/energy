@@ -13,6 +13,8 @@ on:
       - tests/test_energy_dashboard.cjs
       - tests/test_energy_dashboard_browser.cjs
       - tests/test_overview_v2_browser.cjs
+      - tests/test_overview_prices_browser.cjs
+      - tests/test_grid_backup_browser.cjs
       - tests/test_global_overview_browser.cjs
       - tests/test_control_room_browser.cjs
       - map.html
@@ -22,6 +24,7 @@ on:
       - outages-now.js
       - outage-history.js
       - data/outage-history-v1.json
+      - data/world-map/outage-areas-*.json
       - tests/test_outage_history_map.cjs
       - tests/test_outage_history_browser.cjs
       - data/world-map/uk-grid-areas-v1.json
@@ -87,6 +90,8 @@ on:
       - scripts/gas_use_check.py
       - scripts/gas_use_yearly.py
       - data/gas-use-yearly-v1.json
+      - scripts/gas_use_monthly.py
+      - tests/test_gas_use_monthly.py
       - tests/test_gas_use_yearly.py
       - scripts/entsog_flows.py
       - scripts/briefing.py
@@ -128,11 +133,14 @@ jobs:
           node tests/test_gas_use.cjs
           python3 -m unittest discover -s tests -p "test_gas_use_check.py"
           python3 -m unittest discover -s tests -p "test_gas_use_yearly.py"
+          python3 -m unittest discover -s tests -p "test_gas_use_monthly.py"
           python3 -m unittest discover -s tests -p "test_entsog_flows.py"
           python3 -m unittest discover -s tests -p "test_briefing.py"
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_gas_use_browser.cjs
           python3 -m unittest discover -s tests -p test_region_power.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_prices_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_grid_backup_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_map_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_page_maps_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_global_overview_browser.cjs
