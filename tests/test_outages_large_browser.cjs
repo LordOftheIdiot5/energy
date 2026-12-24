@@ -37,7 +37,8 @@ const placed = new Set(sample.outages.filter(o => o.plantRef && Date.parse(o.sta
       if (shots) await p.screenshot({path: `${shots}/large-map-${width}.png`});
       // a press: a plant, a country without a source, a country that was read
       const press = async (ll, layers, zoom, says) => {
-        await p.evaluate(([c, z]) => window.__wm.jumpTo({center: c, zoom: z}), [ll, zoom]);
+        // on a phone the open details take half of the map, which learns its new size a moment later: aim only after that
+        await p.waitForFunction(() => { const m = window.__wm; return m.getCanvas().clientHeight === m.getContainer().clientHeight; }, null, {timeout: 60000}); await p.evaluate(([c, z]) => window.__wm.jumpTo({center: c, zoom: z}), [ll, zoom]);
         // right after a jump the map can still answer with what stood there before: wait for this country, or a mark at this place
         await p.waitForFunction(([c, l, n]) => window.__wm.queryRenderedFeatures(window.__wm.project(c), {layers: l}).some(f => n ? f.properties.name === n : f.geometry.type === 'Point' && Math.hypot(f.geometry.coordinates[0] - c[0], f.geometry.coordinates[1] - c[1]) < 0.02), [ll, layers, says], {timeout: 60000});
         await p.mouse.click(...await p.evaluate(c => { const m = window.__wm, b = m.getCanvas().getBoundingClientRect(), q = m.project(c); return [q.x + b.x, q.y + b.y]; }, ll));
