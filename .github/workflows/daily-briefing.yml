@@ -3,6 +3,8 @@ name: Today in energy briefing
 # 06:20 UTC: after the morning collector runs. 12:50 UTC: again, once tomorrow's day-ahead prices are out (noon auction),
 # so the Tomorrow card carries them. Started on time by the Nordl scheduler (nordl.dev ops/scheduler/jobs.json);
 # the cron below is GitHub's own fallback. The next Fetch run publishes the new files.
+# Also refreshes the monthly gas use per country (data/gas-use-monthly-v1.json). That file changes only when Eurostat or the
+# Swiss energy office has new figures, and stays as it was when they do not answer.
 on:
   schedule:
     - cron: '20 6 * * *'
@@ -12,6 +14,9 @@ on:
     paths:
       - 'scripts/briefing.py'
       - 'tests/test_briefing.py'
+      - 'scripts/gas_use_monthly.py'
+      - 'scripts/gas_use_yearly.py'
+      - 'tests/test_gas_use_monthly.py'
       - 'briefings.html'
       - 'briefings.js'
       - '.github/workflows/daily-briefing.yml'
@@ -32,6 +37,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_briefing.py -v
+      - run: python -m unittest discover -s tests -p test_gas_use_monthly.py -v
       - name: Dry run on the data in this commit
         run: python scripts/briefing.py --print
   write:
@@ -50,11 +56,14 @@ jobs:
           python-version: '3.12'
       - name: Write today's briefing
         run: python scripts/briefing.py
+      - name: Refresh the monthly gas use (a failure keeps the last good file)
+        continue-on-error: true
+        run: python scripts/gas_use_monthly.py
       - name: Commit the briefing
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/briefings
+          git add data/briefings data/gas-use-monthly-v1.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Today in energy: $(date -u +%Y-%m-%d) briefing"
           for i in 1 2 3; do

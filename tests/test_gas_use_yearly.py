@@ -14,9 +14,9 @@ def country(use, total=100000.0, imports=None, table=None, first=2022):
     bal, gas = {}, {}
     for i, u in enumerate(use):
         y = first + i
-        bal["XX", "GAE", "TOTAL", y] = total
+        bal["XX", "GIC", "TOTAL", y] = total
         if u is not None:
-            bal["XX", "GAE", "G3000", y] = u
+            bal["XX", "GIC", "G3000", y] = u
             bal["XX", "IMP", "G3000", y] = u if imports is None else imports
             bal["XX", "PPRD", "G3000", y] = 0
             gas["XX", "IC_OBS", "G3000", y] = u / g.NET
@@ -60,8 +60,8 @@ class Rule(unittest.TestCase):
     def test_table_keeps_blanks_out(self):
         d = {"id": ["freq", "nrg_bal", "siec", "unit", "geo", "time"], "size": [1, 1, 1, 1, 3, 1], "value": {"0": 3.6, "1": 0},
              "dimension": {k: {"category": {"index": {x: i for i, x in enumerate(v)}}} for k, v in
-                           {"freq": ["A"], "nrg_bal": ["GAE"], "siec": ["G3000"], "unit": ["TJ"], "geo": ["EL", "SE", "EU27_2020"], "time": ["2024"]}.items()}}
-        self.assertEqual(g.table(d), {("GR", "GAE", "G3000", 2024): 1, ("SE", "GAE", "G3000", 2024): 0})
+                           {"freq": ["A"], "nrg_bal": ["GIC"], "siec": ["G3000"], "unit": ["TJ"], "geo": ["EL", "SE", "EU27_2020"], "time": ["2024"]}.items()}}
+        self.assertEqual(g.table(d), {("GR", "GIC", "G3000", 2024): 1, ("SE", "GIC", "G3000", 2024): 0})
 
 
 class CommittedFile(unittest.TestCase):

@@ -3,7 +3,9 @@
 Writes data/gas-use-yearly-v1.json, which gas-use.js reads. Run by hand once a year, when Eurostat has a new year
 (the page stops using a figure that is MAX_YEARS old).  python scripts/gas_use_yearly.py
 
-Sources: the energy balance nrg_bal_c (gas, and all energy, that a country has for its own use) and the gas table nrg_cb_gas
+Sources: the energy balance nrg_bal_c (gross inland
+consumption, GIC, of gas and of all energy: what a country uses itself, without the fuel sold to ships in international traffic,
+which is most of the energy that passes through Malta) and the gas table nrg_cb_gas
 (use, imports and production, gross calorific value).
 
 The rule, the same for every country, on its newest YEARS years in the energy balance, which must follow each other:
@@ -15,6 +17,8 @@ The gas table can be a year ahead of the balance. A later year with more gas tha
 nothing, because Eurostat shows 0 before a country has reported (North Macedonia: 3,817 GWh in 2024, then 0).
 The amount shown is from the newest year in which both tables agree (gross and net calorific value differ by about 10%; AGREE is the
 room for that ratio). Half-filled years drop out: Slovakia 2025 has 951 GWh in the gas table, while gas is 22% of its energy.
+The amount (inland consumption, gross calorific value) can be a little above the balance's gas times 1.11: Sweden 2025 is 9.0 TWh
+against 8.5. The amount comes from the gas table, the share from the balance.
 A share is used and not an amount, so that small and large countries are judged alike.
 """
 from __future__ import annotations
@@ -30,7 +34,7 @@ NAME = "gas-use-yearly-v1.json"
 LITTLE, YEARS, MAX_YEARS = .02, 3, 3
 NET, AGREE = .9, .1
 API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
-BALANCE = API + "nrg_bal_c?format=JSON&unit=TJ&siec=TOTAL&siec=G3000&nrg_bal=GAE&nrg_bal=IMP&nrg_bal=PPRD&sinceTimePeriod="
+BALANCE = API + "nrg_bal_c?format=JSON&unit=TJ&siec=TOTAL&siec=G3000&nrg_bal=GIC&nrg_bal=IMP&nrg_bal=PPRD&sinceTimePeriod="
 GAS = API + "nrg_cb_gas?format=JSON&unit=TJ_GCV&siec=G3000&nrg_bal=IC_OBS&nrg_bal=IMP&nrg_bal=IPRD&nrg_bal=NRG_E&sinceTimePeriod="
 SOURCE = dict(name="Eurostat, yearly energy balances (nrg_bal_c) and gas supply (nrg_cb_gas)", credit="Eurostat",
               url="https://ec.europa.eu/eurostat/databrowser/product/view/nrg_cb_gas",
@@ -56,15 +60,15 @@ def table(d: dict) -> dict:
 
 def judge(name: str, cc: str, bal: dict, gas: dict) -> dict | None:
     """One country: its state, newest year, use and share. None without a single full year."""
-    use = lambda y: bal.get((cc, "GAE", "G3000", y))
-    total = lambda y: bal.get((cc, "GAE", "TOTAL", y)) or 0
-    years = sorted((y for c, item, fuel, y in bal if (c, item, fuel) == (cc, "GAE", "TOTAL") and total(y) > 0 and use(y) is not None), reverse=True)
+    use = lambda y: bal.get((cc, "GIC", "G3000", y))
+    total = lambda y: bal.get((cc, "GIC", "TOTAL", y)) or 0
+    years = sorted((y for c, item, fuel, y in bal if (c, item, fuel) == (cc, "GIC", "TOTAL") and total(y) > 0 and use(y) is not None), reverse=True)
     if not years:
         return None
     newest, run = years[0], years[:YEARS]
     g = lambda item, y: gas.get((cc, item, "G3000", y))
     steady = run == list(range(newest, newest - YEARS, -1))
-    zero = lambda y: all(bal.get((cc, i, "G3000", y)) == 0 for i in ("GAE", "IMP", "PPRD")) and not any(g(i, y) for i in ("IC_OBS", "IMP", "IPRD"))
+    zero = lambda y: all(bal.get((cc, i, "G3000", y)) == 0 for i in ("GIC", "IMP", "PPRD")) and not any(g(i, y) for i in ("IC_OBS", "IMP", "IPRD"))
     later = any(v for (c, item, _, y), v in gas.items() if c == cc and y > newest and item in ("IC_OBS", "IMP", "IPRD"))
     at = next((y for y in run if g("IC_OBS", y) and use(y) and abs(g("IC_OBS", y) * NET / use(y) - 1) <= AGREE), None)
     amount, state = g("IC_OBS", at) if at else None, None
