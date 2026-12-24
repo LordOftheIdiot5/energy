@@ -184,6 +184,57 @@ def r1(v):
     return None if v is None else round(v, 1)
 
 
+def newest_fitting(readings: list, candidates: list, minutes: int) -> tuple:
+    """The newest candidate that is not half reported (see SHORT), and the times of the newer ones that are.
+
+    A reading is (time, load, net import, {group: MW}), oldest first. The country's usual level and the last hours of
+    each group come from `readings`; only `candidates` can be chosen."""
+    def balance(r):
+        _, load, net, mix = r
+        return (sum(v or 0 for v in mix.values()) + net) / load if load and net is not None else None
+
+    def group_fell(r):
+        t, load, _, mix = r
+        before = [b[3] for b in readings if timedelta(0) < t - b[0] <= timedelta(hours=SHORT_HOURS)]
+        return any(before and statistics.median(b.get(g) or 0 for b in before) - (v or 0) > SHORT_GROUP * load
+                   for g, v in mix.items() if g not in ("solar", "windOnshore", "windOffshore"))
+
+    levels = [b for r in readings if (b := balance(r)) is not None]
+    usual = statistics.median(levels) if len(levels) * minutes >= SHORT_NEEDS_HOURS * 60 else None
+    short = set()
+    for r in reversed(candidates):
+        if candidates[-1][0] - r[0] > timedelta(hours=SHORT_HOURS):
+            break
+        level = balance(r)
+        if usual is None or level is None or level >= usual - SHORT or not group_fell(r):
+            return r[0], short
+        short.add(r[0])
+    return (candidates[-1][0] if candidates else None), set()
+
+
+def recheck(row: dict) -> dict:
+    """The same check on a country kept from an earlier run: its newest reading may have been stored half reported, and
+    no new answer has corrected it. Works on the stored complete hours. `latest` can only move back, to an hour that is
+    in the file and under that hour's own time; the hourly rows and fetchedAt stay as they are."""
+    latest, groups = row.get("latest"), row.get("groupsReported") or []
+    if not latest:
+        return row
+    hours = {}
+    for r in row["hourly"]:
+        f = dict(zip(HOURLY_FIELDS, r[1:]))
+        if f["loadMw"] and all(f[g + "Mw"] is not None for g in groups):
+            hours[utc(r[0])] = f
+    readings = [(t, f["loadMw"], f["netImportMw"], {g: f[g + "Mw"] for g in groups}) for t, f in hours.items()]
+    at = utc(latest["timeUtc"])
+    t, _ = newest_fitting(readings, [r for r in readings if r[0] < at]
+                          + [(at, latest["loadMw"], latest["netImportMw"], latest["mixMw"])], 60)
+    if t == at:
+        return row
+    f = hours[t]
+    return {**row, "latest": {"timeUtc": iso(t), **{k: f[k] for k in ("loadMw", "netImportMw", "renewableShareOfLoadPct")},
+                              "mixMw": {g: f[g + "Mw"] for g in groups}, "missingSeries": []}}
+
+
 def project_power(d: dict, ec: str, now: datetime) -> dict:
     rows = envelope(d, "public_power", "MW", ec)
     minutes = d.get("interval_minutes")
@@ -241,50 +292,23 @@ def project_power(d: dict, ec: str, now: datetime) -> dict:
     gen_active = [s for g in GROUPS for s in members[g] if s in active]
     major = {s for s in gen_active if median_load and SERIES_GROUP.get(s) != "solar" and typical(s) > 0.05 * median_load}
 
-    def balance(c):
-        load, net = c.get("load"), c.get("cross_border_electricity_trading")
-        return (sum(c[s] or 0 for s in gen_active) + net) / load if load and net is not None else None
-
-    def group_fell(t, c):
-        before = [b for at, b in points if timedelta(0) < t - at <= timedelta(hours=SHORT_HOURS)]
-        for g in GROUPS:
-            if g in ("solar", "windOnshore", "windOffshore"):
-                continue
-            act = [s for s in members[g] if s in active]
-            if act and before and (statistics.median(sum(b[s] or 0 for s in act) for b in before)
-                                   - sum(c[s] or 0 for s in act)) > SHORT_GROUP * c["load"]:
-                return True
-        return False
-
-    levels = [b for _, c in points if (b := balance(c)) is not None]
-    usual = statistics.median(levels) if len(levels) * minutes >= SHORT_NEEDS_HOURS * 60 else None
-    latest = newest = None
-    half_reported = set()
-    for t, c in reversed(points):
-        if newest and newest[0] - t > timedelta(hours=SHORT_HOURS):
-            latest, half_reported = newest, set()
-            break
-        if c.get("load") is None or median_load is None or c["load"] < 0.5 * median_load:
-            continue
-        if any(not c[s] for s in major):
-            continue
-        missing = sorted(s for s in gen_active if c[s] is None)
-        mix = {}
+    def group_sums(c):
+        out = {}
         for g in GROUPS:
             act = [s for s in members[g] if s in active]
             if act:
                 got = [c[s] for s in act if c[s] is not None]
-                mix[g] = r1(sum(got)) if got else None
-        found = (t, c, mix, missing)
-        newest = newest or found
-        level = balance(c)
-        if usual is not None and level is not None and level < usual - SHORT and group_fell(t, c):
-            half_reported.add(t)
-            continue
-        latest = found
-        break
-    if latest is None:
-        latest, half_reported = newest, set()
+                out[g] = sum(got) if got else None
+        return out
+
+    readings = [(t, c.get("load"), c.get("cross_border_electricity_trading"), group_sums(c)) for t, c in points]
+    usable = {t for t, c in points if c.get("load") is not None and median_load is not None
+              and c["load"] >= 0.5 * median_load and all(c[s] for s in major)}
+    newest, half_reported = newest_fitting(readings, [r for r in readings if r[0] in usable], minutes)
+    latest = None
+    if newest:
+        c = dict(points)[newest]
+        latest = (newest, c, {g: r1(v) for g, v in group_sums(c).items()}, sorted(s for s in gen_active if c[s] is None))
     hourly = {}
     per_hour = 60 // minutes
     for t, f in table:
@@ -707,6 +731,9 @@ def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, b
     doc = merge(previous, fresh, now)
     doc["backup"] = grid_backup.section(doc["countries"], previous.get("backup"), list(GROUPS), HOURLY_FIELDS, now,
                                         backup or grid_backup.fetch)
+    for code, row in doc["countries"].items():   # no new answer in this run, and not shown from ENTSO-E either
+        if code not in fresh["countries"] and code not in doc["backup"]["countries"]:
+            doc["countries"][code] = recheck(row)
     if not report["ok"]:
         print("EUROPE_GRID " + json.dumps(report))
         if doc["backup"]["status"] != "ok" or not doc["backup"]["countries"]:
