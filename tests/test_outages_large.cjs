@@ -44,6 +44,13 @@ const words = L => JSON.stringify(L.data.features.map(f => f.properties));
   assert.match(state('not read').list, /we don’t know/); assert.doesNotMatch(state('not read').list, /no outages reported/); assert.equal(state('not read').read, 0); assert.match(state('old').list, /older data/);
   assert.match(state('ok', withRows([])).list, /no outages reported/);
   const part = { ...doc, coverage: { ...doc.coverage, plants: doc.coverage.plants.map(z => z.zone === 'NO1' ? { ...z, status: 'not read', readAt: null } : z) } }; assert.equal(O.covered(part, soon).find(c => c.code === 'NO').state, 'part');
+  // plants switched off in the file: everything about plants is gone, and a country shows whether its borders were read
+  const only = { ...doc, unplaced: [], outages: doc.outages.filter(o => o.what === 'line'), coverage: { ...doc.coverage, plants: doc.coverage.plants.map(z => ({ zone: z.zone, status: 'no source', readAt: null })) } };
+  const l = O.layer(only, soon), text = O.html(only, soon) + O.lists(only, soon) + O.fold(only) + words(l) + l.attribution, at = n => l.data.features.find(f => f.properties.name === n).properties;
+  assert.equal(text.match(/.{0,30}(plant|units?\b|MW|undefined).{0,20}/i), null, 'nothing about plants'); assert.ok(l.count > 0 && l.count <= lines.length); assert.ok(l.data.features.every(f => f.properties.is === 'cover'));
+  assert.equal(at('Germany').read, 1); assert.match(at('Germany').list, /the lines below/); assert.equal(at('Great Britain').state, 'no source'); assert.match(at('Great Britain').list, /we don’t know/);
+  assert.match(O.html({ ...only, outages: [] }, soon), /No outages reported for lines between countries/);
+  let names = 0; await O.load(async u => { if (u.includes('plants')) names++; return u === O.URL ? { ...only, generatedAt: new Date().toISOString() } : outlines; }); assert.equal(names, 0);
   // words from the file are text, not code
   assert.doesNotMatch(O.lists(withRows([row({ what: 'line', source: 'entsoe-lines', zone: 'PL>DE-LU', name: '<img src=x>', plantRef: null })]), soon), /<img/);
   console.log('Large outages: one mark for a plant, nothing added up, lines by border, grey where nothing was read, old data gone');
