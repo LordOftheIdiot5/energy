@@ -52,7 +52,7 @@
       { id: 'grid', name: 'Power lines', on: true, kind: 'tiles', file: 'grid.pmtiles', note: 'Overhead lines and cables, coloured by voltage', legend: KV.map(k => [k[1], k[2]]) },
       { id: 'stations', name: 'Substations', kind: 'tiles', file: 'grid.pmtiles', note: 'Shown from zoom 4 (largest first)' },
       { id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, read every 15 minutes. No live source elsewhere' },
-      { id: 'cuthistory', mb: 0.2, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden and the United States, per area and year, from the authorities. No figures for other places' }] },
+      { id: 'cuthistory', mb: 0.3, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden, Norway (2025) and the United States, per area, from the authorities. No figures for other places' }] },
     { group: 'Power plants', items: [
       { id: 'plants', name: 'Every power plant', on: true, kind: 'tiles', file: 'plants.pmtiles', note: 'Size = capacity; faded = not operating', legend: TYPES.map(t => [t[1], t[2]]) }] },
     { group: 'Oil and gas', items: [
@@ -563,7 +563,7 @@
     if (back) { const f = $('#wmLayers ' + back); if (f) f.focus({ preventScroll: true }); }   // the list was rebuilt: keep the keyboard's place
     const kv = $('#wmLayers [data-kv]'); if (kv) kv.onchange = () => { st.minKv = +kv.value; [['grid', 'line'], ['grid-cable', 'cable'], ['grid-glow'], ['stations']].forEach(([l, c]) => map.getLayer(l) && map.setFilter(l, gridFilter(c))); };
     $('#wmLayers').querySelectorAll('[data-hist]').forEach(s => s.onchange = () => { st.json.cuthistory = NordlOutageHistory.set(s.dataset.hist, s.value); if (st.info === 'cuthistory') closeInfo(); showData('cuthistory'); renderPanel(); });
-    $('#wmLayers').querySelectorAll('[data-histgo]').forEach(b => b.onclick = () => { const c = NordlOutageHistory.SHOWN.find(x => x.country === b.dataset.histgo); map.flyTo({ center: c.at, zoom: phone.matches ? c.z - .8 : c.z, essential: false }); });
+    $('#wmLayers').querySelectorAll('[data-histgo]').forEach(b => b.onclick = () => { const c = NordlOutageHistory.SHOWN.find(x => x.country === b.dataset.histgo); map.flyTo({ center: phone.matches ? c.at : c.wide || c.at, zoom: phone.matches ? c.z - .8 : c.z, essential: false }); });
     const nve = $('#wmLayers [data-nve]'); if (nve) nve.onchange = () => { st.nveGrid = nve.value; addRaster('nvegrid'); };
     const mw = $('#wmLayers [data-mw]'); if (mw) mw.onchange = () => { st.minMw = +mw.value; if (map.getLayer('plants')) map.setFilter('plants', plantFilter()); };
     $('#wmLayers').querySelectorAll('[data-type],[data-status]').forEach(b => b.onclick = () => {

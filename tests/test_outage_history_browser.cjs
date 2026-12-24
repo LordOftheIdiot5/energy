@@ -47,7 +47,22 @@ const sheet = (p, phone) => phone ? p.locator('.wm-panel-toggle').click() : null
             await keyClear(p, `${size}, source line in a large font`); await wide.evaluate(e => e.remove()); await keyClear(p, `${size}, source line in its own font again`); }
         }
       }
-      if (!phone) { await p.setViewportSize({ width, height: 844 }); await look(p, [16.5, 62.4], 3.9); await fold(p); await p.waitForTimeout(500); }
+      if (!phone) { await p.setViewportSize({ width, height: 844 }); await fold(p); }
+      // Norway: its own key, said to be 2025 only, and the source line says that the terms are not clear
+      await look(p, [10, 62], phone ? 3.6 : 4.4); await p.waitForFunction(() => /Norway, grid companies: cuts over 3 min, all causes, 2025 only/.test(document.querySelector('.hist-onmap').innerText), null, { timeout: 30000 });
+      assert.match(await key.innerText(), /do not compare them/); assert.match(await p.locator('.maplibregl-ctrl-attrib-inner').textContent(), /NVE\/RME \(reuse terms not clearly stated\)[\s\S]*Kartverket/);
+      const press = async (ll, want) => { await look(p, ll, 6); await p.waitForFunction(([ll, want]) => { const m = window.__wm, f = m.queryRenderedFeatures(m.project(ll), { layers: ['cuthistory'] })[0]; return f && want === f.properties.name; }, [ll, want], { timeout: 60000 });
+        // on a phone the map shrinks when the box opens: press only when the map has taken its new size, and where the point is on it
+        let q = null; for (let i = 0, last = ''; i < 200; i++) { q = await p.evaluate(ll => { const m = window.__wm, r = m.getCanvas().getBoundingClientRect(), c = m.project(ll), x = r.x + c.x, y = r.y + c.y, f = m.getContainer(); return Math.abs(r.width - f.clientWidth) < 1 && Math.abs(r.height - f.clientHeight) < 1 && document.elementFromPoint(x, y) === m.getCanvas() ? [x, y] : null; }, ll);
+          if (q && String(q) === last) break; last = String(q); q = null; await p.waitForTimeout(100); }
+        assert.ok(q, 'a point to press for ' + want); await p.mouse.click(...q); await p.waitForFunction(want => (document.querySelector('#wmInfo') || {}).innerText?.includes(want), want, { timeout: 30000 }).catch(() => {}); const t = await p.evaluate(() => (document.querySelector('#wmInfo') || {}).innerText || 'no box'); assert.ok(t.includes(want), `pressed ${q} for ${want}, the box says: ${t.slice(0, 160)}`); return t; };
+      told = await press([11.4, 62.6], 'Røros E-verk Nett AS'); assert.match(told, /2025 only[\s\S]*1,227 minutes per customer[\s\S]*do not compare with Sweden[\s\S]*NVE\/RME[\s\S]*not clearly stated[\s\S]*Kartverket/);
+      // a phone with the details open: the map is low, so one key, whole and above the box
+      if (phone) { await fold(p); await p.waitForFunction(() => { const k = document.querySelector('.hist-onmap'), r = k.getBoundingClientRect(); return /Norway,/.test(k.innerText) && !/Sweden:/.test(k.innerText) && r.top > 0 && r.bottom <= document.querySelector('#wmInfo').getBoundingClientRect().top; }, null, { timeout: 30000 }); }
+      if (shots) { await look(p, [11.4, 63.4], phone ? 4.6 : 5); await p.waitForTimeout(1200); await p.screenshot({ path: `${shots}/norway-details-${width}.png` }); }
+      told = await press([8.66, 60.52], 'Føie, Hallingdal Kraftnett and Hemsil Nett'); assert.match(told, /No figure[\s\S]*merged[\s\S]*does not mean few power cuts/); await p.locator('#wmInfo .wm-x').click();
+      if (shots) { await p.evaluate(phone => { const c = NordlOutageHistory.SHOWN.find(c => c.country === 'NO'); window.__wm.jumpTo({ center: phone ? c.at : c.wide, zoom: phone ? c.z - .8 : c.z }); }, phone); await p.waitForTimeout(1200); await p.screenshot({ path: `${shots}/norway-${width}.png` }); }
+      await look(p, [16.5, 62.4], 3.9); await p.waitForTimeout(500);
       if (shots) { await p.waitForTimeout(1500); await p.screenshot({ path: `${shots}/history-sweden-${width}.png` }); }
       // a tap on an area
       const at = await p.evaluate(() => { const m = window.__wm, r = m.getCanvas().getBoundingClientRect(); for (const ll of [[16.3, 63.5], [15.5, 62.5], [17.5, 64.8], [14.8, 61.2]]) { const q = m.project(ll), x = r.x + q.x, y = r.y + q.y; if (document.elementFromPoint(x, y) === m.getCanvas() && m.queryRenderedFeatures(q, { layers: ['cuthistory'] }).length) return [x, y]; } return null; });
@@ -56,21 +71,32 @@ const sheet = (p, phone) => phone ? p.locator('.wm-panel-toggle').click() : null
       if (shots) await p.screenshot({ path: `${shots}/history-details-${width}.png` });
       await p.locator('#wmInfo .wm-x').click();
       // the United States: another key, and its own choice about storms
-      await look(p, phone ? [-97, 34] : [-97, 39], phone ? 2.4 : 3); await p.waitForTimeout(500); await p.waitForFunction(() => /US:/.test(document.querySelector('.hist-onmap').innerText), null, { timeout: 30000 }); assert.doesNotMatch(await key.innerText(), /Sweden:/);
+      await look(p, phone ? [-97, 34] : [-97, 39], phone ? 2.4 : 3); await p.waitForTimeout(500); await p.waitForFunction(() => /US:/.test(document.querySelector('.hist-onmap').innerText), null, { timeout: 30000 }); assert.doesNotMatch(await key.innerText(), /Sweden:|Norway,/);
       if (shots) { await p.waitForTimeout(1500); await p.screenshot({ path: `${shots}/history-us-${width}.png` }); }
       await p.waitForFunction(() => { const f = window.__wm.queryRenderedFeatures(window.__wm.project([-80.7, 38.7]), { layers: ['cuthistory'] })[0]; return f && f.properties.id === 'US-WV' && f.properties.color === '#fbd595'; }, null, { timeout: 30000 });
       await sheet(p, phone); await choose(p, 'storms', 'normal'); await p.waitForFunction(() => /major storms left out/.test(document.querySelector('.hist-onmap').innerText), null, { timeout: 30000 });
       await choose(p, 'year', '2016'); await p.waitForFunction(() => { const f = window.__wm.queryRenderedFeatures(window.__wm.project([-80.7, 38.7]), { layers: ['cuthistory'] })[0]; return f && f.properties.color === '#5b6673'; }, null, { timeout: 30000 });      // no figure for that year: grey
       await choose(p, 'year', 'typical'); await choose(p, 'of', 'times'); await p.waitForFunction(() => /Number of power cuts/.test(document.querySelector('.hist-onmap').innerText), null, { timeout: 30000 });
-      const row = p.locator('.wm-row[data-on=cuthistory]'); assert.match(await row.innerText(), /no figures here for other places, which does not mean few power cuts[\s\S]*do not compare their colours/);
-      if (shots) await p.screenshot({ path: `${shots}/history-panel-${width}.png` });
+      const row = p.locator('.wm-row[data-on=cuthistory]'); assert.match(await row.innerText(), /no figures here for other places, which does not mean few power cuts[\s\S]*Do not compare the countries: Norway counts planned cuts too, Sweden only unannounced ones/);
+      if (shots) await p.waitForTimeout(1500); if (shots) await p.screenshot({ path: `${shots}/history-panel-${width}.png` });
       // elsewhere the map says that it has nothing
-      await look(p, [10, 48], 5); await p.waitForFunction(() => /Only Sweden and the United States: no figures here/.test(document.querySelector('.hist-onmap').innerText), null, { timeout: 30000 });
+      await look(p, [10, 48], 5); await p.waitForFunction(() => /Only Sweden, Norway \(2025\) and the United States: no figures here/.test(document.querySelector('.hist-onmap').innerText), null, { timeout: 30000 });
       await p.locator('[data-histgo=SE]').click(); await p.waitForFunction(() => /Sweden:/.test(document.querySelector('.hist-onmap').innerText), null, { timeout: 60000 });
       // away again: layer and key, and never on the Simulated map
       await p.locator('[data-mode="sim"]').click(); assert.equal(await key.count(), 0); assert.equal(await p.evaluate(() => window.__wm.getLayoutProperty('cuthistory', 'visibility')), 'none'); await p.locator('[data-mode="real"]').first().click(); await key.waitFor();
       if (phone && !await p.locator('[data-remove=cuthistory]').isVisible()) await sheet(p, phone);
       await p.locator('[data-remove=cuthistory]').click(); assert.equal(await key.count(), 0); assert.deepEqual(p.errors, []); await p.context().close();
+    }
+    // all three countries in view and every outage layer on: each key whole, none on top of another or on the buttons
+    for (const width of [1200, 390]) {
+      const p = await open(browser, width, '?layers=cuthistory,outages'); await p.waitForFunction(() => window.__wm.getLayer('cuthistory') && window.__wm.getLayer('outages') && document.querySelector('.cut-onmap'), null, { timeout: 60000 });
+      await look(p, [-32, 60], width < 760 ? 1.1 : 2); await p.waitForFunction(() => /Sweden:[\s\S]*Norway,[\s\S]*US:/.test((document.querySelector('.hist-onmap') || {}).innerText || ''), null, { timeout: 30000 });
+      const wrong = () => p.evaluate(() => { const at = s => [...document.querySelectorAll(s)].map(e => [s, e.getBoundingClientRect()]).filter(([, r]) => r.width), L = [...at('.hist-onmap'), ...at('.cut-onmap'), ...at('.maplibregl-ctrl-group'), ...at('.maplibregl-ctrl-attrib'), ...at('.wm-panel-toggle')], out = [];
+        L.forEach(([a, r], i) => { if (r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth) out.push(`${a} leaves the window: ${Math.round(r.top)} to ${Math.round(r.bottom)}`);
+          L.slice(i + 1).forEach(([b, q]) => { if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom && !(b.includes('attrib') && a.includes('group'))) out.push(`${a} ${Math.round(r.top)} to ${Math.round(r.bottom)} on ${b} ${Math.round(q.top)} to ${Math.round(q.bottom)}`); }); }); return out; });
+      const t = Date.now(); let bad; while ((bad = await wrong()).length && Date.now() - t < 10000) await p.waitForTimeout(100);
+      if (shots) { await p.waitForTimeout(1000); await p.screenshot({ path: `${shots}/three-${width}.png` }); }
+      assert.deepEqual(bad, [], 'all keys at ' + width); assert.deepEqual(p.errors, []); await p.context().close();
     }
     // the city card of the Weather page: a time people read
     {
