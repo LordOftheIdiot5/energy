@@ -59,7 +59,7 @@ const newest = '2026-12-22', before = '2026-12-21';
   const m = at(), base = run();
   assert.deepEqual([m.C.GB.value, m.C.GB.little], [2500, undefined]);
   assert.equal(m.C.IS.little, 'none'); assert.match(m.C.IS.why, /None used, imported or produced in 2024\. Yearly figure from Eurostat/);
-  assert.equal(m.C.SE.little, 'little'); assert.match(m.C.SE.why, /9\.0 TWh in the whole of 2025, 1\.4 % .*one gas zone/);
+  assert.equal(m.C.SE.little, 'little'); assert.match(m.C.SE.why, /9\.0 TWh in the whole of 2025, 1\.5 % .*one gas zone/);
   assert.equal(m.C.NO.little, undefined); assert.match(m.C.NO.why, /51 TWh, 14 % .* 83 % of it was used by the energy industry/);
   assert.match(m.C.DE.why, /21% of Germany.*871 TWh.*Eurostat, yearly/);
   // yearly figures stay out of the daily value, the total and the count
@@ -73,6 +73,25 @@ const newest = '2026-12-22', before = '2026-12-21';
   // a country whose daily figure is trusted is never coloured as a non-user when its feed stops
   const odd = structuredClone(yearly); Object.assign(odd.countries.FR, { state: 'little' });
   assert.equal(at(({ countries }) => { countries.FR.rows = []; }, odd).C.FR.little, undefined);
+}
+{ // a fourth state between them: a recent monthly average, never in the daily value, the total or the lists
+  const yearly = require('../data/gas-use-yearly-v1.json'), row = (name, more) => Object.assign({ name, source: 'eurostat', month: '2026-11', gwhPerDay: 100, estimated: false, trusted: true, yearCheck: { 2024: 1, 2023: 1 } }, more);
+  const monthly = { maxMonths: 3, sources: { eurostat: { short: 'Eurostat' } }, countries: { DE: row('Germany', { gwhPerDay: 2930.1 }), CZ: row('Czechia', { estimated: true }), FR: row('France'), SE: row('Sweden'),
+    TR: row('Türkiye', { month: '2026-08' }), MK: row('North Macedonia', { month: '2026-09' }), NO: row('Norway', { trusted: false, yearCheck: { 2023: 1.35, 2024: 1.25 } }) } };
+  const at = (change, now = NOW) => G.model(flows(NOW, change), check, now, yearly, monthly), m = at(), base = run();
+  assert.deepEqual([m.C.DE.value, m.C.DE.monthly.value, m.C.DE.monthly.text], [null, 2930.1, 'average per day in November 2026, Eurostat']);
+  assert.match(m.C.CZ.monthly.text, /\(estimated\)$/);
+  assert.deepEqual([m.total, m.n], [base.total, base.n]);
+  // the order: daily, no gas or very little, monthly, not known; each country is in one list only
+  assert.ok(m.C.FR.value === 1500 && !m.C.FR.monthly); assert.ok(m.C.SE.little === 'little' && !m.C.SE.monthly);
+  assert.deepEqual(m.monthly.slice().sort(), ['CZ', 'DE', 'MK']); m.monthly.forEach(k => assert.ok(!m.grey.includes(k) && !m.little.includes(k)));
+  // too old, or not fitting the official year: not shown, and the reason is given
+  assert.ok(!m.C.TR.monthly && m.grey.includes('TR')); assert.match(m.C.TR.why, /from August 2026, too old to show as current/);
+  assert.ok(!m.C.NO.monthly); assert.match(m.C.NO.why, /energy industry.*125 % in 2024, 135 % in 2023/);
+  const late = at(undefined, Date.parse('2027-03-01T00:00:00Z')); assert.ok(!late.C.DE.monthly && late.grey.includes('DE'));
+  assert.ok(at(undefined, Date.parse('2027-02-28T00:00:00Z')).C.DE.monthly);
+  // when a daily feed stops, the monthly figure takes over
+  assert.equal(at(({ countries }) => { countries.FR.rows = []; }).C.FR.monthly.value, 100);
 }
 { // the committed check against official figures
   const c = check.countries, near = (x, lo, hi) => { assert.ok(x.low >= lo && x.high <= hi, JSON.stringify(x)); assert.ok(x.months >= 12); };
