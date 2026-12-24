@@ -130,13 +130,13 @@
       ${bad.length ? `<p>Not known: ${esc(bad.map(l => `${zoneName(l.from)} – ${zoneName(l.to)}`).join('; '))}.</p>` : ''}<p>The data does not say where a line runs, so lines are not drawn.${readIn(d.coverage.lines) == null ? '' : ' Borders that are not listed have no outages reported, or no source.'}</p>
       ${withPlants(d) ? `<h3>Units without a sure place, now or announced</h3>${d.unplaced.length ? `<ul>${[...d.unplaced].sort((a, b) => b.units - a.units).map(u => `<li>${esc(u.country ? nameOf(u.country) : zoneName(u.zone))}: ${fmt(u.units)}</li>`).join('')}</ul>` : readIn(d.coverage.plants) == null ? '<p>We don’t know right now.</p>' : '<p>None.</p>'}` : ''}</div>`;
   }
-  // on a wide screen this key stands under the UK key, however tall that is in the visitor's font, or beside it when there is no room below
+  // on a wide screen this key stands under the UK key, however tall that is in the visitor's font, or beside it (and beside the history's key) when there is no room below
   let watch = null;
   function stand(place) {
     const box = place.querySelector('.large-onmap'), cut = place.querySelector('.cut-onmap'), low = place.querySelector('.hist-onmap'); if (!box) return;
     let top = '', left = '';
     if (cut && getComputedStyle(box).position === 'fixed') { const a = cut.getBoundingClientRect(), floor = low ? low.getBoundingClientRect().top : innerHeight - 100;
-      if (a.bottom + 8 + box.offsetHeight + 8 <= floor) top = `${Math.ceil(a.bottom + 8)}px`; else left = `${Math.ceil(a.right + 8)}px`; }
+      if (a.bottom + 8 + box.offsetHeight + 8 <= floor) top = `${Math.ceil(a.bottom + 8)}px`; else { const l = low && low.getBoundingClientRect(), side = l && l.top < a.top + box.offsetHeight + 8 ? Math.max(a.right, l.right) : a.right; left = `${Math.ceil(side + 8)}px`; } }   // the history's key can reach as high as this one and be wider
     if (box.style.top !== top) box.style.top = top; if (box.style.left !== left) box.style.left = left;
     if (typeof ResizeObserver !== 'function') return;
     if (!watch) { watch = new ResizeObserver(() => stand(place)); watch.observe(place.parentElement); }
