@@ -98,6 +98,7 @@
       const kvs = []; for (const l of ls) if (l.type !== 'dc' && !kvs.some(v => same(v, l.kv))) kvs.push(l.kv);
       const role = b.role(i.kind), dc = ls.some(l => l.type === 'dc');
       if (dc && i.kind !== 'converter') out.push({ item: id, bad: true, text: `${i.name} has an HVDC cable straight into it. It needs a converter there` });
+      if (i.real) continue;      // a real plant has transformers of its own, which we do not know
       if (SITE.has(role) && kvs.some(v => v > 36)) out.push({ item: id, bad: true, fix: 'yard', text: `${Math.max(...kvs)} kV goes straight into ${i.name}. It needs a substation in between, to bring the voltage down` });
       if (YARD.has(i.kind)) {
         const set = [i.hi, i.lo].filter(Boolean), odd = set.length === 2 ? kvs.filter(v => !set.some(s => same(s, v))) : [];
@@ -236,6 +237,10 @@
     const g = c.flows.groups.find(x => x.nodes.includes(i.id)), linked = !!g, real = g ? g.real.length : 0, mine = g ? c.faults.filter(f => f.link ? g.links.some(l => l.id === f.link) : g.nodes.includes(f.item)) : [], bad = mine.filter(f => f.bad), look = mine.filter(f => !f.bad);
     const grid = { id: 'grid', title: 'Power line', facts: [], more: [] };
     if (!linked) Object.assign(grid, { dot: 'look', line: c.found && c.found.strong.length ? `Not connected yet. Strong enough grid ${far(c.found.strong[0].km)} away` : 'Not connected yet' });
+    else if (!real && g.items.some(x => x.real)) {      // a real plant is on the real grid, but by which lines, and with what to spare, we do not know
+      const plant = g.items.find(x => x.real); Object.assign(grid, { dot: bad.length ? 'bad' : 'look', line: bad.length ? bad[0].text : `Connected to ${plant.name}, a real plant. How much it can spare is not known` });
+      grid.more.push('How that plant is connected to the grid today is not in our data either.');
+    }
     else if (!real) Object.assign(grid, { dot: g.makes + g.stores >= g.uses && g.uses ? 'look' : 'bad', line: g.makes >= g.uses && g.uses ? 'Not on the real grid. It can only run while your own plants do' : 'Connected, but not to the real grid' });
     else {
       const ends = [...new Set(g.links.flatMap(l => [l.a, l.b]).filter(e => e.at).map(e => e.name))], wrong = bad.length;
