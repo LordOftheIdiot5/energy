@@ -1,0 +1,215 @@
+/* Real things on the Simulated map: "Show what's here" draws the real power plants, substations and lines in the view, and one of them
+   can be added to the build as a copy (world-map-sim.js). The copy remembers its source, date and original values; the real data never changes.
+   Nordic countries only so far, from the data world-map-find.js holds. The upper part has no drawing in it, so it can be tested on its own.
+   Our rows have no lasting numbers, so a thing is found again by its place, kind and voltage. What is not known is said as not known. */
+(function (root) {
+  'use strict';
+  const F = root.NordlFind, YARD = .4, NEAR = .3, SHORT = .3, POINTS = 120;      // km: yards of one substation, a line end at a substation, the shortest line shown; corners kept in a build
+  const KIND = { wind: 'turbine', solar: 'solar', hydro: 'hydro', nuclear: 'nuclear', gas: 'gas', coal: 'coal', bioenergy: 'bio', geothermal: 'geothermal' };
+  const OF = { plant: 'Power plants, 20 MW and more', station: 'Substations', line: 'Lines' };
+  const real = v => typeof v === 'number' && Number.isFinite(v), text = (s, n) => typeof s === 'string' ? s.trim().slice(0, n) : '';
+  const long = p => p.slice(1).reduce((t, q, i) => t + F.km(p[i], q), 0);
+  let all = null, from = null;
+
+  // things kept in squares of about 3 km, so that the ones near a place are found quickly
+  const cell = (x, y) => Math.floor(x * 20) + ',' + Math.floor(y * 40);
+  function near(grid, p, d) {
+    let best = null; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const s of grid.get(cell(p[0] + i / 20, p[1] + j / 40)) || []) { const k = F.km(p, [s.lon, s.lat]); if (k < d && (!best || k < best.k)) best = { s, k }; }
+    return best && best.s;
+  }
+  const put = (grid, s) => { const k = cell(s.lon, s.lat); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); };
+  // fewer corners, the same line: the points that stray least from it go first
+  function thin(p, most) {
+    for (let tol = .02; p.length > most; tol *= 1.6) {
+      const keep = new Set([0, p.length - 1]), todo = [[0, p.length - 1]];
+      while (todo.length) {
+        const [a, b] = todo.pop(), kx = 111.32 * Math.cos(p[a][1] * Math.PI / 180), ky = 110.57, dx = (p[b][0] - p[a][0]) * kx, dy = (p[b][1] - p[a][1]) * ky, l = dx * dx + dy * dy; let far = tol, at = 0;
+        for (let i = a + 1; i < b; i++) { const x = (p[i][0] - p[a][0]) * kx, y = (p[i][1] - p[a][1]) * ky, t = l ? Math.max(0, Math.min(1, (x * dx + y * dy) / l)) : 0, d = Math.hypot(x - t * dx, y - t * dy); if (d > far) { far = d; at = i; } }
+        if (at) { keep.add(at); todo.push([a, at], [at, b]); }
+      }
+      p = p.filter((q, i) => keep.has(i));
+    }
+    return p;
+  }
+
+  /* The data as things: plants, substations (mapped yards within 400 m count as one) and lines (mapped pieces that continue each other, same voltage,
+     kind and number of circuits, up to a substation or a place where any third piece has a point). Pieces under 300 m are mostly wiring at a substation and are left out. */
+  function read(d) {
+    const day = s => (/\((\d{4}-\d\d(?:-\d\d)?)/.exec(s || '') || [])[1] || String(d.generated || '').slice(0, 10), plants = [], stations = [], lines = [], yards = new Map();
+    from = { gem: { source: d.sources.plants, date: day(d.sources.plants) }, grid: { source: d.sources.grid, date: day(d.sources.grid) } };      // each thing names its own source: a second plant list can join with its own credit and date
+    for (const p of d.plants) if (KIND[p[2]]) plants.push({ of: 'plant', from: 'gem', lon: p[0], lat: p[1], kind: KIND[p[2]], mw: real(p[3]) && p[3] > 0 ? p[3] : null, name: p[4] || '' });
+    for (const s of d.stations) {
+      const kvs = s[2].split('/').map(Number).filter(v => v > 0), one = near(yards, s, YARD);
+      if (one) { one.kvs = [...new Set([...one.kvs, ...kvs])].sort((a, b) => b - a); one.name = one.name || s[3] || ''; one.operator = one.operator || s[4] || ''; continue; }
+      const t = { of: 'station', from: 'grid', lon: s[0], lat: s[1], kvs, name: s[3] || '', operator: s[4] || '' }; stations.push(t); put(yards, t);
+    }
+    const L = d.lines, ends = new Map(), points = new Map(), used = new Set(), first = l => l.p[0].join(), last = l => l.p[l.p.length - 1].join();
+    L.forEach((l, i) => { for (const k of [first(l), last(l)]) { if (!ends.has(k)) ends.set(k, []); ends.get(k).push(i); } for (const k of new Set(l.p.map(q => q.join()))) points.set(k, (points.get(k) || 0) + 1); });
+    // for the record: how many joins were made, and how many of them turn sharply (over 60 degrees), where a mapped line may really end
+    const joins = { made: 0, sharp: 0 }, turn = (a, b, c) => { const w = Math.cos(b[1] * Math.PI / 180), t = Math.abs(Math.atan2((b[0] - a[0]) * w, b[1] - a[1]) - Math.atan2((c[0] - b[0]) * w, c[1] - b[1])) * 180 / Math.PI; return Math.min(t, 360 - t); };
+    const at = new Map(), yard = k => { if (!at.has(k)) at.set(k, near(yards, k.split(',').map(Number), NEAR)); return at.get(k); };
+    L.forEach((l, i) => {
+      if (used.has(i)) return; used.add(i); let path = l.p, pieces = 1;
+      for (let side = 0; side < 2; side++) {      // on from the last point; then turned round, on from the other end
+        for (let now = i; ;) {
+          const k = path[path.length - 1].join(), meet = ends.get(k); if (yard(k) || meet.length !== 2 || points.get(k) !== 2) break;
+          const n = meet[0] === now ? meet[1] : meet[0], m = L[n]; if (used.has(n) || m.kv !== l.kv || m.cable !== l.cable || m.circuits !== l.circuits) break;
+          const more = first(m) === k ? m.p : [...m.p].reverse(); joins.made++; pieces++; if (turn(path[path.length - 2], path[path.length - 1], more[1]) > 60) joins.sharp++;
+          used.add(n); path = path.concat(more.slice(1)); now = n;
+        }
+        path = [...path].reverse();
+      }
+      const km = long(path); if (km < SHORT) return;
+      const xs = path.map(q => q[0]), ys = path.map(q => q[1]);
+      lines.push({ of: 'line', from: 'grid', pieces, type: l.cable ? 'cable' : 'line', kv: l.kv, circuits: Math.max(1, l.circuits || 1), km, path, ends: [yard(path[0].join()), yard(path[path.length - 1].join())], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+    });
+    all = { plant: plants, station: stations, line: lines, yards, joins };
+    for (const of of Object.keys(OF)) all[of].forEach((t, i) => { t.id = of + i; });      // for this visit only
+    return true;
+  }
+  const load = get => F.load(get).then(ok => ok ? all && all.data === F.all || (read(F.all), all.data = F.all, true) : false);
+  const get = id => { const m = /^([a-z]+)(\d+)$/.exec(id || ''); return all && m && Object.hasOwn(OF, m[1]) ? all[m[1]][+m[2]] || null : null; };
+
+  // the name a person sees; a line has none in our data, so it is named by where it ends
+  function title(t) {
+    if (t.of === 'plant') return t.name || 'Power plant without a name';
+    if (t.of === 'station') return t.name || 'Substation without a name';
+    const n = t.ends.map(s => s && (s.name || 'a substation')); return `${t.kv} kV ${t.type === 'cable' ? 'cable' : 'line'}${n[0] && n[1] ? ` ${n[0]} – ${n[1]}` : n[0] || n[1] ? ` from ${n[0] || n[1]}` : ''}`;
+  }
+
+  // ------------------------------------------------------------------ the copy in a build: { real: { of, source, date, was } }, closed
+  const r6 = p => [+p[0].toFixed(6), +p[1].toFixed(6)], record = (t, was) => ({ of: t.of, source: from[t.from].source, date: from[t.from].date, was });
+  function copy(t) {      // as the build keeps it, without its number
+    if (t.of === 'line') {
+      const p = thin(t.path, POINTS).map(r6), end = (s, q) => s ? { at: r6([s.lon, s.lat]), name: (s.name || 'Substation without a name').slice(0, 60), kvs: s.kvs.slice(0, 4) } : { at: q, name: 'End of the mapped line', kvs: [] };
+      const via = p.slice(t.ends[0] ? 0 : 1, t.ends[1] ? p.length : -1);
+      return { type: t.type, a: end(t.ends[0], p[0]), b: end(t.ends[1], p[p.length - 1]), via, kv: t.kv, circuits: t.circuits, real: record(t, { pieces: t.pieces, type: t.type, kv: t.kv, circuits: t.circuits, km: +t.km.toFixed(2) }) };
+    }
+    const kind = t.of === 'station' ? 'substation' : t.kind === 'turbine' && sea(t) ? 'offshore' : t.kind, name = title(t).slice(0, 60);
+    return { kind, name, lon: +t.lon.toFixed(6), lat: +t.lat.toFixed(6), size: t.of === 'plant' ? t.mw : null, turn: 0, real: record(t, t.of === 'plant' ? { kind, name, mw: t.mw } : { name, kvs: t.kvs.slice(0, 6), operator: t.operator.slice(0, 80), mva: null }) };
+  }
+  const sea = t => { const a = F.area(t.lon, t.lat); return !!a && a.sea; };
+  // from a file or storage: nothing is trusted. Makes: the kinds that make power, given by the build
+  function clean(r, makes) {
+    if (!r || typeof r !== 'object' || !Object.hasOwn(OF, r.of) || !r.was || typeof r.was !== 'object') return null;
+    const w = r.was, kvs = (Array.isArray(w.kvs) ? w.kvs : []).filter(v => real(v) && v >= 1 && v <= 1500).slice(0, 6), num = v => real(v) && v > 0 && v <= 1e9 ? v : null; let was;
+    if (r.of === 'plant') { if (!makes.has(w.kind)) return null; was = { kind: w.kind, name: text(w.name, 60) || 'Power plant', mw: num(w.mw) }; }
+    else if (r.of === 'station') was = { name: text(w.name, 60) || 'Substation', kvs, operator: text(w.operator, 80), mva: null };
+    else { if ((w.type !== 'line' && w.type !== 'cable') || !(w.kv >= 1 && w.kv <= 1500) || !Number.isInteger(w.circuits) || w.circuits < 1 || w.circuits > 40) return null; was = { type: w.type, kv: w.kv, circuits: w.circuits, km: num(w.km) || 0, pieces: Number.isInteger(w.pieces) && w.pieces > 1 ? w.pieces : 1 }; }
+    return { of: r.of, source: text(r.source, 200) || 'Source not named', date: /^\d{4}-\d\d(-\d\d)?$/.test(r.date) ? r.date : '', was };
+  }
+  // 'same' as in our data, 'changed' by the visitor or 'closed' by the visitor; '' for something new
+  function state(x) {
+    if (!x.real) return ''; if (x.closed) return 'closed'; const w = x.real.was;
+    return (x.real.of === 'plant' ? x.kind !== w.kind || x.size !== w.mw : x.real.of === 'line' ? x.kv !== w.kv || x.circuits !== w.circuits : x.size !== null) ? 'changed' : 'same';
+  }
+  const words = x => ({ '': 'New', same: 'Real', changed: 'Real, changed by you', closed: x.real && x.real.of === 'plant' ? 'Real, closed by you' : 'Real, taken away by you' })[state(x)];
+  /* The row of ours that a copy was made from, as a list: by place, kind and voltage, and only when one row fits. Two that fit count as not found (an
+     empty list), never the nearest. Only lines mapped twice between the very same ends, as two circuits side by side, all stay in the list.
+     A copy keeps its saved values in every case. null while the data is not here. */
+  const only = l => l.length === 1 ? l : [], like = (a, b) => Math.abs(a - b) <= .03 * Math.max(a, b);
+  function fits(x, path) {
+    if (!all || !x.real) return null; const w = x.real.was;
+    if (x.real.of === 'plant') { const kind = all.plant.filter(p => (p.kind === w.kind || (p.kind === 'turbine' && w.kind === 'offshore')) && F.km([p.lon, p.lat], [x.lon, x.lat]) < 20), named = kind.filter(p => title(p).slice(0, 60) === w.name); return named.length ? only(named) : only(kind.filter(p => F.km([p.lon, p.lat], [x.lon, x.lat]) < 1)); }
+    if (x.real.of === 'station') return only(all.station.filter(s => Math.abs(s.lat - x.lat) < .004 && F.km([s.lon, s.lat], [x.lon, x.lat]) < YARD && (!w.kvs.length || s.kvs.some(a => w.kvs.some(b => like(a, b))))));
+    const spots = [.25, .5, .75].map(f => along(path, f)), on = l => spots.every(q => q[0] >= l.box[0] - .01 && q[0] <= l.box[2] + .01 && q[1] >= l.box[1] - .01 && q[1] <= l.box[3] + .01 && F.off(l.path, q[0], q[1]) < .25);
+    const fit = all.line.filter(l => l.type === w.type && like(l.kv, w.kv) && on(l)); if (fit.length < 2) return only(fit);
+    // side by side: the very same line, or none. A copy that ends at a substation has the mapped end as its second point
+    const ends = [path[0], path[1], path[path.length - 2], path[path.length - 1]], same = l => l.kv === w.kv && l.circuits === w.circuits && Math.abs(l.km - w.km) < .02 && [l.path[0], l.path[l.path.length - 1]].every(q => ends.some(r => F.km(q, r) < .012));
+    return fit.filter(same);
+  }
+  function along(p, f) { let left = long(p) * f; for (let i = 1; i < p.length; i++) { const d = F.km(p[i - 1], p[i]); if (d >= left && d > 0) return [p[i - 1][0] + left / d * (p[i][0] - p[i - 1][0]), p[i - 1][1] + left / d * (p[i][1] - p[i - 1][1])]; left -= d; } return p[p.length - 1]; }
+  // no longer in our data: true, false, or null while the data is not here
+  const gone = (x, path) => { const m = fits(x, path); return m === null ? null : !m.length; };
+  // which rows are in the build already: { id of the row: the copy }; of two lines mapped alike each copy takes its own
+  function taken(copies, pathOf) { const out = new Map(); for (const x of copies) { const t = (fits(x, pathOf(x)) || []).find(t => !out.has(t.id)); if (t) out.set(t.id, x); } return out; }
+  // one added real thing for "before and after": what it was, what it is now (null when closed), and where that comes from
+  function entry(x, path) {
+    const w = x.real.was, s = state(x), of = x.real.of, now = s === 'closed' ? null : of === 'plant' ? { kind: x.kind, name: x.name, mw: x.size } : of === 'line' ? { type: x.type, kv: x.kv, circuits: x.circuits, km: w.km } : { name: w.name, kvs: w.kvs, mva: x.size };
+    return { id: of === 'line' ? 'L' + x.id : x.id, of, state: s, gone: gone(x, path), was: { ...w }, now, source: x.real.source, date: x.real.date };
+  }
+
+  // the real things in a box [west, south, east, north]; far out only the high voltages, and less says what is left out
+  function within(b, zoom) {
+    const min = zoom < 6.5 ? 200 : zoom < 8 ? 100 : 0, in_ = t => t.lon >= b[0] && t.lon <= b[2] && t.lat >= b[1] && t.lat <= b[3];
+    return !all ? null : { min, plant: all.plant.filter(in_), station: all.station.filter(s => in_(s) && s.kvs[0] >= min), line: all.line.filter(l => l.kv >= min && l.box[0] <= b[2] && l.box[2] >= b[0] && l.box[1] <= b[3] && l.box[3] >= b[1]) };
+  }
+
+  // ------------------------------------------------------------------ on the map and in the panel
+  const NONE = { type: 'FeatureCollection', features: [] }, LIST = 12, opened = new Set(['plant']), fc = f => ({ type: 'FeatureCollection', features: f });
+  let map, api, sim, on = false, busy = false, failed = false, view = null, shown = null;
+  const pt = t => ({ type: 'Feature', properties: { id: t.id, of: t.of, name: `Real: ${title(t)}` }, geometry: { type: 'Point', coordinates: [t.lon, t.lat] } });
+  const ln = t => ({ type: 'Feature', properties: { id: t.id, of: 'line', kv: t.kv, cable: t.type === 'cable' }, geometry: { type: 'LineString', coordinates: t.path } });
+  function look() {      // what is in view, without what is already in the build
+    if (!on || !all) { view = null; return; }
+    const b = map.getBounds(), mine = sim.added(); view = within([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], map.getZoom());
+    for (const of of Object.keys(OF)) view[of] = view[of].filter(t => !mine.has(t.id));
+  }
+  function draw() { const s = map && map.getSource('real-here'); if (s) s.setData(on && view && sim.on() ? fc([...view.line.map(ln), ...view.station.map(pt), ...view.plant.map(pt)]) : NONE); }
+  function add() {      // called again after every change of map style, before the build's own layers
+    if (!map || map.getSource('real-here')) return;
+    const line = ['==', ['geometry-type'], 'LineString'], of = k => ['==', ['get', 'of'], k], amber = '#f2a541', label = (min, more) => ({ minzoom: min, layout: { 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-field': ['get', 'name'], 'text-anchor': 'top', 'text-offset': [0, .9] }, paint: { 'text-color': '#ffc877', 'text-halo-color': '#04101a', 'text-halo-width': 1.6 }, ...more });
+    map.addSource('real-here', { type: 'geojson', data: NONE, attribution: '© OpenStreetMap contributors (ODbL), via Overture Maps; Global Energy Monitor (CC BY 4.0)' });
+    map.addLayer({ id: 'real-here-line', type: 'line', source: 'real-here', filter: line, layout: { 'line-join': 'round' }, paint: { 'line-color': amber, 'line-opacity': .7, 'line-width': ['step', ['get', 'kv'], 1.2, 100, 1.8, 200, 2.6, 380, 3.4] } });
+    map.addLayer({ id: 'real-here-station', type: 'circle', source: 'real-here', filter: of('station'), paint: { 'circle-color': '#06101a', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 2.5, 10, 5], 'circle-stroke-color': amber, 'circle-stroke-width': 2 } });
+    map.addLayer({ id: 'real-here-plant', type: 'circle', source: 'real-here', filter: of('plant'), paint: { 'circle-color': amber, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 10, 8], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 1.5 } });
+    map.addLayer({ id: 'real-here-station-name', type: 'symbol', source: 'real-here', filter: of('station'), ...label(9.5) });
+    map.addLayer({ id: 'real-here-plant-name', type: 'symbol', source: 'real-here', filter: of('plant'), ...label(7) });
+    draw();
+  }
+  function hit(point) {
+    if (!on || !view) return null;
+    for (const [layers, d] of [[['real-here-plant', 'real-here-station'], 9], [['real-here-line'], 7]]) {
+      const f = map.queryRenderedFeatures([[point.x - d, point.y - d], [point.x + d, point.y + d]], { layers: layers.filter(l => map.getLayer(l)) })[0]; if (f) return get(f.properties.id);
+    }
+    return null;
+  }
+  const refresh = () => { look(); draw(); panel(); sim.note(); };
+  async function show(to) {
+    on = to; failed = false; if (!to) { if (shown) api.closeInfo(); refresh(); return; }
+    busy = true; panel(); const ok = await load(api.get).catch(() => false); busy = false; if (!ok) { on = false; failed = true; }
+    if (on && sim.on() && document.body.classList.contains('wm-open')) { document.body.classList.remove('wm-open'); api.panelState(); }      // on a phone the panel covers the map
+    refresh();
+  }
+  const outside = () => { const c = map.getCenter(); return !F.possible(c.lng, c.lat); };
+  function panel() {
+    const box = document.querySelector('[data-here]'); if (!box) return;
+    const e = api.esc, held = box.contains(document.activeElement) ? document.activeElement.dataset : null, c = map.getCenter(), away = t => t.of === 'line' ? F.off(t.path, c.lng, c.lat) : F.km([c.lng, c.lat], [t.lon, t.lat]), count = view ? view.plant.length + view.station.length + view.line.length : 0;
+    const sub = t => t.of === 'plant' ? (t.mw === null ? 'size not known' : `${api.fmt(t.mw, Number.isInteger(t.mw) ? 0 : 1)} MW`) : t.of === 'station' ? `${t.kvs.join('/')} kV` : `${t.km < 10 ? t.km.toFixed(1) : Math.round(t.km)} km`;
+    box.innerHTML = `<button type="button" class="wm-btn wm-herebtn${on ? ' on' : ''}" data-real="show" aria-pressed="${on}" aria-busy="${busy}">${busy ? 'Loading…' : on ? 'Hide what’s here' : 'Show what’s here'}</button>
+      <p class="wm-note" role="status">${failed ? 'The real data could not load. Press the button to try again.' : !on || busy ? 'See the real plants, substations and lines, and add them to your plan.' : count ? 'Press a real thing on the map, or pick one from a list below.' : outside() ? 'This works in Norway, Sweden, Finland and Denmark so far. Move the map there.' : 'Nothing in our data in this view. That does not mean nothing is there.'}</p>
+      ${on && view && count ? Object.entries(OF).map(([of, name]) => { const l = view[of]; if (!l.length) return ''; const top = opened.has(of) ? l.map(t => [away(t), t]).sort((p, q) => p[0] - q[0]).slice(0, LIST).map(x => x[1]) : [];
+        return `<details data-real-of="${of}"${opened.has(of) ? ' open' : ''}><summary>${name}<span class="wm-n">${api.fmt(l.length)}</span></summary>${top.map(t => `<button type="button" class="wm-item" data-real="${t.id}"><span>${e(title(t))}<small>Real · ${e(sub(t))}</small></span></button>`).join('')}${l.length > LIST ? `<p class="wm-src">The ${LIST} nearest to the middle of the map. Zoom in or move the map for others.</p>` : ''}</details>`; }).join('') : ''}
+      ${on && view ? `<details class="wm-src"><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV: zoom in to see them. ` : ''}Plants under 20 MW, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p><p>${Object.values(from).map(s => e(s.source)).join('; ')}.</p></details>` : ''}`;
+    box.querySelector('[data-real="show"]').onclick = () => { if (!busy) show(!on); };
+    box.querySelectorAll('[data-real-of]').forEach(d => { d.ontoggle = () => { const of = d.dataset.realOf; if (d.open === opened.has(of)) return; d.open ? opened.add(of) : opened.delete(of); panel(); }; });
+    box.querySelectorAll('button[data-real]:not([data-real="show"])').forEach(b => { b.onclick = () => { const t = get(b.dataset.real); sim.see(t); card(t); }; });
+    if (held) { const b = held.real ? box.querySelector(`[data-real="${held.real}"]`) : null, d = [...box.querySelectorAll('[data-real-of]')].find(x => x.dataset.realOf === held.realOf); if (b) b.focus({ preventScroll: true }); else if (d) d.querySelector('summary').focus({ preventScroll: true }); else if (held.real) box.querySelector('[data-real="show"]').focus({ preventScroll: true }); }
+  }
+  // each value with how sure it is: Measured (read from the source), Estimated (ours, or a rule of thumb), Not known
+  const SURE = { measured: 'Measured', estimated: 'Estimated', unknown: 'Not known', yours: 'Yours' };
+  const facts = (rows, e) => `<dl class="wm-facts">${rows.map(([n, v, k]) => `<dt>${e(n)}</dt><dd>${v ? e(v) + ' ' : ''}<em class="wm-kind-${k}">${SURE[k]}</em></dd>`).join('')}</dl>`;
+  const mwText = v => api.fmt(v, Number.isInteger(+v.toFixed(1)) ? 0 : 1) + ' MW', circuitsText = n => n === 1 ? ['1, or the map does not say', 'estimated'] : [String(n), 'measured'];
+  // the original values of a thing, from a row of ours or from the copy's memory
+  function original(of, w, kinds) {
+    return of === 'plant' ? [['Kind', kinds(w.kind), 'measured'], ['Size', w.mw === null ? '' : mwText(w.mw), w.mw === null ? 'unknown' : 'measured']]
+      : of === 'station' ? [['Voltage', w.kvs.length ? w.kvs.join('/') + ' kV' : '', w.kvs.length ? 'measured' : 'unknown'], ['Size', '', 'unknown'], ...(w.operator ? [['Operator', w.operator.split(';').join(', '), 'measured']] : [])]
+        : [['Voltage', w.kv + ' kV', 'measured'], ['Circuits', ...circuitsText(w.circuits)], ['Length', `${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km`, 'measured'], ['Load today', '', 'unknown']];
+  }
+  const pieced = n => n > 1 ? `Pieced together from ${n} pieces of map data. The real line may start or end elsewhere.` : 'One piece of map data. The real line may go on beyond it.';
+  function card(t) {
+    const box = document.querySelector('#wmInfo'), e = api.esc, c = copy(t), src = c.real; sim.clear(); shown = t;
+    const what = t.of === 'plant' ? sim.kind(c.kind) : t.of === 'station' ? 'Substation' : t.type === 'cable' ? 'Power cable' : 'Power line';
+    box.hidden = false; document.body.classList.add('wm-detail'); document.body.classList.remove('wm-open'); api.panelState();
+    box.innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker wm-isreal">Real · ${e(what)}</p><h2 tabindex="-1">${e(title(t))}</h2>
+      <button type="button" class="wm-btn wm-build" data-add>Add to my plan</button><p class="wm-src">You get a copy to change and build on. The real map stays as it is.</p>
+      ${facts(original(t.of, src.was, sim.kind), e)}${t.of === 'line' ? `<p class="wm-src">${pieced(t.pieces)}</p>` : ''}${t.of === 'line' && !(t.ends[0] && t.ends[1]) ? '<p class="wm-src">It ends at a branch or where the mapping stops, not at a substation we hold.</p>' : ''}
+      <p class="wm-src">Source: ${e(src.source)}${src.date ? `, data of ${e(src.date)}` : ''}. Measured means read from this source.</p>`;
+    box.parentElement.scrollTop = 0; box.querySelector('h2').focus({ preventScroll: true });
+    box.querySelector('.wm-x').onclick = () => api.closeInfo(); box.querySelector('[data-add]').onclick = () => sim.add(t);
+  }
+  function attach(m, o, s) { map = m; api = o; sim = s; map.on('moveend', () => { if (on && sim.on()) refresh(); }); }
+
+  root.NordlReal = { read, load, get, title, copy, clean, state, words, fits, taken, gone, entry, within, thin, attach, add, hit, card, panel, refresh, facts, original, pieced,
+    off() { on = false; shown = null; failed = false; view = null; draw(); }, forget() { shown = null; }, get on() { return on; }, get all() { return all; }, get view() { return view; } };
+})(typeof window === 'undefined' ? globalThis : window);
