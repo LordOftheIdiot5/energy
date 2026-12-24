@@ -208,6 +208,49 @@ class RefreshTests(unittest.TestCase):
             self.assertEqual(second["countries"]["DE"], first["countries"]["DE"])
             self.assertEqual(second["collectedAt"], first["collectedAt"])
 
+    def stored_half_reported(self, tmp, short=2):
+        """A file from an earlier run whose newest hours (05:00 and 06:00) hold only part of the gas plants."""
+        up = lambda path: power() if path.startswith("public_power?country=de&") else {}
+        doc = self.run_refresh(tmp, up, lambda: document())
+        row, gas = doc["countries"]["DE"], 1 + g.HOURLY_FIELDS.index("gasMw")
+        for r in row["hourly"][-short:]:
+            r[gas] = 3000.0
+        row["latest"].update(timeUtc=row["hourly"][-1][0], mixMw={**row["latest"]["mixMw"], "gas": 3000.0})
+        g.write(Path(tmp) / g.NAME, doc)
+        return doc["countries"]["DE"]
+
+    def test_stored_half_reported_hour_is_corrected_without_a_new_answer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            before = self.stored_half_reported(tmp)
+            self.assertEqual(before["latest"]["timeUtc"], "2026-12-21T06:00:00Z")
+            d = self.run_refresh(tmp, self.down([]), document, now=NOW + timedelta(minutes=30))
+            self.assertNotIn("DE", d["backup"]["countries"])
+            after = d["countries"]["DE"]
+            self.assertEqual(after["latest"]["timeUtc"], "2026-12-21T04:00:00Z")      # that hour's own time
+            hour_row = dict(zip(g.HOURLY_FIELDS, next(r for r in after["hourly"] if r[0] == after["latest"]["timeUtc"])[1:]))
+            for x, mw in after["latest"]["mixMw"].items():
+                self.assertEqual(mw, hour_row[x + "Mw"])
+            self.assertEqual(after["latest"]["loadMw"], hour_row["loadMw"])
+            for k in set(before) - {"latest"}:                                        # hours and fetch time untouched
+                self.assertEqual(after[k], before[k], k)
+            again = self.run_refresh(tmp, self.down([]), document, now=NOW + timedelta(minutes=60))
+            self.assertEqual(again["countries"]["DE"], after)
+
+    def test_stored_reading_is_left_alone_while_the_backup_shows_the_country(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            before = self.stored_half_reported(tmp)
+            newer = lambda: document(newest=-5, generated="2026-12-21T15:36:00Z")
+            d = self.run_refresh(tmp, self.down([]), newer, now=NOW + timedelta(hours=8))
+            self.assertIn("DE", d["backup"]["countries"])
+            self.assertEqual(d["countries"]["DE"], before)
+
+    def test_stored_reading_that_fits_or_has_changed_for_good_is_left_alone(self):
+        good = {"name": "Germany", **g.project_power(power(), "de", NOW)}
+        self.assertEqual(g.recheck(good), good)
+        with tempfile.TemporaryDirectory() as tmp:
+            lasting = self.stored_half_reported(tmp, short=10)       # longer than SHORT_HOURS: a new level, not late plants
+            self.assertEqual(g.recheck(lasting), lasting)
+
     def test_backup_failure_never_stops_the_main_source(self):
         def broken():
             raise OSError("down")
