@@ -1,9 +1,9 @@
-// Large outages in Europe as a layer on the infrastructure map (map.html). The committed file is answered here, dated now or too old,
+// Large outages in Europe as a layer on the infrastructure map (map.html). A fixed sample is answered here, dated now or too old,
 // so that the test does not depend on the day.
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = process.env.OUTAGE_SHOTS;
-const sample = require('../data/outages-large-v1.json'), made = Date.parse(sample.generatedAt);
+const sample = require('./fixtures/outages-large-sample.json'), made = Date.parse(sample.generatedAt);
 const moved = (ago) => { const by = Date.now() - ago - made, t = v => v && Date.parse(v) < Date.parse('2090-01-01') ? new Date(Date.parse(v) + by).toISOString() : v;
   return {...sample, generatedAt: t(sample.generatedAt), outages: sample.outages.map(o => ({...o, start: t(o.start), end: t(o.end)}))}; };
 const placed = new Set(sample.outages.filter(o => o.plantRef && Date.parse(o.start) <= made && Date.parse(o.end) > made).map(o => o.plantRef)).size;
@@ -53,8 +53,16 @@ const placed = new Set(sample.outages.filter(o => o.plantRef && Date.parse(o.sta
       assert.ok(await info.evaluate(box => { const full = box.querySelector('dl').clientWidth; return [...box.querySelectorAll('.wm-wide')].length > 3 && [...box.querySelectorAll('.wm-wide')].every(e => e.getBoundingClientRect().width > full - 2 && e.scrollWidth <= e.clientWidth + 1); }), 'messages use the full width');
       if (shots) await p.screenshot({path: `${shots}/large-poland-${width}.png`});
       // both outage layers at once: two keys, neither on top of the other
-      if (width > 760) { await p.goto(base + 'map.html?layers=outages,large#map=4/52/5'); await ready(); await key.waitFor(); await p.locator('.cut-onmap').waitFor();
-        const [a, b] = [await p.locator('.cut-onmap').boundingBox(), await key.boundingBox()]; assert.ok(a.y + a.height <= b.y || b.y + b.height <= a.y || a.x + a.width <= b.x, 'the keys stand apart'); }
+      // and with the outage history's key as a third one; also with a wide font, and in a low window
+      const three = ['.cut-onmap', '.large-onmap', '.hist-onmap'], boxes = () => p.evaluate(all => all.map(s => { const r = document.querySelector(s).getBoundingClientRect(); return {s, l: r.left, r: r.right, t: r.top, b: r.bottom}; }), three);
+      await p.goto(base + 'map.html?layers=outages,large,cuthistory#map=3.6/60/8'); await ready(); for (const s of three) await p.locator(s).waitFor({timeout: 60000});
+      for (const [font, height] of [['', 900], ['Verdana, "DejaVu Sans"', 900], ['Verdana, "DejaVu Sans"', width > 760 ? 600 : 844]]) {
+        await p.setViewportSize({width, height}); await p.evaluate(([all, f]) => all.forEach(s => { document.querySelector(s).style.fontFamily = f; }), [three, font]); await p.waitForTimeout(400);
+        const B = await boxes(); B.forEach((a, i) => { assert.ok(a.l >= 0 && a.r <= width && a.t >= 0 && a.b <= height, `${a.s} is on the screen: ${JSON.stringify(a)}`);
+          B.slice(i + 1).forEach(b => assert.ok(a.b <= b.t || b.b <= a.t || a.r <= b.l || b.r <= a.l, `the keys stand apart: ${JSON.stringify([a, b, font, height])}`)); });
+        if (shots) await p.screenshot({path: `${shots}/large-three-keys-${width}-${height}${font ? '-wide' : ''}.png`});
+      }
+      await p.setViewportSize({width, height: 900});
       // plants switched off in the file: no plant marks, no plant words, and still a layer that answers
       answer = () => { const d = moved(1000); return {...d, unplaced: [], outages: d.outages.filter(o => o.what === 'line'), coverage: {...d.coverage, plants: d.coverage.plants.map(z => ({zone: z.zone, status: 'no source', readAt: null}))}}; };
       await p.goto(base + 'map.html?layers=large&lines=1#map=4/51/13'); await ready(); await key.waitFor({timeout: 30000});

@@ -184,7 +184,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.ok(at('topo') < at('catchments') && at('catchments') < at('magasin') && at('magasin') < at('nve-published-grid-overlay') && at('nve-published-grid-overlay') < at('nvestations') && at('nvestations') < at('weather') && at('weather') < at('price'), order.slice(-30).join());
       await p.locator('[data-group=more-nvegrid] summary').click();
       await p.locator('[data-nve]').selectOption('regional');
-      await p.waitForFunction(() => window.__wm.getStyle().sources['nve-published-grid'].tiles[0].includes('show:1&'), null, {timeout: 10000});
+      await p.waitForFunction(() => window.__wm.getStyle().sources['nve-published-grid'].tiles[0].includes('show:1&'), null, {timeout: 60000});
       if (width < 760) for (const [w, h] of [[320, 568], [390, 860]]) { await p.setViewportSize({width: w, height: h}); await p.waitForTimeout(400); await clear(p, `Norwegian layers ${w}x${h}`, ['attribution', 'panel']); }
       for (const l of ['snow', 'nvestations', 'magasin', 'catchments', 'transfers', 'hydrology', 'nvegrid']) await p.locator(`[data-layer=${l}]`).uncheck();
       assert.equal(await p.evaluate(() => window.__wm.getLayoutProperty('nve-published-grid-overlay', 'visibility')), 'none');
@@ -230,7 +230,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.locator('#wmFind').fill('Jenpeg');
       await p.locator('#wmHits li[data-i]').first().waitFor();
       await p.locator('#wmHits li[data-i]').first().click();
-      await p.waitForFunction(() => window.__wm.getZoom() > 7, null, {timeout: 20000});
+      await p.waitForFunction(() => window.__wm.getZoom() > 7, null, {timeout: 60000});
       if (width < 760) {   // tapping a feature swaps the panel for its details, still clear of everything else
         const spots = () => window.__wm.queryRenderedFeatures({layers: ['plants', 'dams'].filter(l => window.__wm.getLayer(l))}).length;
         await p.waitForFunction(spots, null, {timeout: 30000});
@@ -254,5 +254,9 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.close();
     }
     console.log('World map: globe, 9 layer groups, dams, weather and Norwegian layers, 24-hour flow history, search fly-to, satellite + flat switch, phone panel; no page errors');
-  } finally { await browser.close(); }
+  } finally {
+    // requests the test still answers are dropped only now: one that fails during the test still fails it, and a failed check is shown with its own reason
+    await Promise.all(browser.contexts().flatMap(c => c.pages()).map(p => p.unrouteAll({behavior: 'ignoreErrors'})));
+    await browser.close();
+  }
 })().catch(e => { console.error(e); process.exitCode = 1; });

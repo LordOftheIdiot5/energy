@@ -20,11 +20,16 @@ on:
       - world-map-3d.js
       - world-map-data.js
       - outages-now.js
+      - outage-history.js
+      - data/outage-history-v1.json
+      - tests/test_outage_history_map.cjs
+      - tests/test_outage_history_browser.cjs
       - data/world-map/uk-grid-areas-v1.json
       - tests/test_outages_now.cjs
       - outages-large.js
       - data/world-map/europe-countries-v1.json
       - tests/test_outages_large.cjs
+      - tests/fixtures/outages-large-sample.json
       - tests/test_outages_large_browser.cjs
       - tests/test_outages_maps_browser.cjs
       - world-map.css
@@ -121,7 +126,9 @@ jobs:
           node tests/test_outages_now.cjs
           node tests/test_outages_large.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_large_browser.cjs
+          node tests/test_outage_history_map.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_maps_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outage_history_browser.cjs
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs

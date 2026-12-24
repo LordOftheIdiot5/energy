@@ -1,6 +1,7 @@
-// outages-large.js: what may the map say about large outages? Uses the committed file, at the time it was made.
+// outages-large.js: what may the map say about large outages? Uses a real file of 24 December 2026, kept as a fixed sample,
+// because the live file changes every hour; the live file is only checked for what must always be true.
 const assert = require('node:assert/strict');
-const O = require('../outages-large.js'), doc = require('../data/outages-large-v1.json'), outlines = require('../data/world-map/europe-countries-v1.json'), plants = require('../data/europe-large-plants-v1.json');
+const O = require('../outages-large.js'), doc = require('./fixtures/outages-large-sample.json'), live = require('../data/outages-large-v1.json'), outlines = require('../data/world-map/europe-countries-v1.json'), plants = require('../data/europe-large-plants-v1.json');
 const made = Date.parse(doc.generatedAt), soon = made + 5 * 60e3, hour = 3600e3;
 const get = async u => u === O.URL ? doc : u.includes('countries') ? outlines : plants;
 const row = (more) => ({ id: 'x' + Math.random(), source: 'entsoe-plants', what: 'plant', name: 'Unit 1', fuel: 'Gas', country: 'PL', zone: 'PL', mwOut: 100, mwTotal: 200, kind: 'planned', start: new Date(made - hour).toISOString(), end: new Date(made + 9 * hour).toISOString(), updated: doc.generatedAt, plantRef: 'P', lon: 20, lat: 52, ...more });
@@ -16,6 +17,10 @@ const words = L => JSON.stringify(L.data.features.map(f => f.properties));
 
   const holds = (code, [x, y]) => outlines.features.find(f => f.properties.code === code).geometry.coordinates.some(([r]) => r.reduce((on, [a, b], i) => { const [c, d] = r[(i || r.length) - 1]; return (b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a ? !on : on; }, false));
   assert.ok(holds('UA', [34.2, 45.2]) && holds('CY', [33.4, 35.28]) && holds('CY', [32.9, 34.9]), 'recognised borders');
+
+  // the live file, whatever is in it: it can be read, one mark for each plant with a unit out, and no broken words
+  const t = Date.parse(live.generatedAt) + 60e3, shown = O.layer(live, t), all = O.html(live, t) + O.lists(live, t) + words(shown); assert.ok(O.usable(live, t));
+  assert.equal(shown.data.features.filter(f => f.properties.is === 'plant').length, new Set(live.outages.filter(o => o.plantRef && Date.parse(o.start) <= t && Date.parse(o.end) > t).map(o => o.plantRef)).size); assert.ok(!/undefined|\bNaN\b|Invalid Date/.test(all));
 
   // too old, missing, broken or from the future: nothing is known, and no country looks readable
   for (const [d, now] of [[null, soon], [{}, soon], [doc, made + O.MAX_AGE], [doc, made - hour], [{ ...doc, coverage: null }, soon]]) {
