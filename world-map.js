@@ -825,14 +825,20 @@
       return best; };
     const onTop = f => f.layer.type !== 'fill' && ABOVE.slice(1).includes(f.layer.id.split('-')[0]);      // drawn as high as the marks, or higher
     map.on('click', e => {
-      if (simulated()) return;
+      const mine = ++pressed, end = performance.now() + 300;
+      const again = q => { if (mine !== pressed || simulated()) return; try { press(q); } catch (x) { if (!swapping(x)) throw x; if (performance.now() < end) requestAnimationFrame(() => again({ point: map.project(e.lngLat), lngLat: e.lngLat })); } };      // the place that was pressed, also when the map has moved since
+      again(e);
+    });
+    // for a moment after a layer gets new figures the map cannot say what lies at a place
+    let pressed = 0; const swapping = x => /feature index out of bounds/.test(String(x && x.message || x));
+    const press = e => {
       const solid = window.NordlMap3D && NordlMap3D.hit(e.point); if (solid) { showInfo(solid); return; }
       const layers = clickable(), near = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers }).filter(f => !isMark(f) || off(f.geometry.coordinates, e.point) < 40);
       let f = near.find(sure), country = null; if (!f || !onTop(f)) f = markAt(e) || f;
       if (!f || f.layer.type === 'fill') { const at = map.queryRenderedFeatures(e.point, { layers }); f = at.find(sure) || at[0] || f || near[0]; if (f && sure(f)) country = countryAt(e.lngLat.wrap()); }
       if (f) showInfo(f, country);
-    });
-    map.on('mousemove', e => { if (simulated()) return; map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
+    };
+    map.on('mousemove', e => { if (simulated()) return; let on = false; try { on = map.queryRenderedFeatures(e.point, { layers: clickable() }).length > 0; } catch (x) { if (!swapping(x)) throw x; } map.getCanvas().style.cursor = on || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
     const tilt = document.querySelector('[data-tilt]');
     tilt.onclick = () => map.easeTo({ pitch: map.getPitch() > 10 ? 0 : 60, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700 });
     const leaning = () => { const on = map.getPitch() > 10; tilt.classList.toggle('on', on); tilt.setAttribute('aria-pressed', on); }; map.on('pitchend', leaning); leaning();
