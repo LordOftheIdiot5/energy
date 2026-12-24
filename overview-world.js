@@ -64,7 +64,7 @@
 <div class="ov2-head"><p class="ov2-eyebrow">EUROPE AND THE WORLD</p><h2 class="ov2-title ov2-title-2">The bigger picture</h2>
 <p class="ov2-lede">Every price zone through the day, every country\u2019s renewable share hour by hour, a month of gas, two decades of wind and sun, and the oil that moves through the world\u2019s narrowest sea lanes.</p></div>
 <section class="ov2-card"><h2>Prices across Europe today</h2><p class="ov2-sub">Day-ahead price by bidding zone and quarter-hour, €/MWh (UTC). Darker = cheaper, lighter = dearer; grey = not published.</p>${priceHeat()}</section>
-<section class="ov2-card"><h2>Renewable share, country by country</h2><p class="ov2-sub">Share of each country\u2019s generation from hydro, wind, solar and biomass, by hour (UTC). Grey = not reported yet.</p>${renHeat()}</section>
+<section class="ov2-card"><h2>Renewable share, country by country</h2><p class="ov2-sub">Share of each country\u2019s generation from hydro, wind, solar and biomass, by hour (UTC). Grey = not reported yet, or one of the country\u2019s main sources is missing in that hour. The average needs at least half of the hours.</p>${renHeat()}</section>
 <div class="ov2-grid2">
 <section class="ov2-card"><h2>A month of gas</h2><p class="ov2-sub">Where Europe\u2019s gas came from each gas day, GWh per day (ENTSOG)</p>${gasMonth()}</section>
 <section class="ov2-card"><h2>Wind and solar, worldwide</h2><p class="ov2-sub">Share of the world\u2019s electricity, 2011 onwards (Ember, yearly)</p>${emberWorld()}</section>
@@ -121,25 +121,27 @@ ${legendRamp(RAMP_PRICE, '€' + fmt(lo), '€' + fmt(hi) + '/MWh')}`;
 
   /* 2. renewable share: countries x hours */
   function renHeat() {
-    const eg = D.eg; if (!eg || !eg.countries || !eg.hourlyFields) return empty('No hourly generation data available.');
-    const F = eg.hourlyFields, mixF = F.filter(f => f.endsWith('Mw') && !['loadMw', 'netImportMw'].includes(f)), REN = ['hydro', 'windOnshore', 'windOffshore', 'wind', 'solar', 'biomass'];
+    const eg = D.eg; if (!eg || !eg.countries || !eg.hourlyFields || !window.OvInsights) return empty('No hourly generation data available.');
+    const REN = ['hydro', 'windOnshore', 'windOffshore', 'wind', 'solar', 'biomass'];
     const rows = [];
     Object.entries(eg.countries).forEach(([k, c]) => {
       const m = {};
-      (c.hourly || []).forEach(row => { let g = 0, r = 0; mixF.forEach(f => { const v = row[F.indexOf(f) + 1]; if (v == null || v < 0) return; g += v; if (REN.includes(f.slice(0, -2))) r += v; }); if (g > 0) m[hk(row[0])] = r / g * 100; });
+      // the same rule as the overview: no share for an hour without one of the country's main groups (m[h] = null)
+      OvInsights.hourMix(c, eg.hourlyFields).forEach(x => { let g = 0, r = 0; Object.entries(x.mix).forEach(([t, v]) => { if (v < 0) return; g += v; if (REN.includes(t)) r += v; }); if (x.gap.length) m[x.h] = null; else if (g > 0) m[x.h] = r / g * 100; });
       if (Object.keys(m).length) rows.push({ k, m });
     });
     if (!rows.length) return empty('No hourly generation data available.');
     const hours = [...new Set(rows.flatMap(r => Object.keys(r.m)))].sort().slice(-24), n = hours.length;
-    rows.forEach(r => { const v = hours.map(h => r.m[h]).filter(x => x != null); r.avg = mean(v); r.last = [...hours].reverse().map(h => r.m[h]).find(x => x != null); });
-    rows.sort((a, b) => b.avg - a.avg);
+    rows.forEach(r => { const v = hours.map(h => r.m[h]).filter(x => x != null); r.avg = v.length >= n / 2 ? mean(v) : null; r.last = [...hours].reverse().map(h => r.m[h]).find(x => x != null); });
+    rows.sort((a, b) => (b.avg == null ? -1 : b.avg) - (a.avg == null ? -1 : a.avg));
+    const known = rows.filter(r => r.avg != null), ends = known.length ? `; highest average ${NAMES[known[0].k] || known[0].k} ${fmt(known[0].avg)} percent, lowest ${NAMES[known[known.length - 1].k] || known[known.length - 1].k} ${fmt(known[known.length - 1].avg)} percent` : '';
     const L = 130, R = 64, W = 1000, cw = (W - L - R) / n, rh = 18, H = rows.length * rh + 30;
     let cells = '';
     rows.forEach((r, j) => { const y = 6 + j * rh, name = NAMES[r.k] || r.k;
       hours.forEach((h, i) => { const v = r.m[h];
-        cells += `<rect x="${f1(L + i * cw)}" y="${y}" width="${f1(cw - 1)}" height="${rh - 2}" rx="2" fill="${v == null ? MISSING : rampAt(RAMP_REN, v / 100)}"${tip(`<div class="ov2-tt">${esc(name)}</div>${tipRows([['Hour (UTC)', h.slice(11, 13) + ':00'], ['Renewable share', v == null ? 'not reported yet' : fmt(v, 1) + ' %']])}`)}/>`; });
+        cells += `<rect x="${f1(L + i * cw)}" y="${y}" width="${f1(cw - 1)}" height="${rh - 2}" rx="2" fill="${v == null ? MISSING : rampAt(RAMP_REN, v / 100)}"${tip(`<div class="ov2-tt">${esc(name)}</div>${tipRows([['Hour (UTC)', h.slice(11, 13) + ':00'], ['Renewable share', v === null ? 'a main source is missing' : v == null ? 'not reported yet' : fmt(v, 1) + ' %']])}`)}/>`; });
       cells += `<text x="${L - 8}" y="${y + 12}" class="ov2-ax" text-anchor="end">${esc(name)}</text><text x="${W - R + 8}" y="${y + 12}" class="ov2-val ov2-val-l">${r.avg != null ? fmt(r.avg) + ' %' : '–'}</text>`; });
-    return `<div class="ov2-scrollx"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Renewable share by country and hour over the last ${n} hours; highest average ${esc(NAMES[rows[0].k] || rows[0].k)} ${fmt(rows[0].avg)} percent, lowest ${esc(NAMES[rows[rows.length - 1].k] || rows[rows.length - 1].k)} ${fmt(rows[rows.length - 1].avg)} percent" class="ov2-chart ov2-heat">
+    return `<div class="ov2-scrollx"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Renewable share by country and hour over the last ${n} hours${esc(ends)}" class="ov2-chart ov2-heat">
 ${cells}${hours.map((h, i) => +h.slice(11, 13) % 3 === 0 ? `<text x="${f1(L + i * cw)}" y="${H - 2}" class="ov2-ax">${h.slice(11, 13)}:00</text>` : '').join('')}<text x="${W - R + 8}" y="${H - 2}" class="ov2-ax">average</text></svg></div>
 ${legendRamp(RAMP_REN, '0 %', '100 %').replace('not published', 'not reported yet')}`;
   }
