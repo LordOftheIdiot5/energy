@@ -30,6 +30,9 @@ async function run(width, height) {
     await menu(); assert.deepEqual(await outside(p, '#wmPanel *'), []); assert.match(await p.locator('[data-here]').innerText(), /Power plants/); await shot('list');
     await look({ center: HOME, zoom: 5.5, pitch: 0 }); await still(); await p.waitForFunction(() => NordlReal.view.min === 200); assert.match(await list(), /Lines and substations under 200 kV: zoom in to see them/); await look({ center: HOME, zoom: 9.2, pitch: 0 }); await still(); await p.waitForFunction(() => NordlReal.view.min === 0);
 
+    // 1b. a real line on masts with two voltages (Seinäjoki–Tuovila, Finland): one circuit at 400 kV, and the card says what else hangs there
+    await p.evaluate(() => NordlReal.card(NordlReal.all.line.find(x => x.kv === 400 && NordlFind.off(x.path, 22.273, 62.9162) < .05))); assert.match(await info(), /Circuits\s+1 at 400 kV From source\s+On the same masts\s+110 kV From source/); await shot('masts'); assert.deepEqual(await outside(p, '#wmInfo *'), []); await click('#wmInfo .wm-x'); await menu();
+
     // 2. a real plant from the list, by keyboard: its values and how sure they are; then into the plan
     const large = await p.evaluate(() => [...document.querySelectorAll('[data-real^="plant"]')].map(x => x.dataset.real).find(id => NordlReal.get(id).from === 'gem')), b = p.locator(`[data-real="${large}"]`); await b.focus(); await p.keyboard.press('Enter'); await p.locator('[data-add]').waitFor(); let t = await info(); assert.match(t, /Real · /i); assert.match(t, /MW From source/); assert.ok(t.includes('“From source” means we read it there. We did not measure it ourselves.') && !/Measured/.test(t), t); assert.match(t, /Global Energy Monitor/); assert.match(t, /data of 20\d\d-\d\d/); assert.deepEqual(await items(), [], 'looking adds nothing'); await still(); await shot('card'); assert.deepEqual(await outside(p, '#wmInfo *'), []);
     await p.locator('[data-add]').focus(); await p.keyboard.press('Enter'); let [a] = await items(); assert.ok(a.real && a.real.was.mw === a.size && a.size >= 20); assert.equal((await changes())[0].state, 'same'); assert.equal((await changes())[0].gone, false); assert.match(await list(), /Real, as it is/); assert.ok(!(await list()).includes('not connected'), 'we do not know how a real plant is connected, and do not claim it is not');
@@ -76,8 +79,16 @@ async function run(width, height) {
     await click('[data-act="clear"]'); await choose(await row('plant')); await click('[data-add]'); assert.equal((await items()).length, 1); await p.keyboard.press('Delete'); assert.equal((await items()).length, 0); await p.keyboard.press('Control+z'); assert.equal((await items()).length, 1);
     // pressed on the map itself, not in a list; and it cannot be dragged away
     if (!phone) {
-      await click('[data-do="done"]'); await look({ center: HOME, zoom: 9.2, pitch: 0 }); await still(); 
-      const q = await (await p.waitForFunction(() => { const m = window.__wm, i = NordlSim.items[0]; for (const s of NordlReal.view.station) { const q = m.project([s.lon, s.lat]); if (q.x < 430 || q.x > 1100 || q.y < 150 || q.y > 640) continue; const h = NordlReal.hit(q); if (h && h.id === s.id) return [q.x, q.y, NordlReal.title(s)]; } return null; }, null, { timeout: 30000 })).jsonValue(); await p.mouse.click(q[0], q[1]); await p.locator('[data-add]').waitFor(); assert.ok((await info()).includes(q[2]));
+      await click('[data-do="done"]');
+      // adding a thing can move the map a moment later. On a slow machine that may start between finding the spot and pressing it:
+      // then press again. If the map stood still and nothing opened, the page is at fault, and the test fails.
+      const where = () => p.evaluate(() => { const c = window.__wm.getCenter(); return [c.lng, c.lat, window.__wm.getZoom()].map(x => +x.toFixed(3)).join(); });
+      for (let turn = 1; ; turn++) {
+        await look({ center: HOME, zoom: 9.2, pitch: 0 }); await still(); const before = await where();
+        const q = await (await p.waitForFunction(() => { const m = window.__wm, i = NordlSim.items[0]; for (const s of NordlReal.view.station) { const q = m.project([s.lon, s.lat]); if (q.x < 430 || q.x > 1100 || q.y < 150 || q.y > 640) continue; const h = NordlReal.hit(q); if (h && h.id === s.id) return [q.x, q.y, NordlReal.title(s)]; } return null; }, null, { timeout: 30000 })).jsonValue();
+        await p.mouse.click(q[0], q[1]); if (await p.locator('[data-add]').waitFor({ timeout: 10000 }).then(() => true, () => false)) { assert.ok((await info()).includes(q[2])); break; }
+        const after = await where(); assert.ok(turn < 3 && after !== before, `pressing ${q[2]} at ${q[0]}, ${q[1]} opened nothing; map ${before} then ${after}, turn ${turn}`);
+      }
       const was = (await items())[0]; await look({ center: [was.lon, was.lat], zoom: 9.2 }); await still(); const z = await p.evaluate(() => { const i = NordlSim.items[0], q = window.__wm.project([i.lon, i.lat]); return [q.x, q.y]; }); await p.mouse.move(...z); await p.mouse.down(); await p.mouse.move(z[0] + 60, z[1] + 40, { steps: 5 }); await p.mouse.up(); assert.deepEqual((await items())[0], was, 'a real thing stays where it is');
     }
 

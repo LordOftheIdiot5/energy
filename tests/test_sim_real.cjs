@@ -37,6 +37,18 @@ const small = () => ({ schemaVersion: 1, generated: '2026-12-23T01:16:59Z', sour
 
   s.size = 500; assert.deepEqual([L.state(s), L.entry({ id: 1, ...s }).now.mva, L.entry({ id: 1, ...s }).was.mva], ['changed', 500, null], 'a size typed by the visitor is a change'); s.size = null; assert.equal(L.state(s), 'same');
 
+  // masts with several voltages: only the circuits at the highest are counted, and the card says what else hangs there
+  const mast = small(); mast.lines[2] = line(420, 0, 1, [10, 60], [10, 60.3]); mast.lines.push(line(132, 0, 2, [11, 60], [11, 60.2])); mast.shared = [[2, '132/66', 0], [7, '66', 1], [99, '66', 1]]; await F.use(mast); await L.load();
+  const [hang, two] = [420, 132].map((kv, i) => L.all.line.find(x => x.kv === kv && x.shared)), saysOf = x => L.original('line', L.copy(x).real.was, k => k).slice(1, 3);
+  assert.deepEqual([hang.shared.kvs, hang.shared.known, two.shared.kvs, two.shared.known, L.all.line.filter(x => x.shared).length], [[132, 66], false, [66], true, 2]);
+  assert.deepEqual(saysOf(hang), [['Circuits', 'At least 1 at 420 kV. The map does not say how many', 'estimated'], ['On the same masts', '132 and 66 kV', 'source']]); assert.deepEqual(saysOf(two), [['Circuits', '2 at 132 kV', 'source'], ['On the same masts', '66 kV', 'source']]);
+  const kept = L.copy(hang).real; assert.deepEqual(L.clean(kept, MAKES), kept, 'kept in a saved plan'); assert.equal(L.clean({ ...kept, was: { ...kept.was, shared: { kvs: ['<b>'], km: 1 } } }, MAKES).was.shared, undefined); await F.use(small()); await L.load();
+  // three real lines, in the file the site reads. Until 24 December 2026 all circuits on the masts were counted at the highest voltage: 2, 3 and 2
+  await F.use(JSON.parse(fs.readFileSync(path.join(root, 'data/world-map/nordic-power-v1.json')))); await L.load();
+  for (const [name, at, kv, other] of [['Seinäjoki–Tuovila, Finland', [22.273, 62.9162], 400, 110], ['Trige, Denmark', [10.0914, 56.2098], 400, 150], ['Ådal–Frogner, Norway', [11.0199, 60.0229], 420, 300]]) {
+    const l = L.all.line.filter(x => x.kv === kv && F.off(x.path, ...at) < .05)[0]; assert.ok(l, name); assert.equal(l.circuits, 1, `${name}: one circuit at ${kv} kV`); assert.deepEqual(l.shared.kvs, [other], name); assert.ok(R.cap(l.type, l.kv) * l.circuits < 1200, name); }
+  await F.use(small()); await L.load();
+
   // from a file: only whole and sensible copies
   for (const [what, r] of [['line', l.real], ['station', s.real], ['plant', p.real]]) assert.deepEqual(L.clean(r, MAKES), r, what);
   for (const r of [null, 7, {}, { of: 'plant' }, { of: 'toString', was: {} }, { of: 'plant', was: { kind: 'castle' } }, { of: 'plant', was: { kind: 'town' } }, { of: 'line', was: { type: 'gas', kv: 132, circuits: 1 } }, { of: 'line', was: { type: 'line', kv: 'x', circuits: 1 } }]) assert.equal(L.clean(r, MAKES), null, JSON.stringify(r));

@@ -46,15 +46,6 @@ def ordinary(kv: list[int], operator: str | None) -> bool:
     return bool(kv) and (kv[0] <= 230 or kv[0] in ORDINARY) and not (operator or "").startswith(RAILWAY)
 
 
-def circuits_at_the_top(r: dict) -> dict:
-    """Masts often carry several voltages, and the map gives one number for all of them. Only where it lists a voltage for every circuit
-    do we know how many run at the highest one, which is the voltage the line is shown with. Otherwise one: the least there can be."""
-    every = [v for part in (r["voltage"] or "").split(";") for v in nordic.voltages(part)]
-    if len(set(every)) < 2:
-        return r
-    return {**r, "circuits": str(every.count(max(every))) if len(every) == nordic.circuits(r["circuits"], r["cables"]) else "1", "cables": None}
-
-
 def installed(rows, codes) -> dict:
     """{ISO3: (year, {source: MW})}: Ember's newest year with installed power for each country, without its sums."""
     found = {}
@@ -116,16 +107,17 @@ class Land:
 
 
 def grid_of(found: list[dict], land: Land, nordic_file: dict) -> dict:
-    """{ISO3: (stations, lines)} in the form of the Nordic file."""
+    """{ISO3: (stations, lines, lines on shared masts)} in the form of the Nordic file."""
     there = {tuple(s[:2]) for s in nordic_file["stations"]}, {(x[0], *x[3:]) for x in nordic_file["lines"]}
-    usable = [circuits_at_the_top(r) for r in found if ordinary(nordic.voltages(r["voltage"]), r["operator"])]
-    stations, lines = nordic.grid(usable, lambda x, y: True)
-    out = {c: ([], []) for c in COUNTRIES}
+    usable = [r for r in found if ordinary(nordic.voltages(r["voltage"]), r["operator"])]
+    stations, lines, shared = nordic.grid(usable, lambda x, y: True)
+    masts = {i: rest for i, *rest in shared}
+    out = {c: ([], [], []) for c in COUNTRIES}
     for s in stations:
         code = land.at(s[0], s[1])[0]
         if code in out and tuple(s[:2]) not in there[0]:
             out[code][0].append(s)
-    for x in lines:
+    for i, x in enumerate(lines):
         lon, lat, points = x[3], x[4], [(x[3], x[4])]
         for a, b in zip(x[5::2], x[6::2]):
             lon, lat = lon + a, lat + b
@@ -134,6 +126,8 @@ def grid_of(found: list[dict], land: Land, nordic_file: dict) -> dict:
         a, b = points[(n - 1) // 2], points[n // 2]
         code = land.at((a[0] + b[0]) / 2e4, (a[1] + b[1]) / 2e4)[0]
         if code in out and (x[0], *x[3:]) not in there[1]:
+            if i in masts:      # the number of the line in this country's own list
+                out[code][2].append([len(out[code][1]), *masts[i]])
             out[code][1].append(x)
     return out
 
@@ -191,11 +185,11 @@ def main(argv=None) -> int:
              "note": "share: the part of the installed power that our plants cover, in percent, worked out by us from Ember's figures for that year. kb: the size of the file as sent.",
              "countries": [{"code": two, "name": name, "nordic": True, "rings": land.rings(c)} for c, (two, name) in NORDIC.items()]}
     for c, (two, name) in COUNTRIES.items():
-        stations, lines = grids[c]
+        stations, lines, shared = grids[c]
         d = {"schemaVersion": 1, "generated": stamp, "country": two, "name": name,
              "sources": {"grid": f"{ATTRIBUTION} ({release})", "gridLicense": nordic_file["sources"]["gridLicense"], "plants": gem.attribution(gem_release), "plantsLicense": gem.LICENSE},
-             "stationFields": nordic_file["stationFields"], "plantFields": ["lon", "lat", "type", "mw", "name", "1 place roughly known, 2 at sea"], "lineFormat": nordic_file["lineFormat"],
-             "stations": stations, "lines": lines, "plants": plants[c]}
+             "stationFields": nordic_file["stationFields"], "plantFields": ["lon", "lat", "type", "mw", "name", "1 place roughly known, 2 at sea"], "lineFormat": nordic_file["lineFormat"], "sharedFormat": nordic_file["sharedFormat"],
+             "stations": stations, "lines": lines, "shared": shared, "plants": plants[c]}
         short = [f"{k} {len(d[k])}" for k, n in LEAST.items() if len(d[k]) < n]
         if short or c not in known:
             raise SystemExit(f"Too little for {name}: {', '.join(short) or 'no installed power'}. The published files are kept.")
