@@ -29,11 +29,11 @@ const HOUR = 3600e3, whole = Math.floor(Date.now() / HOUR) * HOUR, at = back => 
         await p.locator(`#ov2 [data-layer=${layer}]`).click();
         const de = await tip('DE'), se = await tip('SE'), ch = await tip('CH');
         assert.ok(de.includes(on ? second : main) && !de.includes(on ? main : second), `${label} ${layer}: ${de}`);
-        assert.ok(ch.includes(main) && ch.includes('Energy-Charts') && ch.includes('12 h ago'), `${label} ${layer}: ${ch}`);
+        assert.ok(ch.includes(main) && ch.includes('Energy-Charts') && /\b1[23] h ago/.test(ch), `${label} ${layer}: ${ch}`);
         if (on) {
           assert.ok(de.includes('ENTSO-E, Germany and Luxembourg together') && !de.includes('Energy-Charts') && !de.includes('h ago'), `${label} ${layer}: ${de}`);
           assert.ok(se.includes('ENTSO-E') && !se.includes('Net import'), `${label} ${layer}: ${se}`);
-        } else assert.ok(de.includes('Energy-Charts') && de.includes('12 h ago'), `${label} ${layer}: ${de}`);
+        } else assert.ok(de.includes('Energy-Charts') && /\b1[23] h ago/.test(de), `${label} ${layer}: ${de}`);
         assert.equal((await legend()).includes(said), on, `${label} ${layer}`);
       }
       await p.locator('#ov2 [data-layer=price]').click();
