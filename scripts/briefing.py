@@ -361,6 +361,11 @@ def lng_story(flows, now: datetime) -> dict | None:
     if not per_day:
         return None
     seen = {code for day in per_day.values() for code in day}
+    # The newest gas day fills up for hours after it ends (05:00 UTC), and an operator can be missing: such a day would read as a fall
+    collected = datetime.fromisoformat(str(flows.get("collectedAt") or now.isoformat()).replace("Z", "+00:00"))
+    ended = lambda k: datetime.fromisoformat(k + "T05:00:00+00:00") + timedelta(days=1)
+    gaps = {k for c in flows["countries"].values() for k, fields in (c.get("incomplete") or {}).items() if "lng" in fields}
+    per_day = {k: v for k, v in per_day.items() if k not in gaps and collected - ended(k) >= timedelta(hours=12)}
     complete = [d for d in sorted(per_day) if len(per_day[d]) >= 0.8 * len(seen)]
     if not complete:
         return None
