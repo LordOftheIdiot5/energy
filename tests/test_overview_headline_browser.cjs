@@ -27,7 +27,8 @@ const ago = h => new Date(Math.floor((Date.now() - h * 3600e3) / 900e3) * 900e3)
         assert.equal(await p.locator('#ov2 .ov2-live').count(), 0, label);
         assert.match(head, hours > 7 ? /· [23] of \d+ countries from the last 7 hours/ : /· [67] of \d+ countries from the last 7 hours/, label);   // Great Britain is one more when it is fresh
         if (hours > 7) { assert.match(all, /countries, [23] of them from the last 7 hours/, label); assert.doesNotMatch(all, /reporting/, label); }
-        assert.ok(!/right now/.test(await p.locator('#ov2').innerText().then(t => t.replace(/Today in energy[\s\S]*?Europe\n/, ''))), label + ': "right now" elsewhere on the page');
+        // "Not known right now" (a live source that does not answer) says what we do not know: that is always allowed
+        assert.ok(!/right now/.test(await p.locator('#ov2').innerText().then(t => t.replace(/Today in energy[\s\S]*?Europe\n/, '').replace(/(not known|don.t know) right now/gi, ''))), label + ': "right now" elsewhere on the page');
       } else {
         assert.equal(title, 'Europe\u2019s power, right now', label);
         assert.ok(/LIVE/.test(head) && head.includes('is renewable right now') && head.includes('Data '), `${label}: ${head}`);
