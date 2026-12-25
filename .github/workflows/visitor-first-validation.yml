@@ -100,8 +100,6 @@ on:
       - world-map.css
       - tests/test_world_map_browser.cjs
       - tests/test_ask_again_browser.cjs
-      - briefings.html
-      - briefings.js
       - 'data/world-map/model-*.json'
       - scripts/blender_map_models_more.py
       - tests/test_world_models.py
@@ -187,6 +185,10 @@ on:
       - tests/test_gas_use_browser.cjs
       - tests/test_entsog_flows.py
       - tests/test_briefing.py
+      - tests/test_briefing_corrections_browser.cjs
+      - tests/test_briefings_width_browser.cjs
+      - briefings.html
+      - briefings.js
       - data/geo-views-v1.json
       - .github/workflows/visitor-first-validation.yml
   workflow_dispatch:
@@ -246,6 +248,8 @@ jobs:
           python3 -m unittest discover -s tests -p test_region_power.py
           python3 -m unittest discover -s tests -p test_norway_wind.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_briefing_corrections_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_briefings_width_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_prices_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_prices_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_weather_answer_browser.cjs
