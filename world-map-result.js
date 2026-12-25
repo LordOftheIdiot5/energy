@@ -210,7 +210,7 @@
       row.links.push([e.url === s.url ? 'Open the capacity map' : `Ask ${who(hit)}`, e.url]); if (e.url !== s.url) row.links.push(['Open the capacity map', s.url]); if (land) row.links.push(land.link); if (s.above && role !== 'make') row.links.push([s.above.name, s.above.url]);
     } else {
       const company = first && first.operator, land = area(first), short = land && land.v[1] !== null && need > land.v[1];
-      row.line = land ? `Not known ${first.name === 'the nearest substation' ? 'for the nearest substation' : `for ${first.name}`}. The national grid in ${land.name} is published with ${amount(land.v)}` : `Not known. Only the grid company can say${company ? `: ask ${company}` : ''}`;
+      row.line = land ? `Not known for ${first.name}. The national grid in ${land.name} is published with ${amount(land.v)}` : `Not known${first ? ` for ${first.name}` : ''}. Only the grid company can say${company ? `: ask ${company}` : ''}`;
       if (short) row.dot = 'look';
       row.more.push(ask(0, 0) ? 'Many grid companies publish estimates, but we have none for this substation.' : 'The published figures are not loaded.');
       if (land) { row.more.push('One figure for a whole county says little about one place. Only the grid company can say.'); row.links.push(land.link); }
