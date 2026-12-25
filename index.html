@@ -883,6 +883,9 @@ function showSnapshotFailure(message) {
   }
   bar.classList.add("show");
 }
+// The first snapshot did not arrive: ask again soon, a few times, instead of after five minutes. Not when the server says it is not there.
+const SNAPSHOT_WAITS=[3000,10000,30000,90000];let snapshotTries=0;
+function askSnapshotAgain(e){if(DATA||snapshotTries>=SNAPSHOT_WAITS.length||(typeof e==="number"&&e<500&&![408,425,429].includes(e)))return;setTimeout(()=>{if(!DATA&&!document.hidden)refreshPublished();},SNAPSHOT_WAITS[snapshotTries++]*(.8+Math.random()*.4));}
 function refreshPublished(){if(snapshotLoading)return;snapshotLoading=true;window.dispatchEvent(new Event("energy:refresh-tick"));
 const controller=new AbortController();
 const deadline=setTimeout(()=>controller.abort(),12000);
@@ -912,6 +915,7 @@ fetch("data/energy.json?cb=" + Date.now(),{cache:"no-cache",signal:controller.si
     $("stamp").textContent = "could not load data";
     $("staleBar").dataset.state="unavailable";
     showSnapshotFailure("Energy snapshot unavailable or timed out. No current values can be verified. Retry or consult the official source.");
+    askSnapshotAgain(e);
     window.dispatchEvent(new Event("energy:unavailable"));
     // A fast failure can precede deferred UI listeners; replay once after they register. Deferred scripts run while
     // readyState is already "interactive", so wait for DOMContentLoaded itself, not for readyState.

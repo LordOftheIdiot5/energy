@@ -100,5 +100,14 @@ const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
       assert.deepEqual(errors, []); await ctx.close();
     }
     console.log('prices answer page ok');
+      // The price file is lost once: the page says so, asks again by itself within seconds, and the prices come. A file that is not there is not asked for over and over.
+    for (const width of [1200, 390]) for (const gone of [false, true]) {
+      const c = await browser.newContext({viewport: {width, height: 844}, timezoneId: 'Europe/Oslo'}), q = await c.newPage(); let n = 0;
+      await q.route(u => u.pathname.endsWith('/data/energy.json') && u.searchParams.has('cb'), r => (gone ? (n++, r.fulfill({status: 404, body: ''})) : ++n === 1 ? r.abort() : r.continue()));
+      await q.goto(base + 'index.html#prices'); await q.waitForFunction(() => document.querySelector('#staleBar').textContent.includes('unavailable'), null, {timeout: 20000});
+      if (gone) { await q.waitForTimeout(6000); assert.equal(n, 1, 'a missing file is asked for once'); assert.ok(await q.locator('#staleBar button').isVisible(), 'the visitor can ask again'); }
+      else { await q.locator('#priceNow .pa-big').waitFor({timeout: 20000}); assert.equal(n, 2); assert.equal((await q.locator('#staleBar').innerText()).includes('unavailable') && await q.locator('#staleBar').isVisible(), false, 'the warning goes away'); }
+      await c.close();
+    }
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
