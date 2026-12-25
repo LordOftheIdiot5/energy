@@ -26,6 +26,7 @@ const base = process.env.ENERGY_TEST_URL; if (base) (async () => {
     await p.goto(base + 'transformers.html', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(n => document.querySelectorAll('#tfTech article').length === n && document.querySelector('#tfChart svg') && document.querySelector('#tfFrom li'), d.technologies.length, { timeout: 30000 });
     if (theme === 'light') await p.evaluate(() => document.body.dataset.theme = 'light');
     const say = () => p.locator('#tfAnswer').innerText(); assert.match(await say(), /3\.4% of the power is lost/);
+    for (const name of ['Voltage in the line', 'Power to send', 'Distance']) assert.equal(await p.getByRole('slider', { name, exact: true }).count(), 1, 'a slider named ' + name);
     const set = (id, v) => p.locator(id).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
     await set('#tfVolt', 0); assert.match(await say(), /does not work/); await set('#tfVolt', 4); assert.match(await say(), /0\.3%/); assert.equal(await p.locator('#tfVolt').getAttribute('aria-valuetext'), '420 kilovolts'); await set('#tfVolt', 2);
     assert.match(await p.locator('#tfPriceSay').innerText(), /since Jan 2019/); assert.equal(await p.locator('.tf-legend span').count(), 2); assert.equal(await p.locator('.tf-miss').count(), 0);

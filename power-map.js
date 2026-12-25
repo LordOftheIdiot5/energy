@@ -57,14 +57,11 @@
     });
     return out;
   }
-  function europeLive(eg, en, now) {               // live mix, price and flows per country (≤ 7 h old)
+  function europeLive(eg, en, gb, now) {               // live mix, price and flows per country (≤ 7 h old)
     const live = {};
-    Object.entries((eg && eg.countries) || {}).forEach(([cc, c]) => {
-      const l = c.latest; if (!l || !l.mixMw || now - Date.parse(l.timeUtc) > FRESH_MS) return;
-      const m = l.mixMw, tot = Object.values(m).reduce((a, v) => a + (v || 0), 0);
-      const ren = ['hydro', 'windOnshore', 'windOffshore', 'solar', 'biomass'].reduce((a, k) => a + (m[k] || 0), 0);
-      if (tot > 0) live[cc] = { genMw: tot, loadMw: l.loadMw, ren: 100 * ren / tot, at: l.timeUtc };
-    });
+    // the same figure per country as the Overview (generation-now.js); this page shows none over seven hours old
+    Object.entries(NordlGeneration.newest(eg, en, gb, now)).forEach(([cc, c]) => { if (!(c.genMw > 0) || !(now - Date.parse(c.time) <= FRESH_MS)) return;
+      live[cc] = { genMw: c.genMw, loadMw: c.loadMw, ren: c.ren, at: c.time, src: c.src, provider: c.provider, atLeast: !!c.atLeast }; });
     const prices = {};
     ((en && en.europe) || []).forEach(z => {
       if (z.stale || !Array.isArray(z.startsUtc) || !Array.isArray(z.cents)) return;
@@ -106,6 +103,12 @@
   function kpi(label, value, note) {
     return `<div><dt>${esc(label)}</dt>${value == null ? `<dd class="pm-na">No data</dd>` : `<dd>${value}${note ? `<small>${esc(note)}</small>` : ''}</dd>`}</div>`;
   }
+  // whose generation figures are on the page, with the countries
+  const MAKERS = { 'Energy-Charts': 'https://www.energy-charts.info/', 'ENTSO-E': 'https://transparency.entsoe.eu/', Statnett: 'https://www.statnett.no/', Energinet: 'https://www.energidataservice.dk/', Elexon: 'https://bmrs.elexon.co.uk/' };
+  function madeBy(cs) {
+    const by = {}; cs.forEach(c => { if (c.live && c.live.genMw) (by[c.live.provider] = by[c.live.provider] || []).push(c.name); });
+    return Object.keys(by).sort((a, b) => by[b].length - by[a].length).map(p => `generation from <a href="${MAKERS[p] || '#'}">${esc(p)}</a>: ${esc(by[p].sort().join(', '))}`);
+  }
   function renderPanel() {
     const cs = st.countries, D = st.data, ages = [];
     const capGw = {}; cs.forEach(c => Object.entries(c.gw).forEach(([f, v]) => { capGw[f] = (capGw[f] || 0) + v; }));
@@ -127,7 +130,7 @@
       kp.push(kpi(now ? 'Generation now' : 'Generation, latest', gen ? fmt(gen / 1000) + ' GW' : null, lv.length + ' countries' + part));
       kp.push(kpi(now ? 'Renewable share now' : 'Renewable share, latest', gen ? fmt(100 * ren / gen) + ' %' : null, 'hydro, wind, solar, biomass' + part));
       kp.push(kpi('Average day-ahead price', avgP != null ? '€' + fmt(avgP) + '/MWh' : null, pr.length + ' countries, this hour'));
-      kp.push(kpi('Largest flow', big ? fmt(big.mw / 1000, 1) + ' GW' : null, big ? name(big.from) + ' → ' + name(big.to) + (isOld(big.at) ? ', ' + ageNote(big.at) : '') : ''));
+      kp.push(!big ? `<div><dt>Largest flow</dt><dd class="pm-na">Not known<small>no figures from the last 7 hours</small></dd></div>` : kpi('Largest flow', big ? fmt(big.mw / 1000, 1) + ' GW' : null, big ? name(big.from) + ' → ' + name(big.to) + (isOld(big.at) ? ', ' + ageNote(big.at) : '') : ''));
       kp.push(kpi('Grid frequency', D.eu.freq ? fmt(D.eu.freq.hz, 3) + ' Hz' : null, D.eu.freq ? 'Continental Europe, ' + hhmm(D.eu.freq.timeUtc) + ' UTC' : ''));
       kp.push(kpi('Operating capacity', fmt(totalGw) + ' GW', fmt(plants) + ' plants (GEM)'));
     } else {
@@ -146,6 +149,7 @@
       }
     }
     $('pmKpis').innerHTML = kp.join('');
+    { const all = [...$('pmKpis').children], held = all.filter(x => !x.querySelector('.pm-na')); (held.length ? held : all).slice(0, 2).forEach(x => x.classList.add('pm-main')); }   // what the folded panel of a phone shows
     // layers + legends
     const L = [`<label class="pm-layer"><input type="checkbox" data-layer="countries" ${st.layers.countries ? 'checked' : ''}> Countries <small>size = capacity</small></label>
       <div class="pm-scale" style="background:linear-gradient(90deg,${SEQ.map(s => s[1]).join(',')})" aria-hidden="true"></div>
@@ -167,17 +171,17 @@
     const shareH = R.live ? 'Renewable' : 'Wind+solar';
     $('pmTop').innerHTML = `<table class="pm-table"><thead><tr><th>Country</th><th>GW</th><th>${shareH}</th>${R.live ? '<th>€/MWh</th>' : '<th>Plants</th>'}</tr></thead><tbody>${
       cs.slice(0, R.country ? 1 : 15).map(c => { const s = shareOf(c), tot = Object.values(c.gw).reduce((a, v) => a + v, 0);
-        return `<tr><td><button type="button" data-code="${esc(c.code)}">${esc(c.name)}</button></td><td>${fmt(tot, tot < 10 ? 1 : 0)}</td><td>${s == null ? '<span class="pm-na">no data</span>' : fmt(s) + ' %' + (R.live && isOld(c.live.at) ? `<small class="pm-old">${hoursAgo(c.live.at)}</small>` : '')}</td>${
+        return `<tr><td><button type="button" data-code="${esc(c.code)}">${esc(c.name)}</button></td><td>${fmt(tot, tot < 10 ? 1 : 0)}</td><td>${s == null ? '<span class="pm-na">no data</span>' : (R.live && c.live.atLeast ? '≥ ' : '') + fmt(s) + ' %' + (R.live && isOld(c.live.at) ? `<small class="pm-old">${hoursAgo(c.live.at)}</small>` : '')}</td>${
           R.live ? `<td>${c.live && c.live.price != null ? fmt(c.live.price) : '<span class="pm-na">no data</span>'}</td>` : `<td>${fmt(c.plants)}</td>`}</tr>`; }).join('')}</tbody></table>`
       + (cs.length > 15 && !R.country ? `<p class="pm-na" style="font-size:11px;margin:4px 0 0">Largest 15 of ${cs.length} by capacity; all are on the map.</p>` : '');
     $('pmTop').querySelectorAll('button[data-code]').forEach(b => b.addEventListener('click', () => focusCountry(b.dataset.code)));
     // what is missing here
-    const miss = R.live ? ['Live data for countries outside the ENTSO-E area (UK figures are on the GB pages)', 'Power lines and substations (on the world infrastructure map)']
+    const miss = R.live ? ['Live data for countries outside the ENTSO-E area (Great Britain: large plants only, small solar and wind are not in its figures)', 'Power lines and substations (on the world infrastructure map)']
       : ['Live generation mix', 'Day-ahead prices', 'Cross-border flows', 'Grid frequency'].concat(R.us ? [] : ['Demand'], ['Power lines and substations (on the world infrastructure map)']);
     $('pmMissing').innerHTML = miss.map(m => `<li>${esc(m)}</li>`).join('');
     const src = ['<a href="https://globalenergymonitor.org/projects/global-integrated-power-tracker/">Global Energy Monitor</a> (capacity' + (R.live ? ', plants' : '') + ', CC BY 4.0)',
       '<a href="https://ember-energy.org/">Ember</a> (wind and solar share, CC BY 4.0)'];
-    if (R.live) src.push('<a href="https://www.energy-charts.info/">Energy-Charts</a> (generation mix, flows, frequency, CC BY 4.0)', 'day-ahead prices as on the Overview');
+    if (R.live) src.push(...madeBy(cs), '<a href="https://www.energy-charts.info/">Energy-Charts</a> (flows, frequency, CC BY 4.0)', 'day-ahead prices as on the Overview');
     else src.push('<a href="https://datasets.wri.org/datasets/global-power-plant-database">WRI Global Power Plant Database</a> (plants, 2021 snapshot, CC BY 4.0)');
     if (R.us) src.push('<a href="https://www.eia.gov/electricity/gridmonitor/">EIA-930</a> (US demand and generation)');
     $('pmSources').innerHTML = 'Sources: ' + src.join(' · ') + '. Country markers sit at the middle of each country\'s plants; they are not facility locations.';
@@ -242,7 +246,7 @@
     map.addLayer({ id: 'countries-label', type: 'symbol', source: 'countries', minzoom: R.key === 'world' ? 2.6 : 2, layout: {
       'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-offset': [0, 1.6], 'text-anchor': 'top', 'text-optional': true },
       paint: { 'text-color': '#e8eef5', 'text-halo-color': '#070d14', 'text-halo-width': 1.4 } });
-    ['countries', 'plants', 'flows'].forEach(id => {
+    if (!st.drawn) ['countries', 'plants', 'flows'].forEach(id => {
       if (!map.getLayer(id)) return;
       map.on('click', id, e => popup(id, e));
       map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
@@ -260,7 +264,7 @@
     const tot = Object.values(c.gw).reduce((a, v) => a + v, 0), top = Object.entries(c.gw).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const rows = [`<p>Operating capacity ${fmt(tot, tot < 10 ? 1 : 0)} GW · ${fmt(c.plants)} plants</p>`,
       `<p>Largest: ${top.map(([f, v]) => FUEL[f][0] + ' ' + fmt(v, v < 10 ? 1 : 0) + ' GW').join(', ')}</p>`];
-    if (R.live) rows.push(c.live && c.live.ren != null ? `<p>Renewable share ${isOld(c.live.at) ? '' : 'now '}${fmt(c.live.ren)} % of ${fmt(c.live.genMw / 1000, 1)} GW (${ageNote(c.live.at) || hhmm(c.live.at) + ' UTC'})</p>` : '<p class="pm-na">No generation figures from the last 7 hours</p>',
+    if (R.live) rows.push(c.live && c.live.ren != null ? `<p>Renewable share ${isOld(c.live.at) ? '' : 'now '}${c.live.atLeast ? 'at least ' : ''}${fmt(c.live.ren)} % of ${fmt(c.live.genMw / 1000, 1)} GW (${ageNote(c.live.at) || hhmm(c.live.at) + ' UTC'})</p><p>Source: ${esc(c.live.src)}${c.live.atLeast ? '. Its thermal power is not split by fuel, so biomass is not counted.' : ''}</p>` : '<p class="pm-na">No generation figures from the last 7 hours</p>',
       c.live && c.live.price != null ? `<p>Day-ahead price now €${fmt(c.live.price)}/MWh</p>` : '<p class="pm-na">No price this hour</p>');
     rows.push(c.ember && c.ember.share != null ? `<p>Wind + solar ${fmt(c.ember.share, 1)} % of generation (${esc(c.ember.year)})</p>` : '<p class="pm-na">No yearly wind and solar data</p>');
     return `<div class="pm-pop"><h3>${esc(c.name)}</h3>${rows.join('')}</div>`;
@@ -274,25 +278,44 @@
   }
   function focusCountry(code) {
     const c = st.byCode[code]; if (!c || !c.at || !st.map) return;
-    st.map.flyTo({ center: c.at, zoom: Math.max(st.map.getZoom(), R.key === 'china' ? 4 : 4.5), essential: true });
+    st.focused = true; st.map.flyTo({ center: c.at, zoom: Math.max(st.map.getZoom(), R.key === 'china' ? 4 : 4.5), essential: true });
     new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(c.at).setHTML(countryHtml(c)).addTo(st.map);
   }
 
+  const small = matchMedia('(max-width: 760px), (max-height: 500px)');
+  // a phone gives the map the room that the header and the figures leave
+  function room() {
+    const s = document.documentElement.style, p = $('pmPanel').getBoundingClientRect(), side = !$('pmPanel').classList.contains('pm-closed') && innerHeight <= 500;
+    s.setProperty('--pm-head', Math.round(document.querySelector('.pm-top').offsetHeight) + 'px'); s.setProperty('--pm-foot', (side ? 0 : Math.round(p.height)) + 'px'); s.setProperty('--pm-side', (side ? Math.round(p.width) : 0) + 'px');
+  }
+  // the start position on a phone: the whole globe, or the whole region, in the room there is
+  function whole(map) {
+    const w = map.getContainer().clientWidth, h = map.getContainer().clientHeight; if (!w || !h) return;
+    if (!R.globe) { map.fitBounds(R.bounds, { padding: 12, duration: 0 }); return; }
+    // the globe is seen from close by: its edge on the screen lies at r * sqrt(d / (d + 2r)), where r is its radius in pixels and d the distance of the camera
+    const want = Math.max(40, Math.min(w, h) / 2 - 10), d = map.transform.cameraToCenterDistance; let a = want, b = want * 8;
+    for (let i = 0; i < 40; i++) { const r = (a + b) / 2; if (r * Math.sqrt(d / (d + 2 * r)) < want) a = r; else b = r; }
+    map.jumpTo({ center: [20, 30], zoom: Math.log2(2 * Math.PI * a * Math.cos(30 * Math.PI / 180) / 512) });
+  }
   async function start() {
     document.title = R.name + ' power map | Nordl Energy';
     $('pmTitle').textContent = R.name + ' power map';
     document.querySelectorAll('.pm-regions a').forEach(a => { if (a.dataset.region === R.key) a.setAttribute('aria-current', 'page'); });
     const tg = document.querySelector('.pm-panel-toggle');
-    tg.addEventListener('click', () => { const p = $('pmPanel'), open = p.classList.toggle('pm-closed'); tg.setAttribute('aria-expanded', String(!open)); });
+    const panel = $('pmPanel'), fold = shut => { panel.classList.toggle('pm-closed', shut); panel.scrollTop = 0; tg.setAttribute('aria-expanded', String(!shut)); room(); };
+    tg.addEventListener('click', () => fold(!panel.classList.contains('pm-closed')));
+    panel.addEventListener('click', () => { if (small.matches && panel.classList.contains('pm-closed')) fold(false); });
+    if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(room); [panel, document.querySelector('.pm-top')].forEach(x => watch.observe(x)); }
+    small.addEventListener('change', room); addEventListener('resize', room); room();
     $('pmStatus').textContent = 'Loading data…';
     const now = Date.now();
     const want = [get('data/region-power-v1.json'), get('data/ember-renewables-v1.json'),
       R.live ? get('data/europe-grid-v1.json') : null, R.live ? get('data/energy.json') : null, R.live ? get('data/europe-large-plants-v1.json') : null,
-      R.us ? get('data/us-grid-v1.json') : null, R.live ? null : get('data/global-plants-wri-v130.json')];
-    const [rp, ember, eg, en, lp, us, wri] = await Promise.all(want);
+      R.us ? get('data/us-grid-v1.json') : null, R.live ? null : get('data/global-plants-wri-v130.json'), R.live ? get('data/gb-fuel-mix-v1.json') : null];
+    const [rp, ember, eg, en, lp, us, wri, gb] = await Promise.all(want);
     if (!rp) { $('pmStatus').textContent = 'Capacity data could not be loaded; try again later.'; }
     const em = emberLatest(ember);
-    st.data = { rp: rp || {}, eg, en, lp, us, wri, eu: R.live ? europeLive(eg, en, now) : { flows: [], live: {} } };
+    st.data = { rp: rp || {}, eg, en, gb, lp, us, wri, eu: R.live ? europeLive(eg, en, gb, now) : { flows: [], live: {} } };
     // Energy-Charts uses two-letter codes; GEM/Ember use three-letter ones
     const A2 = { AUT: 'AT', BIH: 'BA', BEL: 'BE', BGR: 'BG', CHE: 'CH', CZE: 'CZ', DEU: 'DE', DNK: 'DK', EST: 'EE', ESP: 'ES', FIN: 'FI', FRA: 'FR', GRC: 'GR',
       HRV: 'HR', HUN: 'HU', IRL: 'IE', ITA: 'IT', LTU: 'LT', LUX: 'LU', LVA: 'LV', MKD: 'MK', NLD: 'NL', NOR: 'NO', POL: 'PL', PRT: 'PT', ROU: 'RO', SRB: 'RS',
@@ -305,17 +328,29 @@
     renderPanel();
     // a page left open gets older too: read again every ten minutes, and count the ages from the time it is then
     if (R.live) setInterval(async () => {
-      if (document.hidden) return; const [g, n] = await Promise.all([get('data/europe-grid-v1.json'), get('data/energy.json')]); if (g) st.data.eg = g; if (n) st.data.en = n;
-      st.data.eu = europeLive(st.data.eg, st.data.en, Date.now()); st.countries.forEach(c => { c.live = (c.a2 && st.data.eu.live[c.a2]) || undefined; }); renderPanel();
+      if (document.hidden) return; const [g, n, b] = await Promise.all([get('data/europe-grid-v1.json'), get('data/energy.json'), get('data/gb-fuel-mix-v1.json')]); if (g) st.data.eg = g; if (n) st.data.en = n; if (b) st.data.gb = b;
+      st.data.eu = europeLive(st.data.eg, st.data.en, st.data.gb, Date.now()); st.countries.forEach(c => { c.live = (c.a2 && st.data.eu.live[c.a2]) || undefined; }); renderPanel();
       const m = st.map; if (m && m.getSource('flows')) m.getSource('flows').setData(flowGeo()); if (m && m.getSource('countries')) m.getSource('countries').setData(countryGeo());
     }, 600000);
     if (!window.maplibregl) { $('pmStatus').textContent = 'The map library could not load; the figures still apply.'; return; }
-    const map = st.map = new maplibregl.Map({ container: 'pmMap', style: 'https://tiles.openfreemap.org/styles/dark',
-      ...(R.globe ? { center: innerWidth < 760 ? [20, 30] : [-5, 25], zoom: innerWidth < 760 ? 1.1 : 2.1 } : { bounds: R.bounds }),
-      fitBoundsOptions: { padding: innerWidth < 760 ? { top: 100, bottom: Math.round(innerHeight * 0.5), left: 10, right: 10 } : { top: 70, bottom: 30, left: 390, right: 30 } }, attributionControl: { compact: true }, renderWorldCopies: false });
+    const STYLE = 'https://tiles.openfreemap.org/styles/dark'; let map;
+    try { map = st.map = new maplibregl.Map({ container: 'pmMap', style: STYLE,
+      ...(R.globe ? { center: small.matches ? [20, 30] : [-5, 25], zoom: small.matches ? 0.8 : 2.1 } : { bounds: R.bounds }),
+      fitBoundsOptions: { padding: small.matches ? 12 : { top: 70, bottom: 30, left: 390, right: 30 } }, attributionControl: { compact: true }, renderWorldCopies: false }); }
+    catch { $('pmStatus').textContent = 'This device could not start the map; the figures still apply.'; return; }
+    window.__pm = map;
+    // until the visitor moves the map it shows the whole again after each change of its room: figures opened, phone turned, address bar gone
+    let moved = false; const refit = () => { if (small.matches && !moved && !st.focused) whole(map); };
+    map.on('movestart', e => { if (e.originalEvent) moved = true; });
+    map.on('resize', () => requestAnimationFrame(() => { const c = map.getCanvas(), b = map.getContainer(); if (b.clientHeight && (c.clientWidth !== b.clientWidth || c.clientHeight !== b.clientHeight)) map.resize(); else refit(); }));
+    // the credits fold at the first touch or after five seconds, as OpenStreetMap asks for; the i button opens them again
+    if (small.matches) { const line = map.getContainer().querySelector('.maplibregl-ctrl-attrib'); let asked = false; const foldCredits = () => { if (!asked) line.classList.remove('maplibregl-compact-show'); };
+      line.addEventListener('click', () => { asked = line.classList.contains('maplibregl-compact-show'); }); map.getCanvasContainer().addEventListener('pointerdown', foldCredits, { once: true });
+      const seen = () => { if (line.textContent.includes('OpenStreetMap')) { map.off('sourcedata', seen); setTimeout(foldCredits, 5000); } }; map.on('sourcedata', seen); }
+    if (window.NordlMapLost) NordlMapLost.watch(map, () => map.setStyle(STYLE, { diff: false }));
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
-    map.on('style.load', () => { try { map.setProjection({ type: R.globe ? 'globe' : 'mercator' }); } catch {} });
-    map.on('load', () => { addLayers(); $('pmStatus').textContent = ''; document.body.dataset.ready = '1'; });
+    map.on('style.load', () => { try { map.setProjection({ type: R.globe ? 'globe' : 'mercator' }); } catch {} refit(); if (st.drawn) addLayers(); });   // the second time after lost graphics
+    map.on('load', () => { addLayers(); st.drawn = true; $('pmStatus').textContent = ''; document.body.dataset.ready = '1'; });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

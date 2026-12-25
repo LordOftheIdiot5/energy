@@ -175,7 +175,7 @@ function offered(eg, now) {
         await p.locator('.wm-panel-toggle').click(); await p.waitForTimeout(400);
       }
       await bar.locator('[data-latest]').click();
-      assert.deepEqual((await shown()).flows, live.flows); assert.equal(await bar.locator('b').innerText(), 'Latest measured');
+      assert.deepEqual((await shown()).flows, live.flows); assert.match(await bar.locator('b').innerText(), /^Measured .* UTC$/);
       if (n >= 8) {   // an hour a second: with fewer, playing can end before the pause is pressed
         await bar.locator('[data-play]').click(); const first = await bar.locator('b').innerText();
         await p.waitForFunction(t => document.querySelector('#wmTime b').textContent !== t, first, {timeout: 5000});
