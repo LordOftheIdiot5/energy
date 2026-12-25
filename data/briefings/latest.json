@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "date": "2026-12-25",
- "generated": "2026-12-25T13:52:22Z",
+ "generated": "2026-12-25T19:04:13Z",
  "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
  "stories": [
   {
@@ -86,9 +86,9 @@
   {
    "type": "price_low",
    "topic": "power",
-   "score": 3.004,
+   "score": 2.884,
    "title": "Switzerland power at €141/MWh, the lowest since 25 Nov",
-   "detail": "The day-ahead average for 25 Dec is €141/MWh against a 30-day normal of €246/MWh; the cheapest hour is €116/MWh at 02:00 UTC. Our records for CH start on 25 Nov.",
+   "detail": "The day-ahead average for 25 Dec is €141/MWh against a 30-day normal of €243/MWh; the cheapest hour is €116/MWh at 02:00 UTC. Our records for CH start on 25 Nov.",
    "source": "Day-ahead prices: ENTSO-E Transparency Platform",
    "sourceUrl": "https://stocks.nordl.dev/data/entsoe-prices-v1.json",
    "asOf": "2026-12-25",
@@ -132,29 +132,30 @@
      206.4,
      186.4,
      182.64,
+     153.62,
      140.61
     ],
-    "normal": 245.74,
+    "normal": 242.66,
     "unit": "€/MWh",
     "from": "2026-11-25",
     "to": "2026-12-25"
    },
    "zone": "CH",
    "value": 140.61,
-   "normal": 245.74,
+   "normal": 242.66,
    "record": true,
    "rank": 3
   },
   {
    "type": "gas_storage",
    "topic": "gas",
-   "score": 1.791,
-   "title": "EU gas storage 54.8% full, drawing down slower than usual",
-   "detail": "On gas day 23 Dec Europe's storage changed by −0.17 points to 54.8% (620 TWh); the 30-day average change is −0.46 points a day.",
+   "score": 2.63,
+   "title": "EU gas storage 54.7% full, flat 0.00 points in a day",
+   "detail": "On gas day 24 Dec Europe's storage changed by 0.00 points to 54.7% (620 TWh); the 30-day average change is −0.45 points a day.",
    "source": "GIE AGSI",
    "sourceUrl": "https://agsi.gie.eu/",
-   "asOf": "2026-12-23",
-   "ageNote": "as of 23 Dec · 2 d ago",
+   "asOf": "2026-12-24",
+   "ageNote": "as of 24 Dec · 43 h ago",
    "estimate": false,
    "link": {
     "href": "#overview",
@@ -165,7 +166,6 @@
    },
    "spark": {
     "values": [
-     -0.5,
      -0.57,
      -0.63,
      -0.61,
@@ -195,15 +195,16 @@
      -0.17,
      -0.3,
      -0.29,
-     -0.17
+     -0.17,
+     0.0
     ],
-    "normal": -0.464,
+    "normal": -0.453,
     "unit": "points a day",
-    "from": "2026-11-23",
-    "to": "2026-12-23"
+    "from": "2026-11-24",
+    "to": "2026-12-24"
    },
-   "value": -0.17,
-   "normal": -0.464,
+   "value": 0.0,
+   "normal": -0.453,
    "rank": 4
   },
   {
@@ -258,14 +259,14 @@
   {
    "type": "price_low",
    "topic": "power",
-   "score": 3.004,
+   "score": 2.884,
    "title": "Switzerland power at €141/MWh, the lowest since 25 Nov"
   },
   {
    "type": "gas_storage",
    "topic": "gas",
-   "score": 1.791,
-   "title": "EU gas storage 54.8% full, drawing down slower than usual"
+   "score": 2.63,
+   "title": "EU gas storage 54.7% full, flat 0.00 points in a day"
   },
   {
    "type": "lng",
