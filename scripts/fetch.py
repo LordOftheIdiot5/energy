@@ -971,13 +971,13 @@ def main() -> int:
     # Serialize before replacing the last good snapshot. A bad source must
     # never leave a truncated or non-standard JSON file on the VPS.
     from hydro_extended import write_json
-    from open_history import append as append_open_history
+    from open_history import MISSED, append as append_open_history
     from publication_policy import project_snapshot, project_shared
     payload = project_snapshot(payload)
     shared_path=OUT.parent / "entsoe-open.json"
     if shared_path.exists():
         write_json(shared_path,project_shared(json.loads(shared_path.read_text(encoding="utf-8"))))
-    append_open_history(OUT.parent,payload,snow_snapshot)
+    append_open_history(OUT.parent,payload,snow_snapshot,MISSED)
     write_json(OUT, payload)
     from hydro_archive import append_snapshot
     append_snapshot(OUT.parent / "hydro-v1.json", payload)

@@ -138,10 +138,12 @@
   const gone = (x, path) => { const m = fits(x, path); return m === null ? null : !m.length; };
   // which rows are in the build already: { id of the row: the copy }; of two lines mapped alike each copy takes its own
   function taken(copies, pathOf) { const out = new Map(); for (const x of copies) { const t = (fits(x, pathOf(x)) || []).find(t => !out.has(t.id)); if (t) out.set(t.id, x); } return out; }
-  // one added real thing for "before and after": what it was, what it is now (null when closed), and where that comes from
+  // one added real thing for "before and after": what it was, what it is now (null when closed), and where that comes from. note: what our data says about this one
+  // plant beside its size, as that it does not feed the grid on land; it follows the copy into the report and the table. Looked up now, so an older plan has it too
   function entry(x, path) {
     const w = x.real.was, s = state(x), of = x.real.of, now = s === 'closed' ? null : of === 'plant' ? { kind: x.kind, name: x.name, mw: x.size } : of === 'line' ? { type: x.type, kv: x.kv, circuits: x.circuits, km: w.km } : { name: w.name, kvs: w.kvs, mva: x.size };
-    return { id: of === 'line' ? 'L' + x.id : x.id, of, state: s, gone: gone(x, path), was: { ...w }, now, source: x.real.source, date: x.real.date };
+    const row = of === 'plant' ? (fits(x, path) || [])[0] : null, said = row && row.said && !row.said.size ? row.said : null;
+    return { id: of === 'line' ? 'L' + x.id : x.id, of, state: s, gone: gone(x, path), ...(said ? { note: { text: said.text, source: said.source } } : {}), was: { ...w }, now, source: x.real.source, date: x.real.date };
   }
 
   // the real things in a box [west, south, east, north]; far out only the high voltages, and less says what is left out

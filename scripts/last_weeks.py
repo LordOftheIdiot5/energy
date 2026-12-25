@@ -49,7 +49,10 @@ def prices(archive):
     days = calendar({d for _, d in got})
     zones = {z: [average(got.get((z, d))) for d in days] for z in sorted({z for z, _ in got})}
     zones = {z: v for z, v in zones.items() if any(x is not None for x in v)}
-    return {"since": min((d for _, d in got), default=None), "days": days, "zones": zones, "sources": sorted({(r["attribution"], r["license"]) for r in got.values()})}
+    sources = sorted({(r["attribution"], r["license"]) for r in got.values()})
+    # which source each day really came from: when the usual one is down, a day can come from another
+    who = {z: [None if v is None else sources.index((got[z, d]["attribution"], got[z, d]["license"])) for d, v in zip(days, zones[z])] for z in zones}
+    return {"since": min((d for _, d in got), default=None), "days": days, "zones": zones, "from": who, "sources": sources}
 
 
 def gas(archive):

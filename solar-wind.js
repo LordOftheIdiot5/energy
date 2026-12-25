@@ -18,20 +18,30 @@ function renderPlaces(){
  $('renew-place-status').textContent=region+' · '+s.release+' · '+fmt(rows.length)+' matching mapped records. '+(s.id==='wri'?'Historical source location; current operation unverified.':s.id==='eia'?'Generator units, not unique plants.':'Planning records; reported status only.');
  $('renew-place-more').hidden=rows.length<=placeLimit;
 }
-async function loadPlaces(){
+// A list that has not arrived: the shared loader (data-cache.js) asks again by itself, then offers a button. Said in the list's own status line.
+const FILE='data/solar-wind-v1.json';let placePath='';
+function away(host,path,what){
+ if(!NordlData.lost(path)){host.textContent='Loading '+what+'\u2026';return;}
+ if(!NordlData.lostNote([[path,what]]).includes('data-load-again')){host.textContent='Not here yet: '+what+'. The page is trying again by itself.';return;}
+ const b=E('button','Try again');b.type='button';b.className='pa-again';b.dataset.loadAgain='';
+ host.replaceChildren('Could not be loaded: '+what+'. The data exist, but did not reach this page. ',b);
+}
+window.addEventListener('nordl:load',e=>{if(e.detail.path===FILE&&!sources.length)away($('renew-status'),FILE,LISTS);if(e.detail.path===placePath&&!placeKey)away($('renew-place-status'),placePath,'the plants in '+$('renew-region').value);});
+const LISTS='the lists of wind and solar plants';
+function loadPlaces(){
  const s=selected(),region=$('renew-region').value,key=s.id+'|'+region;
  if(region&&key===placeKey){placeLimit=25;renderPlaces();return;}
- const token=++requestSeq;placeKey='';placeRows=[];placeLimit=25;$('renew-place-rows').replaceChildren();$('renew-place-more').hidden=true;$('renew-place-query').disabled=true;
+ const token=++requestSeq;placeKey='';placePath='';placeRows=[];placeLimit=25;$('renew-place-rows').replaceChildren();$('renew-place-more').hidden=true;$('renew-place-query').disabled=true;
  if(!region){$('renew-place-status').textContent='Select a country, state or region above, or choose Inspect places in the breakdown.';return;}
- $('renew-place-status').textContent='Loading selected geography…';
- try{
- const g=s.geographies.find(x=>x.region===region),res=await fetch(g.path,{cache:'no-cache'});if(!res.ok)throw Error('Unavailable');const d=await res.json();
- if(token!==requestSeq)return;
+ const g=s.geographies.find(x=>x.region===region),what='the plants in '+region;$('renew-place-status').textContent='Loading '+what+'\u2026';
+ const got=d=>{if(token!==requestSeq)return;try{
  if(d.schema_version!==1||d.source_id!==s.id||d.region!==region||d.release!==s.release||!Array.isArray(d.rows)||d.rows.length!==g.records||d.rows.length>20000)throw Error('Partition mismatch');
  const seen=new Set();for(const r of d.rows){if(typeof r.id!=='string'||!r.id||seen.has(r.id)||typeof r.name!=='string'||!r.name||!['Solar','Wind'].includes(r.technology)||!r.status||(r.mw!==null&&(!Number.isFinite(r.mw)||r.mw<0))||!Array.isArray(r.coordinates)||r.coordinates.length!==2||!r.coordinates.every(Number.isFinite)||Math.abs(r.coordinates[0])>180||Math.abs(r.coordinates[1])>90)throw Error('Invalid place record');seen.add(r.id);}
  placeRows=d.rows;placeKey=key;$('renew-place-query').disabled=false;renderPlaces();
- }catch(e){if(token===requestSeq)$('renew-place-status').textContent='Places unavailable for '+region+' — no validated location records. Other inventory data are unaffected.';}
+ }catch{$('renew-place-status').textContent='Places unavailable for '+region+' \u2014 no validated location records. Other inventory data are unaffected.';}};
+ placePath=g.path;NordlData.load(g.path,got).then(d=>{if(d)got(d);else if(token===requestSeq)away($('renew-place-status'),g.path,what);});
 }
-async function init(){try{const r=await fetch('data/solar-wind-v1.json',{cache:'no-cache'});if(!r.ok)throw Error('HTTP '+r.status);sources=validate(await r.json());$('renew-source').replaceChildren(...sources.map(s=>option(s.id,s.label)));$('renew-source').value='eia';for(const id of ['renew-source','renew-stage','renew-tech','renew-region'])$(id).disabled=false;for(const s of sources){const p=E('p',s.label+' · '+s.release+' · '+s.attribution+' ');const a=E('a','Source');a.href=s.source;const b=E('a','Rights');b.href=s.rights;p.append(a,document.createTextNode(' · '),b);$('renew-evidence').append(p);}changeSource();}catch(e){$('renew-status').textContent='Renewable inventory unavailable — no validated data loaded. Try again later.';}}
+function fill(doc){try{sources=validate(doc);$('renew-source').replaceChildren(...sources.map(s=>option(s.id,s.label)));$('renew-source').value='eia';for(const id of ['renew-source','renew-stage','renew-tech','renew-region'])$(id).disabled=false;for(const s of sources){const p=E('p',s.label+' · '+s.release+' · '+s.attribution+' ');const a=E('a','Source');a.href=s.source;const b=E('a','Rights');b.href=s.rights;p.append(a,document.createTextNode(' · '),b);$('renew-evidence').append(p);}changeSource();}catch{sources=[];$('renew-status').textContent='Renewable inventory unavailable \u2014 no validated data loaded.';}}
+function init(){NordlData.load(FILE,fill).then(d=>{if(d)fill(d);else away($('renew-status'),FILE,LISTS);});}
 $('renew-source').addEventListener('change',changeSource);for(const id of ['renew-stage','renew-tech','renew-region'])$(id).addEventListener('change',()=>{limit=50;render();loadPlaces();});$('renew-place-query').addEventListener('input',()=>{placeLimit=25;if(placeKey)renderPlaces();});$('renew-place-more').addEventListener('click',()=>{placeLimit+=25;if(placeKey)renderPlaces();});$('renew-more').addEventListener('click',()=>{limit+=50;render();});init();
 })();

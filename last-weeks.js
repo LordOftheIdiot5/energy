@@ -21,6 +21,7 @@
     return n < 14 ? { now: null, before: null } : { now: cut(n - 7, n), before: cut(n - 14, n - 7) };
   }
   function priceText(P) {
+    if (P.vals.length < 7) return `The average price was ${join(P.vals.map((v, i) => (num(v) ? `<b>${n1(v)}</b> EUR/MWh on ${day(P.days[i])}` : '')).filter(Boolean))}.`;
     const has = P.vals.map((v, i) => [v, P.days[i]]).filter(x => num(x[0])), lo = has.reduce((a, b) => (b[0] < a[0] ? b : a)), hi = has.reduce((a, b) => (b[0] > a[0] ? b : a)), W = weeks(P), d = num(W.now) && num(W.before) ? W.now - W.before : null;
     return [`The cheapest day was ${day(lo[1])}, with <b>${n1(lo[0])}</b> EUR/MWh on average; the dearest was ${day(hi[1])}, with <b>${n1(hi[0])}</b>.`,
       d === null ? '' : `The last seven days, to ${day(P.days[P.days.length - 1])}, averaged <b>${n1(W.now)}</b>, ${Math.abs(d) < 1 ? 'about the same as' : `${n1(Math.abs(d))} ${d < 0 ? 'lower' : 'higher'} than`} the seven before.`].filter(Boolean).join(' ');
@@ -30,7 +31,12 @@
     return `${p.name}\u2019s storage ${same ? 'stands where it stood' : `went from <b>${n1(a)} %</b> full`} on ${day(P.days[0])} ${same ? `at <b>${n1(b)} %</b> full` : `to <b>${n1(b)} %</b> on ${day(P.days[P.days.length - 1])}`}.${out === null || Math.abs(out) < .5 ? '' : ` That is ${Math.round(Math.abs(out)).toLocaleString('en-GB')} TWh ${out < 0 ? 'less' : 'more'} gas in store.`}`;
   }
   const gapText = P => (P.gaps.length ? `No figure for ${join(P.gaps.map(day))}.` : '');
-  const api = { part, weeks, priceText, gasText, gapText, day };
+  // The source of each day: { main, others: [[source, days]] }; main is the one most days came from
+  function origin(days, from) {
+    const by = {}; (from || []).forEach((s, i) => { if (s !== null && s !== undefined) (by[s] = by[s] || []).push(days[i]); });
+    const L = Object.entries(by).sort((a, b) => b[1].length - a[1].length || a[0] - b[0]); return L.length ? { main: +L[0][0], others: L.slice(1).map(([s, d]) => [+s, d]) } : null;
+  }
+  const api = { origin, part, weeks, priceText, gasText, gapText, day };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
 
   const $ = id => document.getElementById(id), FILE = 'data/last-weeks-v1.json', S = { doc: undefined };
@@ -41,16 +47,16 @@
     return `<figure class="lw-chart"><figcaption>${esc(label)}</figcaption><div class="lw-top">${n1(hi)} ${unit}</div><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${esc(label)}. All figures are in the table below.">${P.vals.map((x, i) => (num(x) ? `<rect x="${(i * w + w * .1).toFixed(2)}" width="${(w * .8).toFixed(2)}" y="${Math.min(y(x), y(0)).toFixed(2)}" height="${Math.max(.6, Math.abs(y(x) - y(0))).toFixed(2)}"><title>${day(P.days[i])}: ${n1(x)} ${unit}</title></rect>` : '')).join('')}<line x1="0" x2="100" y1="${y(0).toFixed(2)}" y2="${y(0).toFixed(2)}"/></svg><div class="lw-days"><span>${day(P.days[0])}</span><span>${lo < 0 ? `lowest ${n1(lo)} ${unit}` : `from 0 ${unit}`}</span><span>${day(P.days[P.days.length - 1])}</span></div></figure>`;
   }
   const table = (caption, head, rows) => `<div class="wa-scroll" tabindex="0" role="region" aria-label="${esc(caption)}"><table><caption>${esc(caption)}</caption><thead><tr>${head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => (i ? `<td>${esc(c)}</td>` : `<th scope="row">${esc(c)}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
-  const source = L => L.map(([who, how]) => { const u = /https?:\/\/\S+|creativecommons\.org\/[\w./-]+/.exec(how); return `${esc(who)}${u ? ` (<a href="${esc(u[0].startsWith('http') ? u[0] : 'https://' + u[0])}">terms</a>)` : ''}`; }).join('; ');
+  const source = L => L.map(([who, how]) => { const u = /https?:\/\/[^\s),]+|creativecommons\.org\/[\w./-]+/.exec(how); return `${esc(who)}${u ? ` (<a href="${esc(u[0].startsWith('http') ? u[0] : 'https://' + u[0])}">terms</a>)` : ''}`; }).join('; ');
   const wait = () => (S.doc === null ? '<p><b>These figures could not be loaded.</b></p><button type="button" class="pa-again" data-load-again>Try again</button>' : '<p>Loading\u2026</p>');
 
   function price() {
     const sel = $('paZone'), z = sel ? sel.value : '', D = S.doc && S.doc.prices, name = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.replace(' \u00b7 ', ', ') : z; if (!S.doc) return wait();
-    const known = Object.keys(D.zones), P = D.zones[z] && part(D.days, D.zones[z]);
+    const known = Object.keys(D.zones), O = origin(D.days, D.from && D.from[z]), P = D.zones[z] && part(D.days, D.zones[z]);
     if (!P) return `<p><b>We have not kept the prices for ${esc(name)} day by day.</b> We keep them for ${esc(join(known))}. Choose one of these at the top of the page to see its last weeks.</p>`;
-    return `<p>${esc(name)}, ${day(P.days[0])} to ${day(P.days[P.days.length - 1])}. ${priceText(P)}</p>${bars(P, 'EUR/MWh', 'Average price of each day', 0)}<p class="pa-small">Our own archive begins on ${date(D.since)}. That is too short to say what is usual for the season. ${gapText(P)}</p>
+    return `<p>${esc(name)}, ${day(P.days[0])} to ${day(P.days[P.days.length - 1])}. ${priceText(P)}</p>${bars(P, 'EUR/MWh', 'Average price of each day', 0)}<p class="pa-small">${P.days[0] > D.since ? `We have kept this zone since ${date(P.days[0])}.` : `Our own archive begins on ${date(D.since)}.`} That is too short to say what is usual for the season. ${gapText(P)}${O ? O.others.map(([s, d]) => ` ${d.length > 6 ? `${d.length} of the days` : join(d.map(day))} came from another source, because the usual one gave no price: ${source([D.sources[s]])}.`).join('') : ''}</p>
 ${table(`${name}: average price of each day`, ['Day', 'EUR/MWh', 'Cents/kWh'], P.days.map((d, i) => [day(d), ...(num(P.vals[i]) ? [n1(P.vals[i]), minus((P.vals[i] / 10).toFixed(2))] : ['no figure', 'no figure'])]).reverse())}
-<p class="pa-small">The average of all hours of the day, wholesale day-ahead price. Source: ${source(D.sources)}, averaged by Nordl. A cent is a euro cent.</p>`;
+<p class="pa-small">The average of all hours of the day, wholesale day-ahead price. Source: ${source(O ? [D.sources[O.main]] : D.sources)}, averaged by Nordl. A cent is a euro cent.</p>`;
   }
   function gas() {
     const D = S.doc && S.doc.gas; if (!S.doc) return wait();
