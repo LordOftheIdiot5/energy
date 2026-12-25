@@ -17,6 +17,13 @@ const one = (...a) => N.explain([change(...a)], c), rows = r => Object.fromEntri
   assert.ok(r.why.some(w => /0\.131% of the power Norway used in 2025/.test(w)));      // 131.4 of 100,000 GWh
   assert.deepEqual(v(q.ground), [null, null, null]); assert.equal(q.ground.diff.kind, 'not known'); assert.equal(q.energy.line, 'From 263 to 394 GWh a year'); assert.equal(q.energy.diff.text, '131 GWh a year more'); assert.equal(q.ground.line, 'Not known');
 }
+{ // a note on one plant stands beside the sum, on its own rows and on the sum's rows, and changes no figure; data that did not load is said
+  const was = { kind: 'turbine', name: 'At Sea', mw: 88 }, note = { text: 'Feeds a platform, not the grid on land.', source: 'Owner' }, two = n => N.explain([change('plant', was, null, n ? { note } : {}), change('plant', { ...was, name: 'On Land' }, null, { id: 'x2' })], c);
+  const r = two(true), plain = two(false), rows_ = N.csv(r).split('\r\n'); assert.equal(N.summary(r), N.summary(plain) + ' At Sea: Feeds a platform, not the grid on land.'); assert.deepEqual(r.total, plain.total);
+  assert.ok(rows_.filter(l => l.includes('At Sea') || l.includes('All changed')).every(l => l.includes(note.text))); assert.ok(rows_.filter(l => l.includes(',On Land,')).every(l => !l.includes(note.text)));
+  const page = N.report(r, x => x); assert.equal(page.split('data-note').length, 2); assert.ok(page.includes('Note on At Sea: Owner')); assert.ok(!N.report(plain, x => x).includes('Note'));
+  assert.ok(one('plant', was, null, { gone: null }).changes[0].why.some(w => /map data did not load/.test(w))); assert.ok(!one('plant', was, null).changes[0].why.some(w => /did not load/.test(w)));
+}
 { // a gas plant of 400 MW closed: 400 × 8.76 × 50% = 1,752 GWh and 1,051,200 tonnes gone. What replaces it is not claimed
   const r = one('plant', { kind: 'gas', name: 'Test Bay', mw: 400 }, null), q = rows(r);
   v(q.energy).forEach((x, i) => near(x, [1752, 0, -1752][i], 1e-9)); near(q.climate.diff.v, -1051200, 1e-3);

@@ -60,6 +60,20 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', url = base
     // a file that does not come is said, and "Try again" fetches it
     await p.goto('about:blank'); await p.route('**/data/solar-wind-answer-v1.json', r => r.fulfill({ status: 404, body: '' })); await p.goto(url); await p.locator('#swAnswer [data-load-again]').waitFor();
     await p.unroute('**/data/solar-wind-answer-v1.json'); await p.locator('#swAnswer [data-load-again]').click(); await p.locator('#swAnswer .pa-card').first().waitFor();
+    // The lists of plants: the first request is lost, and the page asks again by itself; the same for one country's plants. A file that is not there gives a button.
+    for (const width of [1200, 390]) {
+      const c = await b.newContext({ viewport: { width, height: 844 } }), q = await c.newPage(), n = {}, errors = []; let gone = false; q.on('pageerror', e => errors.push(String(e)));
+      const said = async (s, x) => { await q.waitForFunction(([s, x]) => document.querySelector(s).textContent.includes(x), [s, x], { timeout: 30000 }); };
+      await q.route(u => /data\/(solar-wind-v1\.json|renewable-places\/)/.test(u.href), r => { const k = r.request().url(); n[k] = (n[k] || 0) + 1; return gone ? r.fulfill({ status: 404, body: '' }) : n[k] === 1 ? r.abort() : r.continue(); });
+      await q.goto(url + '#renew-places'); await said('#renew-status', 'trying again by itself'); await q.locator('#renew-rows tr').first().waitFor({ state: 'attached' });
+      a.equal((await q.locator('#renew-status').textContent()).includes('trying again'), false); a.deepEqual(Object.values(n), [2], 'asked twice, not more');
+      const region = await q.locator('#renew-region option').nth(1).getAttribute('value'); await q.locator('#renew-region').selectOption(region); await said('#renew-place-status', 'trying again by itself');
+      await q.locator('#renew-place-rows tr').first().waitFor({ state: 'attached' }); a.deepEqual(Object.values(n), [2, 2]);
+      gone = true; const next = await q.locator('#renew-region option').nth(2).getAttribute('value'); await q.locator('#renew-region').selectOption(next); await q.locator('#renew-place-status [data-load-again]').waitFor();
+      a.ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await q.screenshot({ path: `visual-audit/n60/lost-${width}.png` });
+      gone = false; await q.locator('#renew-place-status [data-load-again]').click(); await q.locator('#renew-place-rows tr').first().waitFor({ state: 'attached' }); a.ok((await q.locator('#renew-place-status').textContent()).startsWith(next));
+      a.deepEqual(errors, []); await c.close();
+    }
     // a script that does not come can be asked for again
     await p.route('**/norway-renewables.js*', r => r.abort()); await p.locator('#norway-renewables > summary').click(); await p.waitForFunction(() => document.querySelector('#no-renew-status').textContent.includes('open it again'));
     await p.unroute('**/norway-renewables.js*'); await p.locator('#norway-renewables > summary').click(); await p.locator('#norway-renewables > summary').click(); await p.waitForFunction(() => !document.querySelector('#no-renew-area').disabled);

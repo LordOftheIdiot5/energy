@@ -28,6 +28,11 @@ class LastWeeks(unittest.TestCase):
         d = L.prices([price("2026-11-17", [1] * 24), price("2026-11-19", [3] * 24, at="2026-12-02"), price("2026-11-19", [9] * 24)])
         self.assertEqual((d["days"], d["zones"]["NO2"]), (["2026-11-17", "2026-11-18", "2026-11-19"], [1, None, 3]))
 
+    def test_each_day_names_its_source(self):
+        other = {**price("2026-11-18", [2] * 24), "attribution": "b"}
+        d = L.prices([price("2026-11-17", [1] * 24), other, price("2026-11-19", [None] * 24)])
+        self.assertEqual([None if i is None else d["sources"][i][0] for i in d["from"]["NO2"]], ["a", "b", None])
+
     def test_eight_weeks_at_most(self):
         d = L.gas([store("2026-01-01", 50), store("2026-12-23", 40), store("2026-12-23", 41, "DE")])
         self.assertEqual(d["since"], "2026-01-01")

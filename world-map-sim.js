@@ -358,7 +358,7 @@
     const mark = (s, x) => (L.state(x) === 'closed' ? 'changed' : L.state(x)) === s, part = (s, title, cls) => { const a = items.filter(i => mark(s, i)), b = links.filter(l => mark(s, l)); return a.length + b.length ? `<h2 class="wm-part ${cls}"><i aria-hidden="true"></i>${title} <span class="wm-n">${a.length + b.length}</span></h2>${a.map(thing).join('')}${b.map(wireRow).join('')}` : ''; };
     const fresh = items.filter(i => !i.real), wires = links.filter(l => !l.real), mixed = copies().length > 0;
     box.innerHTML = `<p class="wm-note wm-lead">${items.length ? 'Pick something to add, then tap or click the map.' : 'An empty map to build on. Go to a place, pick something below, then tap or click the map where it should stand.'}</p><section class="wm-here" data-here></section>
-      ${items.length || links.length ? `<section class="wm-on"><h2>Your build</h2>
+      ${items.length || links.length ? `<section class="wm-on"><h2>Your build</h2>${missed && unseen() ? '<div class="wm-note" data-unchecked role="status">The map data did not load. We tried a few times. So we could not check whether the real things in your plan are still in our data, or have a corrected number. Your plan is not changed.<div class="wm-acts"><button type="button" class="wm-btn" data-act="check">Try again</button></div></div>' : ''}
         <dl class="wm-sum">${['make', 'store', 'use'].map(r => `<div><dt>${ROLE[r]}</dt><dd>${number(sum(r))} MW${sum(r, true) ? `<small>${number(sum(r, true))} from real plants</small>` : ''}</dd></div>`).join('')}</dl>
         <p class="wm-note">${mixed ? 'Sizes added up at full power, real and new. What you closed is not counted.' : 'The sizes you set, added up at full power. Click one of them to see what it leads to.'}${unsized ? ` ${unsized} without a known size ${unsized > 1 ? 'are' : 'is'} left out.` : ''}${items.some(i => i.kind === 'town') ? ' Towns are counted in people, so they are not in the sums.' : ''}</p>
         ${part('same', 'Real, as it is', 'same')}${part('changed', 'Real, changed by you', 'changed')}${mixed && fresh.length + wires.length ? `<h2 class="wm-part fresh"><i aria-hidden="true"></i>New, placed by you <span class="wm-n">${fresh.length + wires.length}</span></h2>` : ''}${fresh.map(thing).join('')}
@@ -388,7 +388,7 @@
     undo: () => step(back, forward), redo: () => step(forward, back),
     clear: () => { stop(); change(() => { items = []; links = []; chosen = null; }); info(); api.status('Removed. Undo brings it back.'); },
     save: () => { offer([pack()], 'application/json', 'nordl-simulated-map.json'); },
-    load: () => pickFile(t => read(t)),
+    load: () => pickFile(t => read(t)), check: () => { api.status(''); known(); panel(); },
   };
   const today = () => new Date().toISOString().slice(0, 10);
   function offer(parts, type, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
@@ -440,7 +440,7 @@
       ${done()}<div class="wm-acts">${s === 'same' ? '' : '<button type="button" class="wm-btn wm-build" data-r="back">Put back as it is</button>'}${closed ? '' : `<button type="button" class="wm-btn" data-r="close">${away}</button>`}<button type="button" class="wm-btn" data-r="out">Take out of my plan</button></div>
       ${s === 'same' ? '' : '<section class="wm-result" data-effect><p class="wm-src">Working out what this leads to…</p></section>'}
       <h3>As it really is</h3>${L.facts(L.original(of, w, kinds), e)}
-      ${line ? `<p class="wm-src">Ordinary wires at ${w.kv} kV carry about ${number(Math.round(R.cap(w.type, w.kv) * w.circuits))} MW (estimated). How much of that is free is not known. ${L.pieced(w.pieces)}</p>` : plant ? '<p class="wm-src">How it is connected to the grid today is not in our data.</p>' : ''}
+      ${line ? `<p class="wm-src">Ordinary wires at ${w.kv} kV carry about ${number(Math.round(R.cap(w.type, w.kv) * w.circuits))} MW (estimated). How much of that is free is not known. ${L.pieced(w.pieces)}</p>` : plant ? '<p class="wm-src">How it is connected to the grid today is not in our data.</p>' : ''}${(n => n ? `<p class="wm-note" data-said>${e(n.text)} <span class="wm-src">Source: ${e(n.source)}</span></p>` : '')(L.entry(x, pathOf(x)).note)}
       <p class="wm-src">Source: ${e(x.real.source)}${x.real.date ? `, data of ${e(x.real.date)}` : ''}. “From source” means we read it there. We did not measure it ourselves.${L.gone(x, pathOf(x)) ? ' <b>We can no longer find it for certain in our data.</b> These are the values saved in your plan.' : ''}</p>
       ${line || closed ? '' : `<h3>Connect to something</h3><div class="wm-chips wm-joins">${Object.entries(LINKS).map(([t, v]) => `<button type="button" class="wm-tchip" data-from="${t}">${swatch(t)}${v[0]}</button>`).join('')}</div>`}
       ${mine.length ? `<ul class="wm-mine">${mine.map(l => `<li><button type="button" class="wm-item" data-link="L${l.id}">${swatch(l.type)}<span>${e(called(l.a.item === x.id ? l.b : l.a))}<small>${l.real ? L.words(l) + ' · ' : ''}${e(linkText(l))}</small></span></button></li>`).join('')}</ul>` : ''}`;
@@ -465,10 +465,10 @@
     });
   }
   async function given() {
-    const [ok, c] = await Promise.all([NordlFind.load(api.get).catch(() => false), loadClimate().catch(() => null)]);
+    const [ok, c] = await Promise.all([(copies().length ? L : NordlFind).load(api.get).catch(() => false), loadClimate().catch(() => null)]);
     return { climate: c, country: v => { const a = ok && NordlFind.area(...v.at); return a ? a.country : null; }, fmt: api.fmt, energy: v => v.was.gwh ? { gwh: v.was.gwh, year: 'a normal year (1991–2020)', source: v.source } : null };
   }
-  const explained = async (its = items, ls = links) => NordlChange.explain(planOf(its, ls), await given()), altered = () => copies().some(x => L.state(x) !== 'same');
+  const explained = async (its = items, ls = links) => { const g = await given(); return NordlChange.explain(planOf(its, ls), g); }, altered = () => copies().some(x => L.state(x) !== 'same');
   async function effect(at, id) {
     const g = await given(); if (!on || !at.isConnected) return;
     const all = planOf(items, links), X = window.NordlChange;
@@ -477,7 +477,19 @@
     at.querySelectorAll('details').forEach(d => { d.ontoggle = () => { d.open ? opened.add(d.dataset.row) : opened.delete(d.dataset.row); }; });
   }
   // with copies of real things in the build: is each of them still in our data?
-  function known() { if (copies().length) L.load(api.get).then(() => { if (on && !drag) { panel(); const x = item(chosen) || link(chosen); if (x && x.real && !$('#wmInfo').contains(document.activeElement)) info(); } }).catch(() => {}); }
+  // The request can fail: then it is made again a few times with a longer pause each time, and after that the page says what it could not check
+  const PAUSES = [0, 2000, 5000, 10000], unseen = () => copies().some(x => L.gone(x, pathOf(x)) === null); let asked = 0, missed = false;
+  async function known() {
+    const mine = ++asked; missed = false;
+    for (const ms of PAUSES) {
+      if (ms) await new Promise(d => setTimeout(d, ms));
+      if (mine !== asked || !on || !copies().length) return;
+      const ok = await L.load(api.get).catch(() => false); if (mine !== asked || !on) return;
+      if (ok && !drag) { panel(); const x = item(chosen) || link(chosen); if (x && x.real && !$('#wmInfo').contains(document.activeElement)) info(); }
+      if (!unseen()) return;
+    }
+    missed = true; panel(); api.status('The map data did not load. The real things in your plan are not checked. See Build.');
+  }
   function itemInfo(box, i) {
     const k = BY[i.kind], e = api.esc, mine = joinedTo(i.id), yard = YARD.has(i.kind), linked = joinedTo(i.id, true).length > 0, volt = v => `<option value="">As connected</option>${[...new Set([22, 33, 66, 110, 132, 220, 300, 420, ...(v ? [v] : [])])].sort((a, b) => a - b).map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}`;
     const find_ = '<section class="wm-find" data-find></section>', result_ = '<section class="wm-result" data-result></section>';
