@@ -6,7 +6,9 @@
  *     Norway alone also goes before the ENTSO-E backup while Statnett's reading is newer than the backup's hour and has not stood still for 2 hours:
  *     the two agree within 1 point (96 hours, 20-24 Dec 2026). Not Sweden (production incomplete) or Finland (bioenergy not split out).
  *  3. Great Britain from Elexon (transmission-metered).
- * Net import is null when the source has none: not known, never zero. */
+ * Net import is null when the source has none: not known, never zero.
+ * Some countries' newest figures from Energy-Charts are often corrected a lot later. The collector measures which ("corrections" in the file,
+ * scripts/grid_corrections.py). They are shown with FIRST, and are in no total, line or list of highest and lowest: the pages leave them out. */
 (function (root, make) { const api = make(); if (typeof module === 'object' && module.exports) module.exports = api; else root.NordlGeneration = api; })(typeof window === 'object' ? window : globalThis, function () {
   'use strict';
   const LIMIT_MS = 72 * 3600e3, STILL_MS = 2 * 3600e3, RENEW = ['hydro', 'windOnshore', 'windOffshore', 'wind', 'solar', 'biomass'];
@@ -31,12 +33,14 @@
     const all = Object.keys(g && g.byCountry || {}).map(k => use(g, k)); if (!all.length || all.some(u => u.mw == null)) return 'use not known now';
     const mw = all.reduce((t, u) => t + u.mw, 0); return all.some(u => u.kind === 'estimated') ? `about ${(Math.round(mw / 100) * 100).toLocaleString('en-US')} MW used (Sweden estimated)` : `${Math.round(mw).toLocaleString('en-US')} MW used`;
   }
+  const FIRST = 'First figures. They are often corrected later.';
+  const early = (eg, k) => { const c = eg && eg.corrections && eg.corrections[k]; return !!c && c.early === true; };
   // eg: europe-grid-v1.json, en: energy.json, gb: gb-fuel-mix-v1.json; any may be missing. code -> { mix, genMw, ren, loadMw, netImportMw, time, src, ... }
   function newest(eg, en, gb, now) {
     const C = {}, held = t => now - Date.parse(t) < LIMIT_MS, g = en && en.grid;
     Object.entries(Object.assign({}, eg && eg.countries, eg && eg.backup && eg.backup.countries)).forEach(([k, c]) => {
       const L = c.latest; if (!L || !L.mixMw || !held(L.timeUtc)) return;
-      C[k] = { mix: L.mixMw, loadMw: L.loadMw, netImportMw: L.netImportMw, time: L.timeUtc, provider: c.source || 'Energy-Charts', src: c.source ? c.source + (c.area ? ', ' + c.area : '') : 'Energy-Charts', area: c.area, backup: !!c.source };
+      C[k] = { mix: L.mixMw, loadMw: L.loadMw, netImportMw: L.netImportMw, time: L.timeUtc, provider: c.source || 'Energy-Charts', src: c.source ? c.source + (c.area ? ', ' + c.area : '') : 'Energy-Charts', area: c.area, backup: !!c.source, first: !c.source && early(eg, k) };
     });
     const newer = (k, m) => { const c = C[k], t = Date.parse((g.since || {})[k]);
       return k === 'NO' && c && c.backup && m.hydro > 0 && m.consumption > 0 && t > Date.parse(c.time) + 3600e3 && Date.parse(g.checkedAt) - t <= STILL_MS; };
@@ -51,5 +55,5 @@
     Object.values(C).forEach(c => Object.assign(c, share(c.mix)));
     return C;
   }
-  return { newest, share, gbMix, use, useTogether, LIMIT_MS };
+  return { newest, early, FIRST, share, gbMix, use, useTogether, LIMIT_MS };
 });

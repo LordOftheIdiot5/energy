@@ -209,7 +209,7 @@
       // an hour without one of the country's main groups has no share, CO2 or total, only its demand
       (rowsOf[k] || []).forEach(r => {
         const s = r.gap.length ? null : mixStats(r.mix); if (!s && r.load == null) return;
-        C[k].byHour[r.h] = Object.assign(s || { gen: null, ren: null, co2: null, groups: null }, { loadMw: r.load != null ? r.load : null, src: r.src });
+        C[k].byHour[r.h] = Object.assign(s || { gen: null, ren: null, co2: null, groups: null }, { loadMw: r.load != null ? r.load : null, src: r.src, first: r.src === 'Energy-Charts' && NordlGeneration.early(eg, k) });
       });
     });
     // 3) Great Britain's half-hours averaged to hours
@@ -359,6 +359,9 @@
 
   // Renewable share of a country whose thermal power is not split by fuel: some of it can be bioenergy
   const least = (k, short) => st.view === 'europe' && st.hour == null && st.d.C[k] && st.d.C[k].atLeast ? short ? '≥ ' : 'at least ' : '';
+  // Generation figures that are often corrected later: shown with a note, in no European total, line or list of highest and lowest
+  const isFirst = k => { const c = st.view === 'europe' && st.d.C[k], x = c && (st.hour != null ? c.byHour[st.d.hours[st.hour]] : c); return !!x && !!x.first && (st.hour == null || x.gen != null); };
+  const firstNames = () => { const n = Object.keys(st.geo.europe.anchors).filter(isFirst).map(nameOf).sort(); return n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0] || ''; };
   function itemTime(k) {
     if (st.view !== 'europe' || st.hour != null) return null;
     if (st.layer === 'price' || st.layer === 'gas') return null;
@@ -456,7 +459,7 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
   function europeNow(only) {
     const C = st.d.C, eu = only || Object.keys(st.geo.europe.anchors);
     let load = 0, nLoad = 0, gen = 0, ren = 0, co2 = 0, n = 0; const groups = {};
-    eu.forEach(k => { const c = C[k]; if (!c || !c.mix || !c.genMw) return; n++; if (c.loadMw != null) { load += c.loadMw; nLoad++; } gen += c.genMw; ren += c.ren * c.genMw / 100; co2 += c.co2 * c.genMw;
+    eu.forEach(k => { const c = C[k]; if (!c || !c.mix || !c.genMw) return; if (c.loadMw != null) { load += c.loadMw; nLoad++; } if (c.first) return; n++; gen += c.genMw; ren += c.ren * c.genMw / 100; co2 += c.co2 * c.genMw;
       Object.entries(c.groups || {}).forEach(([t, v]) => { groups[t] = (groups[t] || 0) + v; }); });
     return { n, of: eu.length, load: nLoad ? load : null, nLoad, gen, ren: gen ? ren / gen * 100 : null, co2: gen ? co2 / gen : null, groups };
   }
@@ -468,11 +471,12 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
   // Which countries the hourly European lines hold, in words
   function lineNote(d) {
     const s = d.same, used = new Set(s.codes.flatMap(k => d.hours.map(h => d.C[k].byHour[h].src))), both = used.has('ENTSO-E') && used.has('Energy-Charts') ? ' Hours are joined from ENTSO-E and Energy-Charts: one source per country and hour, named in the details.' : '';
+    const F = Object.values(d.C).filter(c => c.first && c.genMw > 0).map(c => c.name).sort(), first = F.length ? ` Left out, because their first figures are often corrected later: ${F.join(', ')}.` : '';
     if (lost('eg')) return NOTLOADED;
     if (!d.hours.length) return `No country has figures by the hour from the last ${window.OvInsights ? OvInsights.LINE_HOURS : 24} hours.`;
-    if (s.whole) return `The same ${s.n} countries in every hour.${both}`;
+    if (s.whole) return `The same ${s.n} countries in every hour.${both}${first}`;
     const m = s.missing, left = `${m.slice(0, 4).join(', ')}${m.length > 4 ? ` and ${m.length - 4} more` : ''}`;
-    return s.enough ? `The same ${s.n} of ${s.of} countries in every hour, with ${Math.round(s.share * 100)} % of the generation shown now. Not in it, because hours or main sources are missing: ${left}.${both}`
+    return s.enough ? `The same ${s.n} of ${s.of} countries in every hour, with ${Math.round(s.share * 100)} % of the generation shown now. Not in it, because hours or main sources are missing: ${left}.${both}${first}`
       : `Only ${s.n} of ${s.of} countries have figures for every hour, with ${Math.round(s.share * 100)} % of the generation shown now. That is too little for a European line.`;
   }
   function render() {
@@ -490,7 +494,7 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
     st.marks = X && isEU && !noEU ? X.markers({ now: Date.now(), hours: st.d.hours, series: S, flows: st.eg && st.eg.flows, zh: st.d.zh, names: NAMES, scope: part ? ` in ${part.n} countries` : '', zoneName: z => (st.d.zinfo[z] || {}).name || z }) : [];
     // Prices are often in for some zones only; the cheapest and dearest are then said to be among those
     // "Reporting" = figures at most 7 hours old; the totals also hold older ones, and then the text says how many are recent
-    const late = fr && fr.upToDate < T.n;
+    const late = fr && X.freshness(Object.fromEntries(Object.entries(times).filter(([k]) => !st.d.C[k].first)), euCodes.length).upToDate < T.n;
     // demand has its own count: not every country with generation figures reports its use
     const useAt = Object.fromEntries(Object.entries(times).filter(([k]) => st.d.C[k].mix && st.d.C[k].genMw && st.d.C[k].loadMw != null)), fu = X && isEU ? X.freshness(useAt, euCodes.length) : null, without = isEU ? noUse() : '';
     const nz = Object.keys(st.geo.europe.zones || {}).length, some = Z.length < nz ? `${Z.length} of ${nz} price zones` : '';
@@ -646,6 +650,7 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
       return tipRows([['Renewables', v('ren') != null ? least(k) + fmt(v('ren')) + ' %' : null], ['Price', v('price') != null ? '€' + fmt(v('price')) + '/MWh' : null],
         [c && c.loadKind === 'estimated' && st.hour == null ? 'Demand (est.)' : 'Demand', v('demand') != null ? fmt(v('demand'), 1) + ' GW' : madeOf(k) ? 'not known' : null], ['Made', v('demand') == null && madeOf(k) ? fmt(madeOf(k) / 1000, 1) + ' GW' : null], ['CO₂ (est.)', v('co2') != null ? fmt(v('co2')) + ' g/kWh' : null],
         ['Gas use', v('gas') != null ? fmt(v('gas')) + ' GWh a day' : null], ['Net import', st.hour == null && c && c.netImportMw != null ? fmt(c.netImportMw / 1000, 1) + ' GW' : null]]) +
+        (isFirst(k) ? `<div class="ov2-tn ov2-first">${NordlGeneration.FIRST}</div>` : '') +
         (st.hour != null ? `<div class="ov2-tn">${esc(wl(st.d.hours[st.hour]))} UTC${srcAt(c) ? ' · ' + esc(srcAt(c)) : ''}</div>` : st.layer === 'gas' ? `<div class="ov2-tn">${esc(v('gas') != null ? 'ENTSOG, ' + gasDay(k) + '. ' + gasShare(k) : (gasMonth(k) ? 'Average' + gasMonth(k).text.slice(7) + '. ' : '') + gasWhy(k))}</div>` : c && c.time ? `<div class="ov2-tn">${esc(c.src || '')}${ageNote(c.time) ? ' · ' + esc(ageNote(c.time)) : ''}</div>` : '');
     };
     const gap = zoneMode ? priceGap() : [];
@@ -763,13 +768,13 @@ ${shapes}<path d="${V.borders}" fill="none" stroke="#2f566e" stroke-width=".7" p
     const gasNote = h ? '' : v('gas') != null ? `Gas use: ENTSOG, ${gasDay(k)}. ${gasShare(k)}` : gasLittle(k) || gasMonth(k) || st.layer === 'gas' ? gasText(k) : '';
     const groups = h ? x && x.groups : c && c.groups;
     return `<div class="ov2-eyebrow">SELECTED${h ? ' · ' + esc(wl(h).toUpperCase()) + ' UTC' : c && c.time && ageNote(c.time) ? ' · ' + esc(ageNote(c.time).toUpperCase()) : ''}</div><div class="ov2-selname">${esc(NAMES[k] || k)}</div>
-${rows(r)}${groups ? mixBar(groups) : ''}${x && !x.groups ? '<p class="ov2-note">A main source is missing in this hour, so there is no renewable share or CO₂ figure.</p>' : ''}${(h ? !x : !(c && c.mix)) && lostCountry(k) ? `<p class="ov2-why">${GONE}.</p>` : ''}<p class="ov2-note">Source: ${esc(c && (h ? srcAt(c) || c.src : c.src) || 'ENTSOG')}${c && c.gbNote ? ' (transmission-metered; excludes embedded solar and most embedded wind)' : ''}.${!h && c && c.atLeast ? ' Thermal power is not split by fuel, so bioenergy is not counted as renewable and CO₂ is a rough estimate.' : ''}${!h && c && c.src === 'Energinet' ? ' Demand = production + net import.' : ''}</p>${gasNote ? `<p class="ov2-note">${esc(gasNote)}</p>` : ''}`;
+${rows(r)}${groups ? mixBar(groups) : ''}${isFirst(k) ? `<p class="ov2-note ov2-first">${NordlGeneration.FIRST}</p>` : ''}${x && !x.groups ? '<p class="ov2-note">A main source is missing in this hour, so there is no renewable share or CO₂ figure.</p>' : ''}${(h ? !x : !(c && c.mix)) && lostCountry(k) ? `<p class="ov2-why">${GONE}.</p>` : ''}<p class="ov2-note">Source: ${esc(c && (h ? srcAt(c) || c.src : c.src) || 'ENTSOG')}${c && c.gbNote ? ' (transmission-metered; excludes embedded solar and most embedded wind)' : ''}.${!h && c && c.atLeast ? ' Thermal power is not split by fuel, so bioenergy is not counted as renewable and CO₂ is a rough estimate.' : ''}${!h && c && c.src === 'Energinet' ? ' Demand = production + net import.' : ''}</p>${gasNote ? `<p class="ov2-note">${esc(gasNote)}</p>` : ''}`;
   }
   function overviewPanel(T) {
     if (st.view !== 'europe' && st.ember === null) return '<div class="ov2-eyebrow">WORLD</div><p class="ov2-loading">Loading world data…</p>';
     const l = st.layer, L = LAYERS[l], isEU = st.view === 'europe', h = isEU && st.hour != null ? st.d.hours[st.hour] : null, s = h ? st.d.series[st.hour] : null;
     const rows = r => r.filter(x => x[1] != null).map(([a, b]) => `<div class="ov2-row"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('');
-    const items = (st.items || []).slice().sort((a, b) => b.v - a.v), n = items.length;
+    const byMix = isEU && ['ren', 'co2'].includes(l), items = (st.items || []).filter(x => !byMix || !isFirst(x.sel)).sort((a, b) => b.v - a.v), n = items.length;
     let head = null, sub = '';
     if (lost(LAYER_FILE[l])) return `<div class="ov2-eyebrow">${isEU ? 'EUROPE' : 'WORLD'}</div><p class="ov2-why">${NOTLOADED} ${n ? 'The map shows only the countries that did arrive.' : ''}</p>`;
     const inOf = s && !st.d.same.whole ? `, ${s.n} of ${st.d.same.of} countries` : '';
@@ -790,7 +795,7 @@ ${rows(r)}${groups ? mixBar(groups) : ''}${x && !x.groups ? '<p class="ov2-note"
     return `<div class="ov2-eyebrow">${isEU ? (h ? 'EUROPE AT ' + esc(wl(h).toUpperCase()) + ' UTC' : l === 'gas' && st.gas && st.gas.n ? 'EUROPE · ' + esc(NordlGasUse.range(st.gas).toUpperCase()) : 'EUROPE · LATEST') : 'WORLD'} · ${esc(L.name.toUpperCase())}</div>
 ${head != null ? `<div class="ov2-selname">${esc(val(l, head, true))}</div><div class="ov2-s">${esc(sub)}</div>` : `<div class="ov2-selname">${n} countries</div><div class="ov2-s">with data on this layer</div>`}
 ${groups ? mixBar(groups) : ''}${top.length ? `<div class="ov2-sub2">Highest</div>${lst(top)}` : '<p class="ov2-why">No data for this layer yet.</p>'}${low.length ? `<div class="ov2-sub2">Lowest</div>${lst(low)}` : ''}
-${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${isEU && l === 'gas' && st.gas ? `${gasNames(st.gas.monthly) ? `<p class="ov2-note">Monthly average instead, not in the total or the lists: ${esc(st.gas.monthly.filter(k => st.geo.europe.countries[k]).sort((a, b) => gasMonth(b).value - gasMonth(a).value).map(k => nameOf(k) + ' ' + fmt(gasMonth(k).value)).join(', '))} GWh a day.</p>` : ''}${gasNames(st.gas.little) ? `<p class="ov2-note">Uses no gas, or very little: ${esc(gasNames(st.gas.little))} (yearly figures, not in the total or the lists).</p>` : ''}<p class="ov2-note">Not known: ${esc(gasNames(st.gas.grey))}. Tap one for the reason.</p>` : ''}${us}
+${byMix && firstNames() ? `<p class="ov2-note ov2-first">Not in the total or the lists: ${esc(firstNames())}. ${NordlGeneration.FIRST}</p>` : ''}${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${isEU && l === 'gas' && st.gas ? `${gasNames(st.gas.monthly) ? `<p class="ov2-note">Monthly average instead, not in the total or the lists: ${esc(st.gas.monthly.filter(k => st.geo.europe.countries[k]).sort((a, b) => gasMonth(b).value - gasMonth(a).value).map(k => nameOf(k) + ' ' + fmt(gasMonth(k).value)).join(', '))} GWh a day.</p>` : ''}${gasNames(st.gas.little) ? `<p class="ov2-note">Uses no gas, or very little: ${esc(gasNames(st.gas.little))} (yearly figures, not in the total or the lists).</p>` : ''}<p class="ov2-note">Not known: ${esc(gasNames(st.gas.grey))}. Tap one for the reason.</p>` : ''}${us}
 <p class="ov2-note">Hover or tap a country for its numbers; click to pin it here.</p>`;
   }
   function mixBar(m) {
@@ -982,7 +987,7 @@ ${gauge}<p class="ov2-meaning ov2-lv-${F.level}">${esc(F.meaning)}</p>${line}
   function plantsCard() {
     const X = window.OvInsights, eg = st.eg; if (!X || !eg) return none('No data.', 'eg');
     const now = Date.now(), mix = {};
-    Object.entries(eg.countries || {}).forEach(([k, c]) => { const L = c.latest; if (L && L.mixMw && now - Date.parse(L.timeUtc) <= 6 * 3600e3) mix[k] = L.mixMw; });
+    Object.entries(eg.countries || {}).forEach(([k, c]) => { const L = c.latest; if (L && L.mixMw && !NordlGeneration.early(eg, k) && now - Date.parse(L.timeUtc) <= 6 * 3600e3) mix[k] = L.mixMw; });
     const U = X.utilisation(eg.installed, mix), nC = Object.keys(U.u).length;
     if (!U.byFuel.length && Object.keys(eg.installed || {}).length) return '<p class="ov2-empty">No country has generation figures from the last 6 hours, so nothing can be shown here now.</p>';
     if (!U.byFuel.length) return '<p class="ov2-empty">Installed capacity per country is still being collected; this card fills in as countries arrive.</p>';

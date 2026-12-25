@@ -76,7 +76,7 @@
   // now: hours that began more than 36 hours before it are left out, whatever their source.
   const LINE_HOURS = 36;
   function lineHours(C, most, now) {
-    const all = Object.values(C).filter(c => c.genMw > 0), sum = a => a.reduce((x, c) => x + c.genMw, 0), whole = (c, h) => !!c.byHour[h] && num(c.byHour[h].gen);
+    const all = Object.values(C).filter(c => c.genMw > 0 && !c.first), sum = a => a.reduce((x, c) => x + c.genMw, 0), whole = (c, h) => !!c.byHour[h] && num(c.byHour[h].gen);
     const seen = [...new Set(all.flatMap(c => Object.keys(c.byHour).filter(h => whole(c, h))))].filter(h => now == null || now - Date.parse(h + ':00:00Z') <= LINE_HOURS * 3600e3).sort(); if (!seen.length) return [];
     const t = h => Date.parse(h + ':00:00Z'), axis = []; for (let x = t(seen[0]); x <= t(seen[seen.length - 1]); x += 3600e3) axis.push(hk(x));
     const runs = [], half = HALF * sum(all);
@@ -87,9 +87,10 @@
   }
   // The countries with a whole mix in every one of these hours. C: code -> { name, genMw (now), byHour: { h: { gen } } }.
   // share: their part of the generation of all countries with a figure now. Under half of it, no European line or average.
+  // first: figures that are often corrected later (generation-now.js) are in no European line
   function sameCountries(C, hours) {
-    const all = Object.keys(C).filter(k => C[k].genMw > 0), total = k => k.reduce((a, x) => a + C[x].genMw, 0);
-    const codes = hours.length ? all.filter(k => hours.every(h => C[k].byHour[h] && num(C[k].byHour[h].gen))) : [];
+    const all = Object.keys(C).filter(k => C[k].genMw > 0 && !C[k].first), total = k => k.reduce((a, x) => a + C[x].genMw, 0);
+    const codes = hours.length ? all.filter(k => hours.every(h => C[k].byHour[h] && num(C[k].byHour[h].gen) && !C[k].byHour[h].first)) : [];
     const share = all.length ? total(codes) / total(all) : 0;
     return { codes, n: codes.length, of: all.length, share, enough: share >= HALF, whole: codes.length === all.length,
       missing: all.filter(k => !codes.includes(k)).sort((a, b) => C[b].genMw - C[a].genMw).map(k => C[k].name || k) };
