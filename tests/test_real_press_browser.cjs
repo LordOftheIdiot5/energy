@@ -23,6 +23,19 @@ async function run(width, height) {
     [asked, card] = await pressing(await aim([21.2, 62.3]), 100); assert.equal(card, '', 'empty map closes the card'); [asked, card] = await pressing(await aim(SPOT), 5000); const after = asked; await p.waitForTimeout(300); assert.deepEqual([card, await p.evaluate(() => window.swap.asked) - after], ['', 0], 'given up after a while'); await p.evaluate(() => { window.swap.until = 0; });
     assert.deepEqual(errors, []);
 
+    // 1b. the map's own redraw, no error made here: the real things are gone for a moment, the new ones are on their way, and the visitor presses just then
+    const during = async (at, then = '') => { await p.evaluate(() => { Object.assign(window.swap, { ms: 0, until: 0, push: 0 }); }); await p.evaluate(() => { const x = document.querySelector('#wmInfo .wm-x'); if (x && !document.querySelector('#wmInfo').hidden) x.click(); }); await p.evaluate(() => new Promise(r => setTimeout(r, 400))); await aim(SPOT);      // closing the card on a phone moves the map: that comes first
+      const gone = await p.evaluate(async ([at, then]) => { const m = window.__wm, s = m.getSource('real-here'), rest = ms => new Promise(r => setTimeout(r, ms)), r = m.getCanvas().getBoundingClientRect();
+        s.setData({ type: 'FeatureCollection', features: [] }); for (let n = 0; n < 200 && (NordlReal.hit(m.project([22.273, 62.9162])) || !m.isSourceLoaded('real-here')); n++) await rest(20);
+        const spot = m.project(at); NordlReal.refresh(); const missing = !NordlReal.hit(spot) && !m.isSourceLoaded('real-here'), say = (k, C = MouseEvent, o = {}) => m.getCanvas().dispatchEvent(new C(k, { bubbles: true, cancelable: true, view: window, clientX: spot.x + r.left, clientY: spot.y + r.top, ...o }));
+        say('pointerdown', PointerEvent); say('mousedown'); say('mouseup'); say('click');
+        if (then === 'key') dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })); if (then === 'wheel') say('wheel', WheelEvent, { deltaY: 1 }); if (then === 'press') document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); if (then === 'move') m.panBy([60, 0], { duration: 0 });
+        return missing; }, [at, then]);
+      assert.equal(gone, true, 'pressed while it was away'); await p.waitForFunction(() => window.__wm.isSourceLoaded('real-here'), null, { timeout: 20000 }); await p.waitForFunction(() => !document.querySelector('#wmInfo').hidden, null, { timeout: then && then !== 'move' ? 700 : 5000 }).catch(() => {}); return p.evaluate(() => document.querySelector('#wmInfo').hidden ? '' : document.querySelector('#wmInfo h2').textContent); };
+    assert.match(await during(SPOT), /^400 kV line/, 'the press opens the card when the drawing is done'); assert.match(await during(SPOT, 'move'), /^400 kV line/, 'also when the map moved by itself');
+    for (const then of ['press', 'wheel', 'key']) assert.equal(await during(SPOT, then), '', `after another ${then} of the visitor nothing opens`);
+    assert.deepEqual(errors, []);
+
     // 2. a plan saved before the correction: said, never changed by itself, taken over with a button, and undone
     const line = await p.evaluate(at => { const t = NordlReal.all.line.find(x => x.kv === 400 && NordlFind.off(x.path, ...at) < .05), l = NordlReal.copy(t); delete l.real.was.shared; l.circuits = l.real.was.circuits = 2; return { id: 1, ...l }; }, SPOT);
     const own = { ...line, circuits: 3 }, plan = l => JSON.stringify({ schemaVersion: 2, items: [], links: [l] });
