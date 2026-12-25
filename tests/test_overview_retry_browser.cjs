@@ -18,7 +18,7 @@ const FILE = {en: 'energy.json', eg: 'europe-grid-v1.json', geo: 'geo-views-v1.j
       return {name, fetchedAt: iso(0), intervalMinutes: 60, groupsReported: Object.keys(mix), latest: {timeUtc: iso(to), loadMw: mw, netImportMw: 0, renewableShareOfLoadPct: 50, mixMw: mix}, hourly: Array.from({length: from - to + 1}, (_, i) => row(from - i))}; };
     const real = async k => (await fetch(new URL('data/' + FILE[k], base))).json(), en = await real('en'), gb = await real('gb'), at = new Date().toISOString();
     en.grid = {...en.grid, checkedAt: at, since: {SE: at}, byCountry: {SE: {hydro: 30000, wind: 10000, nuclear: 20000, consumption: 60000}}, flows: []};
-    const fixed = {eg: {...eu, backup: undefined, flows: {}, countries: {DE: land('Germany', 60000, 23, 0), FI: land('Finland', 6000, 23, 0), FR: land('France', 44000, 12, 1)}}, en, gb: {...gb, rows: []}};
+    const fixed = {eg: {...eu, corrections: undefined, backup: undefined, flows: {}, countries: {DE: land('Germany', 60000, 23, 0), FI: land('Finland', 6000, 23, 0), FR: land('France', 44000, 12, 1)}}, en, gb: {...gb, rows: []}};
     // what: how a file fails ('abort' or a status) while down[key] is true
     async function open(width, down, what, speed, own = {eg: eu}) {
       const p = await browser.newPage({viewport: {width, height: 900}, reducedMotion: 'reduce'}), errors = [], asked = {en: 0, eg: 0, geo: 0, gb: 0};
