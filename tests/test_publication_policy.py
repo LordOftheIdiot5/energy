@@ -97,7 +97,9 @@ class PublicationPolicy(unittest.TestCase):
         # Owner decision 21 Dec 2026: FI and ES shown with attribution, only when explicitly marked.
         from price_rights import RIGHTS_BASIS,permitted,attributed
         d=json.loads((DATA/"energy.json").read_text(encoding="utf-8"))
-        sample=next(r for r in d["europe"] if r["sourceUrl"].startswith("https://api.energy-charts.info/"))
+        # Any published row, dressed as an Energy-Charts one: the file has none while that source is down.
+        sample={**d["europe"][0],"sourceUrl":"https://api.energy-charts.info/price?bzn=FI"}
+        for k in ("previousDay","nextDay"):sample.pop(k,None)
         restricted="The data provided herein is for private and internal use only."
         shown={**sample,"zone":"FI","licenseInfo":restricted,"priceSource":"Energy-Charts.info (Fraunhofer ISE)","rightsBasis":RIGHTS_BASIS}
         out=project_snapshot({**d,"europe":[shown]})["europe"]
