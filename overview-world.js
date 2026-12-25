@@ -136,13 +136,14 @@ ${legendRamp(RAMP_PRICE, '€' + fmt(lo), '€' + fmt(hi) + '/MWh')}`;
       const m = {}, src = {};
       // the same hours, sources and rule as the overview: no share for an hour without one of the country's main groups (m[h] = null)
       list.forEach(x => { let g = 0, r = 0; src[x.h] = x.src; Object.entries(x.mix).forEach(([t, v]) => { if (v < 0) return; g += v; if (REN.includes(t)) r += v; }); if (x.gap.length) m[x.h] = null; else if (g > 0) m[x.h] = r / g * 100; });
-      if (Object.keys(m).length) rows.push({ k, m, src });
+      if (Object.keys(m).length) rows.push({ k, m, src, first: window.NordlGeneration && NordlGeneration.marked(eg, k) && Object.values(src).includes('Energy-Charts') });
     });
     if (!rows.length) return empty('No hourly generation data available.', 'eg');
     const hours = [...new Set(rows.flatMap(r => Object.keys(r.m)))].sort().slice(-24), n = hours.length;
     rows.forEach(r => { const v = hours.map(h => r.m[h]).filter(x => x != null); r.avg = v.length >= n / 2 ? mean(v) : null; r.last = [...hours].reverse().map(h => r.m[h]).find(x => x != null); });
-    rows.sort((a, b) => (b.avg == null ? -1 : b.avg) - (a.avg == null ? -1 : a.avg));
-    const known = rows.filter(r => r.avg != null), ends = known.length ? `; highest average ${NAMES[known[0].k] || known[0].k} ${fmt(known[0].avg)} percent, lowest ${NAMES[known[known.length - 1].k] || known[known.length - 1].k} ${fmt(known[known.length - 1].avg)} percent` : '';
+    // first figures that are often corrected later stand below the others and are not the highest or lowest
+    rows.sort((a, b) => !!a.first - !!b.first || (b.avg == null ? -1 : b.avg) - (a.avg == null ? -1 : a.avg));
+    const known = rows.filter(r => r.avg != null && !r.first), first = rows.filter(r => r.first).map(r => NAMES[r.k] || r.k), ends = known.length ? `; highest average ${NAMES[known[0].k] || known[0].k} ${fmt(known[0].avg)} percent, lowest ${NAMES[known[known.length - 1].k] || known[known.length - 1].k} ${fmt(known[known.length - 1].avg)} percent` : '';
     const L = 130, R = 64, W = 1000, cw = (W - L - R) / n, rh = 18, H = rows.length * rh + 30;
     let cells = '';
     rows.forEach((r, j) => { const y = 6 + j * rh, name = NAMES[r.k] || r.k;
@@ -151,7 +152,7 @@ ${legendRamp(RAMP_PRICE, '€' + fmt(lo), '€' + fmt(hi) + '/MWh')}`;
       cells += `<text x="${L - 8}" y="${y + 12}" class="ov2-ax" text-anchor="end">${esc(name)}</text><text x="${W - R + 8}" y="${y + 12}" class="ov2-val ov2-val-l">${r.avg != null ? fmt(r.avg) + ' %' : '–'}</text>`; });
     return `<div class="ov2-scrollx"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Renewable share by country and hour over the last ${n} hours${esc(ends)}" class="ov2-chart ov2-heat">
 ${cells}${hours.map((h, i) => +h.slice(11, 13) % 3 === 0 ? `<text x="${f1(L + i * cw)}" y="${H - 2}" class="ov2-ax">${h.slice(11, 13)}:00</text>` : '').join('')}<text x="${W - R + 8}" y="${H - 2}" class="ov2-ax">average</text></svg></div>
-${legendRamp(RAMP_REN, '0 %', '100 %').replace('not published', 'not reported yet')}`;
+${legendRamp(RAMP_REN, '0 %', '100 %').replace('not published', 'not reported yet')}${first.length ? `<p class="ov2-note ov2-first">${esc(first.join(', '))}: ${NordlGeneration.FIRST.charAt(0).toLowerCase() + NordlGeneration.FIRST.slice(1)}</p>` : ''}`;
   }
 
   /* 3. gas: 30 gas days */
