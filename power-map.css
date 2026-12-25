@@ -47,7 +47,14 @@ html, body { margin: 0; height: 100%; background: var(--pm-bg); color: var(--pm-
 .pm-missing[hidden] { display: none; }
 .pm-sources { margin: 12px 0 0; font-size: 11px; color: var(--pm-ink3); }
 .pm-sources a { color: var(--pm-ink2); }
-.pm-status { position: fixed; z-index: 2; right: 12px; top: 58px; margin: 0; padding: 5px 10px; background: var(--pm-panel); border: 1px solid var(--pm-line); border-radius: 8px; font-size: 12px; color: var(--pm-ink2); }
+.pm-says { position: fixed; z-index: 2; right: 12px; top: 58px; max-width: min(360px, calc(100% - 24px)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.pm-says > * { pointer-events: auto; }
+.ov2-loadnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border: 1px solid #6b5426; border-left: 3px solid #f2a541; border-radius: 8px; background: #1d1a12; color: #ffe3b0; font-size: 13px; line-height: 1.45; }
+.ov2-loadnote > span { flex: 1 1 200px; min-width: 0; }
+.ov2-loadnote:focus { outline: none; }
+.ov2-chip { min-height: 44px; padding: 8px 18px; border: 1px solid #f2a541; border-radius: 10px; background: transparent; color: #ffe3b0; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+.ov2-chip:focus-visible { outline: 3px solid #f2a541; outline-offset: 2px; }
+.pm-status { margin: 0; padding: 5px 10px; background: var(--pm-panel); border: 1px solid var(--pm-line); border-radius: 8px; font-size: 12px; color: var(--pm-ink2); }
 .pm-status:empty { display: none; }
 .maplibregl-popup-content { background: #0d1621; color: var(--pm-ink); border: 1px solid var(--pm-line); border-radius: 8px; font: 13px/1.45 system-ui, sans-serif; padding: 10px 12px; max-width: 280px; }
 .maplibregl-popup-tip { border-top-color: #0d1621 !important; border-bottom-color: #0d1621 !important; }
@@ -75,7 +82,7 @@ html, body { margin: 0; height: 100%; background: var(--pm-bg); color: var(--pm-
   .pm-closed .pm-kpis { margin: 0; }
   .pm-closed .pm-kpis div { padding: 5px 10px; }
   .pm-closed .pm-kpis small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pm-status { top: calc(var(--pm-head, 90px) + 8px); }
+  .pm-says { top: calc(var(--pm-head, 90px) + 8px); }
   .maplibregl-ctrl-group button { width: 40px; height: 40px; }
   .maplibregl-ctrl-attrib-button::after { content: ''; position: absolute; inset: -9px; }
 }

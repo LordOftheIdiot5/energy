@@ -7,7 +7,7 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n, d = 0) => n == null || !isFinite(n) ? '–' : Number(n).toLocaleString('en-GB', { maximumFractionDigits: d, minimumFractionDigits: d });
-  const get = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const get = (u, as = 'json') => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r[as]() : null).catch(() => null);
   const status = t => { $('#wmStatus').textContent = t || ''; };
 
   // ------------------------------------------------------------------ base map styles
@@ -134,7 +134,7 @@
   // A layer it prepares is held here as { count, attribution, data: an address }, never as a list of sites: MapLibre copies such a
   // list each time any layer or source is added, and that made the page stand still.
   const reader = { worker: null, inMap: null, asked: 0, open: new Map() };
-  const DATA_JS = new URL('world-map-data.js?v=1', document.baseURI).href;
+  const DATA_JS = new URL('world-map-data.js?v=2', document.baseURI).href;
   function ask(what) {
     if (!reader.worker) {
       try { reader.worker = new Worker(DATA_JS); } catch { return Promise.resolve({ error: 'load' }); }
@@ -146,8 +146,9 @@
   // one layer's data: { data, count, attribution, ... } or { error: 'load' | 'read' }
   async function readLayer(id) {
     if (ADAPT[id]) {
-      const d = await get(ITEMS[id].url); if (!d && !OUT[id]) return { error: 'load' };   // no outage file: the layer itself says that we don't know
-      try { const j = await ADAPT[id](d); return { count: j.data.features.length, ...j }; } catch { return { error: 'read' }; }
+      let lost = false; const ask = (u, as) => get(u, as).then(x => { if (!x) lost = true; return x; });
+      const d = await ask(ITEMS[id].url); if (!d && !OUT[id]) return { error: 'load' };   // no outage file: the layer itself says that we don't know
+      try { const j = await ADAPT[id](d, ask); return { count: j.data.features.length, ...j, lost }; } catch { return { error: lost ? 'load' : 'read' }; }
     }
     if (!reader.inMap) reader.inMap = maplibregl.importScriptInWorkers(DATA_JS);
     try { await reader.inMap; } catch { reader.inMap = null; return { error: 'load' }; }
@@ -159,15 +160,15 @@
   const fc = fs => ({ type: 'FeatureCollection', features: fs.filter(Boolean) });
   const ADAPT = {
     // town or region references reviewed in atlas-manufacturing.js (one table, joined on id + place + country), not factory sites
-    mfg: async d => { let places = {};
-      try { const t = await fetch('atlas-manufacturing.js').then(r => r.text()); const a = t.indexOf('const PLACES={'), b = t.indexOf('\n};', a);
+    mfg: async (d, ask) => { let places = {}; const t = await ask('atlas-manufacturing.js', 'text'); if (!t) throw Error('places');
+      try { const a = t.indexOf('const PLACES={'), b = t.indexOf('\n};', a);
         if (a >= 0 && b > a) places = JSON.parse(t.slice(a + 13, b + 2)); } catch (e) { places = {}; }
       return { data: fc((d.rows || []).map(r => { const pl = places[r.id]; return pl && pl[0] === r.location && pl[1] === r.country
         ? pt(pl[2], { name: r.company + ' · ' + r.location, kind: r.equipment, status: r.status, target: r.target, place: pl[3] + ' reference, not the factory site' }) : null; })),
         attribution: 'Company announcements reviewed by Nordl; places from GeoNames (CC BY 4.0)' }; },
     // Statnett measures the Nordic and Baltic links zone by zone; every other European border comes from Energy-Charts.
     // A border that Statnett covers is not drawn a second time from Energy-Charts.
-    flows: async d => { const en = await get('data/energy.json'), g = en && en.grid, now = Date.now(), rows = [], covered = new Set(), seen = new Set();
+    flows: async (d, ask) => { const en = await ask('data/energy.json'), g = en && en.grid, now = Date.now(), rows = [], covered = new Set(), seen = new Set();
       const land = z => z === 'EN' ? 'GB' : /^(NO|SE|DK)[0-9]$/.test(z) ? z.slice(0, 2) : z, pair = (a, b) => [a, b].sort().join('-');
       if (g && g.flows && now - Date.parse(g.checkedAt) < FLOW_MAX_AGE) g.flows.forEach(f => {
         if (f.mw == null) return; const a = f.from === 'EN' ? 'GB' : f.from, b = f.to === 'EN' ? 'GB' : f.to;   // Statnett's 'EN' is England
@@ -192,8 +193,8 @@
       attribution: 'Weather: MET Norway (CC BY 4.0)' }),
     snow: async d => ({ data: fc((d.snow || []).filter(r => isFinite(r.value_mm) && r.value_mm >= 0 && r.date).map(r => pt(r.geometry, { name: r.id === 'Sjusjoen' ? 'Sjusjøen' : r.id, mm: r.value_mm, date: r.date, alt: r.altitude_m, stale: r.stale ? 1 : 0, label: Math.round(r.value_mm) + ' mm' }))),
       attribution: 'Snow model: NVE (NLOD)' }),
-    ...Object.fromEntries(Object.entries(OUT).map(([id, o]) => [id, async d => o.layer(await o.load(u => u === o.URL ? d : get(u)))])),
-    cuthistory: d => NordlOutageHistory.layer(d, get),
+    ...Object.fromEntries(Object.entries(OUT).map(([id, o]) => [id, async (d, ask) => o.layer(await o.load(u => u === o.URL ? d : ask(u)))])),
+    cuthistory: (d, ask) => NordlOutageHistory.layer(d, ask),
     price: async d => priceLayer(d)
   };
   // the latest rows as they are now: their age grows while the page is open, and past the limit they are not drawn
@@ -463,7 +464,8 @@
   async function refreshLive() {
     if (document.hidden) return;
     for (const id of Object.keys(st.json).filter(k => ITEMS[k].live)) {
-      let j = await readLayer(id); if (id === 'flows' && (j.error || !j.count || (j.partial && !st.json.flows.partial))) j = flowsNow(st.json.flows);   // the same figures, now older
+      let j = await readLayer(id); if (!j.error && !j.lost) missing(id, false); else if (OUT[id] && !gone.has(id)) missing(id, true);
+      if (id === 'flows' && (j.error || !j.count || (j.partial && !st.json.flows.partial))) j = flowsNow(st.json.flows);   // the same figures, now older
       if (id === 'price') { if (j.error) j = priceLayer(st.json.price.raw); }      // the hour moves on, also when the file cannot be read: never an old price as this hour's
       else
       if (OUT[id]) { if (!j.cuts) j = OUT[id].layer(st.json[id].cuts); if (!j.count && st.info === id) closeInfo(); if (!j.count) document.querySelectorAll(`#wmInfo [data-also=${id}]`).forEach(x => x.remove()); }   // an old file runs out, even when no new one can be read
@@ -549,15 +551,50 @@
   function applyVisibility() {
     cutKey();
     CAT.flatMap(g => g.items).forEach(it => (LAYER_IDS[it.id] || [it.id]).forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', st.on.has(it.id) && !simulated() ? 'visible' : 'none'); }));
+    sayLost();
+  }
+  // ------------------------------------------------------------------ files that did not come
+  // The layer stays on and is asked for again a few times with growing waits, not while the tab is hidden. One line on the map says
+  // which layers are missing; at the end it offers "Try again". (data-cache.js does the same for the other pages. It keeps a file
+  // once read, while the live layers here are read again every ten minutes, and the large ones in the background.)
+  const WAITS = [3000, 10000, 30000, 90000], gone = new Map();      // layer: { tries, timer, over }
+  function missing(id, lost) {
+    const x = gone.get(id) || { tries: 0 }; clearTimeout(x.timer);
+    if (!lost) gone.delete(id);
+    else { gone.set(id, x); x.over = x.tries >= WAITS.length; if (!x.over) x.timer = setTimeout(askAgain, WAITS[x.tries++] * (.8 + Math.random() * .4), id); }
+    sayLost();
+  }
+  async function askAgain(id) {
+    const x = gone.get(id); if (!x || x.busy) return;
+    if (!st.on.has(id)) { x.over = true; return; }
+    if (document.hidden) { document.addEventListener('visibilitychange', () => askAgain(id), { once: true }); return; }
+    clearTimeout(x.timer); x.busy = true; sayLost(); const j = await readLayer(id); x.busy = false; if (gone.get(id) !== x) return;
+    if (st.json[id] && (j.error || j.lost)) { missing(id, true); return; }      // what is drawn stays
+    const drawn = !!st.json[id]; take(id, j); if (!drawn || j.error) return;
+    try { if (st.at != null && !hours().includes(st.at)) setTime(null); showData(id); } catch { /* the map is changing its base: addOverlays draws it */ }
+  }
+  function tryAgain() { gone.forEach((x, id) => { x.tries = 0; x.over = false; askAgain(id); }); }
+  window.addEventListener('online', tryAgain);
+  function sayLost() {
+    const el = $('#wmLost'), ids = simulated() ? [] : [...gone.keys()].filter(id => st.on.has(id)), over = ids.some(id => gone.get(id).over);
+    const html = !ids.length ? '' : `<div class="wm-lostnote" role="status" tabindex="-1"><span>Could not be loaded: ${ids.map(id => esc((st.json[id] && !OUT[id] ? 'part of ' : '') + ITEMS[id].name)).join('; ')}. ${over ? 'The data exist, but did not reach this page.' : 'The page is trying again by itself.'}</span>${over ? '<button type="button" class="wm-btn" data-lost-again>Try again</button>' : ''}</div>`;
+    if (el.dataset.says === html) return;
+    const had = el.contains(document.activeElement); el.innerHTML = el.dataset.says = html; const b = el.querySelector('button'); if (b) b.onclick = tryAgain; if (had && el.firstElementChild) el.firstElementChild.focus({ preventScroll: true });
   }
   async function ensureJson(id) {
     if (ITEMS[id].kind === 'raster') { try { addRaster(id); } catch { /* style not parsed yet: addOverlays adds it on style.load */ } return; }
-    if (st.json[id] || ITEMS[id].kind !== 'json') return;
+    if (ITEMS[id].kind !== 'json') return;
+    if (gone.has(id)) { const x = gone.get(id); if (x.over) { x.tries = 0; x.over = false; await askAgain(id); } return; }      // switched on again: a new round
+    if (st.json[id]) return;
     status('Loading ' + ITEMS[id].name.toLowerCase() + '…');
     const j = await readLayer(id);
-    if (j.error) { status(ITEMS[id].name + (j.error === 'load' ? ' could not load.' : ' could not be read.')); st.on.delete(id); renderPanel(); return; }
+    status(''); take(id, j);
+  }
+  function take(id, j) {
+    if (j.error === 'load') { missing(id, true); renderPanel(); return; }
+    missing(id, j.lost);
+    if (j.error) { status(ITEMS[id].name + ' could not be read.'); st.on.delete(id); renderPanel(); return; }
     st.json[id] = j;
-    status('');
     // not isStyleLoaded(): it is false while tiles stream in, and the layer (live prices, for one) was then never added
     try { addJsonLayer(id); applyVisibility(); } catch { /* style not parsed yet: addOverlays adds it on style.load */ }
     renderPanel();
@@ -574,7 +611,7 @@
   function renderPanel() {
     if (pressed) { owed = true; return; }
     owed = false; cutKey();
-    const counts = id => OUT[id] && st.json[id] && !OUT[id].usable(st.json[id].cuts) ? '' : st.json[id] ? ` <span class="wm-n">${fmt(st.json[id].count)}</span>` : '';
+    const counts = id => OUT[id] && st.json[id] && !OUT[id].usable(st.json[id].cuts) ? '' : st.json[id] ? ` <span class="wm-n">${fmt(st.json[id].count)}</span>` : gone.has(id) && st.on.has(id) ? ' <span class="wm-n">not loaded</span>' : '';
     const tileOk = it => it.kind !== 'tiles' || tileUrl(it.file);
     const wait = 'Worldwide tiles are being published; back shortly', sw = it => `<span class="wm-sw" style="--c:${esc(it.color || (it.id === 'plants' ? '#ffd166' : '#ff8a3d'))}"></span>`;
     const chosen = CAT.flatMap(g => g.items).filter(it => st.on.has(it.id)), held = document.activeElement && document.activeElement.closest('#wmLayers') ? document.activeElement : null;

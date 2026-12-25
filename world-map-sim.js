@@ -539,19 +539,23 @@
   let climate = null, asking = 0;
   const allowed = () => { try { return localStorage.getItem(NATURE) === '1'; } catch { return !!allowed.now; } };
   const allow = () => { allowed.now = true; try { localStorage.setItem(NATURE, '1'); } catch { /* only for this visit then */ } };
-  const loadClimate = () => climate || (climate = api.get('data/world-map/nordic-climate-v1.json').then(d => { if (!d || d.schemaVersion !== 1) { climate = null; return null; } return d; }));
+  // for the answers about a site: a file that does not come is asked for two times more before we say that it is missing
+  const keen = async u => { for (const ms of [0, 3000, 8000]) { if (ms) await new Promise(d => setTimeout(d, ms)); const d = await api.get(u); if (d) return d; } return null; };
+  const lostLine = names => names.length ? `<p class="wm-note" role="status" data-lost>Could not be loaded: ${names.join('; ')}. <button type="button" class="wm-btn" data-ask>Try again</button></p>` : '';
+  const loadClimate = () => climate || (climate = keen('data/world-map/nordic-climate-v1.json').then(d => { if (!d || d.schemaVersion !== 1) { climate = null; return null; } return d; }));
   async function facts() {
-    const F = NordlFind, room = F.loadRoom(api.get).catch(() => false);
-    const [ok, energy, c] = await Promise.all([F.load(api.get), F.energy ? F.energy : (F.energy = api.get('data/energy.json').then(d => { if (!d) F.energy = null; else setTimeout(() => { F.energy = null; }, 600000); return d; })),
+    const F = NordlFind, room = F.loadRoom(keen).catch(() => false);
+    const [ok, energy, c] = await Promise.all([F.load(keen), F.energy ? F.energy : (F.energy = keen('data/energy.json').then(d => { if (!d) F.energy = null; else setTimeout(() => { F.energy = null; }, 600000); return d; })),
       loadClimate()]);
-    await room; return { ok, energy, climate: c };
+    const spare = await room, lost = [[ok, 'the grid data'], [energy, 'power prices'], [c, 'climate figures'], [spare, 'room on the grid']].filter(x => !x[0]).map(x => x[1]);
+    return { ok, energy, climate: c, lost };
   }
   // the real grid near a site, without the substations the visitor took away
   function nearby(i) { const r = NordlFind.near(i.lon, i.lat, i.size), still = s => { const y = yardAt([s.lon, s.lat]); return !y || !y.closed; }; return r && { ...r, strong: r.strong.filter(still), weak: r.weak && still(r.weak) ? r.weak : null }; }
   // everything the answer for one site is made from, except nature, which is asked for apart
   async function basis(i) {
     const F = NordlFind, d = await facts(), area = d.ok ? F.area(i.lon, i.lat) : null;
-    return { item: i, role: BY[i.kind].role, ...checked, area, found: area && nearby(i), price: area && F.price(d.energy, area.zone), climate: d.climate, room: F.room, now: Date.now(), nature: allowed() ? undefined : 'ask', fmt: api.fmt, far };
+    return { ok: d.ok, lost: d.lost, item: i, role: BY[i.kind].role, ...checked, area, found: area && nearby(i), price: area && F.price(d.energy, area.zone), climate: d.climate, room: F.room, now: Date.now(), nature: allowed() ? undefined : 'ask', fmt: api.fmt, far };
   }
   function askNature(i) {
     const g = checked.flows.groups.find(x => x.nodes.includes(i.id));
@@ -561,6 +565,8 @@
     const at = box.querySelector('[data-result]'), mine = ++asking, here = () => mine === asking && on && chosen === i.id && at.isConnected;
     if (!at.innerHTML) at.innerHTML = '<h3>What it leads to</h3><p class="wm-src">Working it out…</p>';
     const c = await basis(i); if (!here()) return;
+    // without the grid data we do not know which country this is, so there is no answer to give
+    if (!c.ok && NordlFind.possible(i.lon, i.lat)) { at.innerHTML = `<h3>What it leads to</h3>${lostLine(c.lost)}`; at.querySelector('[data-ask]').onclick = () => { at.innerHTML = ''; results(box, i); find(box, i); }; return; }
     drawResult(at, i, c);
     if (!c.area || c.nature === 'ask') { if (nature) { nature = null; draw(); } return; }
     const w = await askNature(i); if (!here()) return;
@@ -568,6 +574,7 @@
   }
   const KIND = { source: 'From source', measured: 'Measured', calculated: 'Calculated', estimated: 'Estimated', yours: 'Yours' };
   function drawResult(at, i, c) {
+    const box = at.closest('#wmInfo');
     const a = last = R.answer(c), e = api.esc, others = items.filter(x => x.id !== i.id && BY[x.kind].role && !x.real), k = BY[i.kind];
     const held = document.activeElement && at.contains(document.activeElement) && document.activeElement.closest('[data-row]');
     at.innerHTML = `<h3>What it leads to</h3><p class="wm-verdict ${a.dot}" role="status">${dot(a.dot)}<b>${e(a.verdict)}</b></p>
@@ -579,9 +586,10 @@
         ${r.id === 'energy' ? `<label class="wm-share">Your own share of the year at full power, %<input data-load type="number" min="0.1" max="100" step="any" inputmode="decimal" value="${i.load || ''}" placeholder="${a.share}"></label>` : ''}
         ${r.facts.length ? `<dl>${r.facts.map(f => `<dt>${e(f[0])}</dt><dd>${e(f[1])} <em class="wm-kind-${f[2]}">${KIND[f[2]]}</em></dd>`).join('')}</dl>
           <details class="wm-proof" data-row="${r.id}-proof"${opened.has(r.id + '-proof') ? ' open' : ''}><summary>Where the numbers come from</summary><ul>${[...new Map(r.facts.map(f => [f[3], f])).values()].map(f => `<li>${e(f[3])}</li>`).join('')}</ul></details>` : ''}</details>`).join('')}
-      <p class="wm-src"><b>Not worked out here:</b> ${a.open.map(e).join('; ').toLowerCase()}.</p>
+      ${lostLine(c.lost || [])}<p class="wm-src"><b>Not worked out here:</b> ${a.open.map(e).join('; ').toLowerCase()}.</p>
       <div class="wm-acts"><button type="button" class="wm-btn" data-report>Download report</button><label class="wm-with"><span class="wm-sr">Compare with</span><select data-with><option value="">Compare with…</option>${others.map(o => `<option value="${o.id}">${e(o.name)}</option>`).join('')}<option value="file">Another plan, from a file…</option></select></label></div>
       ${others.length ? '' : `<p class="wm-src">To compare two places, press Copy, move the copy, and choose Compare.</p>`}`;
+    { const b = at.querySelector('[data-ask]'); if (b) b.onclick = () => { at.innerHTML = ''; results(box, i); find(box, i); }; }
     at.querySelectorAll('details').forEach(d => { d.ontoggle = () => { d.open ? opened.add(d.dataset.row) : opened.delete(d.dataset.row); }; });
     if (held) { const s = at.querySelector(`[data-row="${held.dataset.row}"] summary`); if (s) s.focus({ preventScroll: true }); }
     const mend = at.querySelector('[data-fix]'); if (mend) mend.onclick = () => fix(a.rows.find(r => r.fix).fix);
@@ -670,7 +678,7 @@
     if (!found) at.innerHTML = `${head}<p class="wm-src">Looking…</p>`;
     const { ok, energy } = await facts();
     if (!here()) return;
-    if (!ok) { at.innerHTML = `${head}<p class="wm-src">The grid data could not load. Close this and open it again to retry.</p>`; return; }
+    if (!ok) { at.innerHTML = `${head}${lostLine(['the grid data'])}`; at.querySelector('[data-ask]').onclick = () => { at.innerHTML = ''; find(box, i); results(box, i); }; return; }
     const area = F.area(i.lon, i.lat), r = area && nearby(i);
     if (!r) { at.innerHTML = `${head}<p class="wm-src">This works in Norway, Sweden, Finland and Denmark so far.</p>`; found = null; draw(); return; }
     found = { r, lines: F.lines(i.lon, i.lat, 25) }; draw();
