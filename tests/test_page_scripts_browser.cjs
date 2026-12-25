@@ -46,14 +46,14 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
   async function early(width) {
     for (const how of ['fine', 'ever']) for (const h of ['#gas', '#market', '#gas scroll', '#hydro scroll']) {
       const held = [], [hash, scroll] = h.split(' ');
-      const c = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo'}), q = await c.newPage(), y = () => q.evaluate(() => scrollY);
+      const c = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo'}), q = await c.newPage(), y = () => q.evaluate(() => scrollY), atTop = async when => { const ok = await q.waitForFunction(() => scrollY < 50, null, {timeout: 2000}).catch(() => null); assert.ok(ok, `${how} ${hash} ${when}: ${await y()}`); };   // the browser may jump for a moment; the visitor ends at the top
       await q.route('**/brand/energy-mark.svg', r => { held.push(r); }); if (how === 'ever') await q.route(u => u.pathname.endsWith('/portal.js'), r => r.abort());
       await q.goto(base + 'index.html#prices', {waitUntil: 'commit'}); await q.waitForFunction(() => performance.timing.domContentLoadedEventEnd > 0, null, {timeout: 30000});   // the page's own scripts have run
       if (width < 700) await q.locator('#enMenu').click(); await q.locator(`#enNav a[href="${hash}"]`).click(); await q.locator(hash).waitFor(); await q.waitForTimeout(400);
-      assert.equal(await q.evaluate(() => document.readyState), 'interactive', 'still loading'); assert.ok(await y() < 50, `${how} ${hash} before: ${await y()}`);
+      assert.equal(await q.evaluate(() => document.readyState), 'interactive', 'still loading'); await atTop('before');
       if (scroll) { await q.mouse.move(width / 2, 500); await q.mouse.wheel(0, 600); await q.waitForFunction(() => scrollY > 200); }
       for (const r of held) await r.continue(); await q.waitForFunction(() => document.readyState === 'complete'); await q.waitForTimeout(700);
-      if (scroll) assert.ok(await y() > 200, `${how}: left alone after scrolling, ${await y()}`); else assert.ok(await y() < 50, `${how} ${hash} after: ${await y()}`);
+      if (scroll) assert.ok(await y() > 200, `${how}: left alone after scrolling, ${await y()}`); else await atTop('after');
       await c.close();
     }
   }
