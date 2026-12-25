@@ -14,6 +14,11 @@ on:
       - tests/test_energy_dashboard_browser.cjs
       - tests/test_overview_v2_browser.cjs
       - prices-answer.js
+      - ship-count.js
+      - oil.js
+      - oil.html
+      - tests/test_ship_count.cjs
+      - tests/test_ship_count_browser.cjs
       - prices-answer.css
       - portal.js
       - tests/test_prices_answer.cjs
@@ -26,6 +31,7 @@ on:
       - tests/test_overview_retry_browser.cjs
       - tests/test_overview_prices_browser.cjs
       - tests/test_grid_backup_browser.cjs
+      - tests/test_newest_generation_browser.cjs
       - tests/test_global_overview_browser.cjs
       - tests/test_control_room_browser.cjs
       - map.html
@@ -96,6 +102,7 @@ on:
       - overview-v2.js
       - data-cache.js
       - overview-insights.js
+      - generation-now.js
       - power-map.html
       - power-map.js
       - power-map.css
@@ -167,6 +174,7 @@ jobs:
           sleep 1
           node tests/test_overview_insights.cjs
           node tests/test_prices_answer.cjs
+          node tests/test_ship_count.cjs
           node tests/test_gas_use.cjs
           python3 -m unittest discover -s tests -p "test_gas_use_check.py"
           python3 -m unittest discover -s tests -p "test_gas_use_yearly.py"
@@ -178,8 +186,10 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_prices_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_prices_answer_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_ship_count_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_denmark_mix_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_grid_backup_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_newest_generation_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_headline_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_net_import_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_norway_fresher_browser.cjs
