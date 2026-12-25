@@ -93,6 +93,7 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
       assert.match(told, /Customers without power[\s\S]*Postcode[\s\S]*Since[\s\S]*xpected back[\s\S]*Grid company[\s\S]*Credit[\s\S]*Position[\s\S]*Source: Power outages: UK Power Networks/);
       if (shots) await p.screenshot({path: `${shots}/map-detail-${width}.png`});
       // a press in the same moment as the map moves: the power cut opens, not the company area under it, and not a mark that stood there before
+      await p.waitForFunction(() => window.__wm.isSourceLoaded('outages') && window.__wm.querySourceFeatures('outages', {filter: ['==', ['get', 'is'], 'cut']}).length > 0, null, {timeout: 60000});      // all marks, not those of the first tiles
       const moved = await p.evaluate(() => { const m = window.__wm, c = m.getCanvas(), info = document.querySelector('#wmInfo'), marks = m.querySourceFeatures('outages', {filter: ['==', ['get', 'is'], 'cut']}).map(f => f.geometry.coordinates), out = [];
         for (let k = 0; k < 10; k++) { m.jumpTo({center: [-2.6 + (k % 2 ? .8 : -.8), 53.6 + k * .1], zoom: 5}); const b = c.getBoundingClientRect(), at = marks.map(ll => m.project(ll)), i = at.findIndex(q => document.elementFromPoint(q.x + b.x, q.y + b.y) === c);
           const press = q => { info.innerHTML = ''; ['mousedown', 'mouseup', 'click'].forEach(t => c.dispatchEvent(new MouseEvent(t, {clientX: q.x + b.x, clientY: q.y + b.y, bubbles: true, detail: 1}))); return info.innerText; };

@@ -292,28 +292,27 @@ def tomorrow_story(energy, now: datetime) -> dict:
 # ------------------------------------------------------------------ power: hydro reservoirs
 def reservoir_story(energy, now: datetime) -> dict | None:
     """Fill and energy are NVE's own row for all of Norway (omrType NO); the five price zones do not add up to it.
-    The normal is the zones' medians weighted by capacity, the same as on the reservoir card of the overview."""
+    The normal is NVE's own median for the week, for the country and for each zone."""
     r = (energy or {}).get("reservoirs") or {}
     number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
     national = r.get("national") or {}
-    if not number(national.get("fill")) or not number(national.get("twh")) or not r.get("year") or not r.get("week"):
+    if not number(national.get("fill")) or not number(national.get("twh")) or not number(national.get("normal")) or not r.get("year") or not r.get("week"):
         return None
     zones = {k: v for k, v in (r.get("zones") or {}).items()
-             if k in NO_ZONES and all(number(v.get(f)) for f in ("capacityTwh", "normal", "fill")) and v["capacityTwh"] > 0}
+             if k in NO_ZONES and all(number(v.get(f)) for f in ("normal", "fill"))}
     if len(zones) != len(NO_ZONES):     # a normal for part of the country says nothing about the whole
         return None
     week_end = date.fromisocalendar(int(r["year"]), int(r["week"]), 7)
     if (now.date() - week_end).days > 16:
         return None
     fill = national["fill"] * 100
-    normal = sum(v["normal"] * v["capacityTwh"] for v in zones.values()) / sum(v["capacityTwh"] for v in zones.values()) * 100
+    normal = national["normal"] * 100
     dev = fill - normal
     far_zone, far = max(zones.items(), key=lambda kv: abs(kv[1]["fill"] - kv[1]["normal"]))
-    years = min(int(v.get("years") or 0) for v in zones.values())
     word = "above" if dev > 0 else "below"
     title = f"Norway's reservoirs {num(fill, 1)}% full, {num(abs(dev), 1)} points {word} normal"
     detail = (f"In week {r['week']} Norway's reservoirs hold {num(national['twh'], 1)} TWh. Normal for the week is {num(normal, 1)}%, "
-              f"from the {years}-year medians of the five price zones; {far_zone} is furthest off at "
+              f"NVE's own median; {far_zone} is furthest off at "
               f"{num(far['fill'] * 100, 1)}% (median {num(far['normal'] * 100, 1)}%).")
     return story("reservoirs", "power", min(abs(dev) / 4, 4), title, detail, "NVE reservoir statistics (magasinstatistikk)",
                  "https://biapi.nve.no/magasinstatistikk/", week_end.isoformat(), now, date_only=True,

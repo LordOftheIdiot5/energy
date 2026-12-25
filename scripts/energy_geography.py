@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 from hydro_extended import num, write_json, LICENSE
+from public_owners import FILES, clean, clean_file
 BASE="https://gis3.nve.no/map/rest/services/Mapservices/VassdragsreguleringVannkraft/MapServer/"
 SPECS={
  "stations":(1,"vannkraftverkNr,vannkraftStasjonNr,vannkraftStasjonNavn,maksYtelse_MW,bruttoFallhoyde_m,energiEkvivalent_kWh_m3,vannkraftverkEier,idriftsattAar"),
@@ -62,6 +63,7 @@ def fresh(path,days):
 
 def refresh(kind,directory,get_json):
     path=Path(directory)/("nve-"+kind+"-v1.json")
+    if path.name in FILES: clean_file(path)      # no private owners, also in a file that is still new enough
     if fresh(path,1 if kind=="projects" else 30): return
     rows=normalize(kind,get_all(kind,get_json))
     stamp=datetime.now(timezone.utc).isoformat()
@@ -86,6 +88,7 @@ def refresh(kind,directory,get_json):
                     history.append({"station_id":k,"name":r.get("vannkraftStasjonNavn"),"before":prev[k].get("konsesjonStatus"),"after":r.get("konsesjonStatus"),"observed_at":stamp})
         data["changes"]=history[-1000:]
         data["method"]="Observed licensing-code changes only; absence does not prove cancellation or commissioning."
+    if path.name in FILES: clean(path.name,data)
     write_json(path,data)
 
 def collect_all(directory,get_json):
