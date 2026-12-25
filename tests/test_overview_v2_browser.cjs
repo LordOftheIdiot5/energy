@@ -146,7 +146,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.locator('#ov2w').scrollIntoViewIfNeeded();
       await p.locator('#ov2w section.ov2-card h2').first().waitFor({timeout: 60000});
       assert.deepEqual(await p.locator('#ov2w section.ov2-card h2').allInnerTexts(), ['Prices across Europe today', 'Renewable share, country by country', 'A month of gas',
-        'Wind and solar, worldwide', 'Crude oil prices', 'Tankers through the chokepoints', 'Largest crude oil producers', 'The US grid by region']);
+        'Wind and solar, worldwide', 'Crude oil prices', 'Tankers counted in the chokepoints', 'Largest crude oil producers', 'The US grid by region']);
       assert.ok(await p.locator('#ov2w .ov2-heat').count() === 2, 'two heatmaps');
       // World view: oil layers
       await p.locator('#ov2 [data-view=world]').click();
