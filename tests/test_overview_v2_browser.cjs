@@ -91,13 +91,13 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
           assert.ok(arcs > 0 !== told, `flows during playback: ${arcs}, ${told}`);
         }
         await p.locator('#ov2-hour').evaluate(s => { s.value = 0; s.dispatchEvent(new Event('input', {bubbles: true})); });
-        assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^\d\d:00 UTC/);
-        assert.match(await p.locator('#ov2 .ov2-side').innerText(), /EUROPE AT \d\d:00 UTC · /);
+        assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^(\d{1,2} [A-Z][a-z]{2}, )?\d\d:00 UTC$/);
+        assert.match(await p.locator('#ov2 .ov2-side').innerText(), /EUROPE AT (\d{1,2} [A-Z]{3}, )?\d\d:00 UTC · /);
         await p.locator('#ov2 [data-play]').click();
         assert.match(await p.locator('#ov2 [data-play]').innerText(), /Pause/);
         await p.locator('#ov2 [data-play]').click();
         await p.locator('#ov2 [data-live]').click();
-        assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^(Now|Latest)$/);
+        assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^(Now|Latest(, (\d{1,2} [A-Z][a-z]{2}, )?\d\d:\d\d UTC)?)$/);
       }
       // freshness under the heading: age only when the newest data is over 2 hours old
       assert.match(await p.locator('#ov2 .ov2-fresh').innerText(), /^(Data|Newest:) \d\d:\d\d UTC( \(\d+ (h|days) ago\))? · \d+ of \d+ countries from the last 7 hours$/);
@@ -112,7 +112,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.ok(await p.locator('#ov2 .ov2-mk').count() >= nChips, 'markers on the bar');
       const firstChip = chips.first(), label = await firstChip.innerText();
       await firstChip.click();
-      assert.equal(await p.locator('#ov2 .ov2-at').innerText().then(t => t.slice(0, 5)), label.slice(-5), 'jumped to ' + label);
+      assert.equal(await p.locator('#ov2 .ov2-at').innerText().then(t => t.slice(-9, -4)), label.slice(-5), 'jumped to ' + label);
       assert.equal(await p.locator('#ov2 .ov2-mkchip[aria-pressed=true]').count() >= 1, true);
       assert.ok((await p.locator('#ov2 .ov2-mkdetail').innerText()).length > 10);
       await p.locator('#ov2 [data-live]').click();
