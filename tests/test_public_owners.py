@@ -49,6 +49,19 @@ class Rule(unittest.TestCase):
             self.assertEqual(archive(name), HIDDEN, name)
         for name in ("Vattenfall", "MS Solar 2 LLC", "Dr Eksempel Mills Limited", None, ""):
             self.assertEqual(archive(name), name)
+        # written like a person, without a title (made up, except the companies)
+        for name in ("Karen Eksempel", "Eksempel, Karen", "K. Eksempel", "K E Eksempel", "K & E Eksempel", "KE Brown", "KE and OE Brown", "Karen Eksempel & Son", "Karen Eksempel-Brown", "Karen and Peter Eksempel", "Karen Eksempel of Eksempelton", "Ing. Karel Eksempel", "José de la Eksempel", "Karen Eksempel Jr"):
+            self.assertEqual(archive(name), HIDDEN, name)
+        for name in ("RWE Npower", "E.ON UK", "EPR Scotland", "Ville de Magog", "K Eksempel Farms", "Karen Eksempel Limited", "Karen Eksempel Farm", "Eksempel City Council", "John Deere Dubuque Works", "San Jose Water", "Low Carbon", "Hazel Capital", "Adam Opel AG", "Moser Baer", "Philip Morris USA - Park 500", "Sidney Sugars Incorporated", "AES Andres", "S4N Worsted/", "U S Bureau of Reclamation", "F/V Parko Xanthi"):
+            self.assertEqual(archive(name), name)
+        self.assertEqual([archive("Eksempel Renewables (Karen Eksempel)"), archive("Karen Eksempel/ Powergen")], ["Eksempel Renewables", "Powergen"], "the company stays, the person goes")
+        self.assertEqual([archive("Eksempel Energy (EE) / Karen Eksempel"), archive("Eksempel Power (Karen Eksempel/Peel Energy)")], ["Eksempel Energy (EE)", "Eksempel Power (Peel Energy)"])
+        # two companies with a person's name stay, on the whole name only
+        for name in ("John Laing", "Bernard Matthews", "Eksempel Solar/ John Laing", "Eksempel Power (John Laing/Peel Energy)"):
+            self.assertEqual(archive(name), name)
+        for name in ("John Eksempel", "Bernard Eksempel", "John Laing Eksempel", "John Eksempel Laing", "Karen John Laing", "Mr John Laing"):
+            self.assertEqual(archive(name), HIDDEN, name)
+        self.assertEqual(archive("Eksempel Solar/ John Eksempel"), "Eksempel Solar")
         self.assertEqual(archive("Eksempel Solar Ltd - Kari - kari@eksempel.com"), "Eksempel Solar Ltd")
 
 
