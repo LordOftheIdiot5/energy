@@ -73,6 +73,7 @@ on:
       - tests/test_overview_prices_browser.cjs
       - tests/test_grid_backup_browser.cjs
       - tests/test_newest_generation_browser.cjs
+      - tests/test_first_figures_browser.cjs
       - tests/test_global_overview_browser.cjs
       - tests/test_control_room_browser.cjs
       - map.html
@@ -185,6 +186,10 @@ on:
       - tests/test_gas_use_browser.cjs
       - tests/test_entsog_flows.py
       - tests/test_briefing.py
+      - tests/test_briefing_corrections_browser.cjs
+      - tests/test_briefings_width_browser.cjs
+      - briefings.html
+      - briefings.js
       - data/geo-views-v1.json
       - .github/workflows/visitor-first-validation.yml
   workflow_dispatch:
@@ -244,6 +249,8 @@ jobs:
           python3 -m unittest discover -s tests -p test_region_power.py
           python3 -m unittest discover -s tests -p test_norway_wind.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_briefing_corrections_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_briefings_width_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_prices_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_prices_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_weather_answer_browser.cjs
@@ -259,6 +266,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_denmark_mix_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_grid_backup_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_newest_generation_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_first_figures_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_headline_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_net_import_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_norway_fresher_browser.cjs
