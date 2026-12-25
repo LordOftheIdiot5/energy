@@ -61,6 +61,12 @@ const GONE = '24 December 13:00 UTC is no longer on this line. You now see the n
       await o.to(3); down.en = false; await o.until('11'); assert.equal(await o.line.innerText(), GONE); down.gb = false; await o.until('23');
       assert.equal(await o.at(), '24 Dec, 13:00 UTC'); assert.equal(await o.line.count(), 0); assert.equal(await o.said(), ''); await o.end();
     },
+    async playing(width) { // the hour leaves the line during playback: nobody chose it, so playback goes on along the new line
+      const down = {en: true}, o = await open(width, {eg: moving, en, gb: noGB}, down);
+      await o.p.locator('#ov2 [data-play]').click(); assert.equal(await o.at(), '24 Dec, 10:00 UTC'); down.en = false; await o.until('11');
+      assert.match(await o.p.locator('#ov2 [data-play]').innerText(), /Pause/); assert.match(await o.at(), /^(24 Dec, 2[123]|0[0-7]):00 UTC$/); assert.equal(await o.line.count(), 0); assert.equal(await o.said(), '');
+      await o.p.clock.runFor(20000); assert.equal(await o.at(), 'Now', 'to the end of the line'); assert.equal(await o.line.count(), 0); await o.end();
+    },
     async date(width) { // the date with every hour that is not today
       const o = await open(width, {eg: moving, en: noSweden, gb: noGB}), $ = s => o.p.locator('#ov2 ' + s);
       await o.to(0); assert.equal(await o.at(), '24 Dec, 10:00 UTC'); assert.equal(await o.p.locator('#ov2-hour').getAttribute('aria-valuetext'), '24 Dec, 10:00 UTC');

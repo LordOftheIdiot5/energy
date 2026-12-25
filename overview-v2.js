@@ -169,7 +169,9 @@
     const at = st.d && st.hour != null ? st.d.hours[st.hour] : st.left;   // one that left the line may be back
     st.d = model(st.eg, st.en, st.gb, st.arch);
     if (st.hydroDoc !== undefined) st.hydro = hydroModel(st.hydroDoc, st.en && st.en.reservoirs, st.normalDoc);
-    if (at && !(st.left === at && !st.d.hours.includes(at))) toHour(at);
+    if (!at || st.d.hours.includes(at)) { if (at) toHour(at); return; }
+    // playback is no chosen hour: it goes on with the next hour the line has
+    if (st.timer) { const i = st.d.hours.findIndex(h => h > at); st.hour = i < 0 ? null : i; } else if (st.left !== at) toHour(at);
   }
   // Draw again without taking the keyboard's place. During playback the next step draws anyway.
   function redraw(only) {
