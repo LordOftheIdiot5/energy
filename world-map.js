@@ -7,7 +7,11 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n, d = 0) => n == null || !isFinite(n) ? '–' : Number(n).toLocaleString('en-GB', { maximumFractionDigits: d, minimumFractionDigits: d });
-  const get = (u, as = 'json') => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r[as]() : null).catch(() => null);
+  // null when it fails, or when no answer has begun after 20 seconds; a large file may take its time once it is on its way
+  const get = async (u, as = 'json') => {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
+    try { const r = await fetch(u, { cache: 'no-cache', signal: stop.signal }); clearTimeout(timer); return r.ok ? await r[as]() : null; } catch { return null; } finally { clearTimeout(timer); }
+  };
   const status = t => { $('#wmStatus').textContent = t || ''; };
 
   // ------------------------------------------------------------------ base map styles

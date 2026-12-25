@@ -15,7 +15,10 @@
   }
 
   const fmt = (n, d = 0) => n == null || !isFinite(n) ? '–' : Number(n).toLocaleString('en-GB', { maximumFractionDigits: d, minimumFractionDigits: d });
-  const get = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const get = async u => {      // as in world-map.js
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
+    try { const r = await fetch(u, { cache: 'no-cache', signal: stop.signal }); clearTimeout(timer); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(timer); }
+  };
   let hydro = null;                   // hydro-atlas.js checks and joins the NVE outlines; it is written for a page, hence the two stand-ins
   const shapes = () => { if (!hydro) { self.window = self; self.document = { getElementById: () => null }; importScripts('hydro-atlas.js?v=904c'); hydro = self.NordlHydroShapes; } return hydro; };
 

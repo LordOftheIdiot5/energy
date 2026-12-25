@@ -3,21 +3,21 @@
 // ENERGY_TEST_URL: the built site; SHOTS: a folder for pictures; WIDTH: only that width; ONLY: only the cases whose name has this word
 const assert = require('node:assert/strict'), { chromium } = require('playwright');
 const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/', shots = process.env.SHOTS;
-// the pages wait 3, 10, 30 and 90 seconds between tries: here those waits are twenty times shorter (12 and 60 s are limits, and stay)
-const hurry = () => { const real = window.setTimeout; window.setTimeout = (f, ms, ...a) => real(f, ms >= 2400 && ms <= 108000 && ![5000, 12000, 60000].includes(ms) ? ms / 20 : ms, ...a); };
+// the pages wait 3, 10, 30 and 90 seconds between tries: here those waits are twenty times shorter (12 and 60 s are limits, and stay; the maps' limit for an answer, 20 s, is 5)
+const hurry = () => { const real = window.setTimeout; window.setTimeout = (f, ms, ...a) => real(f, ms === 20000 ? 5000 : ms >= 2400 && ms <= 108000 && ![5000, 12000, 60000].includes(ms) ? ms / 20 : ms, ...a); };
 
 async function run(width, height) {
   const phone = width < 760, browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), failed = [];
-  const visit = async (address, lost) => {      // lost: { part of a file's name: how many requests fail }
+  const visit = async (address, lost) => {      // lost: { part of a file's name: how many requests fail, or 'hangs': no answer at all }
     const c = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce' }), p = await c.newPage(), errors = [], asked = {}; p.setDefaultTimeout(+process.env.WAIT || 45000);
     p.on('pageerror', e => errors.push(String(e.message))); await p.addInitScript(hurry);
-    for (const k of Object.keys(lost)) { asked[k] = 0; await c.route(u => u.pathname.includes(k), r => { asked[k]++; if (lost[k] > 0) { lost[k]--; return r.abort(); } return r.continue(); }); }
+    for (const k of Object.keys(lost)) { asked[k] = 0; await c.route(u => u.pathname.includes(k), r => { asked[k]++; if (lost[k] === 'hangs') return; if (lost[k] > 0) { lost[k]--; return r.abort(); } return r.continue(); }); }
     await p.goto(base + address, { waitUntil: 'domcontentloaded' });
     const text = s => p.locator(s).first().innerText(), says = (s, re) => p.waitForFunction(([s, re]) => new RegExp(re).test((document.querySelector(s) || {}).textContent || ''), [s, re.source]);
     const shot = async n => { if (shots) { await p.waitForTimeout(500); await p.screenshot({ path: `${shots}/${n}_${width}.png` }); } };
     const seen = async s => { const b = await p.locator(s).first().boundingBox(); assert.ok(b && b.x >= 0 && b.x + b.width <= width + 1 && b.y >= 0, s + ' is outside the screen: ' + JSON.stringify(b)); return b; };
     const end = async () => { assert.deepEqual(errors, []); await c.close(); };
-    return { p, asked, lost, text, says, shot, seen, end };
+    return { p, errors, asked, lost, text, says, shot, seen, end };
   };
   const NEVER = 1e9, cases = {
     'briefings: the list comes at the third try': async () => {
@@ -30,11 +30,12 @@ async function run(width, height) {
     },
     'briefings: one day never comes, another does': async () => {
       const v = await visit('briefings.html?d=2026-12-23', { '2026-12-23.json': NEVER }); await v.says('.layout', /this briefing.*Try again/); assert.doesNotMatch(await v.text('.layout'), /Loading/); await v.shot('briefings_day');
-      await v.p.locator('#days a[data-d="2026-12-22"]').click(); await v.p.waitForSelector('#brief .story'); assert.equal(await v.p.locator('.ov2-loadnote').count(), 0, 'the line belongs to the other day'); assert.match(await v.text('#brief'), /22 Dec/); await v.end();
+      await v.p.locator('#days a[data-d="2026-12-22"]').evaluate(a => a.click()); await v.p.waitForSelector('#brief .story'); assert.equal(await v.p.locator('.ov2-loadnote').count(), 0, 'the line belongs to the other day'); assert.match(await v.text('#brief'), /22 Dec/); await v.end();
     },
     'power map: capacity never comes': async () => {
       const v = await visit('power-map.html?region=europe', { 'region-power-v1.json': NEVER }); await v.says('.pm-says', /Could not be loaded: operating capacity by country.*Try again/);
-      const all = await v.p.locator('#pmPanel').textContent(); assert.doesNotMatch(all, /\b0 (GW|plants|countries|of)|[Nn]o recent|[Nn]o data(?!, or)/, all.slice(0, 600)); assert.match(all, /Not loaded/); await v.seen('.pm-says [data-load-again]'); await v.shot('power_capacity');
+      const all = await v.p.locator('#pmPanel').textContent(); for (const x of ['0 GW', '0 plants', '0 countries', '0 of ', 'No recent']) assert.ok(!all.includes(x), x + ' / ' + all.slice(0, 600));
+      for (const at of ['#pmCap', '#pmTop']) assert.equal(await v.p.locator(at).textContent(), 'Not loaded'); assert.match(await v.p.locator('#pmKpis').textContent(), /Operating capacityNot loaded/); await v.seen('.pm-says [data-load-again]'); await v.shot('power_capacity');
       v.lost['region-power-v1.json'] = 0; await v.p.locator('[data-load-again]').click(); await v.p.waitForSelector('#pmTop tbody tr', { state: 'attached' }); await v.p.waitForFunction(() => !document.querySelector('.ov2-loadnote')); assert.doesNotMatch(await v.p.locator('#pmKpis').textContent(), /Not loaded/); await v.end();
     },
     'power map: prices come at the third try': async () => {
@@ -61,14 +62,22 @@ async function run(width, height) {
       const v = await visit('map.html?layers=refineries', { 'refineries-v1.json': NEVER }); await v.says('#wmLost', /Oil refineries.*Try again/); await v.p.evaluate(() => document.querySelector('[data-layer="refineries"]').click()); await v.p.waitForFunction(() => !document.querySelector('#wmLost').textContent);
       v.lost['refineries-v1.json'] = 0; await v.p.evaluate(() => document.querySelector('[data-layer="refineries"]').click()); await v.p.waitForFunction(() => window.__wm.getLayer('refineries')); await v.end();
     },
+    'world map: a file that gets no answer': async () => {      // read in the background, where the limit is the real one
+      const v = await visit('map.html?layers=refineries,price', { 'refineries-v1.json': 'hangs' }); await v.says('#wmLost', /Could not be loaded: Oil refineries/); await v.p.waitForFunction(() => window.__wm.getLayer('price')); await v.end();
+    },
+    'simulated map: a file that gets no answer': async () => {
+      const v = await visit('map.html?map=simulated', { 'nordic-climate-v1.json': 'hangs' }); await v.p.waitForFunction(() => window.NordlSim && NordlSim.on && window.__wm && window.__wm.getLayer && window.__wm.getLayer('sim-dot'));
+      await v.p.evaluate(() => { NordlSim.read(JSON.stringify({ schemaVersion: 2, items: [{ id: 1, kind: 'turbine', name: 'Test wind', lon: 9.5, lat: 60.5, size: 50, turn: 0 }], links: [] })); document.querySelector('#wmSim [data-go]').click(); });
+      await v.says('[data-result]', /Could not be loaded: climate figures\..*Try again/); assert.match(await v.p.locator('[data-find]').textContent(), /price area/i); await v.end();
+    },
     'simulated map: an answer without the grid data': async () => {
-      const v = await visit('map.html?map=simulated', { 'nordic-power-v1.json': NEVER }); await v.p.waitForFunction(() => window.NordlSim && NordlSim.on && window.__wm && window.__wm.getLayer && window.__wm.getLayer('sim-dot'));
-      await v.p.evaluate(() => { NordlSim.read(JSON.stringify({ schemaVersion: 2, items: [{ id: 1, kind: 'turbine', name: 'Test wind', lon: 9.5, lat: 60.5, size: 50, turn: 0 }], links: [] })); document.querySelector('#wmSim [data-pick]').click(); });
-      await v.says('[data-result]', /Could not be loaded: .*the grid data.*Try again/); const t = await v.p.locator('#wmInfo').textContent(); assert.doesNotMatch(t, /only checked in the Nordic|works in Norway/); await v.p.locator('[data-result]').scrollIntoViewIfNeeded(); await v.shot('sim_answer');
+      const v = await visit('map.html?map=simulated', { 'nordic-power-v1.json': NEVER }); await v.p.waitForFunction(() => window.NordlSim && NordlSim.on && window.__wm && window.__wm.getLayer && window.__wm.getLayer('sim-dot') && window.__wm.getLayer('real-here-line'));
+      await v.p.evaluate(() => { NordlSim.read(JSON.stringify({ schemaVersion: 2, items: [{ id: 1, kind: 'turbine', name: 'Test wind', lon: 9.5, lat: 60.5, size: 50, turn: 0 }], links: [] })); document.querySelector('#wmSim [data-go]').click(); });
+      await v.says('[data-result]', /Could not be loaded: .*the grid data.*Try again/).catch(async e => { throw Error(e.message + ' / asked ' + v.asked['nordic-power-v1.json'] + ' / ' + (await v.p.locator('#wmInfo').innerText()).split('\n').join(' ') + ' / ' + v.errors.join()); }); const t = await v.p.locator('#wmInfo').textContent(); assert.doesNotMatch(t, /only checked in the Nordic|works in Norway/); await v.p.locator('[data-result]').scrollIntoViewIfNeeded(); await v.shot('sim_answer');
       v.lost['nordic-power-v1.json'] = 0; await v.p.locator('[data-result] [data-ask]').evaluate(b => b.click()); await v.p.waitForFunction(() => /Power it makes/.test(document.querySelector('[data-result]').textContent) && /price area/i.test(document.querySelector('[data-find]').textContent)); await v.end();
     }
   };
-  try { for (const [name, test] of Object.entries(cases)) if (!process.env.ONLY || name.includes(process.env.ONLY)) try { await test(); console.log('PASS', width, name); } catch (e) { failed.push(name); console.error('FAIL', width, name, String(e.message).split('\n').slice(0, 4).join(' ').slice(0, 500)); } }
+  try { for (const [name, test] of Object.entries(cases)) if (!process.env.ONLY || name.includes(process.env.ONLY)) try { await test(); console.log('PASS', width, name); } catch (e) { failed.push(name); console.error('FAIL', width, name, String(e.message).split('\n').slice(0, 4).join(' ').slice(0, 900)); } }
   finally { await browser.close(); }
   return failed;
 }

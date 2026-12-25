@@ -172,7 +172,7 @@
     const L = [`<label class="pm-layer"><input type="checkbox" data-layer="countries" ${st.layers.countries ? 'checked' : ''}> Countries <small>size = capacity</small></label>
       <div class="pm-scale" style="background:linear-gradient(90deg,${SEQ.map(s => s[1]).join(',')})" aria-hidden="true"></div>
       <div class="pm-scale-lab"><span>0 %</span><span>${R.live ? (cs.some(c => c.live && c.live.at) && !cs.some(c => c.live && c.live.at && isOld(c.live.at)) ? 'Renewable share of generation now' : 'Renewable share, latest figures') : 'Wind + solar share, latest year'}</span><span>100 %</span></div>
-      <div class="pm-keys"><span class="pm-key"><span class="pm-sw" style="background:${NONE}"></span>${gone(...SHARE(), 'gb') ? 'No data, or not loaded' : 'No data'}</span></div>`];
+      <div class="pm-keys"><span class="pm-key"><span class="pm-sw" style="background:${NONE}"></span>${gone(...SHARE(), 'gb', 'rp') ? 'No data, or not loaded' : 'No data'}</span></div>`];
     L.push(`<label class="pm-layer"><input type="checkbox" data-layer="plants" ${st.layers.plants ? 'checked' : ''}> Power plants <small>${R.live ? '≥ 250 MW, GEM 2026' : '≥ ' + R.plantsMinMw + ' MW, WRI 2021 snapshot'}</small></label>
       <div class="pm-keys">${Object.keys(FUEL).filter(f => f !== 'other').map(f => `<span class="pm-key"><span class="pm-sw" style="background:${FUEL[f][1]}"></span>${FUEL[f][0]}</span>`).join('')}</div>`);
     const flowAt = R.live ? oldest(D.eu.flows.map(x => x.at)) : null;
