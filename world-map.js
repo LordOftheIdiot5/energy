@@ -796,9 +796,9 @@
     map.on('click', e => {
       if (simulated()) return;
       const solid = window.NordlMap3D && NordlMap3D.hit(e.point); if (solid) { showInfo(solid); return; }
-      const layers = clickable(), near = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers }).filter(f => !isMark(f) || off(f.geometry.coordinates, e.point) < 40);
+      const layers = clickable(), ask = where => map.queryRenderedFeatures(where, { layers }).filter(f => !isMark(f) || off(f.geometry.coordinates, e.point) < 40), near = ask([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]]);
       let f = near.find(sure), country = null; if (!f || !onTop(f)) f = markAt(e) || f;
-      if (!f || f.layer.type === 'fill') { const at = map.queryRenderedFeatures(e.point, { layers }); f = at.find(sure) || at[0] || f || near[0]; if (f && sure(f)) country = countryAt(e.lngLat.wrap()); }
+      if (!f || f.layer.type === 'fill') { const at = ask(e.point); f = at.find(sure) || at[0] || f || near[0]; if (f && sure(f)) country = countryAt(e.lngLat.wrap()); }
       if (f) showInfo(f, country);
     });
     map.on('mousemove', e => { if (simulated()) return; map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
