@@ -1,0 +1,27 @@
+name: No private owners in public files
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/public-owners.yml
+      - 'data/**.json'
+      - scripts/public_owners.py
+      - scripts/energy_geography.py
+      - scripts/hydro_extended.py
+      - scripts/asset_reference.py
+      - scripts/global_assets.py
+      - scripts/build_public_site.py
+      - tests/test_public_owners.py
+permissions:
+  contents: read
+jobs:
+  owners:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # prints counts by file, never a name
+      - run: python3 -m unittest discover -s tests -p test_public_owners.py
+      - run: python3 -m unittest discover -s tests -p test_energy_geography.py

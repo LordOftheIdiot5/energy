@@ -1,10 +1,10 @@
 """NVE geography and project revisions; fail closed, preserve last known data."""
 import json
-import re
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 from hydro_extended import num, write_json, LICENSE
+from public_owners import FILES, clean, clean_file
 BASE="https://gis3.nve.no/map/rest/services/Mapservices/VassdragsreguleringVannkraft/MapServer/"
 SPECS={
  "stations":(1,"vannkraftverkNr,vannkraftStasjonNr,vannkraftStasjonNavn,maksYtelse_MW,bruttoFallhoyde_m,energiEkvivalent_kWh_m3,vannkraftverkEier,idriftsattAar"),
@@ -12,20 +12,6 @@ SPECS={
  "catchments":(8,"delfeltNr,delfeltNavn,delfeltAreal_km2,vannkraftverkNr,magasinNr,nesteDelfeltNr,QNormalDelfelt9120_Mm3Aar"),
  "projects":(11,"vannkraftStasjonNr,vannkraftStasjonNavn,kdbNr,konsesjonStatus,konsesjonStatusDato,maksYtelse_MW,vannkraftverkEier,kommuneNavn"),
 }
-# Many owners of planned small water power are private people. An owner is only kept when it is clearly a company or a public body.
-COMPANY=re.compile(r"(^|[\s(])(AS|A/S|ASA|SA|SF|KF|HF|IKS|DA|ANS|KS|BA|AB|GMBH|NUF|FKF|LTD|FYLKESKOMMUNE|KOMMUNE)([\s).]|$)|^(STATKRAFT|DIREKTORATET|NORGES VASSDRAGS)",re.I)
-PERSON_IN=re.compile(r"(^|\s)(v/|c/o|att[.:])|@",re.I)
-def without_private_owners(data):
-    """Empties every owner that is not clearly a company, and says how many. The same data twice gives the same answer."""
-    hidden=0
-    for r in data["rows"]:
-        owner=r.get("vannkraftverkEier")
-        if r.get("ownerNotShown") or (isinstance(owner,str) and owner.strip() and (not COMPANY.search(owner) or PERSON_IN.search(owner))):
-            r["vannkraftverkEier"]="";r["ownerNotShown"]=True;hidden+=1
-    data["owners_not_shown"]=hidden
-    data["owners_note"]="Private owner, not shown: an owner is only given when it is clearly a company or a public body."
-    return data
-
 def get_all(kind,get_json):
     layer,fields=SPECS[kind]
     url=BASE+str(layer)+"/query?"
@@ -77,9 +63,7 @@ def fresh(path,days):
 
 def refresh(kind,directory,get_json):
     path=Path(directory)/("nve-"+kind+"-v1.json")
-    if kind=="projects" and path.exists():      # also a file that is still new enough
-        old=json.loads(path.read_text(encoding="utf-8"));before=json.dumps(old)
-        if json.dumps(without_private_owners(old))!=before: write_json(path,old)
+    if path.name in FILES: clean_file(path)      # no private owners, also in a file that is still new enough
     if fresh(path,1 if kind=="projects" else 30): return
     rows=normalize(kind,get_all(kind,get_json))
     stamp=datetime.now(timezone.utc).isoformat()
@@ -104,7 +88,7 @@ def refresh(kind,directory,get_json):
                     history.append({"station_id":k,"name":r.get("vannkraftStasjonNavn"),"before":prev[k].get("konsesjonStatus"),"after":r.get("konsesjonStatus"),"observed_at":stamp})
         data["changes"]=history[-1000:]
         data["method"]="Observed licensing-code changes only; absence does not prove cancellation or commissioning."
-        without_private_owners(data)
+    if path.name in FILES: clean(path.name,data)
     write_json(path,data)
 
 def collect_all(directory,get_json):
