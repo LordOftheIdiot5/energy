@@ -1,10 +1,12 @@
 /* The Generation & flows page, answer first: what a country makes its power from now, whether it sends out or takes in, and to or from
  * whom; then figures that belong to it; then the proof, folded. Same pattern as the Prices page (prices-answer.js).
+ * What a country makes and uses follows the one rule of generation-now.js, like the Overview and the power map.
  * Data: data/energy.json (event "energy:snapshot"; Statnett: the Nordic and Baltic countries), data/europe-grid-v1.json (Energy-Charts, and
  * ENTSO-E for countries it is behind for) and data/gb-fuel-mix-v1.json (Elexon). Measured, estimated and not known stay apart and are
  * never added together. The functions at the top draw nothing, so node can test them. */
 (function (g) {
   'use strict';
+  const RULE = typeof module === 'object' && module.exports ? require('./generation-now.js') : g.NordlGeneration;
   const C = { AT: ['Austria', 'Vienna'], BE: ['Belgium', 'Brussels'], BA: ['Bosnia and Herzegovina', 'Sarajevo'], BG: ['Bulgaria', 'Sofia'], HR: ['Croatia', 'Zagreb'], CZ: ['Czechia', 'Prague'], DK: ['Denmark', 'Copenhagen'],
     EE: ['Estonia', 'Tallinn'], FI: ['Finland', 'Helsinki'], FR: ['France', 'Paris'], DE: ['Germany', 'Berlin'], GB: ['Great Britain', 'London'], GR: ['Greece', 'Athens'], HU: ['Hungary', 'Budapest'], IE: ['Ireland', 'Dublin'],
     IT: ['Italy', 'Rome'], LV: ['Latvia', 'Riga'], LT: ['Lithuania', 'Vilnius'], LU: ['Luxembourg', 'Luxembourg'], ME: ['Montenegro', 'Podgorica'], NL: ['Netherlands', 'Amsterdam'], MK: ['North Macedonia', 'Skopje'],
@@ -27,15 +29,15 @@
     const m = {}; Object.entries(mix || {}).forEach(([k, v]) => { if (num(v) && v > 0) { const f = /^wind/.test(k) ? 'wind' : FUEL[k] ? k : 'other'; m[f] = (m[f] || 0) + v; } });
     const all = sum(Object.values(m)); return Object.entries(m).map(([k, mw]) => ({ g: k, mw, share: mw / all * 100 })).sort((a, b) => b.mw - a.mw);
   }
-  // Every reading of what a country makes and uses: { t, end, mix, made, used, src, url }
-  function readings(d, eg, gb, k) {
-    const out = [], add = (t, len, mix, used, src, url) => { const p = parts(mix), made = sum(p.map(x => x.mw)); if (isFinite(t) && made > 0) out.push({ t, end: t + len, mix: p, made, used: num(used) && used > 0 ? used : null, src, url }); };
-    const s = d && d.grid, m = s && s.byCountry && s.byCountry[k];
-    if (m) add(time((s.since || {})[k] || s.checkedAt), 0, Object.fromEntries(Object.entries(m).filter(([f]) => f !== 'consumption')), m.consumption, k === 'DK' && s.denmark ? 'Energinet' : 'Statnett', k === 'DK' && s.denmark ? s.denmark.sourceUrl : STATNETT);
-    [[eg && eg.countries, 'Energy-Charts', CHARTS], [eg && eg.backup && eg.backup.countries, 'ENTSO-E', ENTSOE]].forEach(([list, src, url]) => { const c = list && list[k], L = c && c.latest;
-      if (L) add(time(L.timeUtc), (c.intervalMinutes || 60) * 60e3, L.mixMw, L.loadMw, src + (c.area ? ', ' + c.area : ''), url); });
-    const row = k === 'GB' && gb && Array.isArray(gb.rows) ? gb.rows[gb.rows.length - 1] : null;
-    if (row) { const F = row.fuels; add(time(row.startUtc), (gb.intervalMinutes || 30) * 60e3, { wind: F.WIND, hydro: F.NPSHYD, biomass: F.BIOMASS, nuclear: F.NUCLEAR, gas: (F.CCGT || 0) + (F.OCGT || 0), coal: F.COAL, oil: F.OIL, other: F.OTHER }, null, 'Elexon', ELEXON); }
+  // What a country makes and uses: { t, end, mix, made, used, src, url }. First the figure every page shows (generation-now.js); when that is older
+  // than this page allows, Statnett's own reading of the Nordic and Baltic countries, which is newer while the others are hours behind.
+  const LINK = { Statnett: STATNETT, Energinet: 'https://www.energidataservice.dk/tso-electricity/PowerSystemRightNow', 'Energy-Charts': CHARTS, 'ENTSO-E': ENTSOE, Elexon: ELEXON };
+  function readings(d, eg, gb, k, now) {
+    const out = [], add = (t, len, mix, used, name, src) => { const p = parts(mix), made = sum(p.map(x => x.mw)); if (isFinite(t) && made > 0) out.push({ t, end: t + len, mix: p, made, used: num(used) && used > 0 ? used : null, src, url: LINK[name] }); };
+    const f = RULE.newest(eg, d, gb, now)[k], c = f && ((eg && eg.backup && eg.backup.countries || {})[k] || (eg && eg.countries || {})[k]);
+    if (f) add(time(f.time), f.provider === 'Elexon' ? 1800e3 : /^(Energy-Charts|ENTSO-E)$/.test(f.provider) ? (c.intervalMinutes || 60) * 60e3 : 0, f.mix, f.loadMw, f.provider, f.src);
+    const s = d && d.grid, m = s && s.byCountry && s.byCountry[k], name = k === 'DK' ? 'Energinet' : 'Statnett';
+    if (m && (k !== 'DK' || s.denmark)) add(time((s.since || {})[k] || s.checkedAt), 0, Object.fromEntries(Object.entries(m).filter(([x]) => x !== 'consumption')), m.consumption, name, name);
     return out;
   }
   const CABLE = { INTFR: 'FR', INTIFA2: 'FR', INTELEC: 'FR', INTIRL: 'IE', INTEW: 'IE', INTGRNL: 'IE', INTNED: 'NL', INTNEM: 'BE', INTNSL: 'NO', INTVKL: 'DK' };
@@ -56,16 +58,15 @@
     if (row) { const by = {}; Object.entries(CABLE).forEach(([n, to]) => { if (row.fuels[n] > 0) by[to] = (by[to] || 0) + row.fuels[n]; }); const t = time(row.startUtc); out.push({ t, end: t + 1800e3, net: null, nb: list(by), unsure: [], part: true, src: 'Elexon', url: ELEXON }); }
     return out.filter(x => isFinite(x.t));
   }
-  // made + taken in should be about what is used: within 10 % of use, or 200 MW in a small country
-  const off = (r, net) => (r.used == null || net == null ? 0 : r.used - r.made - net), fits = (r, net) => Math.abs(off(r, net)) <= Math.max(200, r.used == null ? 0 : r.used * .1);
+  // made + taken in should be about what is used: within 10 % of use, or 200 MW in a small country. Only asked of figures from the same hour.
+  const off = (r, b) => (!b || r.used == null || b.net == null || Math.abs(r.end - b.end) > HOUR ? 0 : r.used - r.made - b.net), fits = (r, b) => Math.abs(off(r, b)) <= Math.max(200, r.used == null ? 0 : r.used * .1);
   const newest = a => a.slice().sort((x, y) => y.end - x.end)[0] || null;
 
   // The whole answer for one country. kind: measured | even | estimated | balance (hardly any gap) | unsure (a gap within the method's own error) | part (some borders only) | none
   function picture(d, eg, gb, k, now) {
-    const ok = x => now - x.end <= REPORT && x.end - now <= HOUR, R = readings(d, eg, gb, k), B = borders(d, eg, gb, k), fresh = B.filter(ok), withNb = fresh.filter(x => x.nb.length || x.unsure.length);
-    const b = newest(withNb) || newest(fresh), P = { k, name: nameOf(k), tz: tzOf(k), make: null, kind: 'none', net: null, give: null, b, old: null, swapped: null, gap: null };
-    let r = R.filter(ok).sort((x, y) => y.end - x.end); P.lastMake = newest(R); if (!b) P.old = newest(B);
-    if (r.length) { const good = r.find(x => fits(x, b && b.net)); if (good && good !== r[0]) P.swapped = r[0]; P.make = good || r[0]; if (!good) P.gap = off(r[0], b.net); }
+    const ok = x => now - x.end <= REPORT && x.end - now <= HOUR, R = readings(d, eg, gb, k, now), B = borders(d, eg, gb, k), fresh = B.filter(ok), withNb = fresh.filter(x => x.nb.length || x.unsure.length);
+    const b = newest(withNb) || newest(fresh), P = { k, name: nameOf(k), tz: tzOf(k), make: null, kind: 'none', net: null, give: null, b, old: null, gap: null };
+    P.make = R.find(ok) || null; P.lastMake = newest(R); if (!b) P.old = newest(B); if (P.make && !fits(P.make, b)) P.gap = off(P.make, b);
     const m = P.make;
     if (b && b.net != null) { P.net = b.net; P.kind = Math.abs(b.net) < Math.max(10, .01 * (m && m.used || m && m.made || 0)) ? 'even' : 'measured'; }
     else if (b) P.kind = 'part';
@@ -116,7 +117,7 @@
         : `<p class="pa-miss"><b>We have no figures from the last 7 hours.</b> ${P.lastMake ? `The newest we have is from ${stamp(P.lastMake, P.tz, now)}.` : 'None have reached us.'}</p>`);
     }
     const when = isNow ? `Now: ${stamp(m, P.tz, now)} local time` : `The newest figures are from ${stamp(m, P.tz, now)}, local time`, o = [head(isNow ? `Power now: ${P.name}` : `Power in ${the(P.k)}`)];
-    o.push(`<p class="pa-when">${when}</p><p class="ga-say">${isNow ? 'Makes' : 'Made'} <b>${gw(m.made)}</b>, ${madeText(m)}.</p><p class="ga-say">${netText(P).replace(/^(Takes in|Sends out) ([\d.]+ [GM]W)/, '$1 <b>$2</b>')}</p>`);
+    o.push(`<p class="pa-when">${when}</p><p class="ga-say">${isNow ? 'Makes' : 'Made'} <b>${gw(m.made)}</b>, ${madeText(m)}.</p><p class="ga-say">${netText(P).replace(/^(Takes in|Sends out) ([\d.]+ [GM]W)/, '$1 <b>$2</b>')}${b && P.net != null && Math.abs(b.end - m.end) > HOUR ? ` <small>Borders: ${stamp(b, P.tz, now)}.</small>` : ''}</p>`);
     const net = { measured: () => [`${P.net > 0 ? 'Takes in' : 'Sends out'}`, gw(P.net), MEASURED, stamp(b, P.tz, now)], even: () => ['In and out', 'About even', MEASURED, stamp(b, P.tz, now)],
       estimated: () => [`Probably ${P.net > 0 ? 'takes in' : 'sends out'}`, 'About ' + gw(P.net), ESTIMATED, `Used minus made. Give or take ${gw(P.give)}.`], balance: () => ['In or out', 'About even', ESTIMATED, `Used minus made. Give or take ${gw(P.give)}.`], unsure: () => ['In or out', 'Not known', UNKNOWN, `Used minus made is ${gw(P.est)}, but can be off by ${gw(P.give)}.`],
       part: () => ['In or out', 'Not known', UNKNOWN, b.part ? 'The source only shows cables that bring power in.' : 'The direction on one border is not certain.'], none: () => ['In or out', 'Not known', UNKNOWN, 'We have no border figures from the last 7 hours.'] }[P.kind]();
@@ -124,7 +125,6 @@
     o.push(`<div class="pa-cards">${card('Made', gw(m.made), MEASURED, stamp(m, P.tz, now))}${m.used == null ? card('Used', 'Not known', UNKNOWN, 'The source does not give it.') : card('Used', gw(m.used), MEASURED, stamp(m, P.tz, now))}${card(...net)}</div>`);
     const nb = b ? [...b.nb.map(x => [esc(nameOf(x.k)), inOut(x.mw)]), ...b.unsure.map(x => [esc(nameOf(x.k)), gw(x.mw) + ', way not sure'])] : [];
     o.push(`<div class="pa-cards ga-two"><div class="pa-card"><h3>Largest sources</h3>${list(m.mix.slice(0, 5).map(x => [cap(FUEL[x.g]), `${gw(x.mw)} · ${x.share < 1 ? 'under 1' : Math.round(x.share)} %`]))}</div><div class="pa-card"><h3>To and from the neighbours</h3>${nb.length ? list(nb.slice(0, 6)) + (nb.length > 6 ? `<p>${nb.length - 6} more in the full list below.</p>` : '') : `<p>Not known now.${P.old && P.old.nb.length ? ` The newest border figures are from ${stamp(P.old, P.tz, now)}; they are in the proof below.` : ''}</p>`}</div></div>`);
-    if (P.swapped) o.push(`<p class="pa-small">Newer figures from ${esc(P.swapped.src)} say ${gw(P.swapped.used)} used and ${gw(P.swapped.made)} made. They do not fit with what crosses the borders, so made and used come from ${esc(m.src)}.</p>`);
     if (P.gap != null) o.push(`<p class="pa-level">These figures do not add up: made and the borders together are ${gw(P.gap)} ${P.gap > 0 ? 'less' : 'more'} than what is used. A figure can be from another time, or something is not counted, such as pumping water up into a reservoir. We do not know which.</p>`);
     const src = [...new Map([m, ...(b ? [b] : [])].map(x => [x.src, x])).values()].map(link).join(', ');
     o.push(`<p class="pa-small pa-src">Measured: reported by the grid companies. Estimated: worked out by us. Source: ${src}.${P.k === 'GB' ? ' Small solar and wind plants in Great Britain are not in the figure.' : ''}</p>`); return o.join('');

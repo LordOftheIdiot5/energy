@@ -30,8 +30,8 @@ async function run(width) {
     assert.match(t, /Great Britain\s+in 1\.0 GW/); assert.doesNotMatch(t, /Estimated\n|Not known/); assert.match(await text('#gaGuess'), /We guessed Norway from your time zone/);
     t = await text('#gaWhy'); assert.match(t, /Wind 1\.2 GW, close to its average/); assert.match(t, /Norway 20\.0 to 70\.0 EUR\/MWh\. Sweden 25\.0 to 75\.0/); assert.match(t, /do not prove/);
     if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/grid-${width}.png`, fullPage: true });
-    // a figure that does not fit with the borders is not used, and that is said
-    await pick('SE'); t = await text('#gaAnswer'); assert.match(t, /Sends out 4\.3 GW, most to Denmark/); assert.match(t, /do not fit with what crosses the borders, so made and used come from ENTSO-E/); assert.match(t, /14\.1 GW/);
+    // what Sweden makes and uses is the figure the Overview shows (ENTSO-E, two hours old); the borders are newer, and say when they are from
+    await pick('SE'); t = await text('#gaAnswer'); assert.match(t, /Sends out 4\.3 GW, most to Denmark[^\n]*Borders: 23:50/); assert.match(t, /Now: 21:00–22:00 local time/); assert.match(t, /14\.1 GW/); assert.doesNotMatch(t, /19\.1 GW|do not add up/);
     // estimated: a direction and a rough size, no neighbour; the old border figures are only in the proof, with their date
     await pick('FR'); t = await text('#gaAnswer'); assert.match(t, /Probably sends out power, about 15\.6 GW\. We do not know to whom/); assert.match(t, /Estimated/); assert.match(t, /Used minus made\. Give or take 2\.4 GW/);
     await pick('AT'); t = await text('#gaAnswer'); assert.match(t, /Used 495 MW more than it made\. The figures are too rough here/); assert.match(t, /Not known now\. The newest border figures are from 23 Dec/); assert.doesNotMatch(t, /Germany/);

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), G = require('../grid-answer.js');
 const NOW = Date.parse('2026-12-24T22:50:00Z'), H = 3600e3, iso = h => new Date(NOW - h * H).toISOString();
 const st = (by, flows, more) => ({ grid: { checkedAt: iso(0), since: Object.fromEntries(Object.keys(by).map(k => [k, iso(.2)])), byCountry: by, flows, ...more } });
-const eg = (h, load, mix, net = null) => ({ intervalMinutes: 60, latest: { timeUtc: iso(h), loadMw: load, netImportMw: net, mixMw: mix } }), back = o => ({ countries: {}, flows: {}, backup: { countries: o } });
+const eg = (h, load, mix, net = null) => ({ intervalMinutes: 60, latest: { timeUtc: iso(h), loadMw: load, netImportMw: net, mixMw: mix } }), back = o => ({ countries: {}, flows: {}, backup: { countries: Object.fromEntries(Object.entries(o).map(([k, c]) => [k, { source: 'ENTSO-E', ...c }])) } });
 const see = (d, e, k, gb = null) => G.picture(d, e, gb, k, NOW);
 
 // measured: only borders with other countries count, EN is Great Britain, and the sum has a sign
@@ -12,10 +12,12 @@ assert.equal(G.netText(P), 'Takes in 3.6 GW, most from Great Britain (1.9 GW).')
 // a border whose direction is not certain: no sum is made
 P = see(st(no.grid.byCountry, no.grid.flows, { flowsUnconfirmed: [{ areas: ['NO2', 'DK1'], mw: 800 }] }), null, 'NO'); assert.deepEqual([P.kind, P.net, P.b.unsure], ['part', null, [{ k: 'DK', mw: 800 }]]); assert.match(G.netText(P), /do not know/);
 
-// figures that do not fit with the borders: the next source is taken; without one it is said that they do not add up
+// what is made and used is the figure every page shows; Statnett's own reading only when that one is older than 7 hours
 const se = st({ SE: { hydro: 12900, nuclear: 5960, consumption: 19140 } }, [{ from: 'SE4', to: 'DK2', mw: 4300 }]);
-P = see(se, back({ SE: eg(2, 14100, { hydro: 13200, nuclear: 5960 }) }), 'SE'); assert.deepEqual([P.make.src, P.make.used, P.swapped.src, P.gap], ['ENTSO-E', 14100, 'Statnett', null]);
-P = see(se, null, 'SE'); assert.equal(P.make.src, 'Statnett'); assert.equal(Math.round(P.gap), 19140 - 18860 + 4300);
+P = see(se, back({ SE: eg(2, 14100, { hydro: 13200, nuclear: 5960 }) }), 'SE'); assert.deepEqual([P.make.src, P.make.used, P.net, P.gap], ['ENTSO-E', 14100, -4300, null]);
+P = see(se, back({ SE: eg(12, 14100, { hydro: 13200, nuclear: 5960 }) }), 'SE'); assert.equal(P.make.src, 'Statnett');
+// figures from the same hour that do not add up are said to: 19140 used, 18860 made, 4300 sent out
+assert.equal(Math.round(P.gap), 19140 - 18860 + 4300);
 
 // estimated: a direction only when the gap is larger than the country's own usual error, and 5 %
 const one = (k, load, made) => see(null, back({ [k]: eg(2, load, { gas: made }) }), k);

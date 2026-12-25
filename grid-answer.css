@@ -1,7 +1,7 @@
 /* The Generation & flows page (grid-answer.js). Shared pieces (.pa-top, .pa-cards, .pa-fold …) are in prices-answer.css. */
 #grid select:focus-visible,#grid a:focus-visible,#grid summary:focus-visible,#grid .ga-table:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #grid h2{margin:0 0 6px}#gaAnswer p{margin:0 0 10px}
-#gaAnswer .ga-say{font-size:clamp(19px,3.2vw,24px);line-height:1.35;color:var(--ink);max-width:40ch}.ga-say b{font-weight:700}
+#gaAnswer .ga-say{font-size:clamp(19px,3.2vw,24px);line-height:1.35;color:var(--ink);max-width:40ch}.ga-say b{font-weight:700}.ga-say small{font-size:14px;color:var(--muted);white-space:nowrap}
 .ga-num>b{display:block;font-size:22px;line-height:1.2;color:var(--ink)}.ga-num small{display:block;margin-top:6px;font-size:13px;line-height:1.4;color:var(--muted)}
 .ga-mark{display:inline-block;margin-top:6px;padding:1px 8px;border:1px solid var(--muted);border-radius:9px;font-size:12px;font-style:normal;color:var(--ink)}
 .ga-estimated{border-style:dashed}.ga-unknown{color:var(--muted);border-style:dotted}
