@@ -25,7 +25,11 @@ ATTRIBUTED_SOURCE="Energy-Charts.info (Fraunhofer ISE)"
 RIGHTS_BASIS=("Source: Energy-Charts.info (Fraunhofer ISE). Shown with attribution under the Nordl owner's data-use "
               "decision of 19 Dec 2026; the upstream terms for this zone (licenseInfo) are not an open licence.")
 # ENTSO-E day-ahead prices (12.1.D), collected by Stockwatch. Outside ENTSO-E's free re-use list, so never "open":
-# display with credit under the owner's 19 Dec 2026 decision, and out of the open price history and archive.
+# shown with credit under the owner's decision of 19 Dec 2026 (all collected data may be used with credit, also where a
+# provider's terms say otherwise). On 25 Dec 2026, with Energy-Charts down, the owner decided for the archive: keep
+# Energy-Charts and add the backups. So the archive keeps these rows for ENTSOE_ARCHIVE when Energy-Charts has no price.
+# Each row carries its source, this licence text and the basis, so one source can be taken out again. They stay out of
+# the open price history.
 ENTSOE_ZONES=frozenset("""AL AT BE BG CH CZ DE-LU DK1 DK2 EE ES FI FR GR HR HU IE-SEM IT-North IT-Centre-North IT-Centre-South
  IT-South IT-Calabria IT-Sicily IT-Sardinia LT LV ME MK NL NO2 PL PT RO RS SE3 SE4 SI SK""".split())
 ENTSOE_URL="https://stocks.nordl.dev/data/entsoe-prices-v1.json"
@@ -33,6 +37,20 @@ ENTSOE_SOURCE="ENTSO-E Transparency Platform"
 ENTSOE_LICENSE="ENTSO-E 12.1.D day-ahead prices: outside ENTSO-E's free re-use list"
 ENTSOE_BASIS=("Source: ENTSO-E Transparency Platform. Shown with attribution under the Nordl owner's data-use "
               "decision of 19 Dec 2026; not an open licence.")
+ENTSOE_ARCHIVE=frozenset("AT BE CH DE-LU DK1 DK2 FI FR IT-North NL NO2 PL SE3 SE4".split())
+# Hva koster strommen and Elpriset just nu: "freely available to anyone, for anything", credit welcome (their API pages,
+# read 25 Dec 2026). In the archive under the same decision of 25 Dec 2026.
+NORDIC={**{z:("Hva koster str\u00f8mmen","www.hvakosterstrommen.no") for z in ("NO1","NO3","NO4","NO5")},**{z:("Elpriset just nu","www.elprisetjustnu.se") for z in ("SE1","SE2")}}
+NORDIC_LICENSE="Freely available for any use, credit welcome (https://www.hvakosterstrommen.no/strompris-api, https://www.elprisetjustnu.se/elpris-api)"
+def nordic_source(zone):
+    return NORDIC[zone][0]
+def archived_price(row):
+    """Which day-ahead prices the archive may hold, judged on the row's own zone, licence and source."""
+    zone,terms,source=row.get("zone"),row.get("license"),str(row.get("source") or "");p=urlsplit(source)
+    if p.scheme!="https":return False
+    if p.netloc=="api.energy-charts.info":return permitted(zone,terms)
+    if zone in NORDIC:return terms==NORDIC_LICENSE and p.netloc==NORDIC[zone][1] and p.path.startswith("/api/v1/prices/")
+    return eds_permitted(zone,terms,source) or (zone in ENTSOE_ARCHIVE and terms==ENTSOE_LICENSE and entsoe_permitted(zone,row.get("rights_basis"),source))
 def attributed(zone,rights_basis):
     """Restricted Energy-Charts zone, explicitly marked for attributed display."""
     return zone in ATTRIBUTED_ZONES and zone not in OPEN_ZONES and rights_basis==RIGHTS_BASIS
