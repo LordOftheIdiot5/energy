@@ -116,6 +116,7 @@ on:
       - tests/test_world_change_browser.cjs
       - tests/test_change_report_browser.cjs
       - tests/test_sim_press_browser.cjs
+      - tests/test_connect_press_browser.cjs
       - tests/test_sim_note_browser.cjs
       - tests/test_sim_labels_browser.cjs
       - tests/test_world_where_browser.cjs
@@ -309,6 +310,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_change_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_change_report_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_press_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_connect_press_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_note_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_labels_browser.cjs
       - uses: actions/upload-artifact@v7

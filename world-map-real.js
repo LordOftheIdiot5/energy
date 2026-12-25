@@ -178,7 +178,7 @@
   // And when new data comes twice in a row, a thing can be gone from the map for a moment without an error, until the second is drawn.
   // A press is not lost: the same place is asked again on the next frames, for up to 300 ms after an error and until the real things are drawn (4 s at most),
   // and only then is it a press on empty map. The visitor's next press, key or turn of the wheel ends it: nothing opens behind them
-  let lost = null, pressed = 0, sure = true, tries = 0, timer = 0;      // sure: the map has been quiet since its last news of the real things, and it finds them
+  const PATIENCE = 4000; let lost = null, pressed = 0, sure = true, tries = 0, timer = 0;      // sure: the map has been quiet since its last news of the real things, and it finds them
   // the map can say "loaded" between two rounds of data, with the old answer in and the new one still under way (seen on slow machines): so it must have been quiet for a while too.
   // It can even stay like that on a still map: drawn, but not found by any press until the data is given again. So what is on screen is looked for once after each drawing
   const drawing = () => on && !!map.getSource('real-here') && (!sure || !map.isSourceLoaded('real-here'));
@@ -199,13 +199,15 @@
     catch (e) { if (!swapping(e)) throw e; return false; }
   }
   const swapping = e => /feature index out of bounds/.test(e && e.message);
+  // for a press while connecting: one of our substations stands here, but no press finds it until the drawing is done. Elsewhere an empty place is empty at once
+  const due = q => !!view && sim.on() && drawing() && view.station.some(s => { const p = map.project([s.lon, s.lat]); return Math.abs(p.x - q.x) < 17 && Math.abs(p.y - q.y) < 17; });
   function hit(point) { lost = null; try { const t = under(point); if (!t && drawing()) lost = point; return t; } catch (e) { if (!swapping(e)) throw e; lost = point; return null; } }
   function press(e) {      // the build's own answer to the press comes first: it may be placing or connecting something
     const mine = ++pressed, start = performance.now(), early = lost === e.point, unasked = !early && failing(e.point), again = () => {
       if (mine !== pressed || !on || !sim.on() || !document.querySelector('#wmPlace').hidden) return;
-      const ms = performance.now() - start; if (unasked && (ms < 320 || !document.querySelector('#wmInfo').hidden)) { if (ms < 4000) requestAnimationFrame(again); return; }      // the build's answer first; if it opened something, that is the answer
+      const ms = performance.now() - start; if (unasked && (ms < 320 || !document.querySelector('#wmInfo').hidden)) { if (ms < PATIENCE) requestAnimationFrame(again); return; }      // the build's answer first; if it opened something, that is the answer
       const more = drawing(); let t = null, failed = false; try { t = under(map.project(e.lngLat)); } catch (x) { if (!swapping(x)) throw x; failed = true; }      // the place that was pressed, also when the map has moved by itself since
-      if (!t && (more ? ms < 4000 : failed && ms < 300)) requestAnimationFrame(again);
+      if (!t && (more ? ms < PATIENCE : failed && ms < 300)) requestAnimationFrame(again);
       if (t) { if (window.NordlWhere) NordlWhere.forget(); card(t); }
     };
     requestAnimationFrame(() => { if (early || unasked || lost === e.point) again(); });
@@ -275,6 +277,6 @@
   }
   function attach(m, o, s) { map = m; api = o; sim = s; map.on('moveend', () => { if (on && sim.on()) refresh(); }); map.on('click', press); for (const k of ['sourcedata', 'sourcedataloading']) map.on(k, e => { if (e.sourceId === 'real-here') news(); }); if (root.addEventListener) for (const k of ['pointerdown', 'wheel', 'keydown']) root.addEventListener(k, () => { pressed++; }, { capture: true, passive: true }); }
 
-  root.NordlReal = { read, load, get, title, copy, clean, state, words, fits, taken, corrections, correct, gone, entry, within, thin, attach, add, hit, card, panel, refresh, facts, original, pieced,
+  root.NordlReal = { read, load, get, title, copy, clean, state, words, fits, taken, corrections, correct, gone, entry, within, thin, attach, add, hit, due, PATIENCE, card, panel, refresh, facts, original, pieced,
     off() { on = false; shown = null; failed = false; view = null; draw(); }, forget() { shown = null; }, get on() { return on; }, get all() { return all; }, get view() { return view; } };
 })(typeof window === 'undefined' ? globalThis : window);
