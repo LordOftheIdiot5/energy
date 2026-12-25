@@ -46,8 +46,11 @@ on:
       - tests/fixtures/outages-large-sample.json
       - tests/test_outages_large_browser.cjs
       - tests/test_outages_maps_browser.cjs
+      - tests/test_map_size_browser.cjs
       - tests/test_light_and_labels_browser.cjs
       - tests/test_map_prices_age_browser.cjs
+      - tests/test_map_flow_ages_browser.cjs
+      - tests/test_gas_map_labels_browser.cjs
       - world-map.css
       - tests/test_world_map_browser.cjs
       - 'data/world-map/model-*.json'
@@ -203,9 +206,12 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_large_browser.cjs
           node tests/test_outage_history_map.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_maps_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_size_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outage_history_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_light_and_labels_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_prices_age_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_flow_ages_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_gas_map_labels_browser.cjs
       - name: Building map
         if: matrix.part == 'building'
         run: |
