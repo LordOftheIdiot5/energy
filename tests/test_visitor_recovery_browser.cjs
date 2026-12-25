@@ -11,7 +11,7 @@ const routePattern='**/data/energy.json?cb=*';
       const page=await browser.newPage({viewport:{width,height:900}});
       const errors=[];
       page.on('pageerror',error=>errors.push(error.message));
-      await page.route(routePattern,route=>route.fulfill({status:503,contentType:'text/plain',body:'Simulated snapshot outage'}));
+      let asked=0;await page.route(routePattern,route=>{asked++;return route.fulfill({status:503,contentType:'text/plain',body:'Simulated snapshot outage'});});
       // A late script must still hear about an outage that happened before it loaded.
       await page.route('**/visual-terminal.js*',async route=>{await new Promise(r=>setTimeout(r,1500));await route.continue();});
       await page.goto(base,{waitUntil:'domcontentloaded'});
@@ -27,8 +27,9 @@ const routePattern='**/data/energy.json?cb=*';
       const legacy=page.locator('#overviewLegacyResearch');assert.equal(await legacy.getAttribute('open'),null);await legacy.locator('summary').first().click();assert.ok(await page.locator('#visualStamp').isVisible());assert.match(await page.locator('#visualStamp').innerText(),/Data unavailable/i);
       assert.match(await page.locator('#monitorWindows').innerText(),/No complete source price series/i);
       assert.equal(await page.locator('#staleBar a').getAttribute('href'),'https://www.nordpoolgroup.com/');
+      // The button asks at once, still during the outage: the page also asks again by itself, and once the outage is over it may recover before a click.
+      const before=asked,soon=Date.now()+2000;await page.locator('#staleBar button').click();while(asked===before&&Date.now()<soon)await page.waitForTimeout(50);assert.ok(asked>before,'the button asks for the snapshot');
       await page.unroute(routePattern);
-      await page.locator('#staleBar button').click();
       await page.waitForFunction(()=>typeof DATA!=='undefined'&&DATA?.generated&&document.querySelectorAll('#enKpis .en-kpi').length>=4,{timeout:30000});
       await page.waitForFunction(()=>document.querySelector('#visualStamp')?.textContent?.startsWith('Snapshot'),{timeout:30000});
       assert.doesNotMatch(await page.locator('#visualPrice').innerText(),/Awaiting published data/i);
