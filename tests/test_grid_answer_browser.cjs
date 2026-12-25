@@ -17,10 +17,11 @@ const files = {}, file = name => (files[name] = files[name] || (async () => { fo
 async function run(width) {
   const phone = width < 760, browser = await chromium.launch({ args: ['--no-sandbox'] });
   try {
-    const open = async (hash, { zone = 'Europe/Oslo', broken = false } = {}) => {
+    const open = async (hash, { zone = 'Europe/Oslo', broken = false, noPortal = false } = {}) => {
       const c = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, timezoneId: zone, reducedMotion: 'reduce' }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(String(e.stack || e).slice(0, 300)));
       await p.clock.install({ time: NOW }); const change = (name, how) => p.route(`**/data/${name}*`, async r => r.fulfill({ json: how(await file(name)) }));
       await change('energy.json', ENERGY); if (broken) await p.route('**/data/europe-grid-v1.json*', r => r.abort()); else await change('europe-grid-v1.json', GRID);
+      if (noPortal) await p.route('**/portal.js*', r => r.abort());
       await p.goto(base + 'index.html' + hash, { waitUntil: 'domcontentloaded' }); return { c, p, errors };
     };
     const { p, errors } = await open('#grid'), text = s => p.locator(s).innerText(), pick = async k => { await p.locator('#gaCountry').selectOption(k); await p.waitForTimeout(100); };
@@ -56,6 +57,9 @@ async function run(width) {
     // Europe's file does not come: Norway still has its answer, France says so and offers a new try
     const b = await open('#grid', { broken: true }); await b.p.waitForFunction(() => /Takes in/.test(document.querySelector('#gaAnswer').textContent), null, { timeout: 30000 }); await b.p.locator('#gaCountry').selectOption('FR'); await b.p.clock.runFor(120000);
     await b.p.locator('[data-ga-again]').waitFor({ timeout: 30000 }); assert.match(await b.p.locator('#gaAnswer').innerText(), /could not be loaded/); await b.c.close();
+    // portal.js never comes: the page itself still knows that this address belongs here
+    const n = await open('#gridFinland', { noPortal: true }); await n.p.waitForFunction(() => /Takes in/.test(document.querySelector('#gaAnswer').textContent), null, { timeout: 30000 });
+    assert.deepEqual(await n.p.evaluate(() => [document.querySelector('#enDetailTitle').textContent, [...document.querySelectorAll('main > section.panel')].filter(e => e.checkVisibility()).map(e => e.id)]), ['Generation & flows', ['grid']]); await n.c.close();
     console.log('PASS generation and flows', width);
   } finally { await browser.close(); }
 }
