@@ -69,7 +69,7 @@ const go = async (p, id, sel) => {
     }
     // weather: code, place and time are apart, and the time is one people read
     for (const width of [1200, 390]) {
-      const { p, errors, close } = await visit(browser, width, 'fine'); await p.goto(base + '#weather', { waitUntil: 'domcontentloaded' }); await p.locator('#weatherRows .wx').first().waitFor();
+      const { p, errors, close } = await visit(browser, width, 'fine'); await p.goto(base + '#weather', { waitUntil: 'domcontentloaded' }); await p.locator('#waAreas > summary').click(); await p.locator('#weatherRows .wx').first().waitFor();
       const rows = await p.locator('#weatherRows .wx .zone-name').evaluateAll(l => l.map(e => {
         const box = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); }, parts = [e.firstChild, ...e.querySelectorAll('small')].map(box);
         const apart = (a, b) => b.top >= a.bottom - 4 || b.left >= a.right + 4;

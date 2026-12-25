@@ -163,9 +163,9 @@ def collect_spot(previous=None) -> list[dict]:
 
 # ----------------------------------------------------------- reservoirs
 def collect_reservoirs() -> dict:
-    """Fill per zone, against the median for this week of the year.
+    """Fill per zone and for Norway, against NVE's normal: its median for this week.
 
-    A reservoir at 52% is meaningless alone. Against thirty years of the same
+    A reservoir at 52% is meaningless alone. Against earlier years of the same
     week it is either a normal autumn or the reason this winter will hurt.
     """
     try:
@@ -181,6 +181,20 @@ def collect_reservoirs() -> dict:
     except Exception as e:
         print(f"  ! historical archive: {e}")
 
+    # The normal is NVE's own median for the week. When it does not arrive, the last one we stored is used.
+    normals = {}
+    try:
+        from nve_normal import NORMAL_URL, refresh as refresh_normal
+        normals = refresh_normal(OUT.parent / "hydro-normal-v1.json", rows, get_json(NORMAL_URL, timeout=40),
+                                 datetime.now(timezone.utc).isoformat())
+    except Exception as e:
+        print(f"  ! NVE normal: {e}")
+        try:
+            stored = json.loads((OUT.parent / "hydro-normal-v1.json").read_text(encoding="utf-8"))
+            normals = {(r["zone"], r["week"]): r for r in stored["rows"]}
+        except Exception as e2:
+            print(f"  ! stored NVE normal: {e2}")
+
     el = [r for r in rows if r.get("omrType") == "EL"]
     if not el:
         return {}
@@ -193,11 +207,11 @@ def collect_reservoirs() -> dict:
                     and r["iso_uke"] == week and r["omrnr"] == area), None)
         if not now:
             continue
-        # Same week, every earlier year: the seasonal normal.
+        # How many earlier years the same week can be compared with.
         history = [r["fyllingsgrad"] for r in el
                    if r["omrnr"] == area and r["iso_uke"] == week
                    and r["iso_aar"] < year and r.get("fyllingsgrad") is not None]
-        normal = statistics.median(history) if history else None
+        normal = normals[zone, week]["median_pct"] / 100 if (zone, week) in normals else None
         zones[zone] = {
             "fill": round(now["fyllingsgrad"], 4),
             "twh": round(now["fylling_TWh"], 2),
@@ -214,11 +228,14 @@ def collect_reservoirs() -> dict:
 
     national = next((r for r in rows if r.get("omrType") == "NO"
                      and r["iso_aar"] == year and r["iso_uke"] == week), None)
+    whole = normals.get(("NO", week))
     return {
         "year": year, "week": week, "zones": zones,
         "national": {
             "fill": round(national["fyllingsgrad"], 4),
             "twh": round(national["fylling_TWh"], 2),
+            "normal": round(whole["median_pct"] / 100, 4) if whole else None,
+            "vsNormal": round(national["fyllingsgrad"] - whole["median_pct"] / 100, 4) if whole else None,
         } if national else None,
     }
 
