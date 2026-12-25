@@ -6,7 +6,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import price_rights as R
 from delivery_prices import bounds, european_day
-from open_history import append, archived_price
+import open_history as H
+from open_history import append
+from price_rights import archived_price
 
 CC = "CC BY 4.0 (creativecommons.org/licenses/by/4.0) from Bundesnetzagentur | SMARD.de"
 
@@ -28,8 +30,8 @@ class PriceArchive(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
 
-    def run_with(self, *rows):
-        return append(self.tmp.name, {"generated": "2026-12-25T12:00:00+00:00", "europe": list(rows)})
+    def run_with(self, *rows, missed=None):
+        return append(self.tmp.name, {"generated": "2026-12-25T12:00:00+00:00", "europe": list(rows)}, missed=missed)
 
     def rows(self):
         return json.loads((Path(self.tmp.name) / "archive/day-ahead/2026-12.json").read_text(encoding="utf-8"))["rows"]
@@ -55,16 +57,41 @@ class PriceArchive(unittest.TestCase):
         self.assertEqual(self.rows()[0], first[0])
         self.assertEqual(self.run_with(day(D25, 51, "charts", zone="DK1")), 1, "another zone is not held back")
 
+    def test_entsoe_carries_its_terms(self):
+        self.assertEqual(self.run_with(day(D25, 50, "entsoe", zone="NL"), day(D25, 50, "entsoe", zone="FI")), 2)
+        for r in self.rows():
+            self.assertEqual((r["attribution"], r["license"], r["rights_basis"], r["source"]), (R.ENTSOE_SOURCE, R.ENTSOE_LICENSE, R.ENTSOE_BASIS, R.ENTSOE_URL))
+        self.assertEqual(self.run_with(day(D25, 51, "charts", zone="NL")), 0, "one source per day")
+
+    def test_the_nordic_zones(self):
+        a, _ = bounds(D25)
+        def zone(z, host, **more):
+            return {"zone": z, "stale": False, "today": {"date": "2026-12-25", "complete": True, "eur": [.05] * 24, "hourStartsUtc": [(a + timedelta(hours=i)).isoformat() for i in range(24)],
+                    "sourceUrl": f"https://{host}/api/v1/prices/2026/12-25_{z}.json", "retrievedAt": "2026-12-25T11:00:00+00:00", **more}}
+        no, se = "www.hvakosterstrommen.no", "www.elprisetjustnu.se"
+        got = append(self.tmp.name, {"generated": "2026-12-25T12:00:00+00:00", "zones": [zone("NO1", no), zone("SE1", se), zone("NO2", no), zone("NO3", se), zone("NO4", no, complete=False), zone("NO5", no, eur=[.05] * 23)]})
+        self.assertEqual(got, 2, "NO2 has a European source; a wrong host or a day with a hole stays out")
+        self.assertEqual([(r["zone"], r["prices"][0], r["interval_seconds"], r["attribution"]) for r in self.rows()], [("NO1", 50, 3600, "Hva koster str\u00f8mmen"), ("SE1", 50, 3600, "Elpriset just nu")])
+
+    def test_the_missed_days(self):
+        doc = json.loads(H.MISSED.read_text(encoding="utf-8"))
+        self.assertEqual({r["record"]["delivery_date"] for r in doc["rows"]}, {"2026-12-24", "2026-12-25"})
+        for r in doc["rows"]:
+            x = r["record"]; a, b = bounds(date.fromisoformat(x["delivery_date"]))
+            self.assertTrue(archived_price(x), x["zone"]); self.assertEqual(len(x["prices"]) * x["interval_seconds"], (b - a).total_seconds()); self.assertEqual(datetime.fromisoformat(x["start_utc"]), a)
+        self.assertEqual(self.run_with(missed=H.MISSED), len(doc["rows"])); self.assertEqual(self.run_with(missed=H.MISSED), 0)
+        self.assertIn("append_open_history(OUT.parent,payload,snow_snapshot,MISSED)", (H.MISSED.parent / "fetch.py").read_text(encoding="utf-8"))
+
     def test_what_stays_out(self):
-        self.assertEqual(self.run_with(day(D25, 50, "entsoe", zone="NL"), day(D25, 50, "eds", zone="FR"), day(D25, 50, "eds", zone="NO2", stale=True),
+        self.assertEqual(self.run_with(day(D25, 50, "entsoe", zone="ES"), day(D25, 50, "entsoe", zone="NL", rightsBasis=None), day(D25, 50, "eds", zone="FR"), day(D25, 50, "eds", zone="NO2", stale=True),
                                        day(D25, 50, "eds", zone="NO2", complete=False), day(D25, 50, "eds", zone="NO2", sourceUrl="https://example.org/dataset/DayAheadPrices")), 0)
         short = day(D25, 50, "eds", zone="NO2"); short["startsUtc"], short["cents"] = short["startsUtc"][:-1], short["cents"][:-1]
         self.assertEqual(self.run_with(short), 0)
 
-    def test_the_site_accepts_only_these_two_sources(self):
+    def test_the_site_accepts_only_these_sources(self):
         ok = {"zone": "NO2", "license": CC, "source": "https://api.energy-charts.info/price?bzn=NO2"}
         self.assertTrue(archived_price(ok))
-        for bad in ({**ok, "source": "https://example.org/"}, {**ok, "zone": "FI"}, {**ok, "license": R.ENTSOE_LICENSE, "source": R.ENTSOE_URL}, {**ok, "license": R.EDS_LICENSE}):
+        for bad in ({**ok, "source": "https://example.org/"}, {**ok, "zone": "FI"}, {**ok, "license": R.ENTSOE_LICENSE, "source": R.ENTSOE_URL}, {**ok, "zone": "NO1", "license": R.NORDIC_LICENSE}, {**ok, "license": R.EDS_LICENSE}):
             self.assertFalse(archived_price(bad), bad)
 
     def test_the_real_archive(self):
