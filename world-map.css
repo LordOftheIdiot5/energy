@@ -204,6 +204,7 @@ button, input, select { font: inherit; color: inherit; }
 .wm-find li small { display: block; color: var(--ink2); font-size: 12px; }
 .wm-find li .wm-acts { margin: 6px 0 0; }
 .wm-build { margin-top: 10px; padding: 8px 14px; border-color: var(--acc); }
+.wm-plan .wm-acts .wm-btn { margin-top: 0; padding: 8px 14px; }
 .wm-place select { max-width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #0c1a28; }
 .wm-place select[hidden], .wm-place button[hidden], .wm-warn[hidden] { display: none; }
 .wm-place { position: fixed; z-index: 3; bottom: 56px; left: 390px; right: 76px; width: fit-content; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 12px; background: var(--panel); border: 1px solid rgba(111, 227, 196, .5); border-radius: 12px; backdrop-filter: blur(10px); }
@@ -260,6 +261,16 @@ button, input, select { font: inherit; color: inherit; }
 .wm-compare::backdrop { background: rgba(2, 8, 14, .65); }
 .wm-compare h2 { margin: 0 0 10px; font-size: 19px; }
 .wm-compare h3 { margin: 12px 0 5px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink2); }
+/* two plans, the same rows for both */
+.wm-compare .ba { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; }
+.wm-compare .ba th, .wm-compare .ba td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.wm-compare .ba thead th { color: var(--ink2); font-weight: 500; }
+.wm-compare .ba tbody th { font-weight: 600; }
+.wm-compare .ba small { display: block; color: var(--ink2); font-size: 12px; font-weight: 400; }
+.wm-compare .ba em { display: inline-block; padding: 0 6px; border-radius: 6px; background: rgba(255, 255, 255, .09); color: var(--ink2); font-size: 11.5px; font-style: normal; white-space: nowrap; }
+.wm-compare .ba .wm-kind-estimated { background: rgba(255, 209, 102, .17); }
+.wm-compare .ba .wm-kind-source { background: rgba(111, 220, 140, .17); }
+@media (max-width: 480px) { .wm-compare .ba { font-size: 12.5px; } .wm-compare .ba th, .wm-compare .ba td { padding-right: 5px; } .wm-compare .ba em { padding: 0 4px; font-size: 10.5px; } }
 .wm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 13.5px; line-height: 1.4; }
 .wm-two > div { min-width: 0; overflow-wrap: anywhere; }
 .wm-two:not(.wm-two-top) > div { display: flex; gap: 8px; align-items: flex-start; }

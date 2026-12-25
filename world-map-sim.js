@@ -338,30 +338,38 @@
         <dl class="wm-sum">${['make', 'store', 'use'].map(r => `<div><dt>${ROLE[r]}</dt><dd>${number(sum(r))} MW${sum(r, true) ? `<small>${number(sum(r, true))} from real plants</small>` : ''}</dd></div>`).join('')}</dl>
         <p class="wm-note">${mixed ? 'Sizes added up at full power, real and new. What you closed is not counted.' : 'The sizes you set, added up at full power. Click one of them to see what it leads to.'}${unsized ? ` ${unsized} without a known size ${unsized > 1 ? 'are' : 'is'} left out.` : ''}${items.some(i => i.kind === 'town') ? ' Towns are counted in people, so they are not in the sums.' : ''}</p>
         ${part('same', 'Real, as it is', 'same')}${part('changed', 'Real, changed by you', 'changed')}${mixed && fresh.length + wires.length ? `<h2 class="wm-part fresh"><i aria-hidden="true"></i>New, placed by you <span class="wm-n">${fresh.length + wires.length}</span></h2>` : ''}${fresh.map(thing).join('')}
-        ${wires.length ? `${mixed ? '' : '<h2>Connections</h2>'}${wires.map(wireRow).join('')}` : ''}</section>` : ''}
+        ${wires.length ? `${mixed ? '' : '<h2>Connections</h2>'}${wires.map(wireRow).join('')}` : ''}
+        ${altered() ? `<div class="wm-plan"><h2>What your changes lead to</h2><p class="wm-note" data-sum role="status">${e(summed)}</p><div class="wm-acts"><button type="button" class="wm-btn wm-build" data-act="report">Report on my changes</button><button type="button" class="wm-btn" data-act="csv">Table (CSV)</button></div></div>` : ''}</section>` : ''}
       <h2 class="wm-add">Connect things</h2>
       <div class="wm-chips wm-joins">${Object.entries(LINKS).map(([t, v]) => `<button type="button" class="wm-tchip${joining && joining.type === t ? ' on' : ''}" data-join="${t}">${swatch(t)}${v[0]}</button>`).join('')}</div>
       <h2 class="wm-add">Add something</h2>
       ${GROUPS.map(g => `<details class="wm-group" data-group="${g}"${open.has(g) ? ' open' : ''}><summary><h2>${g}</h2><span class="wm-n">${KINDS.filter(k => k.group === g).length}</span></summary>
         <div class="wm-kinds">${KINDS.filter(k => k.group === g).map(k => `<button type="button" class="wm-kind${placing === k.kind && !moving ? ' on' : ''}" data-pick="${k.kind}">${pic(k)}<span>${k.name}</span></button>`).join('')}</div></details>`).join('')}
       <div class="wm-acts"><button type="button" class="wm-btn" data-act="undo"${back.length ? '' : ' disabled'}>Undo</button><button type="button" class="wm-btn" data-act="redo"${forward.length ? '' : ' disabled'}>Redo</button>
-        <button type="button" class="wm-btn" data-act="save"${items.length || links.length ? '' : ' disabled'}>Save as file</button><button type="button" class="wm-btn" data-act="load">Open file</button><button type="button" class="wm-btn" data-act="clear"${items.length || links.length ? '' : ' disabled'}>Remove all</button></div>
+        <button type="button" class="wm-btn" data-act="save"${items.length || links.length ? '' : ' disabled'}>Save as file</button><button type="button" class="wm-btn" data-act="load">Open file</button><button type="button" class="wm-btn" data-act="versus"${items.length || links.length ? '' : ' disabled'}>Compare with a saved plan</button><button type="button" class="wm-btn" data-act="clear"${items.length || links.length ? '' : ' disabled'}>Remove all</button></div>
       <p class="wm-note">${kept ? 'Your build is kept in this browser, on this device only. Save it as a file to move it or keep a copy.' : 'This browser is not letting us keep your build. Save it as a file before you leave.'}</p>`;
     const id = v => v[0] === 'L' ? v : +v; L.panel();
     box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => startPlacing(b.dataset.pick));
     box.querySelectorAll('[data-join]').forEach(b => b.onclick = () => startJoining(b.dataset.join));
     box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { stop(); const v = id(b.dataset.go); select(v); const l = link(v); if (l) fit(path(l)); else goTo(item(v)); });
     box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { stop(); remove(id(b.dataset.rm)); });
-    box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => ACT[b.dataset.act]());
+    box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => ACT[b.dataset.act](b));
+    const told = box.querySelector('[data-sum]'); if (told) explained().then(r => { if (told.isConnected) told.textContent = summed = NordlChange.summary(r); });
     box.querySelectorAll('.wm-group').forEach(d => d.ontoggle = () => { d.open ? open.add(d.dataset.group) : open.delete(d.dataset.group); });
     if (held) { const b = box.querySelector(held); if (b) b.focus({ preventScroll: true }); }
   }
+  let summed = 'Working it out…';
   const ACT = {
+    report: b => busyWith(b, planReport), csv: b => busyWith(b, async () => offer([NordlChange.csv(await explained())], 'text/csv;charset=utf-8', `nordl-plan-changes-${today()}.csv`)), versus: () => pickFile(comparePlans),
     undo: () => step(back, forward), redo: () => step(forward, back),
     clear: () => { stop(); change(() => { items = []; links = []; chosen = null; }); info(); api.status('Removed. Undo brings it back.'); },
-    save: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pack()], { type: 'application/json' })); a.download = 'nordl-simulated-map.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
-    load: () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { if (f.files[0]) read(f.files[0].size < 3e6 ? await f.files[0].text() : ''); }; f.click(); },
+    save: () => { offer([pack()], 'application/json', 'nordl-simulated-map.json'); },
+    load: () => pickFile(t => read(t)),
   };
+  const today = () => new Date().toISOString().slice(0, 10);
+  function offer(parts, type, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+  function pickFile(use) { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { const x = f.files[0]; if (x) use(x.size < 3e6 ? await x.text() : '', x.name); }; f.click(); }
+  async function busyWith(b, fn) { const t = b.textContent; b.disabled = true; b.textContent = 'Making it…'; try { await fn(); } finally { b.disabled = false; b.textContent = t; } }
   function read(t) {
     const d = unpack(t); stop();
     if (!d) { api.status('That file is not a build from this map.'); return; }
@@ -424,11 +432,24 @@
   }
   // before and after a change to a real thing, worked out by world-map-change.js
   const changes = () => copies().map(x => plain(L.entry(x, pathOf(x))));
+  // the same for any plan, with its place, and a key that is the same for the same real thing in two plans
+  function planOf(its, ls) {
+    const at = e => { if (e.at) return e.at; const i = its.find(x => x.id === e.item); return i ? [i.lon, i.lat] : null; }, r = p => p.map(v => v.toFixed(3)).join();
+    return [...its, ...ls].filter(x => x.real).map(x => {
+      const p = x.a ? [at(x.a), ...x.via, at(x.b)].filter(Boolean) : [[x.lon, x.lat]], mid = p[p.length >> 1], w = x.real.was, v = plain(L.entry(x, x.a ? p : null));
+      return { ...v, at: mid, key: x.a ? ['line', w.type, w.kv, w.km, r((x.via.length ? x.via : p)[(x.via.length || p.length) >> 1])].join() : [x.real.of, w.name, r(mid)].join() };
+    });
+  }
+  async function given() {
+    const [ok, c] = await Promise.all([NordlFind.load(api.get).catch(() => false), loadClimate().catch(() => null)]);
+    return { climate: c, country: v => { const a = ok && NordlFind.area(...v.at); return a ? a.country : null; }, fmt: api.fmt, energy: v => v.was.gwh ? { gwh: v.was.gwh, year: 'a normal year (1991–2020)', source: v.source } : null };
+  }
+  const explained = async (its = items, ls = links) => NordlChange.explain(planOf(its, ls), await given()), altered = () => copies().some(x => L.state(x) !== 'same');
   async function effect(at, id) {
-    const [ok, c] = await Promise.all([NordlFind.load(api.get).catch(() => false), loadClimate().catch(() => null)]); if (!on || !at.isConnected) return;
-    const land = v => { const i = ok && item(v), a = i && NordlFind.area(i.lon, i.lat); return a ? a.country : null; };
-    const all = changes(), given = { climate: c, country: v => land(v.id), fmt: api.fmt, energy: v => v.was.gwh ? { gwh: v.was.gwh, year: 'a normal year (1991–2020)', source: v.source } : null }, X = window.NordlChange;
-    at.innerHTML = X.html(X.explain(all.filter(v => v.id === id), given), X.explain(all, given), api.esc, opened);
+    const g = await given(); if (!on || !at.isConnected) return;
+    const all = planOf(items, links), X = window.NordlChange;
+    at.innerHTML = `${X.html(X.explain(all.filter(v => v.id === id), g), X.explain(all, g), api.esc, opened)}<div class="wm-acts"><button type="button" class="wm-btn" data-plan="report">Report on my changes</button><button type="button" class="wm-btn" data-plan="csv">Table (CSV)</button></div>`;
+    at.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => ACT[b.dataset.plan](b));
     at.querySelectorAll('details').forEach(d => { d.ontoggle = () => { d.open ? opened.add(d.dataset.row) : opened.delete(d.dataset.row); }; });
   }
   // with copies of real things in the build: is each of them still in our data?
@@ -518,7 +539,7 @@
         ${r.facts.length ? `<dl>${r.facts.map(f => `<dt>${e(f[0])}</dt><dd>${e(f[1])} <em class="wm-kind-${f[2]}">${KIND[f[2]]}</em></dd>`).join('')}</dl>
           <details class="wm-proof" data-row="${r.id}-proof"${opened.has(r.id + '-proof') ? ' open' : ''}><summary>Where the numbers come from</summary><ul>${[...new Map(r.facts.map(f => [f[3], f])).values()].map(f => `<li>${e(f[3])}</li>`).join('')}</ul></details>` : ''}</details>`).join('')}
       <p class="wm-src"><b>Not worked out here:</b> ${a.open.map(e).join('; ').toLowerCase()}.</p>
-      <div class="wm-acts"><button type="button" class="wm-btn" data-report>Download report</button>${others.length ? `<label class="wm-with"><span class="wm-sr">Compare with</span><select data-with><option value="">Compare with…</option>${others.map(o => `<option value="${o.id}">${e(o.name)}</option>`).join('')}</select></label>` : ''}</div>
+      <div class="wm-acts"><button type="button" class="wm-btn" data-report>Download report</button><label class="wm-with"><span class="wm-sr">Compare with</span><select data-with><option value="">Compare with…</option>${others.map(o => `<option value="${o.id}">${e(o.name)}</option>`).join('')}<option value="file">Another plan, from a file…</option></select></label></div>
       ${others.length ? '' : `<p class="wm-src">To compare two places, press Copy, move the copy, and choose Compare.</p>`}`;
     at.querySelectorAll('details').forEach(d => { d.ontoggle = () => { d.open ? opened.add(d.dataset.row) : opened.delete(d.dataset.row); }; });
     if (held) { const s = at.querySelector(`[data-row="${held.dataset.row}"] summary`); if (s) s.focus({ preventScroll: true }); }
@@ -527,7 +548,7 @@
     const share = at.querySelector('[data-load]'); if (share) share.onchange = () => { const v = parseFloat(share.value); change(() => { const t = item(i.id); if (v > 0 && v <= 100) t.load = v; else delete t.load; }); info(); };
     const save = at.querySelector('[data-report]');
     save.onclick = async () => { save.disabled = true; save.textContent = 'Making the report…'; try { await report(i, c); } finally { save.disabled = false; save.textContent = 'Download report'; } };
-    const w = at.querySelector('[data-with]'); if (w) w.onchange = () => { const o = item(+w.value); w.value = ''; if (o) compare(i, o); };
+    const w = at.querySelector('[data-with]'); if (w) w.onchange = () => { const v = w.value, o = item(+v); w.value = ''; if (v === 'file') ACT.versus(); else if (o) compare(i, o); };
   }
   // two sites side by side, row by row
   async function compare(...pair) {
@@ -539,9 +560,18 @@
         <p class="wm-src">Same method and sources for both. Open each one for its numbers and where they come from.</p>`;
       box.querySelector('.wm-x').onclick = () => box.close();
     };
-    fill(); if (!box.open) box.showModal();
+    box.setAttribute('aria-label', 'Compare two places'); fill(); if (!box.open) box.showModal();
     if (!allowed()) return;
     await Promise.all(cs.map(async (c, n) => { if (c.area) { c.nature = await askNature(pair[n]); if (box.open) fill(); } }));
+  }
+  // this plan beside one saved before: what each changes on real things, in the same rows
+  async function comparePlans(t, file) {
+    const d = unpack(t), box = $('#wmCompare'), e = api.esc; if (!d) { api.status('That file is not a build from this map.'); return; } api.status('');
+    if ([...d.items, ...d.links].some(x => x.real)) await L.load(api.get).catch(() => null);
+    const [a, b] = await Promise.all([explained(), explained(d.items, d.links)]), fresh = [[items, links], [d.items, d.links]].map(l => l.flat().filter(x => !x.real).length), other = String(file || 'Saved plan').replace(/\.json$/i, '').slice(0, 40); if (!on) return;
+    box.setAttribute('aria-label', 'Compare two plans');
+    box.innerHTML = `<button type="button" class="wm-x" aria-label="Close">×</button><h2>Two plans side by side</h2>${NordlChange.versusHtml(a, b, ['This plan', other], e)}${fresh[0] + fresh[1] ? `<p class="wm-src">Only changes to real things are compared. New things you placed are not in these figures: ${fresh[0]} in this plan, ${fresh[1]} in the other.</p>` : ''}`;
+    box.querySelector('.wm-x').onclick = () => box.close(); if (!box.open) box.showModal(); box.scrollTop = 0;
   }
   const settledMap = () => new Promise(done => { const t = setTimeout(done, 4000); map.once('idle', () => { clearTimeout(t); done(); }); map.triggerRepaint(); });      // everything drawn, not a picture of a moment ago
   // the browser can take the graphics away (little memory, a computer that slept); then every picture is empty, so wait until they are back and the map is built again
@@ -557,23 +587,35 @@
     }
     return '';
   }
+  const SURE = 'From source: read from the source named, not measured by us. Calculated: worked out from sources by the method named. Estimated: a rule of thumb. Yours: a number you set. Not known: we do not hold it, and it is never counted as 0.';
   // one file that opens anywhere and prints: the answer, the numbers, how each was found and what was not checked
+  const STYLE = 'body{font:15px/1.5 system-ui,sans-serif;color:#14212e;max-width:900px;margin:24px auto;padding:0 18px}h1{margin:0}h2{margin:28px 0 6px;font-size:19px}img{width:100%;border-radius:8px}table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #d5dde5;overflow-wrap:anywhere}.s td:nth-child(3){white-space:nowrap}.v{font-size:19px;font-weight:700}.n{color:#51606f;font-size:13px}@media print{h2{break-after:avoid}tr{break-inside:avoid}}h3{margin:22px 0 4px;font-size:16px}.ba{table-layout:fixed;margin:6px 0}.ba th:first-child{width:34%}.ba small{display:block;color:#51606f;font-weight:400}.ba em{display:inline-block;padding:0 6px;border:1px solid #b9c4cf;border-radius:9px;color:#33414e;font-size:11.5px;font-style:normal;white-space:nowrap}@page{size:A4;margin:15mm}@media print{body{max-width:none;margin:0;padding:0;font-size:11pt}h3{break-after:avoid}.ba,li{break-inside:avoid}.thing p{break-after:avoid}.thing p:last-child{break-after:auto}img{max-height:95mm;object-fit:contain}}@media(max-width:480px){.ba{font-size:12.5px}.ba th,.ba td{padding:5px 4px}}';
+  // what the plan changes on real things. New things stay out of these figures, and are only counted
+  async function planReport() {
+    const e = api.esc, [r, pic] = await Promise.all([explained(), picture()]), fresh = [...items, ...links].filter(x => !x.real).length;
+    offer([`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>What this plan changes</title><style>${STYLE}</style></head><body>
+      <p class="n">A plan made on a simulated map, not a real project. Nordl Energy, ${today()}</p><h1>What this plan changes</h1>${NordlChange.report(r, e)}
+      ${fresh ? `<h3>New things in the plan</h3><p>${fresh === 1 ? 'One new thing or connection is in this plan too. It is simulated, so it is' : `${fresh} new things and connections are in this plan too. They are simulated, so they are`} not in any figure above. A new site has its own report: open it on the map.</p>` : ''}
+      ${pic ? `<h3>The map</h3><img src="${pic}" alt="The map as it stood when the report was made"><p class="n">Map © OpenStreetMap contributors. Teal is simulated, amber is real.</p>` : ''}
+      <p class="n">${SURE} A first look only. It does not replace a study by the grid company or the owner.</p></body></html>`], 'text/html', `nordl-plan-report-${today()}.html`);
+  }
   async function report(i, c) {
     const e = api.esc, now = new Date(), g = c.flows.groups.find(x => x.nodes.includes(i.id)), day = now.toISOString().slice(0, 10);
     const wires = g ? g.links.map(l => [`${called(l.a)} – ${called(l.b)}`, `${LINKS[l.type][0]}, ${l.circuits} × ${l.kv} kV`, far(long(path(l))), `${number(c.flows.link.get(l.id) || 0)} MW`, `about ${number(Math.round(R.cap(l.type, l.kv) * l.circuits))} MW`]) : [];
     // nature may still be on its way when the button is pressed: the report waits for the answer (or for none), and never says "Checking"
-    const [pic, w] = await Promise.all([picture(), c.nature === undefined && c.area ? askNature(i) : c.nature]), a = R.answer({ ...c, nature: w });
+    const [pic, w, real] = await Promise.all([picture(), c.nature === undefined && c.area ? askNature(i) : c.nature, explained()]), a = R.answer({ ...c, nature: w });
     const table = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${e(String(x))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(i.name)}: simulated site report</title><style>
-      body{font:15px/1.5 system-ui,sans-serif;color:#14212e;max-width:900px;margin:24px auto;padding:0 18px}h1{margin:0}h2{margin:28px 0 6px;font-size:19px}img{width:100%;border-radius:8px}table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #d5dde5;overflow-wrap:anywhere}.s td:nth-child(3){white-space:nowrap}.v{font-size:19px;font-weight:700}.n{color:#51606f;font-size:13px}@media print{h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body>
+      ${STYLE}</style></head><body>
       <p class="n">Simulated site, not a real one. Nordl Energy, ${day}</p><h1>${e(i.name)}</h1><p>${e(BY[i.kind].name)}, ${e(sizeText(i))}, at ${i.lat.toFixed(5)}, ${i.lon.toFixed(5)}${c.area ? `. Price area ${c.area.zone}, ${e(c.area.country)}` : ''}</p><p class="v">${e(a.verdict)}</p>
       ${pic ? `<img src="${pic}" alt="The site on the map"><p class="n">Map © OpenStreetMap contributors. Teal is simulated, amber is real.</p>` : '<p class="n">The map picture is missing: the browser could not draw it just then. Reload the map and download the report again to get it.</p>'}
       <h2>In short</h2>${table(['Subject', 'Mark', 'Result'], a.rows.map(r => [r.title, DOT[r.dot][1], r.line]))}
       <h2>The numbers</h2><div class="s">${table(['What', 'Value', 'How sure', 'Source or method'], a.rows.flatMap(r => r.facts.map(f => [f[0], f[1], KIND[f[2]], f[3]])))}</div>
       <h2>Good to know</h2><ul>${a.rows.flatMap(r => r.more).map(t => `<li>${e(t)}</li>`).join('')}${a.rows.flatMap(r => r.links || []).map(l => `<li><a href="${e(l[1])}">${e(l[0])}</a></li>`).join('')}</ul>
       ${g ? `<h2>Connections</h2>${table(['Connection', 'Type', 'Length', 'At most', 'Can carry'], wires)}` : ''}
-      <h2>Not worked out</h2><p>${a.open.map(e).join('. ')}.</p><p class="n">From source: read from the source named, not measured by us. Calculated: worked out from sources by the method named. Estimated: a rule of thumb. This is a first look and does not replace the grid company’s study, an environmental assessment or a permit.</p></body></html>`;
-    const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); x.download = `nordl-site-report-${day}.html`; x.click(); setTimeout(() => URL.revokeObjectURL(x.href), 1000);
+      ${real.changes.length ? `<h2>What your plan changes on real things</h2><p class="n">Worked out apart from the simulated site above. None of its figures are in here.</p>${NordlChange.report(real, e)}` : ''}
+      <h2>Not worked out${real.changes.length ? ' for the site' : ''}</h2><p>${a.open.map(e).join('. ')}.</p><p class="n">${SURE} This is a first look and does not replace the grid company’s study, an environmental assessment or a permit.</p></body></html>`;
+    offer([html], 'text/html', `nordl-site-report-${day}.html`);
   }
 
   // ------------------------------------------------------------------ real power near the chosen thing
