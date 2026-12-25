@@ -77,7 +77,10 @@ const placed = new Set(sample.outages.filter(o => o.plantRef && Date.parse(o.sta
       const lined = await press([12.9, 43.1], ['large-cover'], 6, 'Italy'); assert.match(lined, /Lines to other areas[\s\S]*Lines, /);
       assert.match(await press([-1.5, 52.6], ['large-gap'], 6, 'Great Britain'), /no source: we don’t know/);
       const all = await row.evaluate(e => e.textContent) + await p.locator('.wm-more[data-group=more-large]').evaluate(e => e.textContent) + await key.innerText() + lined; assert.ok(!/plant|\bunits?\b|MW/i.test(all), 'nothing about plants');
-      assert.equal(await p.evaluate(() => { window.__wm.jumpTo({center: [13, 51], zoom: 3.4}); return window.__wm.querySourceFeatures('large', {filter: ['==', ['get', 'is'], 'plant']}).length; }), 0);
+      // no plant marks: read when the whole source is there for this view, because a source that is still loading has none either
+      await p.evaluate(() => new Promise(done => { const m = window.__wm; m.once('render', done); m.jumpTo({center: [13, 51], zoom: 3.4}); m.triggerRepaint(); }));
+      const marks = await (await p.waitForFunction(() => { const m = window.__wm; if (!m.isSourceLoaded('large')) return null; const l = m.querySourceFeatures('large').map(f => f.properties.is); return l.length && {all: l.length, plants: l.filter(x => x === 'plant').length}; }, null, {timeout: 60000})).jsonValue();
+      assert.equal(marks.plants, 0, JSON.stringify(marks));
       if (shots) { await p.locator('#wmInfo .wm-x').click(); await p.waitForFunction(() => window.__wm.areTilesLoaded()); await p.screenshot({path: `${shots}/large-lines-only-${width}.png`}); }
       // no plant area could be read, lines could
       answer = () => { const d = moved(1000); return {...d, unplaced: [], outages: d.outages.filter(o => o.what === 'line'), coverage: {...d.coverage, plants: d.coverage.plants.map(z => ({zone: z.zone, status: 'not read', readAt: null}))}}; };
