@@ -48,7 +48,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       const held = [], [hash, scroll] = h.split(' ');
       const c = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo'}), q = await c.newPage(), y = () => q.evaluate(() => scrollY);
       await q.route('**/brand/energy-mark.svg', r => { held.push(r); }); if (how === 'ever') await q.route(u => u.pathname.endsWith('/portal.js'), r => r.abort());
-      await q.goto(base + 'index.html#prices', {waitUntil: 'commit'}); await q.locator('#priceNow .pa-big').waitFor({timeout: 30000});
+      await q.goto(base + 'index.html#prices', {waitUntil: 'commit'}); await q.waitForFunction(() => performance.timing.domContentLoadedEventEnd > 0, null, {timeout: 30000});   // the page's own scripts have run
       if (width < 700) await q.locator('#enMenu').click(); await q.locator(`#enNav a[href="${hash}"]`).click(); await q.locator(hash).waitFor(); await q.waitForTimeout(400);
       assert.equal(await q.evaluate(() => document.readyState), 'interactive', 'still loading'); assert.ok(await y() < 50, `${how} ${hash} before: ${await y()}`);
       if (scroll) { await q.mouse.move(width / 2, 500); await q.mouse.wheel(0, 600); await q.waitForFunction(() => scrollY > 200); }
@@ -56,6 +56,20 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       if (scroll) assert.ok(await y() > 200, `${how}: left alone after scrolling, ${await y()}`); else assert.ok(await y() < 50, `${how} ${hash} after: ${await y()}`);
       await c.close();
     }
+  }
+  // From a link, a bookmark or a reload: a page of its own opens at its top, a part of a page at that part. Back returns to where the visitor was reading.
+  async function direct(width) {
+    const c = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo'}), q = await c.newPage(), y = () => q.evaluate(() => Math.round(scrollY));
+    const loaded = async () => { await q.waitForFunction(() => document.readyState === 'complete', null, {timeout: 60000}); await q.waitForTimeout(1500); };
+    const down = async () => { await q.mouse.move(width / 2, 500); await q.mouse.wheel(0, 700); await q.waitForFunction(() => scrollY > 300); await q.waitForTimeout(300); };
+    for (const h of ['#gas', '#weather', '#market', '#fuels', '#news', '#prices', '#hydro']) { await q.goto('about:blank'); await q.goto(base + 'index.html' + h, {waitUntil: 'commit'}); await loaded(); assert.ok(await y() < 50, `${h} opened at ${await y()}`); }
+    await q.goto('about:blank'); await q.goto(base + 'index.html#demand', {waitUntil: 'commit'}); await loaded(); const top = await q.evaluate(() => document.querySelector('#demand').getBoundingClientRect().top), end = await q.evaluate(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 2); assert.ok(await y() > 300 && (Math.abs(top) < 150 || end), `#demand is a part of a page: at ${top}`);
+    for (const h of ['#prices', '#gas']) {
+      await q.goto('about:blank'); await q.goto(base + 'index.html' + h, {waitUntil: 'commit'}); await loaded(); assert.equal(await q.evaluate(() => history.scrollRestoration), 'manual', h + ': set on the first load'); await down();
+      await q.reload(); await loaded(); assert.ok(await y() < 50, `${h} after a reload: ${await y()}`);
+    }
+    await down(); const was = await y(); await q.goto(base + 'solar-wind.html'); await q.goBack({waitUntil: 'commit'}); await loaded(); assert.ok(await y() > 200, `#gas after Back: ${await y()}, was ${was}`);
+    await c.close();
   }
   async function noData(width) {   // without data-cache.js there are no figures: say so, one section only
     const {p, ctx} = await open(width, {'data-cache.js': 'ever'}); await p.locator('#enLate button').waitFor({timeout: 30000}); assert.deepEqual(await seen(p), PRICES); await ctx.close();
@@ -65,7 +79,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
   }
   try {
     // two pages at a time: most of this is waiting
-    const jobs = [normal, once, slow, never, early, noData, overview].flatMap(f => [1200, 390].map(w => [f, w])), bad = [];
+    const jobs = [normal, once, slow, never, early, direct, noData, overview].flatMap(f => [1200, 390].map(w => [f, w])), bad = [];
     const work = async () => { for (let j; (j = jobs.shift());) await j[0](j[1]).then(() => console.log('ok', j[0].name, j[1]), e => { bad.push(e); console.log('FAIL', j[0].name, j[1], String(e.message).split('\n')[0]); }); };
     await Promise.all([work(), work()]); if (bad.length) throw bad[0];
     console.log('page scripts ok');
