@@ -3,8 +3,18 @@ import hashlib,json
 from pathlib import Path
 from datetime import date,datetime,timezone
 from hydro_extended import write_json
-from price_rights import permitted
+from urllib.parse import urlsplit
+from price_rights import eds_permitted,permitted
 from delivery_prices import bounds,number
+CHARTS="https://api.energy-charts.info/price"
+def archived_price(row):
+    """Which prices the open archive may hold: Energy-Charts' openly licensed zones, and Energinet's zones (free reuse with credit).
+    ENTSO-E's and the Nordic resellers' prices are shown on the site but stay out (price_rights.py)."""
+    source=str(row.get("source") or "")
+    return (urlsplit(source).scheme=="https" and urlsplit(source).netloc==urlsplit(CHARTS).netloc and permitted(row.get("zone"),row.get("license"))) or eds_permitted(row.get("zone"),row.get("license"),source)
+def archived_rows(directory,kind,day):
+    path=Path(directory)/"archive"/kind/(day[:7]+".json")
+    return json.loads(path.read_text())["rows"] if path.exists() else []
 def partition(directory,kind,day,record,observed):
     month=date.fromisoformat(day).strftime("%Y-%m")
     parent=Path(directory)/"archive"/kind;parent.mkdir(parents=True,exist_ok=True)
@@ -18,14 +28,20 @@ def partition(directory,kind,day,record,observed):
 def append(directory,payload,snow=None):
     stamp=payload["generated"];datetime.fromisoformat(stamp)
     added=0
-    for r in payload.get("europe",[]):
-        if r.get("stale") or not r.get("complete") or r.get("marketType")!="day_ahead" or not permitted(r.get("zone"),r.get("licenseInfo")):continue
+    # Today's price day of each zone, then yesterday's, which the payload keeps with its own source: it fills a day we missed.
+    days=[(r.get("zone"),r,False) for r in payload.get("europe",[])]+[(r.get("zone"),{"marketType":r.get("marketType"),**r["previousDay"]},True) for r in payload.get("europe",[]) if isinstance(r.get("previousDay"),dict)]
+    for zone,r,gap_only in days:
+        source=r.get("sourceUrl",CHARTS)
+        if r.get("stale") or not r.get("complete") or r.get("marketType")!="day_ahead" or not archived_price({"zone":zone,"license":r.get("licenseInfo"),"source":source}):continue
         day=r["date"];a,b=bounds(date.fromisoformat(day))
         ts=r.get("startsUtc",[]);v=r.get("cents",[]);step=r.get("intervalSeconds")
         if step not in (900,3600) or len(ts)!=len(v) or len(ts)*step!=(b-a).total_seconds() or not all(number(x) for x in v):continue
         expected=[datetime.fromtimestamp(a.timestamp()+i*step,timezone.utc).isoformat() for i in range(len(v))]
         if ts!=expected:continue
-        record={"zone":r["zone"],"delivery_date":day,"unit":"EUR/MWh","interval_seconds":step,"start_utc":ts[0],"prices":[round(x*10,3) for x in v],"source":r.get("sourceUrl","https://api.energy-charts.info/price"),"attribution":r["priceSource"],"license":r["licenseInfo"]}
+        record={"zone":zone,"delivery_date":day,"unit":"EUR/MWh","interval_seconds":step,"start_utc":ts[0],"prices":[round(x*10,3) for x in v],"source":r.get("sourceUrl","https://api.energy-charts.info/price"),"attribution":r["priceSource"],"license":r["licenseInfo"]}
+        kept=[x["source"] for x in archived_rows(directory,"day-ahead",day) if x.get("zone")==zone and x.get("delivery_date")==day]
+        # One source per zone and day: the first that gave the whole day. Yesterday's day only fills a gap.
+        if kept and (gap_only or any(urlsplit(x).netloc!=urlsplit(record["source"]).netloc for x in kept)):continue
         added+=partition(directory,"day-ahead",day,record,r.get("retrievedAt",stamp))
     for r in (snow or {}).get("snow",[]):
         if not number(r.get("value_mm")) or r["value_mm"]<0 or r.get("stale") or not r.get("source","").startswith("https://gts.nve.no/api/GridTimeSeries/"):continue
@@ -73,6 +89,6 @@ def append(directory,payload,snow=None):
     for path in sorted(root.glob("*/*.json")):
         d=json.loads(path.read_text());manifest.append({"kind":d["kind"],"month":d["month"],"rows":len(d["rows"]),"path":str(path.relative_to(directory)),"sha256":hashlib.sha256(path.read_bytes()).hexdigest()})
     root.mkdir(parents=True,exist_ok=True)
-    write_json(root/"index-v1.json",{"schema_version":1,"generated":stamp,"notice":"Own versioned collection of cleared open-source observations; revisions retained. GIE AGSI included with mandatory attribution; Nordic reseller, GB, Yahoo and unchecked sources excluded.","partitions":manifest})
+    write_json(root/"index-v1.json",{"schema_version":1,"generated":stamp,"notice":"Own versioned collection of cleared open-source observations; revisions retained. Energinet day-ahead prices where Energy-Charts gave none; GIE AGSI included with mandatory attribution; Nordic reseller, GB, Yahoo and unchecked sources excluded.","partitions":manifest})
     print("Open history:",added,"new unique records;",len(manifest),"partitions")
     return added
