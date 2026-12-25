@@ -32,7 +32,8 @@ const assert = require('assert'), {chromium} = require('playwright'), base = pro
       await p.locator('#plWhy [data-pl-open]').click(); await p.waitForFunction(() => document.querySelectorAll('#projectSelect option').length > 100, null, {timeout: 45000});
       const k = await text('#projectKpis'); assert.ok(k.includes(n0(N.given.stations + N.givenOld.stations)), 'the register counts each station once as well: ' + k); await p.locator('#projectFind').fill('Nedre Driva'); assert.equal(await p.locator('#projectList article').count(), 1);
       assert.ok(await p.evaluate(() => ['#projectAtlas', '#projectMap'].some(s => document.querySelector(s).getClientRects().length > 0)), 'a map is there');
-      assert.ok(await p.locator('.en-project-sources a').first().isVisible()); assert.match(await text('#newsRows'), /\S/); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); assert.deepEqual(errors, []); await ctx.close();
+      assert.ok(await p.locator('.en-project-sources a').first().isVisible()); assert.match(await text('#newsRows'), /\S/);
+      const links = await p.locator('#projectReference a').evaluateAll(a => a.map(x => x.href)); assert.equal(links.length, 4); assert.equal(new Set(links).size, 4, 'each official page once'); assert.equal(await p.locator('#news > h3').count(), 1); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); assert.deepEqual(errors, []); await ctx.close();
     }
     { // what does not arrive is said, and the register below still opens
       const {p, ctx, text} = await open(390, {'**/data/planned-projects-v1.json*': r => r.fulfill({status: 404})}); await p.locator('#plAnswer .pa-miss').waitFor({timeout: 45000}); assert.match(await text('#plAnswer'), /could not be loaded/); assert.equal(await p.locator('#plAnswer .pa-big').count(), 0);
