@@ -267,7 +267,8 @@ def collect(previous: dict, get_json, now: datetime | None = None, sleep=time.sl
             row = {**row, "stale": False, "previousDay": europe_previous_day(prior, today)}
             if (zone, tomorrow) in got:
                 row["nextDay"] = got[zone, tomorrow]
-        row.update(zone=zone, name=name, country=country, unit="eurocent/kWh")
+        # A stored "tomorrow" is published without these two; without marketType the publication drops the whole zone.
+        row.update(zone=zone, name=name, country=country, unit="eurocent/kWh", marketType="day_ahead", points=len(row["cents"]))
         out.append(row)
         print(f"  {zone:<16}{row['min']:>6.2f}-{row['max']:>6.2f} c/kWh  {row.get('priceSource')}"
               + ("  +tomorrow" if row.get("nextDay") else "") + ("  (old: " + row["date"] + ")" if row["stale"] else ""))
