@@ -59,7 +59,7 @@
     return `${where}<p class="pa-when">${clock(start)}, ${new Date(start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...TZ })}${old >= 3 ? ` \u00b7 <b>${old} h old</b>` : ''}</p>
 <p class="pa-big"><b>${f1(w.tempNow)}</b> <span>\u00b0C</span></p><p class="pa-kwh">${next ? `Next two days: <b>${next}</b>` : ''}${num(w.windNow) ? `${next ? ' \u00b7 ' : ''}wind <b>${f1(w.windNow)}</b> m/s${num(w.windMean) ? `, ${f1(w.windMean)} on average` : ''}` : ''}</p>
 ${s ? `<p class="pa-level wa-${s.kind}"><b>${{ colder: 'Colder than the last two days.', milder: 'Milder than the last two days.', same: 'About as the last two days.' }[s.kind]}</b> They went from ${f1(s.lo)} to ${f1(s.hi)} \u00b0C.</p>` : ''}
-<p class="pa-small">One place, not the whole area. Forecast: MET Norway. We have no normal temperature, so we do not say if this is cold for the season.</p>`;
+<p class="pa-small">A forecast from MET Norway, not a measurement, for one place and not the whole area. We have no normal temperature, so we do not say if this is cold for the season.</p>`;
   }
   function why() {
     const L = [], c = S.area.slice(0, 2), name = c === 'NO' ? 'Norway' : 'Sweden', sum = S.sum, U = load(S.eg && g.OvInsights ? OvInsights.hourRows(S.eg)[c] : null, Date.now());

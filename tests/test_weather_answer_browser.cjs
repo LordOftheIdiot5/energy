@@ -19,7 +19,7 @@ const snap = {...real, generated: new Date().toISOString(), weather: Object.from
     for (const width of [1200, 390]) {
       const {p, ctx, errors, text} = await open(width); await p.locator('#waAnswer .pa-level').waitFor({timeout: 45000});
       // 1. the answer, on the first screen, without a word about the season
-      const t = await text('#waAnswer'); assert.match(t, /Weather now: Oslo, NO1/); assert.match(t, /\u22124\.2 \u00b0C/); assert.match(t, /Next two days: \u22129\.5 to \u22122\.0 \u00b0C/); assert.match(t, /Colder than the last two days\. They went from 1\.0 to 5\.0/); assert.match(t, /no normal temperature/);
+      const t = await text('#waAnswer'); assert.match(t, /Weather now: Oslo, NO1/); assert.match(t, /\u22124\.2 \u00b0C/); assert.match(t, /Next two days: \u22129\.5 to \u22122\.0 \u00b0C/); assert.match(t, /Colder than the last two days\. They went from 1\.0 to 5\.0/); assert.match(t, /A forecast from MET Norway, not a measurement/); assert.match(t, /no normal temperature/); assert.equal(await p.locator('#weather > .feed-provenance').isVisible(), false, 'nothing kept: no line about it');
       const box = await p.locator('#waAnswer .pa-level').boundingBox(); assert.ok(box.y >= 0 && box.y + box.height < (width < 700 ? 844 : 900), `${width}: ends at ${Math.round(box.y + box.height)}`);
       // 2. what belongs to it: the plain finding with its limit beside it, and no word that judges the forecast
       await p.waitForFunction(() => /How much did the forecast change/.test(document.querySelector('#waWhy').innerText), null, {timeout: 45000}); const why = await text('#waWhy');
@@ -43,9 +43,9 @@ const snap = {...real, generated: new Date().toISOString(), weather: Object.from
       await p.evaluate(() => { location.hash = 'hydro'; }); await p.locator('#snowFold > summary').click(); await p.waitForFunction(() => document.querySelectorAll('#snowSamples tr').length === 5, null, {timeout: 45000}); assert.deepEqual(errors, []); await ctx.close();
     }
     { // what does not arrive is said, the rest stays; old figures say their age; without the last hours there is no verdict
-      const old = {...snap, weather: {...snap.weather, NO1: {...snap.weather.NO1, forecastStart: new Date(start - 7 * H).toISOString()}}};
+      const old = {...snap, weather: {...snap.weather, NO1: {...snap.weather.NO1, forecastStart: new Date(start - 7 * H).toISOString()}, SE1: {...snap.weather.SE1, stale: true, forecastStart: new Date(start - 30 * H).toISOString()}}};
       const {p, ctx, text} = await open(390, '#weather', {'**/data/weather-demand-v1.json*': r => r.fulfill({status: 404}), '**/data/energy.json*': r => r.fulfill({json: old})}); await p.waitForFunction(() => /could not be loaded/.test(document.querySelector('#waWhy').innerText), null, {timeout: 45000});
-      assert.match(await text('#waAnswer'), /7 h old/); assert.equal(await p.locator('#waAnswer .pa-level').count(), 0); await ctx.close();
+      assert.match(await text('#waAnswer'), /7 h old/); assert.match(await text('#weather > .feed-provenance'), /^No new forecast for Lule\u00e5 \(the last one we have is 3[01] hours old\)\.$/); assert.equal(await p.locator('#waAnswer .pa-level').count(), 0); await ctx.close();
     }
     console.log('PASS weather page');
   } finally { await browser.close(); }
