@@ -117,7 +117,11 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.ok((await p.locator('#ov2 .ov2-mkdetail').innerText()).length > 10);
       await p.locator('#ov2 [data-live]').click();
       // grid frequency and plants running now
-      assert.match(await p.locator('#ov2-freq').innerText(), /\d{2}\.\d{3}\s*Hz[\s\S]*mHz from 50 Hz[\s\S]*Energy-Charts/);
+      // the data file decides which answer is right: a reading from the last 24 hours, or the plain words that there is none
+      const hz = await p.evaluate(async () => (await (await fetch('data/europe-grid-v1.json')).json()).frequency?.latest?.timeUtc);
+      const hours = hz ? (Date.now() - Date.parse(hz)) / 36e5 : Infinity, freq = await p.locator('#ov2-freq').innerText();
+      if (hours < 23.9) assert.match(freq, /\d{2}\.\d{3}\s*Hz[\s\S]*mHz from 50 Hz[\s\S]*Energy-Charts/);
+      if (hours > 24) { assert.match(freq, /No frequency reading from the last 24 hours/); assert.doesNotMatch(freq, /\d{2}\.\d{3}\s*Hz[\s\S]*mHz from/); }
       assert.match(await p.locator('#ov2-plants').innerText(), /ESTIMATE[\s\S]*(Largest plants by estimated output now|still being collected|No country has generation figures from the last 6 hours)/i);
       // charts are all present; none of them is empty because of a script error
       assert.equal(await p.locator('#ov2 section.ov2-card h2').count(), 10);   // 9 charts + Today in energy

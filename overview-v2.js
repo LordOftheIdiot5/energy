@@ -192,42 +192,21 @@
     const C = {}, now = Date.now();
     const put = (k, rec) => { C[k] = Object.assign(C[k] || { code: k, name: NAMES[k] || k, byHour: {} }, rec); };
     const X = window.OvInsights, rowsOf = X && eg ? X.hourRows(eg) : {};   // each hour from one source, src says which
-    // 1) Energy-Charts: latest mix + hourly rows
-    //    A country in eg.backup is shown from ENTSO-E as a whole while Energy-Charts is hours behind (scripts/grid_backup.py)
-    if (eg && eg.countries) Object.entries(Object.assign({}, eg.countries, eg.backup && eg.backup.countries)).forEach(([k, c]) => {
-      const L = c.latest; if (!L || !L.mixMw || now - Date.parse(L.timeUtc) > STALE_MS) return;
-      put(k, { mix: L.mixMw, loadMw: L.loadMw, netImportMw: L.netImportMw, time: L.timeUtc, src: c.source ? c.source + (c.area ? ', ' + c.area : '') : 'Energy-Charts', area: c.area, backup: !!c.source });
+    // 1) The newest figure of each country, its source and its hour: one rule for this page and the power map (generation-now.js)
+    const N = NordlGeneration.newest(eg, en, gb, now); Object.entries(N).forEach(([k, c]) => put(k, c));
+    // 2) The hours before it, of the countries that have hours from Energy-Charts or ENTSO-E
+    Object.keys(N).forEach(k => { if (k === 'GB' || !N[k].area && !N[k].backup && !N[k].backupHours && N[k].provider !== 'Energy-Charts') return;
       // an hour without one of the country's main groups has no share, CO2 or total, only its demand
       (rowsOf[k] || []).forEach(r => {
         const s = r.gap.length ? null : mixStats(r.mix); if (!s && r.load == null) return;
         C[k].byHour[r.h] = Object.assign(s || { gen: null, ren: null, co2: null, groups: null }, { loadMw: r.load != null ? r.load : s.gen, src: r.src });
       });
     });
-    // 2) Statnett Nordic + Baltic, and Denmark from Energinet, only where Energy-Charts has nothing fresh (no history).
-    //    The time is when the production last changed: Statnett's own stamp is fresh even when a country stands still.
-    //    Thermal power is not split by fuel here, so the renewable share is a lower limit.
-    //    Norway alone also goes before the ENTSO-E backup while Statnett's reading is newer than the backup's hour and has not
-    //    stood still for 2 hours: the two agree within 1 point (96 hours, 20-24 Dec 2026). Its earlier hours stay ENTSO-E's.
-    //    Not Sweden (production incomplete) or Finland (bioenergy not split out).
+    // 3) Great Britain's half-hours averaged to hours
+    if (N.GB && N.GB.provider === 'Elexon') { const acc = {}; gb.rows.forEach(x => { const h = hk(x.startUtc); (acc[h] = acc[h] || []).push(NordlGeneration.gbMix(x.fuels || {})); });
+      Object.entries(acc).forEach(([h, list]) => { if (list.length < 2) return; const m = {}; list.forEach(x => Object.entries(x).forEach(([t, v]) => { m[t] = (m[t] || 0) + v / list.length; }));
+        const s = mixStats(m); if (s) C.GB.byHour[h] = Object.assign(s, { loadMw: s.gen, src: 'Elexon' }); }); }
     const g = en && en.grid;
-    const newer = (k, m) => { const c = C[k], t = Date.parse((g.since || {})[k]);
-      return k === 'NO' && c && c.backup && m.hydro > 0 && m.consumption > 0 && t > Date.parse(c.time) + 3600e3 && Date.parse(g.checkedAt) - t <= AGE_NOTE_MS; };
-    if (g && g.byCountry) Object.entries(g.byCountry).forEach(([k, m]) => {
-      const time = (g.since || {})[k] || g.checkedAt, dk = k === 'DK', over = newer(k, m);
-      if (C[k] && C[k].mix && !over || (dk && !g.denmark) || !(now - Date.parse(time) < STALE_MS)) return;
-      put(k, { mix: { hydro: m.hydro, wind: m.wind, solar: m.solar, nuclear: m.nuclear, thermal: m.thermal, other: m.other }, loadMw: m.consumption, time, src: dk ? 'Energinet' : 'Statnett', atLeast: m.thermal > 0, backup: false, backupHours: over });
-    });
-    // 3) Great Britain from Elexon (transmission-metered), half-hours averaged to hours
-    const gbMix = F2 => ({ wind: F2.WIND || 0, hydro: F2.NPSHYD || 0, biomass: F2.BIOMASS || 0, nuclear: F2.NUCLEAR || 0, gas: (F2.CCGT || 0) + (F2.OCGT || 0), coal: F2.COAL || 0, oil: F2.OIL || 0, other: F2.OTHER || 0 });
-    if (gb && Array.isArray(gb.rows) && gb.rows.length) {
-      const r = gb.rows[gb.rows.length - 1];
-      if (now - Date.parse(r.startUtc) < STALE_MS) {
-        put('GB', { mix: gbMix(r.fuels || {}), time: r.startUtc, src: 'Elexon', gbNote: true });
-        const acc = {}; gb.rows.forEach(x => { const h = hk(x.startUtc); (acc[h] = acc[h] || []).push(gbMix(x.fuels || {})); });
-        Object.entries(acc).forEach(([h, list]) => { if (list.length < 2) return; const m = {}; list.forEach(x => Object.entries(x).forEach(([t, v]) => { m[t] = (m[t] || 0) + v / list.length; }));
-          const s = mixStats(m); if (s) C.GB.byHour[h] = Object.assign(s, { loadMw: s.gen, src: 'Elexon' }); });
-      }
-    }
     Object.values(C).forEach(c => { if (!c.mix) return; const s = mixStats(c.mix); if (s) Object.assign(c, { genMw: s.gen, ren: s.ren, co2: s.co2, groups: s.groups }); if (c.loadMw == null) c.loadMw = c.genMw; });
     // 4) Prices: hourly €/MWh per zone; current hour per country
     const zh = {}, zinfo = {}, nowKey = hk(now);
@@ -897,7 +876,7 @@ ${cur >= 0 ? `<line x1="${f1(X(cur))}" x2="${f1(X(cur))}" y1="16" y2="150" strok
     if (lost('eg')) return none('', 'eg');
     const eu = Object.keys(st.geo.europe.anchors);
     const list = Object.values(st.d.C).filter(c => c.netImportMw != null && eu.includes(c.code)).map(c => ({ k: c.code, v: c.netImportMw / 1000, from: c.src + (ageNote(c.time) ? ' · ' + ageNote(c.time) : '') })).sort((a, b) => a.v - b.v);
-    if (!list.length) return none('No flow data right now.', 'eg');
+    if (!list.length) return none('No flow data in the latest figures.', 'eg');
     const top = list.length > 16 ? list.slice(0, 8).concat(list.slice(-8)) : list;
     const m = Math.max(...top.map(x => Math.abs(x.v)), .1), rh = 22, H = top.length * rh + 26, X = v => 300 + v / m * 220;
     return `<svg viewBox="0 0 600 ${H}" role="img" aria-label="Net cross-border balance by country: largest exporter ${esc(NAMES[top[0].k] || top[0].k)}, largest importer ${esc(NAMES[top[top.length - 1].k] || top[top.length - 1].k)}" class="ov2-chart">

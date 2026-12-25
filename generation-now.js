@@ -1,0 +1,40 @@
+/* The newest generation figure of each European country, with its source and hour. One rule for every page: the Overview and the power map
+ * both read it here, so they cannot show different figures. A page only decides how old a figure may be (its own limit, by "time").
+ *  1. Energy-Charts; a country in eg.backup comes whole from ENTSO-E while Energy-Charts is hours behind (scripts/grid_backup.py).
+ *  2. Statnett, and Energinet for Denmark, where there is none of these within 72 hours. Their time is when the production last changed: Statnett's
+ *     own stamp is fresh even when a country stands still. Thermal power is not split by fuel there, so the renewable share is a lower limit.
+ *     Norway alone also goes before the ENTSO-E backup while Statnett's reading is newer than the backup's hour and has not stood still for 2 hours:
+ *     the two agree within 1 point (96 hours, 20-24 Dec 2026). Not Sweden (production incomplete) or Finland (bioenergy not split out).
+ *  3. Great Britain from Elexon (transmission-metered).
+ * Net import is null when the source has none: not known, never zero. */
+(function (root, make) { const api = make(); if (typeof module === 'object' && module.exports) module.exports = api; else root.NordlGeneration = api; })(typeof window === 'object' ? window : globalThis, function () {
+  'use strict';
+  const LIMIT_MS = 72 * 3600e3, STILL_MS = 2 * 3600e3, RENEW = ['hydro', 'windOnshore', 'windOffshore', 'wind', 'solar', 'biomass'];
+  // MW made and the renewable part of it in per cent; pumping and other negative figures are not generation
+  function share(mix) {
+    let gen = 0, ren = 0; Object.entries(mix || {}).forEach(([t, v]) => { if (!(v > 0)) return; gen += v; if (RENEW.includes(t)) ren += v; });
+    return gen > 0 ? { genMw: gen, ren: ren / gen * 100 } : null;
+  }
+  const gbMix = F => ({ wind: F.WIND || 0, hydro: F.NPSHYD || 0, biomass: F.BIOMASS || 0, nuclear: F.NUCLEAR || 0, gas: (F.CCGT || 0) + (F.OCGT || 0), coal: F.COAL || 0, oil: F.OIL || 0, other: F.OTHER || 0 });
+  // eg: europe-grid-v1.json, en: energy.json, gb: gb-fuel-mix-v1.json; any may be missing. code -> { mix, genMw, ren, loadMw, netImportMw, time, src, ... }
+  function newest(eg, en, gb, now) {
+    const C = {}, held = t => now - Date.parse(t) < LIMIT_MS, g = en && en.grid;
+    Object.entries(Object.assign({}, eg && eg.countries, eg && eg.backup && eg.backup.countries)).forEach(([k, c]) => {
+      const L = c.latest; if (!L || !L.mixMw || !held(L.timeUtc)) return;
+      C[k] = { mix: L.mixMw, loadMw: L.loadMw, netImportMw: L.netImportMw, time: L.timeUtc, provider: c.source || 'Energy-Charts', src: c.source ? c.source + (c.area ? ', ' + c.area : '') : 'Energy-Charts', area: c.area, backup: !!c.source };
+    });
+    const newer = (k, m) => { const c = C[k], t = Date.parse((g.since || {})[k]);
+      return k === 'NO' && c && c.backup && m.hydro > 0 && m.consumption > 0 && t > Date.parse(c.time) + 3600e3 && Date.parse(g.checkedAt) - t <= STILL_MS; };
+    Object.entries((g && g.byCountry) || {}).forEach(([k, m]) => {
+      const time = (g.since || {})[k] || g.checkedAt, dk = k === 'DK', over = newer(k, m), src = dk ? 'Energinet' : 'Statnett';
+      if (C[k] && !over || (dk && !g.denmark) || !held(time)) return;
+      C[k] = { mix: { hydro: m.hydro, wind: m.wind, solar: m.solar, nuclear: m.nuclear, thermal: m.thermal, other: m.other }, loadMw: m.consumption, time, provider: src, src, atLeast: m.thermal > 0, backup: false, backupHours: over,
+        ...(C[k] ? { netImportMw: C[k].netImportMw, area: C[k].area } : {}) };
+    });
+    const r = gb && Array.isArray(gb.rows) && gb.rows[gb.rows.length - 1];
+    if (r && held(r.startUtc)) C.GB = { mix: gbMix(r.fuels || {}), time: r.startUtc, provider: 'Elexon', src: 'Elexon', gbNote: true };
+    Object.values(C).forEach(c => Object.assign(c, share(c.mix)));
+    return C;
+  }
+  return { newest, share, gbMix, LIMIT_MS };
+});
