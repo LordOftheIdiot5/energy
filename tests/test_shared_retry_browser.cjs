@@ -22,7 +22,7 @@ const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.j
   // the same text three times in a row, a second apart, with nothing under way
   async function settled(p, s) { let t = '', same = 0; for (let i = 0; i < 60 && same < 3; i++) { await p.waitForTimeout(1000); const n = await read(p, s); same = n === t && n.length > 200 && !/\bLoading\b|\bChecking\b|trying again by itself/.test(n) ? same + 1 : 0; t = n; } return t; }
   try {
-    for (const [url, sel] of only === 'outage' ? [] : PAGES) {
+    for (const [url, sel] of only ? (only[0] === '#' ? PAGES.filter(x => x[1] === only) : []) : PAGES) {
       const text = [];
       for (const lose of [false, true]) {
         const v = await open(url, (r, k, n) => lose && n === 1 ? r.abort() : r.continue()); await v.p.waitForTimeout(1500); await unfold(v.p); let t = await settled(v.p, sel);
@@ -37,7 +37,7 @@ const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.j
       a.ok(text[0].length > 200, `${url} has text`); console.log('same after a loss:', url);
     }
     // everything lost for good, then back: in the part itself, no "Loading", no zero; "Try again" brings all of it
-    for (const width of [390, 1200]) for (const [url, sel, parts] of [['solar-wind.html', 'main', ['ember-status', 'no-renew-status', 'state-status', 'gen-status', 'gb-gen-status']], ['index.html#datasets', '#datasets', ['openDatasetCatalog', 'historyArchiveStatus', 'energyDataWorkbench', 'nordicDatasetCatalog']], ['index.html#plants', '#plants', ['ownerTable', 'geoStatus']]]) {
+    for (const width of only && only !== 'outage' ? [] : [390, 1200]) for (const [url, sel, parts] of [['solar-wind.html', 'main', ['ember-status', 'no-renew-status', 'state-status', 'gen-status', 'gb-gen-status']], ['index.html#datasets', '#datasets', ['openDatasetCatalog', 'historyArchiveStatus', 'energyDataWorkbench', 'nordicDatasetCatalog']], ['index.html#plants', '#plants', ['ownerTable', 'geoStatus']]]) {
       let down = true;
       const c = await b.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo' }), p = await c.newPage(), asked = {}; await p.clock.install();
       await p.route(u => !!file(u.href), r => { const k = file(r.request().url()); asked[k] = (asked[k] || 0) + 1; return down ? r.fulfill({ status: 503, body: 'down' }) : r.continue(); });
@@ -55,6 +55,18 @@ const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.j
       down = false; await p.locator(`${sel} .nd-wait [data-load-again]:visible`).first().click(); await pass(8);
       for (const id of parts) { const x = await box(id); a.equal(x.note, '', `${id}: the note is gone`); a.ok(x.own.trim().length > 5, `${id} is filled`); }
       console.log('outage and back:', width, url); await c.close();
+    }
+    // "Try again" and a connection that comes back work while the page is still trying by itself: pressed right after the page's own
+    // second try, when its next one is at least 8 seconds away. Impatient presses give one request per file, and the old wait asks no more.
+    for (const [url, how] of [['solar-wind.html', 'press'], ['index.html#hydro', 'press'], ['index.html#hydro', 'online']]) {
+      let down = true, slow = 0; const v = await open(url, async r => { if (down) return r.abort(); await new Promise(x => setTimeout(x, slow)); return r.continue(); }, 390), button = v.p.locator('.pa-again[data-load-again]:visible').first();
+      const main = url === 'solar-wind.html' ? 'data/solar-wind-answer-v1.json' : 'data/hydro-v1.json';
+      await button.waitFor(); for (let i = 0; i < 300 && !(v.asked[main] >= 2); i++) await v.p.waitForTimeout(50); a.equal(v.asked[main], 2, `${main}: the page has tried a second time`);
+      await v.p.waitForTimeout(1200); down = false; slow = 700; const n = { ...v.asked };   // files asked for a little later have had their second try too
+      a.ok(await button.isVisible()); if (how === 'press') for (let i = 0; i < 4; i++) await button.dispatchEvent('click'); else await v.p.evaluate(() => dispatchEvent(new Event('online')));
+      await button.waitFor({ state: 'detached', timeout: 5000 }).catch(() => a.fail(`${url}: ${how} brings the figures`)); a.equal(v.asked[main], 3, 'one request for four presses');
+      await v.p.waitForTimeout(14000); for (const k of Object.keys(n)) if (!/energy.json|us-grid|economic-reference/.test(k)) a.ok(v.asked[k] <= n[k] + 1, `${k}: asked for once more, not ${v.asked[k] - n[k]} times`);
+      for (const [k, x] of Object.entries(v.most)) a.equal(x, 1, `${k}: one at a time`); a.deepEqual(v.errors, []); await v.c.close(); console.log(how, 'while the page is still trying:', url);
     }
     // the American states: the second file at once, and the first one when there is no second
     for (const second of [true, false]) {

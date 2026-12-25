@@ -65,7 +65,8 @@ function json(path,{part,what,tries}={}){
 }
 function response(path,options){return json(path,options).then(data=>({ok:true,status:200,json:()=>Promise.resolve(data)}));}
 function lost(path){const f=files.get(full(path));return !!f&&(f.state==='retrying'||f.state==='failed');}
-function again(){files.forEach(f=>{if(f.state!=='failed')return;f.tries=0;f.fails=0;tell(f,'retrying');show(f);ask(f);});}
+// Also for a file whose next try is still to come: the visitor need not wait for it. One that is on its way is not asked for twice.
+function again(){files.forEach(f=>{if(f.state!=='failed'&&f.state!=='retrying')return;f.tries=0;f.fails=0;tell(f,'retrying');show(f);ask(f);});}
 window.addEventListener('online',again);
 document.addEventListener('click',e=>{if(e.target.closest?.('[data-load-again]'))again();});
 function words(what,over){return '<div class="ov2-loadnote" role="status" tabindex="-1"><span>Could not be loaded: '+what+'. '+(over?'The figures exist, but did not reach this page.':'The page is trying again by itself.')+'</span>'+(over?'<button type="button" class="ov2-chip" data-load-again>Try again</button>':'')+'</div>';}
