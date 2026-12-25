@@ -16,6 +16,21 @@
     return gen > 0 ? { genMw: gen, ren: ren / gen * 100 } : null;
   }
   const gbMix = F => ({ wind: F.WIND || 0, hydro: F.NPSHYD || 0, biomass: F.BIOMASS || 0, nuclear: F.NUCLEAR || 0, gas: (F.CCGT || 0) + (F.OCGT || 0), coal: F.COAL || 0, oil: F.OIL || 0, other: F.OTHER || 0 });
+  /* What a country uses in Statnett's reading: { mw, kind: measured | estimated | unknown, give }. The Swedish figure is wrong (most often about 4,100 MW above
+   * the load ENTSO-E reports: 77 hours, 20-24 Dec 2026; too high in every week since October) and is never used. Instead: made + taken in - sent out, an
+   * estimate, within USE_OFF MW in nine of ten hours; unknown when a border is missing or its direction is not certain. world-map-find.js has the same rule. */
+  const USE_OFF = { SE: 900 };
+  function use(g, k) {
+    const m = (g && g.byCountry || {})[k] || {}; if (!USE_OFF[k]) return m.consumption > 0 ? { mw: m.consumption, kind: 'measured' } : { mw: null, kind: 'unknown' };
+    const home = a => String(a).slice(0, 2) === k, flows = (g.flows || []).filter(f => home(f.from) !== home(f.to)), made = Object.entries(m).reduce((t, [x, v]) => t + (x !== 'consumption' && v > 0 ? v : 0), 0);
+    if (!made || !flows.length || !flows.every(f => Number.isFinite(f.mw)) || (g.flowsUnconfirmed || []).some(u => (u.areas || []).some(home))) return { mw: null, kind: 'unknown' };
+    const mw = made + flows.reduce((t, f) => t + (home(f.to) ? f.mw : -f.mw), 0); return mw > 0 ? { mw, kind: 'estimated', give: USE_OFF[k] } : { mw: null, kind: 'unknown' };
+  }
+  // the countries of that reading together, in words
+  function useTogether(g) {
+    const all = Object.keys(g && g.byCountry || {}).map(k => use(g, k)); if (!all.length || all.some(u => u.mw == null)) return 'use not known now';
+    const mw = all.reduce((t, u) => t + u.mw, 0); return all.some(u => u.kind === 'estimated') ? `about ${(Math.round(mw / 100) * 100).toLocaleString('en-US')} MW used (Sweden estimated)` : `${Math.round(mw).toLocaleString('en-US')} MW used`;
+  }
   // eg: europe-grid-v1.json, en: energy.json, gb: gb-fuel-mix-v1.json; any may be missing. code -> { mix, genMw, ren, loadMw, netImportMw, time, src, ... }
   function newest(eg, en, gb, now) {
     const C = {}, held = t => now - Date.parse(t) < LIMIT_MS, g = en && en.grid;
@@ -28,7 +43,7 @@
     Object.entries((g && g.byCountry) || {}).forEach(([k, m]) => {
       const time = (g.since || {})[k] || g.checkedAt, dk = k === 'DK', over = newer(k, m), src = dk ? 'Energinet' : 'Statnett';
       if (C[k] && !over || (dk && !g.denmark) || !held(time)) return;
-      C[k] = { mix: { hydro: m.hydro, wind: m.wind, solar: m.solar, nuclear: m.nuclear, thermal: m.thermal, other: m.other }, loadMw: m.consumption, time, provider: src, src, atLeast: m.thermal > 0, backup: false, backupHours: over,
+      C[k] = { mix: { hydro: m.hydro, wind: m.wind, solar: m.solar, nuclear: m.nuclear, thermal: m.thermal, other: m.other }, loadMw: use(g, k).mw, loadKind: use(g, k).kind, time, provider: src, src, atLeast: m.thermal > 0, backup: false, backupHours: over,
         ...(C[k] ? { netImportMw: C[k].netImportMw, area: C[k].area } : {}) };
     });
     const r = gb && Array.isArray(gb.rows) && gb.rows[gb.rows.length - 1];
@@ -36,5 +51,5 @@
     Object.values(C).forEach(c => Object.assign(c, share(c.mix)));
     return C;
   }
-  return { newest, share, gbMix, LIMIT_MS };
+  return { newest, share, gbMix, use, useTogether, LIMIT_MS };
 });

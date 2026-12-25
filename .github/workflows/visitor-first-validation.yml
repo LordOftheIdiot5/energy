@@ -48,6 +48,7 @@ on:
       - tests/test_net_import_browser.cjs
       - tests/test_norway_fresher_browser.cjs
       - tests/test_hour_gaps_browser.cjs
+      - tests/test_overview_use_browser.cjs
       - tests/test_hours_joined_browser.cjs
       - tests/test_overview_retry_browser.cjs
       - tests/test_overview_prices_browser.cjs
@@ -227,6 +228,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_net_import_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_norway_fresher_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_hour_gaps_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_use_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_hours_joined_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_retry_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_map_browser.cjs
