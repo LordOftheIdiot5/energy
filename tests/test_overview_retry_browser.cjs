@@ -10,22 +10,31 @@ const FILE = {en: 'energy.json', eg: 'europe-grid-v1.json', geo: 'geo-views-v1.j
   try {
     const eu = await (await fetch(new URL('data/' + FILE.eg, base))).json();
     delete eu.countries.DK; if (eu.backup) delete eu.backup.countries.DK;   // Denmark then comes from energy.json only
+    // Fixed figures for the visitor's hour, whatever the files of the moment hold. The hours on the slider are those of countries with at
+    // least half of all generation. Germany and Finland (66 of 110 GW) have 24 hours up to H, France 12 up to H-1. So without energy.json
+    // the slider has 24 hours and ends at H; with it Sweden's 60 GW come in, France is needed too, and it has 12 hours and ends at H-1.
+    const H = Math.floor(Date.now() / 3600e3) * 3600e3 - 3600e3, iso = back => new Date(H - back * 3600e3).toISOString().slice(0, 19) + 'Z', label = back => iso(back).slice(11, 13) + ':00 UTC';
+    const land = (name, mw, from, to) => { const mix = {nuclear: mw / 2, hydro: mw / 2}, row = back => [iso(back), ...eu.hourlyFields.map(f => f === 'loadMw' ? mw : f === 'netImportMw' ? 0 : f === 'renewableShareOfLoadPct' ? 50 : mix[f.slice(0, -2)] ?? null)];
+      return {name, fetchedAt: iso(0), intervalMinutes: 60, groupsReported: Object.keys(mix), latest: {timeUtc: iso(to), loadMw: mw, netImportMw: 0, renewableShareOfLoadPct: 50, mixMw: mix}, hourly: Array.from({length: from - to + 1}, (_, i) => row(from - i))}; };
+    const real = async k => (await fetch(new URL('data/' + FILE[k], base))).json(), en = await real('en'), gb = await real('gb'), at = new Date().toISOString();
+    en.grid = {...en.grid, checkedAt: at, since: {SE: at}, byCountry: {SE: {hydro: 30000, wind: 10000, nuclear: 20000, consumption: 60000}}, flows: []};
+    const fixed = {eg: {...eu, backup: undefined, flows: {}, countries: {DE: land('Germany', 60000, 23, 0), FI: land('Finland', 6000, 23, 0), FR: land('France', 44000, 12, 1)}}, en, gb: {...gb, rows: []}};
     // what: how a file fails ('abort' or a status) while down[key] is true
-    async function open(width, down, what, speed) {
+    async function open(width, down, what, speed, own = {eg: eu}) {
       const p = await browser.newPage({viewport: {width, height: 900}, reducedMotion: 'reduce'}), errors = [], asked = {en: 0, eg: 0, geo: 0, gb: 0};
       p.on('pageerror', e => errors.push(String(e)));
-      await p.addInitScript(k => { const t = window.setTimeout; window.waits = [];   // only the waits between tries are not whole seconds
-        window.setTimeout = (f, ms, ...a) => { const w = ms > 2000 && ms % 1000 !== 0; if (w) window.waits.push(ms); return t(f, w ? ms / k : ms, ...a); }; }, speed);
+      await p.addInitScript(k => { const t = window.setTimeout; window.waits = [];   // only the waits between tries are not whole seconds; a library sometimes sets a timer of 24 days
+        window.setTimeout = (f, ms, ...a) => { const w = ms > 2000 && ms < 200000 && ms % 1000 !== 0; if (w) window.waits.push(ms); return t(f, w ? ms / k : ms, ...a); }; }, speed);
       for (const [k, name] of Object.entries(FILE)) await p.route('**/data/' + name + '*', r => { asked[k]++;
         if (down[k]) return what === 'abort' ? r.abort() : r.fulfill({status: what, body: ''});
-        return k === 'eg' ? r.fulfill({json: eu}) : r.continue(); });
+        return own[k] ? r.fulfill({json: own[k]}) : r.continue(); });
       await p.goto(base, {waitUntil: 'domcontentloaded'});
       return {p, errors, asked, note: p.locator('#ov2 .ov2-loadnote'), text: s => p.locator('#ov2 ' + s).innerText()};
     }
     const ready = p => p.locator('#ov2 .ov2-svg').waitFor({timeout: 30000});
 
     for (const width of [1200, 390]) {
-      const down = {en: true}, {p, errors, note, text} = await open(width, down, 'abort', 4);
+      const down = {en: true}, {p, errors, note, text} = await open(width, down, 'abort', 4, fixed), hours = () => p.locator('#ov2-hour').getAttribute('max');
       await ready(p); await p.evaluate(() => { window.sameVisit = true; });
       assert.match(await note.innerText(), /Could not be loaded: prices, Denmark.*trying again by itself/, 'said at the top');
       const kpis = await text('.ov2-kpis');
@@ -43,9 +52,10 @@ const FILE = {en: 'energy.json', eg: 'europe-grid-v1.json', geo: 'geo-views-v1.j
       await p.locator('#ov2-hour').focus(); for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowLeft');
       const now = () => p.evaluate(() => ({layer: document.querySelector('#ov2 [data-layer][aria-pressed=true]').dataset.layer, name: document.querySelector('#ov2 .ov2-selname').textContent,
         hour: document.querySelector('#ov2 .ov2-at').textContent, focus: document.activeElement.id, y: Math.round(document.querySelector('#ov2-hour').getBoundingClientRect().top), visit: window.sameVisit}));
-      const before = await now(); assert.equal(before.layer, 'demand'); assert.equal(before.focus, 'ov2-hour'); assert.match(before.hour, /UTC/);
+      const before = await now(); assert.equal(before.layer, 'demand'); assert.equal(before.focus, 'ov2-hour'); assert.equal(before.hour, label(3)); assert.equal(await hours(), '23', '24 hours before the late file');
       if (shots) await p.screenshot({path: `${shots}/retry-${width}-missing.png`});
       down.en = false; await note.waitFor({state: 'detached', timeout: 30000});
+      assert.equal(await hours(), '11', 'the late file has moved the hours: 12, up to one hour earlier');
       const after = await now(); delete before.y; delete after.y;
       assert.deepEqual(after, before, width + ': layer, country, hour, keyboard place and visit are kept');
       assert.match(await text('.ov2-kpis'), /€\/MWh/); assert.doesNotMatch(await text('.ov2-kpis'), /could not be loaded/);
