@@ -111,7 +111,8 @@
   const none = (text, ...ks) => `<p class="ov2-empty">${ks.some(lost) ? NOTLOADED : text}</p>`;
   // A country without figures: is it because a file is missing? Statnett's Nordic and Baltic figures are in energy.json; they only
   // matter for a country that has nothing now from the Europe file. Countries we never have figures for stay "no data".
-  const lostCountry = k => !!st.geo.europe.anchors[k] && (lost('eg') || (k === 'GB' && lost('gb')) ||
+  // One whose figures did arrive is never "could not be loaded", also when its use is not known; Great Britain has a file of its own.
+  const lostCountry = k => !!st.geo.europe.anchors[k] && !madeOf(k) && ((lost('eg') && !(k === 'GB' && st.d.C.GB && st.d.C.GB.mix)) || (k === 'GB' && lost('gb')) ||
     (['DK', 'NO', 'SE', 'FI', 'EE', 'LV', 'LT'].includes(k) && lost('en') && !(st.d.C[k] && st.d.C[k].mix)));
   const lostPrice = k => lost('en') && (k === 'LU' || Object.keys(st.geo.europe.zones || {}).some(z => zoneCountry(z) === k));
   // the same for the layer on the map
@@ -639,7 +640,7 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
         (st.hour != null ? `<div class="ov2-tn">${esc(hl(st.d.hours[st.hour]))} UTC${srcAt(c) ? ' · ' + esc(srcAt(c)) : ''}</div>` : st.layer === 'gas' ? `<div class="ov2-tn">${esc(v('gas') != null ? 'ENTSOG, ' + gasDay(k) + '. ' + gasShare(k) : (gasMonth(k) ? 'Average' + gasMonth(k).text.slice(7) + '. ' : '') + gasWhy(k))}</div>` : c && c.time ? `<div class="ov2-tn">${esc(c.src || '')}${ageNote(c.time) ? ' · ' + esc(ageNote(c.time)) : ''}</div>` : '');
     };
     const gap = zoneMode ? priceGap() : [];
-    const card = (k, v) => `<div class="ov2-tt">${esc(nameOf(k))}</div>${v == null ? `<div class="ov2-tn">${lostHere(k) ? GONE : isEU && st.layer === 'gas' ? gasMonth(k) ? 'Monthly figure: ' + fmt(gasMonth(k).value) + ' GWh a day' : gasLittle(k) || 'Gas use not known' : gap.some(z => zoneCountry(z) === k) ? st.hour == null ? 'Today\u2019s price has not arrived' : 'No price for this hour' : isEU && st.layer === 'demand' && madeOf(k) ? 'Its source gives no figure for use' : 'No data for this layer'}</div>` : ''}${detail(k)}`;
+    const card = (k, v) => `<div class="ov2-tt">${esc(nameOf(k))}</div>${v == null ? `<div class="ov2-tn">${lostHere(k) ? GONE : isEU && st.layer === 'gas' ? gasMonth(k) ? 'Monthly figure: ' + fmt(gasMonth(k).value) + ' GWh a day' : gasLittle(k) || 'Gas use not known' : gap.some(z => zoneCountry(z) === k) ? st.hour == null ? 'Today\u2019s price has not arrived' : 'No price for this hour' : isEU && st.layer === 'demand' && madeOf(k) ? 'What it uses is not known' : 'No data for this layer'}</div>` : ''}${detail(k)}`;
     let shapes = '';
     Object.entries(V.countries || {}).forEach(([k, d]) => {
       const v = valueOf(k), on = st.sel === k, gas = isEU && st.layer === 'gas', little = gas && v == null && gasLittle(k), mon = gas && v == null && gasMonth(k);
