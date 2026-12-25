@@ -20,7 +20,7 @@ async function run(width, height) {
     const q = await aim(SPOT); let [asked, card] = await pressing(q, 100, 0, true); assert.ok(asked > 0, 'the swap was hit'); assert.match(card, /^400 kV line/, 'the press opens the card, although the map swapped its data just then'); await shot('opened');
     await aim(SPOT); [asked, card] = await pressing(await aim(SPOT), 100, 200, true); assert.ok(asked > 0); assert.match(card, /^400 kV line/, 'the place that was pressed, not the old point on the screen');
     // on empty map: the open card closes, also when the swap lasts; it does not go on asking
-    [asked, card] = await pressing(await aim([21.2, 62.3]), 100); assert.equal(card, '', 'empty map closes the card'); [asked, card] = await pressing(await aim(SPOT), 5000); const after = asked; await p.waitForTimeout(300); assert.deepEqual([card, await p.evaluate(() => window.swap.asked) - after], ['', 0], 'given up after a while'); await p.evaluate(() => { window.swap.until = 0; });
+    [asked, card] = await pressing(await aim([21.2, 62.3]), 100); assert.equal(card, '', 'empty map closes the card'); [asked, card] = await pressing(await aim(SPOT), 60000); await p.waitForTimeout(5000); const after = await p.evaluate(() => window.swap.asked); await p.waitForTimeout(700); assert.deepEqual([card, await p.evaluate(() => window.swap.asked) - after, await p.locator('#wmInfo').isVisible()], ['', 0, false], 'given up after a while'); await p.evaluate(() => { window.swap.until = 0; });
     assert.deepEqual(errors, []);
 
     // 1b. the map's own redraw, no error made here: the real things are gone for a moment, the new ones are on their way, and the visitor presses just then
@@ -35,6 +35,20 @@ async function run(width, height) {
       assert.equal(gone, true, 'pressed while it was away'); await p.waitForFunction(() => window.__wm.isSourceLoaded('real-here'), null, { timeout: 20000 }); await p.waitForFunction(() => !document.querySelector('#wmInfo').hidden, null, { timeout: ['press', 'wheel', 'key'].includes(then) ? 700 : 5000 }).catch(() => {}); return p.evaluate(() => document.querySelector('#wmInfo').hidden ? '' : document.querySelector('#wmInfo h2').textContent); };
     assert.match(await during(SPOT), /^400 kV line/, 'the press opens the card when the drawing is done'); assert.match(await during(SPOT, 'move'), /^400 kV line/, 'also when the map moved by itself'); assert.match(await during(SPOT, 'loaded'), /^400 kV line/, 'also when the map says too early that it is done');
     for (const then of ['press', 'wheel', 'key']) assert.equal(await during(SPOT, then), '', `after another ${then} of the visitor nothing opens`);
+    assert.deepEqual(errors, []);
+
+    // 1c. the map stays in that state although nothing moves: drawn, but not found, with an error or without. The page notices, and gives the data again
+    for (const how of ['error', 'nothing']) {
+      await p.evaluate(() => { const x = document.querySelector('#wmInfo .wm-x'); if (x && !document.querySelector('#wmInfo').hidden) x.click(); }); await p.waitForTimeout(400); const at = await aim(SPOT);
+      await p.evaluate(how => { const m = window.__wm, s = m.getSource('real-here'), ask = m.queryRenderedFeatures, give = s.setData; window.given = 0; NordlReal.refresh();
+        m.queryRenderedFeatures = function (g, o) { const l = (o && o.layers) || (g && g.layers) || []; if (!l.some(x => x.startsWith('real-here'))) return ask.call(m, g, o); if (how === 'error') throw new Error('feature index out of bounds'); return []; };
+        s.setData = function (d) { window.given++; m.queryRenderedFeatures = ask; s.setData = give; return give.call(s, d); }; }, how);
+      await (phone ? p.touchscreen.tap(...at) : p.mouse.click(...at)); await p.waitForFunction(() => !document.querySelector('#wmInfo').hidden, null, { timeout: 5000 }).catch(() => {});
+      assert.deepEqual(await p.evaluate(() => [window.given, document.querySelector('#wmInfo').hidden ? '' : document.querySelector('#wmInfo h2').textContent.slice(0, 11)]), [1, '400 kV line'], 'the data is given again: ' + how);
+    }
+    // a healthy map is not drawn twice, wherever it is
+    { const n = await p.evaluate(async () => { const m = window.__wm, s = m.getSource('real-here'), give = s.setData; let n = 0, moves = 0; s.setData = function (d) { n++; return give.call(s, d); }; const count = () => { moves++; }; m.on('moveend', count);
+        for (const v of [{ zoom: 6.2, pitch: 0 }, { zoom: 9.6, pitch: 0 }, { zoom: 8, pitch: 55, bearing: 40 }, { zoom: 11, pitch: 0, bearing: 0 }]) { m.jumpTo({ center: [10.4, 59.9], ...v }); await new Promise(r => setTimeout(r, 1800)); } m.off('moveend', count); s.setData = give; return [n, moves]; }); console.log('drawings and moves', n.join()); assert.ok(n[0] <= n[1] + 1, `${n[0]} drawings for ${n[1]} moves`); }
     assert.deepEqual(errors, []);
 
     // 2. a plan saved before the correction: said, never changed by itself, taken over with a button, and undone
