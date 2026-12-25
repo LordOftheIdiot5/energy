@@ -15,6 +15,8 @@
   const fmt = (n, d) => n == null || !isFinite(n) ? '–' : n.toLocaleString('en-GB', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
   const hk = t => { const d = new Date(t); return isNaN(d) ? '' : d.toISOString().slice(0, 13); };   // hour key, UTC
   const hl = k => k.slice(11, 13) + ':00';                                                               // hour label
+  // the hour with its date when it is not today: "15:00", "23 Dec, 15:00". Today is the day in UTC, as in the hours themselves
+  const wl = k => (k.slice(0, 10) === new Date().toISOString().slice(0, 10) ? '' : new Date(k + ':00Z').toUTCString().slice(5, 11).replace(/^0/, '') + ', ') + hl(k);
   // Map points for flow neighbours that are not countries on the Europe view (UA, MD, AL, TR, RU, MT, XK): their
   // approximate geographic centres put through the same Equal Earth fit as the view's anchors (median fit error 0.7 px).
   const FLOW_ENDS = { UA: [895.1, 334.2], MD: [843.2, 367.4], AL: [678.4, 484.6], TR: [959.7, 514.5], RU: [987.2, 215.7], MT: [560.8, 589.7], XK: [694.3, 455.1] };
@@ -155,15 +157,21 @@
   });
   NordlData.load(GEO, begin).then(geo => { if (geo) return begin(geo); setTimeout(noMap, 5000); });
   addEventListener('nordl:load', e => { if (Object.values(FILES).some(f => f[0] === e.detail.path)) redraw(); });
+  // The hour the visitor looks at. One that is not on the line gives the newest figures, never another hour, and st.left says so under
+  // the slider until the visitor chooses again. It is read out once, from a place that is not drawn again.
+  const aloud = document.createElement('p'); aloud.className = 'ov2-sr'; aloud.setAttribute('role', 'status'); root.after(aloud);
+  const leftText = () => { const d = new Date(st.left + ':00Z'); return `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })} ${hl(st.left)} UTC is no longer on this line. You now see the newest figures.`; };
+  function choose(i) { st.hour = i; st.left = null; aloud.textContent = ''; }
+  function toHour(key) { const i = st.d.hours.indexOf(key); choose(i < 0 ? null : i); if (i < 0) { st.left = key; aloud.textContent = leftText(); } }
   // The data again after a file came late. The hour the visitor looks at stays the same hour, although the line may now have others.
   function fresh() {
     if (!st.geo) return;
-    const at = st.d && st.hour != null ? Date.parse(st.d.hours[st.hour] + ':00Z') : null;
+    const at = st.d && st.hour != null ? st.d.hours[st.hour] : st.left;   // one that left the line may be back
     st.d = model(st.eg, st.en, st.gb, st.arch);
     if (st.hydroDoc !== undefined) st.hydro = hydroModel(st.hydroDoc, st.en && st.en.reservoirs, st.normalDoc);
-    if (at == null) return;
-    const far = st.d.hours.map(h => Math.abs(Date.parse(h + ':00Z') - at)), i = far.indexOf(Math.min(...far));
-    st.hour = i >= 0 && i < st.d.hours.length - 1 ? i : null;
+    if (!at || st.d.hours.includes(at)) { if (at) toHour(at); return; }
+    // playback is no chosen hour: it goes on with the next hour the line has
+    if (st.timer) { const i = st.d.hours.findIndex(h => h > at); st.hour = i < 0 ? null : i; } else if (st.left !== at) toHour(at);
   }
   // Draw again without taking the keyboard's place. During playback the next step draws anyway.
   function redraw(only) {
@@ -285,7 +293,7 @@
     const fvol = {};
     if (eg && eg.flows) Object.values(eg.flows).forEach(f => (f.hourly || []).forEach(row => { const h = hk(row[0]); fvol[h] = (fvol[h] || 0) + sum(row.slice(1).filter(v => v != null).map(Math.abs)) / 2; }));
     // 7) The hour axis for charts and playback: up to 24 hours in a row, chosen by how much generation has every hour
-    const hours = X ? X.lineHours(C) : [];
+    const hours = X ? X.lineHours(C, 24, Date.now()) : [];
     // The European line holds the same countries in every hour, so a country that comes or goes does not move it
     const same = X ? X.sameCountries(C, hours) : { codes: [], n: 0, of: 0, share: 0, enough: false, whole: false, missing: [] };
     const loads = Object.keys(C).filter(k => hours.every(h => C[k].byHour[h] && C[k].byHour[h].loadMw != null));
@@ -394,7 +402,7 @@
     if (L.view) {
       stopPlay(); st.view = L.view; st.label = L.view === 'europe' ? 'Europe' : 'World'; st.sel = null;
       st.layer = L.layer || (L.view === 'europe' ? 'ren' : 'ws');
-      const i = L.hour && st.d ? st.d.hours.indexOf(hk(L.hour)) : -1; st.hour = st.layer !== 'gas' && i >= 0 && i < st.d.hours.length - 1 ? i : null;
+      if (L.hour && st.d && L.view === 'europe' && st.layer !== 'gas') toHour(hk(L.hour)); else choose(null);
       if (L.view === 'world') loadWorld(); else render();
     }
     const how = { behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' };
@@ -461,6 +469,7 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
   function lineNote(d) {
     const s = d.same, used = new Set(s.codes.flatMap(k => d.hours.map(h => d.C[k].byHour[h].src))), both = used.has('ENTSO-E') && used.has('Energy-Charts') ? ' Hours are joined from ENTSO-E and Energy-Charts: one source per country and hour, named in the details.' : '';
     if (lost('eg')) return NOTLOADED;
+    if (!d.hours.length) return `No country has figures by the hour from the last ${window.OvInsights ? OvInsights.LINE_HOURS : 24} hours.`;
     if (s.whole) return `The same ${s.n} countries in every hour.${both}`;
     const m = s.missing, left = `${m.slice(0, 4).join(', ')}${m.length > 4 ? ` and ${m.length - 4} more` : ''}`;
     return s.enough ? `The same ${s.n} of ${s.of} countries in every hour, with ${Math.round(s.share * 100)} % of the generation shown now. Not in it, because hours or main sources are missing: ${left}.${both}`
@@ -478,7 +487,7 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
     const fr = X && isEU ? X.freshness(times, euCodes.length) : null, pic = X && isEU && X.picture(euCodes.map(k => st.d.C[k]).filter(c => c && c.mix && c.genMw).map(c => ({ t: c.time, mw: c.genMw })));
     const old = st.old = pic && pic.old ? pic : null, Q = st.d.same, part = isEU && Q && !Q.whole ? Q : null;
     const why = X && isEU && !noEU ? X.explain(T, S, old && 'around ' + old.at, part && Object.assign({ n: part.n, enough: part.enough }, (({ ren, groups }) => ({ ren, groups }))(europeNow(part.codes)))) : '';
-    st.marks = X && isEU && !noEU ? X.markers({ hours: st.d.hours, series: S, flows: st.eg && st.eg.flows, zh: st.d.zh, names: NAMES, scope: part ? ` in ${part.n} countries` : '', zoneName: z => (st.d.zinfo[z] || {}).name || z }) : [];
+    st.marks = X && isEU && !noEU ? X.markers({ now: Date.now(), hours: st.d.hours, series: S, flows: st.eg && st.eg.flows, zh: st.d.zh, names: NAMES, scope: part ? ` in ${part.n} countries` : '', zoneName: z => (st.d.zinfo[z] || {}).name || z }) : [];
     // Prices are often in for some zones only; the cheapest and dearest are then said to be among those
     // "Reporting" = figures at most 7 hours old; the totals also hold older ones, and then the text says how many are recent
     const late = fr && fr.upToDate < T.n;
@@ -563,19 +572,19 @@ ${isEU ? charts(T) : ''}
     const cuts = root.querySelector('[data-cuts]');
     if (cuts) cuts.onclick = () => { st.showCuts = !st.showCuts; render(); if (st.showCuts && st.cuts && !NordlOutages.usable(st.cuts)) loadCuts(); root.querySelector('[data-cuts]').focus(); };
     const restart = () => { st.anim = true; };
-    root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { stopPlay(); st.view = b.dataset.view; st.label = st.view === 'europe' ? 'Europe' : 'World'; st.sel = null; st.hour = null; st.layer = st.view === 'europe' ? 'ren' : 'ws'; restart(); if (st.view === 'world') loadWorld(); else render(); });
+    root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { stopPlay(); st.view = b.dataset.view; st.label = st.view === 'europe' ? 'Europe' : 'World'; st.sel = null; choose(null); st.layer = st.view === 'europe' ? 'ren' : 'ws'; restart(); if (st.view === 'world') loadWorld(); else render(); });
     root.querySelectorAll('[data-layer]').forEach(b => b.onclick = () => { st.layer = b.dataset.layer; if (st.layer === 'gas') { stopPlay(); st.hour = null; } render(); });
     root.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { let L; try { L = JSON.parse(a.dataset.go); } catch (_) { return; } e.preventDefault(); briefGo(L); });
     root.querySelectorAll('[data-sel]').forEach(el => { const pick = () => { st.sel = el.dataset.sel === st.sel ? null : el.dataset.sel; render(); };
       el.addEventListener('click', pick); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } }); });
     const slider = root.querySelector('#ov2-hour');
-    if (slider) slider.oninput = () => { stopPlay(); const v = +slider.value; st.hour = v >= st.d.hours.length - 1 ? null : v; render(); const s2 = root.querySelector('#ov2-hour'); if (s2) s2.focus(); };
+    if (slider) slider.oninput = () => { stopPlay(); const v = +slider.value; choose(v >= st.d.hours.length - 1 ? null : v); render(); const s2 = root.querySelector('#ov2-hour'); if (s2) s2.focus(); };
     const play = root.querySelector('[data-play]');
     if (play) play.onclick = () => { if (st.timer) { stopPlay(); render(); } else startPlay(); };
-    root.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { stopPlay(); const i = +b.dataset.hour; st.hour = i >= st.d.hours.length - 1 ? null : i; render();
+    root.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { stopPlay(); const i = +b.dataset.hour; choose(i >= st.d.hours.length - 1 ? null : i); render();
       const again = root.querySelector('[data-hour="' + i + '"].ov2-mkchip'); if (again) again.focus(); });
     const live = root.querySelector('[data-live]');
-    if (live) live.onclick = () => { stopPlay(); st.hour = null; render(); };
+    if (live) live.onclick = () => { stopPlay(); choose(null); render(); };
     // hover / tap cards
     const box = root.querySelector('.ov2-tip');
     const show = (el, x, y) => { const i = el.getAttribute('data-tip'); if (i == null || tips[i] == null) return; box.innerHTML = tips[i]; box.hidden = false;
@@ -589,19 +598,19 @@ ${isEU ? charts(T) : ''}
   }
   function startPlay() {
     if (st.d.hours.length < 2) return;
-    st.hour = 0;
+    choose(0);
     st.timer = setInterval(() => { if (st.hour == null || st.hour >= st.d.hours.length - 1) { stopPlay(); st.hour = null; render(); return; } st.hour++; render(); }, reduceMotion() ? 1400 : 700);
     render();
   }
   function stopPlay() { if (st.timer) { clearInterval(st.timer); st.timer = null; } }
   function playbar() {
-    const H = st.d.hours; if (H.length < 2) return '';
+    const H = st.d.hours, left = st.left && st.hour == null ? `<p class="ov2-mkdetail ov2-left">${esc(leftText())}</p>` : ''; if (H.length < 2) return left;
     if (st.layer === 'gas') return '<p class="ov2-mkdetail">Gas use is shown per day. Many operators report by the hour late or not at all, so there is no hour-by-hour playback on this layer.</p>';
-    const i = st.hour == null ? H.length - 1 : st.hour, at = st.hour == null ? (st.old ? 'Latest' : 'Now') : hl(H[i]) + ' UTC';
+    const i = st.hour == null ? H.length - 1 : st.hour, at = st.hour == null ? (st.old ? 'Latest' + (st.old.at.includes(',') ? ', ' + st.old.at : '') : 'Now') : wl(H[i]) + ' UTC';
     const marks = st.marks || [], chips = window.OvInsights ? OvInsights.pickChips(marks, 6) : [], sel = st.hour != null ? chips.find(m => m.i === st.hour) || marks.find(m => m.i === st.hour) : null;
     return `<div class="ov2-play"><button type="button" class="ov2-chip" data-play aria-label="${st.timer ? 'Pause' : 'Play the last ' + H.length + ' hours'}">${st.timer ? '❚❚ Pause' : '▶ Play ' + H.length + ' h'}</button>
-<label class="ov2-slide"><span class="ov2-sr">Hour shown on the map</span><input id="ov2-hour" type="range" min="0" max="${H.length - 1}" step="1" value="${i}" aria-valuetext="${esc(at)}">${marks.map(m => `<span class="ov2-mk ov2-mk-${m.kind}" style="left:calc(8px + (100% - 16px) * ${(m.i / (H.length - 1)).toFixed(4)})" aria-hidden="true"${tip(`<div class="ov2-tt">${esc(hl(m.h))} UTC</div><div class="ov2-tn">${esc(m.detail)}</div>`)}></span>`).join('')}</label>
-<span class="ov2-at">${esc(at)}</span>${st.hour != null ? '<button type="button" class="ov2-chip" data-live>Back to now</button>' : ''}</div>
+<label class="ov2-slide"><span class="ov2-sr">Hour shown on the map</span><input id="ov2-hour" type="range" min="0" max="${H.length - 1}" step="1" value="${i}" aria-valuetext="${esc(at)}">${marks.map(m => `<span class="ov2-mk ov2-mk-${m.kind}" style="left:calc(8px + (100% - 16px) * ${(m.i / (H.length - 1)).toFixed(4)})" aria-hidden="true"${tip(`<div class="ov2-tt">${esc(wl(m.h))} UTC</div><div class="ov2-tn">${esc(m.detail)}</div>`)}></span>`).join('')}</label>
+<span class="ov2-at">${esc(at)}</span>${st.hour != null ? '<button type="button" class="ov2-chip" data-live>Back to now</button>' : ''}</div>${left}
 ${chips.length ? `<div class="ov2-mkchips" role="group" aria-label="Notable hours in the last ${H.length} hours">${chips.map(m => `<button type="button" class="ov2-mkchip ov2-mk-${m.kind}" data-hour="${m.i}" aria-pressed="${st.hour === m.i || (st.hour == null && m.i === H.length - 1)}" title="${esc(m.detail)}"><i aria-hidden="true"></i>${esc(m.chip)}</button>`).join('')}</div>` : ''}
 ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
   }
@@ -637,7 +646,7 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
       return tipRows([['Renewables', v('ren') != null ? least(k) + fmt(v('ren')) + ' %' : null], ['Price', v('price') != null ? '€' + fmt(v('price')) + '/MWh' : null],
         [c && c.loadKind === 'estimated' && st.hour == null ? 'Demand (est.)' : 'Demand', v('demand') != null ? fmt(v('demand'), 1) + ' GW' : madeOf(k) ? 'not known' : null], ['Made', v('demand') == null && madeOf(k) ? fmt(madeOf(k) / 1000, 1) + ' GW' : null], ['CO₂ (est.)', v('co2') != null ? fmt(v('co2')) + ' g/kWh' : null],
         ['Gas use', v('gas') != null ? fmt(v('gas')) + ' GWh a day' : null], ['Net import', st.hour == null && c && c.netImportMw != null ? fmt(c.netImportMw / 1000, 1) + ' GW' : null]]) +
-        (st.hour != null ? `<div class="ov2-tn">${esc(hl(st.d.hours[st.hour]))} UTC${srcAt(c) ? ' · ' + esc(srcAt(c)) : ''}</div>` : st.layer === 'gas' ? `<div class="ov2-tn">${esc(v('gas') != null ? 'ENTSOG, ' + gasDay(k) + '. ' + gasShare(k) : (gasMonth(k) ? 'Average' + gasMonth(k).text.slice(7) + '. ' : '') + gasWhy(k))}</div>` : c && c.time ? `<div class="ov2-tn">${esc(c.src || '')}${ageNote(c.time) ? ' · ' + esc(ageNote(c.time)) : ''}</div>` : '');
+        (st.hour != null ? `<div class="ov2-tn">${esc(wl(st.d.hours[st.hour]))} UTC${srcAt(c) ? ' · ' + esc(srcAt(c)) : ''}</div>` : st.layer === 'gas' ? `<div class="ov2-tn">${esc(v('gas') != null ? 'ENTSOG, ' + gasDay(k) + '. ' + gasShare(k) : (gasMonth(k) ? 'Average' + gasMonth(k).text.slice(7) + '. ' : '') + gasWhy(k))}</div>` : c && c.time ? `<div class="ov2-tn">${esc(c.src || '')}${ageNote(c.time) ? ' · ' + esc(ageNote(c.time)) : ''}</div>` : '');
     };
     const gap = zoneMode ? priceGap() : [];
     const card = (k, v) => `<div class="ov2-tt">${esc(nameOf(k))}</div>${v == null ? `<div class="ov2-tn">${lostHere(k) ? GONE : isEU && st.layer === 'gas' ? gasMonth(k) ? 'Monthly figure: ' + fmt(gasMonth(k).value) + ' GWh a day' : gasLittle(k) || 'Gas use not known' : gap.some(z => zoneCountry(z) === k) ? st.hour == null ? 'Today\u2019s price has not arrived' : 'No price for this hour' : isEU && st.layer === 'demand' && madeOf(k) ? 'What it uses is not known' : 'No data for this layer'}</div>` : ''}${detail(k)}`;
@@ -653,7 +662,7 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
       const h = Math.max(6, H * (L.max ? Math.min(1, v / vmax) : Math.sqrt(Math.max(0, v) / vmax)));
       nextH[k] = h;
       const f = prev[k] != null ? prev[k] / h : 0, tw = tween && Math.abs(f - 1) > .02 ? ` class="ov2-tw" style="--f:${f.toFixed(3)}"` : '';
-      const tipHtml = zoneMode ? `<div class="ov2-tt">${esc(it.name)}</div>${tipRows([['Day-ahead price', val('price', v, true)], ['Hour', hl(hKey) + ' UTC']])}` : card(k, it.month ? null : v);
+      const tipHtml = zoneMode ? `<div class="ov2-tt">${esc(it.name)}</div>${tipRows([['Day-ahead price', val('price', v, true)], ['Hour', wl(hKey) + ' UTC']])}` : card(k, it.month ? null : v);
       cols.push({ y, k, v, x, h, it, svg: `<g class="ov2-col" style="animation-delay:${(i * 0.03).toFixed(2)}s" data-sel="${it.sel}" tabindex="0" role="button" aria-label="${esc(it.name)}: ${esc((l0 ? least(it.sel) : '') + val(st.layer, v, true))}${it.month ? ', ' + esc(it.month.text) : ''}"${tip(tipHtml)}><ellipse cx="${f1(x + W * .3)}" cy="${f1(y + 1)}" rx="${f1(W * 1.1)}" ry="${f1(W * .4)}" fill="#000" opacity=".45"/><g${tw}>${it.month ? `<g opacity=".5">${prism(x, y, W, h, L.ramp[stepOf(L, v)])}</g><path d="M${f1(x - W / 2)} ${f1(y)}V${f1(y - h)}H${f1(x + W / 2)}V${f1(y)}Z" fill="none" stroke="#e8f4fb" stroke-width="1.2" stroke-dasharray="3 2"/>` : prism(x, y, W, h, L.ramp[stepOf(L, v)])}</g></g>` });
     });
     st.prevH = nextH;
@@ -693,7 +702,7 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
     shown.slice().sort((p, q) => p.mw - q.mw).forEach(fl => {
       const a = end(fl.from), b = end(fl.to); if (!a || !b) return;
       const gw = fl.mw / 1000, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - Math.hypot(b[0] - a[0], b[1] - a[1]) * .35, d = `M${a[0]} ${a[1]} Q${f1(mx)} ${f1(my)} ${b[0]} ${b[1]}`;
-      const fc = FLOW.ramp[stepOf(FLOW, gw)], op = Math.min(1, .55 + gw * .35), w = Math.min(4, .8 + gw * .8), when = st.hour == null ? (st.old ? 'Latest flow' : 'Flow now') : 'Flow at ' + hl(st.d.hours[st.hour]) + ' UTC';
+      const fc = FLOW.ramp[stepOf(FLOW, gw)], op = Math.min(1, .55 + gw * .35), w = Math.min(4, .8 + gw * .8), when = st.hour == null ? (st.old ? 'Latest flow' : 'Flow now') : 'Flow at ' + wl(st.d.hours[st.hour]) + ' UTC';
       // arrowhead at the curve's midpoint (t = .5), pointing along its tangent there (parallel to a -> b)
       const px = .25 * a[0] + .5 * mx + .25 * b[0], py = .25 * a[1] + .5 * my + .25 * b[1], ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, s2 = 2.2 + Math.min(3, gw * 1.2);
       arcs += `<g class="ov2-arc" data-flow="${esc(fl.from)}-${esc(fl.to)}"><path d="${d}" fill="none" stroke="${fc}" stroke-opacity="${(.05 + op * .12).toFixed(2)}" stroke-width="${f1(Math.max(6, gw * 3))}" stroke-linecap="round"${tip(`<div class="ov2-tt">${esc(NAMES[fl.from] || fl.from)} → ${esc(NAMES[fl.to] || fl.to)}</div>${tipRows([[when, fl.mw < 1000 ? fmt(fl.mw) + ' MW' : fmt(gw, 2) + ' GW']])}`)}/>`
@@ -702,7 +711,7 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
         + `<path d="M${f1(s2)} 0 L${f1(-s2)} ${f1(s2 * .8)} L${f1(-s2)} ${f1(-s2 * .8)}Z" transform="translate(${f1(px)} ${f1(py)}) rotate(${f1(ang)})" fill="${fc}" fill-opacity="${f1(op)}" stroke="#06101a" stroke-width=".5" pointer-events="none"/></g>`;
     });
     const sel = st.sel && V.anchors[st.sel] ? `<circle class="ov2-pulse" cx="${V.anchors[st.sel][0]}" cy="${V.anchors[st.sel][1]}" r="9" fill="none" stroke="#f2a541" stroke-width="2"/>` : '';
-    return `<svg viewBox="${vx} -${pad} ${vw} ${V.h + pad}" role="img" aria-label="${isEU ? 'Map of Europe' : 'World map'}: countries coloured and 3D columns sized by ${esc(L.what)}${st.hour != null ? ' at ' + hl(st.d.hours[st.hour]) + ' UTC' : ''}" class="ov2-svg">
+    return `<svg viewBox="${vx} -${pad} ${vw} ${V.h + pad}" role="img" aria-label="${isEU ? 'Map of Europe' : 'World map'}: countries coloured and 3D columns sized by ${esc(L.what)}${st.hour != null ? ' at ' + wl(st.d.hours[st.hour]) + ' UTC' : ''}" class="ov2-svg">
 <defs><pattern id="ov2hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#0f1b25"/><line x1="0" y1="0" x2="0" y2="7" stroke="#243a4b" stroke-width="1.6"/></pattern><radialGradient id="ov2sea" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#0d2230"/><stop offset="1" stop-color="#060d14"/></radialGradient>
 <linearGradient id="ov2land" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a3346"/><stop offset="1" stop-color="#122535"/></linearGradient></defs>
 <rect x="-40" y="${-pad - 40}" width="1080" height="${V.h + pad + 80}" fill="url(#ov2sea)"/>
@@ -728,7 +737,7 @@ ${shapes}<path d="${V.borders}" fill="none" stroke="#2f566e" stroke-width=".7" p
     const steps = [`under ${n(b[0])}`, `${n(b[0])}–${n(b[1])}`, `${n(b[1])}–${n(b[2])}`, `${n(b[2])}–${n(b[3])}`, `${n(b[3])} +`];
     const isEU = st.view === 'europe', old = (st.items || []).filter(x => x.t && ageNote(x.t)).length;
     const when = !isEU ? (OIL_LAYERS.includes(l) ? 'Latest month each country reported.' : 'Last full month.')
-      : st.hour != null ? `Hour shown: ${hl(st.d.hours[st.hour])} UTC.` : l === 'price' ? 'This hour.' : l === 'gas' ? `${st.gas ? NordlGasUse.range(st.gas) + ', the newest complete day for each country. ' : ''}Paler with a dashed column: average per day over a recent month, from Eurostat or the Swiss Federal Office of Energy. Plain blue: a yearly figure from Eurostat shows no gas use, or gas is at most 2 % of all energy used there. Hatched: not known (hover or tap for the reason).` : `Latest value per country${old ? `; ${old} ${old === 1 ? 'is' : 'are'} more than 2 h old (hover for the time)` : ''}.`;
+      : st.hour != null ? `Hour shown: ${wl(st.d.hours[st.hour])} UTC.` : l === 'price' ? 'This hour.' : l === 'gas' ? `${st.gas ? NordlGasUse.range(st.gas) + ', the newest complete day for each country. ' : ''}Paler with a dashed column: average per day over a recent month, from Eurostat or the Swiss Federal Office of Energy. Plain blue: a yearly figure from Eurostat shows no gas use, or gas is at most 2 % of all energy used there. Hatched: not known (hover or tap for the reason).` : `Latest value per country${old ? `; ${old} ${old === 1 ? 'is' : 'are'} more than 2 h old (hover for the time)` : ''}.`;
     return `<div class="ov2-legend"><span class="ov2-legend-u">${esc(F[3])}</span>${L.ramp.map((c, i) => `<span class="ov2-lg"><i style="background:${c}"></i>${esc(steps[i])}</span>`).join('')}${isEU && l === 'gas' ? `<span class="ov2-lg"><i style="background:${L.ramp[3]}66;border:1px dashed #e8f4fb;box-sizing:border-box"></i>paler: monthly figure</span><span class="ov2-lg"><i style="background:${GAS_LITTLE}"></i>uses no gas, or very little</span>` : ''}<span class="ov2-lg"><i class="ov2-nodata"></i>${isEU && l === 'gas' ? 'not known' : 'no data'}${lost(LAYER_FILE[l]) ? ', or not loaded' : ''}</span>${isEU ? `<span class="ov2-legend-f"><span class="ov2-legend-u">Power flow between countries, GW</span>${FLOW.ramp.map((c, i) => `<span class="ov2-lg"><i style="background:${c};height:${2 + i}px"></i>${esc(FLOW.steps[i])}</span>`).join('')}</span>` : ''}
 <span class="ov2-legend-r">Colour and column height = ${esc(L.what)}${st.layer === 'price' && isEU ? ', one column per bidding zone' : ''}. ${esc(when)}${backupNote()} Source: ${esc(F[4])}.</span></div>`;
   }
@@ -753,7 +762,7 @@ ${shapes}<path d="${V.borders}" fill="none" stroke="#2f566e" stroke-width=".7" p
       ['CO₂ (estimate)', v('co2') != null ? fmt(v('co2')) + ' g/kWh' : '–'], ['Gas use', v('gas') != null ? fmt(v('gas')) + ' GWh a day' : !h && gasMonth(k) ? fmt(gasMonth(k).value) + ' GWh a day (month)' : !h && gasLittle(k) ? (G.little === 'none' ? 'None' : 'Very little') + ` (${G.year})` : null]];
     const gasNote = h ? '' : v('gas') != null ? `Gas use: ENTSOG, ${gasDay(k)}. ${gasShare(k)}` : gasLittle(k) || gasMonth(k) || st.layer === 'gas' ? gasText(k) : '';
     const groups = h ? x && x.groups : c && c.groups;
-    return `<div class="ov2-eyebrow">SELECTED${h ? ' · ' + esc(hl(h)) + ' UTC' : c && c.time && ageNote(c.time) ? ' · ' + esc(ageNote(c.time).toUpperCase()) : ''}</div><div class="ov2-selname">${esc(NAMES[k] || k)}</div>
+    return `<div class="ov2-eyebrow">SELECTED${h ? ' · ' + esc(wl(h).toUpperCase()) + ' UTC' : c && c.time && ageNote(c.time) ? ' · ' + esc(ageNote(c.time).toUpperCase()) : ''}</div><div class="ov2-selname">${esc(NAMES[k] || k)}</div>
 ${rows(r)}${groups ? mixBar(groups) : ''}${x && !x.groups ? '<p class="ov2-note">A main source is missing in this hour, so there is no renewable share or CO₂ figure.</p>' : ''}${(h ? !x : !(c && c.mix)) && lostCountry(k) ? `<p class="ov2-why">${GONE}.</p>` : ''}<p class="ov2-note">Source: ${esc(c && (h ? srcAt(c) || c.src : c.src) || 'ENTSOG')}${c && c.gbNote ? ' (transmission-metered; excludes embedded solar and most embedded wind)' : ''}.${!h && c && c.atLeast ? ' Thermal power is not split by fuel, so bioenergy is not counted as renewable and CO₂ is a rough estimate.' : ''}${!h && c && c.src === 'Energinet' ? ' Demand = production + net import.' : ''}</p>${gasNote ? `<p class="ov2-note">${esc(gasNote)}</p>` : ''}`;
   }
   function overviewPanel(T) {
@@ -778,7 +787,7 @@ ${rows(r)}${groups ? mixBar(groups) : ''}${x && !x.groups ? '<p class="ov2-note"
       : `${old.length === n ? 'All' : old.length + ' of ' + n} values are from ${hm(ts[0])}${hm(ts[0]) !== hm(ts[ts.length - 1]) ? '–' + hm(ts[ts.length - 1]) : ''} UTC (${ageNote(ts[ts.length - 1]).split(' · ')[1]} or older). Hover a country for its time.`;
     const us = !isEU && st.us && !OIL_LAYERS.includes(l) ? `<div class="ov2-sub2">United States grid, ${esc(st.us.date)} (EIA-930, daily${st.us.status === 'preliminary_reported_values' ? ', preliminary' : ''})</div>${rows([['Demand', fmt(st.us.demandTwh, 2) + ' TWh'], ['Generation', fmt(st.us.genTwh, 2) + ' TWh']])}` : '';
     const groups = isEU && ['ren', 'co2', 'demand'].includes(l) ? (s ? s.groups : T.groups) : null;
-    return `<div class="ov2-eyebrow">${isEU ? (h ? 'EUROPE AT ' + esc(hl(h)) + ' UTC' : l === 'gas' && st.gas && st.gas.n ? 'EUROPE · ' + esc(NordlGasUse.range(st.gas).toUpperCase()) : 'EUROPE · LATEST') : 'WORLD'} · ${esc(L.name.toUpperCase())}</div>
+    return `<div class="ov2-eyebrow">${isEU ? (h ? 'EUROPE AT ' + esc(wl(h).toUpperCase()) + ' UTC' : l === 'gas' && st.gas && st.gas.n ? 'EUROPE · ' + esc(NordlGasUse.range(st.gas).toUpperCase()) : 'EUROPE · LATEST') : 'WORLD'} · ${esc(L.name.toUpperCase())}</div>
 ${head != null ? `<div class="ov2-selname">${esc(val(l, head, true))}</div><div class="ov2-s">${esc(sub)}</div>` : `<div class="ov2-selname">${n} countries</div><div class="ov2-s">with data on this layer</div>`}
 ${groups ? mixBar(groups) : ''}${top.length ? `<div class="ov2-sub2">Highest</div>${lst(top)}` : '<p class="ov2-why">No data for this layer yet.</p>'}${low.length ? `<div class="ov2-sub2">Lowest</div>${lst(low)}` : ''}
 ${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${isEU && l === 'gas' && st.gas ? `${gasNames(st.gas.monthly) ? `<p class="ov2-note">Monthly average instead, not in the total or the lists: ${esc(st.gas.monthly.filter(k => st.geo.europe.countries[k]).sort((a, b) => gasMonth(b).value - gasMonth(a).value).map(k => nameOf(k) + ' ' + fmt(gasMonth(k).value)).join(', '))} GWh a day.</p>` : ''}${gasNames(st.gas.little) ? `<p class="ov2-note">Uses no gas, or very little: ${esc(gasNames(st.gas.little))} (yearly figures, not in the total or the lists).</p>` : ''}<p class="ov2-note">Not known: ${esc(gasNames(st.gas.grey))}. Tap one for the reason.</p>` : ''}${us}
@@ -793,7 +802,7 @@ ${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${isEU && l =
   /* ---------- charts ---------- */
   function charts(T) {
     return `<div class="ov2-grid2">
-<section class="ov2-card"><h2>Renewable share${lost('eg') ? '' : `, last ${st.d.series.length} hours`}</h2><p class="ov2-sub" id="ov2-line-note">${esc(lineNote(st.d))}</p>${renChart()}</section>
+<section class="ov2-card"><h2>Renewable share${lost('eg') || !st.d.series.length ? '' : `, last ${st.d.series.length} hours`}</h2><p class="ov2-sub" id="ov2-line-note">${esc(lineNote(st.d))}</p>${renChart()}</section>
 <section class="ov2-card"><h2>Day-ahead price by zone</h2><p class="ov2-sub">This hour, €/MWh · each dot is one bidding zone</p>${priceDots()}</section>
 </div>
 <div class="ov2-grid2">
@@ -812,16 +821,16 @@ ${oldNote ? `<p class="ov2-note ov2-age">${esc(oldNote)}</p>` : ''}${isEU && l =
   }
   function renChart() {
     if (lost('eg')) return '';
-    const s = st.d.series.filter(p => p.ren != null); if (s.length < 2) return st.d.hours.length < 2 || st.d.same.enough ? '<p class="ov2-empty">Hourly history is still building up.</p>' : '';
+    const s = st.d.series.filter(p => p.ren != null); if (s.length < 2) return st.d.hours.length === 1 || st.d.hours.length && st.d.same.enough ? '<p class="ov2-empty">Hourly history is still building up.</p>' : '';
     const vs = s.map(p => p.ren), hi = Math.min(100, Math.ceil((Math.max(...vs) + 5) / 10) * 10), lo = Math.max(0, Math.floor((Math.min(...vs) - 5) / 10) * 10);
     const step = 546 / (s.length - 1), X = i => 44 + i * step, Y = v => 200 - (v - lo) / (hi - lo) * 180;
     const d = 'M' + s.map((p, i) => f1(X(i)) + ' ' + f1(Y(p.ren))).join(' L'), pk = vs.indexOf(Math.max(...vs)), last = s.length - 1;
-    const hit = s.map((p, i) => `<rect x="${f1(X(i) - step / 2)}" y="10" width="${f1(step)}" height="190" fill="transparent"${tip(`<div class="ov2-tt">${hl(p.h)} UTC</div>${tipRows([['Renewable share', fmt(p.ren, 1) + ' %'], ['Demand', fmt(p.gw, 1) + ' GW'], ['Countries', String(p.n)], ['From', srcText(p.src)]])}`)}/>`).join('');
+    const hit = s.map((p, i) => `<rect x="${f1(X(i) - step / 2)}" y="10" width="${f1(step)}" height="190" fill="transparent"${tip(`<div class="ov2-tt">${wl(p.h)} UTC</div>${tipRows([['Renewable share', fmt(p.ren, 1) + ' %'], ['Demand', fmt(p.gw, 1) + ' GW'], ['Countries', String(p.n)], ['From', srcText(p.src)]])}`)}/>`).join('');
     const cur = st.hour != null ? s.findIndex(p => p.h === st.d.hours[st.hour]) : -1;
     return `<svg viewBox="0 0 600 230" role="img" aria-label="Renewable share over the last ${s.length} hours, from ${fmt(Math.min(...vs))} to ${fmt(Math.max(...vs))} percent" class="ov2-chart">
 <defs><linearGradient id="ov2ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddbb0" stop-opacity=".5"/><stop offset="1" stop-color="#3ddbb0" stop-opacity="0"/></linearGradient><filter id="ov2blur"><feGaussianBlur stdDeviation="4"/></filter></defs>
 ${[0, 1, 2, 3].map(i => { const v = lo + (hi - lo) * i / 3, y = Y(v); return `<line x1="44" x2="590" y1="${f1(y)}" y2="${f1(y)}" stroke="#1b3040"/><text x="4" y="${f1(y + 4)}" class="ov2-ax">${Math.round(v)} %</text>`; }).join('')}
-<text x="44" y="222" class="ov2-ax">${hl(s[0].h)}</text><text x="${f1(X(Math.floor(last / 2)))}" y="222" class="ov2-ax" text-anchor="middle">${hl(s[Math.floor(last / 2)].h)}</text><text x="590" y="222" class="ov2-ax" text-anchor="end">${hl(s[last].h)} UTC</text>
+<text x="44" y="222" class="ov2-ax">${wl(s[0].h)}</text><text x="${f1(X(Math.floor(last / 2)))}" y="222" class="ov2-ax" text-anchor="middle">${hl(s[Math.floor(last / 2)].h)}</text><text x="590" y="222" class="ov2-ax" text-anchor="end">${wl(s[last].h)} UTC</text>
 <path d="${d} L${f1(X(last))} 200 L44 200 Z" fill="url(#ov2ar)"/><path d="${d}" fill="none" stroke="#3ddbb0" stroke-width="7" opacity=".45" filter="url(#ov2blur)"/>
 <path class="ov2-draw" d="${d}" fill="none" stroke="#7ef5d2" stroke-width="2.6" stroke-linejoin="round"/>
 ${cur >= 0 ? `<line x1="${f1(X(cur))}" x2="${f1(X(cur))}" y1="14" y2="200" stroke="#f2a541" stroke-width="1.5" stroke-dasharray="3 3"/>` : ''}
@@ -872,11 +881,11 @@ ${Z.map((z, i) => { const y = 26 + i * rh, x = X(z.eur), c = shade(P.ramp[stepOf
         layersSvg.push(`<path d="${d}" fill="${c}" fill-opacity=".85" stroke="#0c1822" stroke-width="1"/>`); base = top2;
       });
       const cur = st.hour != null ? st.hour : -1;
-      const hit = S.map((s, i) => `<rect x="${f1(X(i) - step / 2)}" y="20" width="${f1(step)}" height="130" fill="transparent"${tip(`<div class="ov2-tt">${hl(s.h)} UTC</div>${tipRows(MIXCOL.filter(x => s.groups[x[0]] > 0).map(x => [x[1], fmt(s.groups[x[0]] / 1000, 1) + ' GW']))}`)}/>`).join('');
+      const hit = S.map((s, i) => `<rect x="${f1(X(i) - step / 2)}" y="20" width="${f1(step)}" height="130" fill="transparent"${tip(`<div class="ov2-tt">${wl(s.h)} UTC</div>${tipRows(MIXCOL.filter(x => s.groups[x[0]] > 0).map(x => [x[1], fmt(s.groups[x[0]] / 1000, 1) + ' GW']))}`)}/>`).join('');
       area = `<svg viewBox="0 0 600 172" role="img" aria-label="Generation by source over the last ${S.length} hours, stacked, in gigawatts" class="ov2-chart">
 <line x1="36" x2="590" y1="150" y2="150" stroke="#1b3040"/><text x="0" y="${f1(Y(ymax) + 4)}" class="ov2-ax">${fmt(ymax / 1000)} GW</text>${layersSvg.join('')}
 ${cur >= 0 ? `<line x1="${f1(X(cur))}" x2="${f1(X(cur))}" y1="16" y2="150" stroke="#f2a541" stroke-width="1.5" stroke-dasharray="3 3"/>` : ''}
-<text x="36" y="166" class="ov2-ax">${hl(S[0].h)}</text><text x="590" y="166" class="ov2-ax" text-anchor="end">${hl(S[S.length - 1].h)} UTC</text>${hit}</svg>`;
+<text x="36" y="166" class="ov2-ax">${wl(S[0].h)}</text><text x="590" y="166" class="ov2-ax" text-anchor="end">${wl(S[S.length - 1].h)} UTC</text>${hit}</svg>`;
     }
     return `<div class="ov2-mixwrap">${ring}<div class="ov2-mixlegend">${parts.map(p => `<div><i style="background:${p[2]}"></i><span>${esc(p[0])}</span><b>${Math.round(p[1])} %</b></div>`).join('')}</div></div>${area}`;
   }
