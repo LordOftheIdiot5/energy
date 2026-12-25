@@ -11,6 +11,9 @@
 
   function show(date, list) {
     days.querySelectorAll('a').forEach(a => a.setAttribute('aria-current', String(a.dataset.d === date)));
+    // on a phone the days are a row that scrolls: bring the chosen one into view, without moving the page
+    const a = days.querySelector('a[aria-current=true]'), row = days.getBoundingClientRect(), at = a && a.getBoundingClientRect();
+    if (at && (at.left < row.left || at.right > row.right)) days.scrollLeft += at.left - row.left - (row.width - at.width) / 2;
     box.innerHTML = '<p class="meta">Loading…</p>';
     get('data/briefings/' + date + '.json').then(b => {
       if (!b || !Array.isArray(b.stories)) { box.innerHTML = '<p class="meta">This briefing could not be loaded.</p>'; return; }
