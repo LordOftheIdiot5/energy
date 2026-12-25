@@ -31,6 +31,7 @@ on:
       - tests/test_prices_answer.cjs
       - weather-answer.js
       - planned-answer.js
+      - atlas-projects.js
       - weather-answer.css
       - planned-answer.css
       - scripts/weather_demand.py
@@ -39,6 +40,7 @@ on:
       - scripts/planned_summary.py
       - tests/test_weather_answer_browser.cjs
       - tests/test_planned_*
+      - tests/test_atlas_pick_browser.cjs
       - hydro-answer.js
       - hydro-answer.css
       - tests/test_hydro_answer.cjs
@@ -223,6 +225,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_prices_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_weather_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_planned_answer_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_atlas_pick_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_grid_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_hydro_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_page_scripts_browser.cjs
