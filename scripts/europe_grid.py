@@ -763,7 +763,7 @@ def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, b
     for code, row in doc["countries"].items():   # no new answer in this run, and not shown from ENTSO-E either
         if code not in fresh["countries"] and code not in doc["backup"]["countries"]:
             doc["countries"][code] = recheck(row)
-    record = grid_corrections.update(grid_corrections.read(root, COUNTRIES), fresh["countries"], HOURLY_FIELDS)
+    record = grid_corrections.collect(root, COUNTRIES, fresh["countries"], HOURLY_FIELDS)
     doc["corrections"] = {code: grid_corrections.verdict(s) for code, s in record.items()}
     if not report["ok"]:
         print("EUROPE_GRID " + json.dumps(report))
@@ -772,8 +772,6 @@ def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, b
         doc["collectedAt"] = previous.get("collectedAt") or doc["collectedAt"]   # nothing new from Energy-Charts
     validate(doc, now)
     write(path, doc)
-    if fresh["countries"]:
-        grid_corrections.write(root, record)
     print("EUROPE_GRID " + json.dumps({**report, "countries": len(doc["countries"]), "flows": len(doc["flows"]),
                                        "frequency": bool(doc["frequency"]), "installed": len(doc["installed"]),
                                        "backup": sorted(doc["backup"]["countries"])}))

@@ -35,12 +35,14 @@
   }
   const FIRST = 'First figures. They are often corrected later.';
   const early = (eg, k) => { const c = eg && eg.corrections && eg.corrections[k]; return !!c && c.early === true; };
+  // shown only where the page's figures are Energy-Charts' own: a country that comes from the backup keeps its mark in the file, unseen
+  const marked = (eg, k) => early(eg, k) && !(eg.backup && eg.backup.countries && eg.backup.countries[k]);
   // eg: europe-grid-v1.json, en: energy.json, gb: gb-fuel-mix-v1.json; any may be missing. code -> { mix, genMw, ren, loadMw, netImportMw, time, src, ... }
   function newest(eg, en, gb, now) {
     const C = {}, held = t => now - Date.parse(t) < LIMIT_MS, g = en && en.grid;
     Object.entries(Object.assign({}, eg && eg.countries, eg && eg.backup && eg.backup.countries)).forEach(([k, c]) => {
       const L = c.latest; if (!L || !L.mixMw || !held(L.timeUtc)) return;
-      C[k] = { mix: L.mixMw, loadMw: L.loadMw, netImportMw: L.netImportMw, time: L.timeUtc, provider: c.source || 'Energy-Charts', src: c.source ? c.source + (c.area ? ', ' + c.area : '') : 'Energy-Charts', area: c.area, backup: !!c.source, first: !c.source && early(eg, k) };
+      C[k] = { mix: L.mixMw, loadMw: L.loadMw, netImportMw: L.netImportMw, time: L.timeUtc, provider: c.source || 'Energy-Charts', src: c.source ? c.source + (c.area ? ', ' + c.area : '') : 'Energy-Charts', area: c.area, backup: !!c.source, first: marked(eg, k) };
     });
     const newer = (k, m) => { const c = C[k], t = Date.parse((g.since || {})[k]);
       return k === 'NO' && c && c.backup && m.hydro > 0 && m.consumption > 0 && t > Date.parse(c.time) + 3600e3 && Date.parse(g.checkedAt) - t <= STILL_MS; };
@@ -55,5 +57,5 @@
     Object.values(C).forEach(c => Object.assign(c, share(c.mix)));
     return C;
   }
-  return { newest, early, FIRST, share, gbMix, use, useTogether, LIMIT_MS };
+  return { newest, early, marked, FIRST, share, gbMix, use, useTogether, LIMIT_MS };
 });

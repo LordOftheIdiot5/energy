@@ -154,7 +154,7 @@
   }
   function hours(P, now) {
     const G = against(rowsOf(P.k), now); if (!G) return '<p class="pa-small">We have no complete hours from the last day for this country.</p>';
-    return table(`${esc(P.name)}, whole hours, local time, MW`, ['Hour', 'Made', 'Used', 'Wind', 'Sun', 'Source'], G.past.slice().reverse().map(r => [`${day(r.t, P.tz)}, ${clock(r.t, P.tz)}`, mw(r.made), r.load == null ? 'not given' : mw(r.load), mw(r.wind), mw(r.solar), esc(r.src)])) + `<p class="pa-small">Hours with a source missing are left out.${RULE.early(S.eg, P.k) && G.past.some(r => r.src === 'Energy-Charts') ? ' ' + RULE.FIRST : ''}</p>`;
+    return table(`${esc(P.name)}, whole hours, local time, MW`, ['Hour', 'Made', 'Used', 'Wind', 'Sun', 'Source'], G.past.slice().reverse().map(r => [`${day(r.t, P.tz)}, ${clock(r.t, P.tz)}`, mw(r.made), r.load == null ? 'not given' : mw(r.load), mw(r.wind), mw(r.solar), esc(r.src)])) + `<p class="pa-small">Hours with a source missing are left out.${RULE.marked(S.eg, P.k) && G.past.some(r => r.src === 'Energy-Charts') ? ' ' + RULE.FIRST : ''}</p>`;
   }
   function put(id, html) {   // changed parts only, and the keyboard keeps its place
     const e = $(id); if (!e || e.dataset.was === html) return; const a = document.activeElement, i = e.contains(a) ? [...e.querySelectorAll('a,button,[tabindex]')].indexOf(a) : -1;

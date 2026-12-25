@@ -209,7 +209,7 @@
       // an hour without one of the country's main groups has no share, CO2 or total, only its demand
       (rowsOf[k] || []).forEach(r => {
         const s = r.gap.length ? null : mixStats(r.mix); if (!s && r.load == null) return;
-        C[k].byHour[r.h] = Object.assign(s || { gen: null, ren: null, co2: null, groups: null }, { loadMw: r.load != null ? r.load : null, src: r.src, first: r.src === 'Energy-Charts' && NordlGeneration.early(eg, k) });
+        C[k].byHour[r.h] = Object.assign(s || { gen: null, ren: null, co2: null, groups: null }, { loadMw: r.load != null ? r.load : null, src: r.src, first: r.src === 'Energy-Charts' && NordlGeneration.marked(eg, k) });
       });
     });
     // 3) Great Britain's half-hours averaged to hours

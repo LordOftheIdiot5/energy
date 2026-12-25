@@ -51,7 +51,12 @@ const LINE = 'First figures. They are often corrected later.', flat = x => x.rep
     }
     // the mark belongs to Energy-Charts' figures only
     assert.deepEqual(first(doc(true)), ['CH']); assert.deepEqual(first(doc(false)), []);
-    const other = doc(true); other.backup.countries.CH = row('Switzerland', half, { source: 'ENTSO-E' }); assert.deepEqual(first(other), []);
+    const other = doc(true); other.backup.countries.CH = row('Switzerland', half, { source: 'ENTSO-E' }); assert.deepEqual(first(other), []); assert.equal(other.corrections.CH.early, true, 'the mark itself stays');
+    // seen on the page: while the country comes from ENTSO-E nothing says "first figures", and it is in the lists
+    const p = await browser.newPage({ viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' });
+    for (const [n, json] of [['europe-grid-v1', other], ['energy', energy], ['gb-fuel-mix-v1', { rows: [] }]]) await p.route(`**/data/${n}.json*`, r => r.fulfill({ json }));
+    await p.goto(base, { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.locator('#ov2 [data-layer=ren]').click();
+    const all = flat(await p.locator('#ov2').innerText()); assert.ok(!/first figures/i.test(all), 'from ENTSO-E'); assert.match(all, /Switzerland 50 %/i);
     console.log('PASS first figures are marked and in no comparison');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

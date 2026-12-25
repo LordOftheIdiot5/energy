@@ -136,7 +136,7 @@ ${legendRamp(RAMP_PRICE, '€' + fmt(lo), '€' + fmt(hi) + '/MWh')}`;
       const m = {}, src = {};
       // the same hours, sources and rule as the overview: no share for an hour without one of the country's main groups (m[h] = null)
       list.forEach(x => { let g = 0, r = 0; src[x.h] = x.src; Object.entries(x.mix).forEach(([t, v]) => { if (v < 0) return; g += v; if (REN.includes(t)) r += v; }); if (x.gap.length) m[x.h] = null; else if (g > 0) m[x.h] = r / g * 100; });
-      if (Object.keys(m).length) rows.push({ k, m, src, first: window.NordlGeneration && NordlGeneration.early(eg, k) && Object.values(src).includes('Energy-Charts') });
+      if (Object.keys(m).length) rows.push({ k, m, src, first: window.NordlGeneration && NordlGeneration.marked(eg, k) && Object.values(src).includes('Energy-Charts') });
     });
     if (!rows.length) return empty('No hourly generation data available.', 'eg');
     const hours = [...new Set(rows.flatMap(r => Object.keys(r.m)))].sort().slice(-24), n = hours.length;
