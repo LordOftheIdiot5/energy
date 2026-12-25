@@ -428,6 +428,12 @@
   function briefSrc(s) {
     return `<p class="ov2-brief-src">${esc(s.source || '')}${s.ageNote ? ' \u00b7 ' + esc(s.ageNote) : ''}${s.estimate ? ' \u00b7 <span class="ov2-brief-est">estimate</span>' : ''}</p>`;
   }
+  // a published text that was wrong is not rewritten: what is right stands under it (scripts/briefing.py --correct)
+  function briefFix(c) {
+    if (!c || !c.right) return '';
+    const on = new Date(c.corrected + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    return `<div class="ov2-brief-fix"><b>Corrected ${esc(on)}.</b> It said: ${esc(c.said)} <span>Right: ${esc(c.right)}</span></div>`;
+  }
   function briefSpark(sp) {
     const v = (sp && sp.values || []).filter(x => x != null && isFinite(x)); if (v.length < 3) return '';
     const all = sp.normal != null ? v.concat([sp.normal]) : v, mx = Math.max(...all), mn = Math.min(...all);
@@ -441,10 +447,10 @@
     const b = st.brief; if (!b) return '';
     const [lead, ...rest] = b.stories, tm = rest.find(s => s.type === 'tomorrow'), cards = rest.filter(s => s !== tm).slice(0, tm ? 2 : 3).concat(tm ? [tm] : []), dt = new Date(b.date + 'T12:00:00Z'), gen = b.generated ? new Date(b.generated) : null;
     const day = dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
-    const card = s => `<article class="ov2-brief-card ov2-t-${esc(s.topic)}"><p class="ov2-brief-tag">${esc(TOPIC[s.topic] || s.topic)}</p><h3>${esc(s.title)}</h3><p class="ov2-brief-d">${esc(s.detail)}</p>${briefSrc(s)}${briefLink(s)}</article>`;
+    const card = s => `<article class="ov2-brief-card ov2-t-${esc(s.topic)}"><p class="ov2-brief-tag">${esc(TOPIC[s.topic] || s.topic)}</p><h3>${esc(s.title)}</h3><p class="ov2-brief-d">${esc(s.detail)}</p>${briefFix(s.correction)}${briefSrc(s)}${briefLink(s)}</article>`;
     return `<section class="ov2-card ov2-brief" aria-labelledby="ov2-brief-h">
 <div class="ov2-brief-head"><h2 id="ov2-brief-h">Today in energy</h2><span class="ov2-brief-meta">${esc(day)}${gen && !isNaN(gen) ? ' \u00b7 updated ' + esc(gen.toISOString().slice(11, 16)) + ' UTC' : ''}</span><a class="ov2-brief-past" href="briefings.html">Past briefings</a></div>
-<article class="ov2-brief-lead ov2-t-${esc(lead.topic)}"><div class="ov2-brief-text"><p class="ov2-brief-tag">${esc(TOPIC[lead.topic] || lead.topic)}</p><h3>${esc(lead.title)}</h3><p class="ov2-brief-d">${esc(lead.detail)}</p>${briefSrc(lead)}${briefLink(lead)}</div>${briefSpark(lead.spark)}</article>
+<article class="ov2-brief-lead ov2-t-${esc(lead.topic)}"><div class="ov2-brief-text"><p class="ov2-brief-tag">${esc(TOPIC[lead.topic] || lead.topic)}</p><h3>${esc(lead.title)}</h3><p class="ov2-brief-d">${esc(lead.detail)}</p>${briefFix(lead.correction)}${briefSrc(lead)}${briefLink(lead)}</div>${briefSpark(lead.spark)}</article>
 ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>` : ''}
 </section>`;
   }
