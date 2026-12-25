@@ -31,6 +31,11 @@ on:
       - tests/test_prices_answer.cjs
       - weather-answer.js
       - planned-answer.js
+      - company-answer.js
+      - company-answer.css
+      - company-economics.js
+      - economics-overview.js
+      - tests/test_company_answer*
       - last-weeks.js
       - last-weeks.css
       - scripts/last_weeks.py
@@ -218,6 +223,7 @@ jobs:
           node tests/test_weather_answer.cjs
           node tests/test_planned_answer.cjs
           node tests/test_last_weeks.cjs
+          node tests/test_company_answer.cjs
           python3 -m unittest discover -s tests -p "test_last_weeks.py"
           python3 -m unittest discover -s tests -p "test_weather_demand.py"
           python3 -m unittest discover -s tests -p "test_planned_summary.py"
@@ -240,6 +246,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_weather_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_planned_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_last_weeks_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_company_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_atlas_pick_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_grid_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_hydro_answer_browser.cjs

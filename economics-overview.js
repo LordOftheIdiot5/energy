@@ -7,9 +7,9 @@
   if (!host) return;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const PERIOD_RE = new RegExp('[0-9]{4}-(?:[0-9]{2}-[0-9]{2}|S[12]|[0-9]{2})(?![0-9])', 'g');
   const STOCKWATCH = 'https://stocks.nordl.dev/company-preview.html?id=';
-  let data = null, company = null;
+  const N = () => window.NordlCompany;   // sentences and the corrections of the Worker's file: company-answer.js
+  let data = null, company = '';
 
   function period(p) {
     if (!p) return '';
@@ -31,8 +31,6 @@
   }
   const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v));
   const pct = v => v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
-  // Engine explanations use ISO periods; show them the way the rest of the page does.
-  const readable = t => String(t || '').replace(PERIOD_RE, m => period(m));
   const KIND = {observed: 'Observed benchmark', estimated: 'Estimate from benchmarks', scenario: 'Scenario'};
 
   function spark(points, label) {
@@ -46,17 +44,10 @@
     return `<svg class="ce-spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}: ${vals.length} periods from ${num(vals[0])} to ${num(vals.at(-1))}">${zero}<polyline points="${xy.join(' ')}"/><circle cx="${last[0]}" cy="${last[1]}" r="2.5"/></svg>`;
   }
 
-  // ---------------------------------------------------------------- benchmark strip
-  function strip() {
-    const cards = data.overview.benchmarks.filter(b => b.latest).map(b => `
-      <li class="ce-bench">
-        <div class="ce-bench-label">${esc(b.label)}</div>
-        <div class="ce-bench-value">${num(b.latest.value)} <small>${esc(b.unit)}</small></div>
-        <div class="ce-bench-meta">${esc(period(b.latest.date))}${b.change_pct == null ? '' : ` · <span title="Change of the ${b.spark_frequency === 'half' ? 'half-year' : 'monthly'} average against the previous one">${pct(b.change_pct)}</span>`}</div>
-        ${spark(b.spark, b.label + (b.spark_frequency === 'half' ? ', half-yearly' : ', monthly averages'))}
-        <div class="ce-bench-src">${esc(b.source)}</div>
-      </li>`).join('');
-    return `<h3 class="ce-h">Benchmarks</h3><ul class="ce-strip" aria-label="Benchmark prices used by the models">${cards}</ul>`;
+  // ---------------------------------------------------------------- the prices
+  function prices() {
+    const rows = data.overview.benchmarks.filter(b => b.latest).map(b => `<tr><th scope="row">${esc(b.label)}</th><td>${num(b.latest.value)} ${esc(b.unit)}</td><td>${esc(period(b.latest.date))}</td><td>${esc(N().change(b, data.generated_at))}</td><td>${esc(b.source)}</td></tr>`);
+    return [`The ${rows.length} prices`, `<div class="wa-scroll" tabindex="0" role="region" aria-label="The prices"><table><caption>The newest figure of each price, and how its average has changed</caption><thead><tr><th scope="col">Price</th><th scope="col">Newest</th><th scope="col">From</th><th scope="col">Change of the average</th><th scope="col">Source</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`];
   }
 
   // ---------------------------------------------------------------- industry monitor
@@ -78,7 +69,9 @@
   function badges(m) {
     const b = [`<span class="ce-badge">${esc(KIND[m.kind] || m.kind)}</span>`];
     if (m.coverage === 'partial') b.push('<span class="ce-badge ce-warn" title="Some cost components are not yet in the model">Partial model</span>');
-    if (m.freshness?.state === 'stale') b.push(`<span class="ce-badge ce-warn">Stale · ${m.freshness.age_days} days</span>`);
+    if (m.freshness?.state === 'stale') b.push(`<span class="ce-badge ce-warn">${m.freshness.age_days} days old</span>`);
+    // WORKER CORRECTION (economics.mjs, freshness): it calls a yearly or half-yearly figure "current"; here it is named by its kind.
+    else if (m.frequency === 'year' || m.frequency === 'half') b.push(`<span class="ce-badge ce-warn">${m.frequency === 'year' ? 'Yearly' : 'Half-yearly'} figure</span>`);
     if (m.latest && !m.latest.complete) b.push('<span class="ce-badge">Period in progress</span>');
     return b.join('');
   }
@@ -87,9 +80,9 @@
     return `<article class="ce-model" id="ce-${esc(m.model_id.replace('.', '-'))}">
       <header><h4>${esc(m.label)}</h4><div class="ce-badges">${badges(m)}</div></header>
       <div class="ce-value">${num(m.latest.value)} <small>${esc(m.unit)}</small></div>
-      <div class="ce-meta">${esc(period(m.latest.period))}${m.change == null ? '' : ` · ${signed(m.change)} ${esc(m.unit)} vs ${esc(period(m.previous.period))}`}</div>
+      <div class="ce-meta">${esc(period(m.latest.period))}</div>
       ${spark(m.spark, m.label)}
-      ${m.explanation ? `<p class="ce-explain">${esc(readable(m.explanation.text))}</p>` : ''}
+      ${N().cause(m) ? `<p class="ce-explain">It ${esc(N().cause(m))}</p>` : ''}
       ${inputsTable(m)}
     </article>`;
   }
@@ -97,10 +90,9 @@
   function industry() {
     const ms = data.overview.models;
     const live = ms.filter(m => m.latest), blocked = ms.filter(m => !m.latest);
-    return `<h3 class="ce-h">Industry monitor</h3>
-      <div class="ce-models">${live.map(modelCard).join('')}</div>
-      ${blocked.length ? `<details class="ce-blocked"><summary>${blocked.length} models waiting for data</summary><ul class="ce-list">${blocked.map(m =>
-        `<li><b>${esc(m.label)}</b>: ${esc((m.missing || []).join('; ') || 'inputs not yet published')}</li>`).join('')}</ul></details>` : ''}`;
+    return ['How each figure is worked out', `<div class="ce-models">${live.map(modelCard).join('')}</div>
+      ${blocked.length ? `<details class="ce-blocked"><summary>Without data: ${blocked.length}</summary><ul class="ce-list">${blocked.map(m =>
+        `<li><b>${esc(m.label)}</b>: ${esc((m.missing || []).join('; ') || 'inputs not yet published')}</li>`).join('')}</ul></details>` : ''}`];
   }
 
   // ---------------------------------------------------------------- company monitor
@@ -112,25 +104,22 @@
         const m = modelById(x.model);
         const val = m?.latest ? `${num(m.latest.value)} ${esc(m.unit)} <span class="ce-muted">${esc(period(m.latest.period))}</span>` : '<span class="ce-muted">waiting for data</span>';
         return `<div class="ce-ex"><span>${esc(x.segment)}</span><span class="ce-muted">${esc(m?.label || x.model)}</span><span>${val}</span></div>`;
-      }).join('') : `<div class="ce-ex"><span class="ce-muted">${esc((c.gaps || []).join(' ') || 'No model yet')}</span></div>`;
-      const open = data.companies?.[c.id] ? `<button type="button" class="ce-open" data-company="${esc(c.id)}" aria-controls="ceCompanyPanel">Open panel</button>` : '';
-      return `<tr><th scope="row">${esc(c.name)}<div class="ce-muted">${esc(c.country)}</div></th><td>${ex}</td>
+      }).join('') : '';
+      const gaps = (c.gaps || []).map(t => `<div class="ce-ex"><span class="ce-muted">${esc(t)}</span></div>`).join('');
+      const open = data.companies?.[c.id] ? `<button type="button" class="ce-open" data-company="${esc(c.id)}" aria-controls="coAnswer">Show it above</button>` : '';
+      return `<tr><th scope="row">${esc(c.name)}<div class="ce-muted">${esc(c.country)}</div></th><td>${ex}${gaps}</td>
         <td>${open}<a class="ce-sw" href="${STOCKWATCH + encodeURIComponent(c.id)}">Stockwatch ↗</a></td></tr>`;
     }).join('');
-    return `<h3 class="ce-h">Company exposure monitor</h3>
-      <p class="sub">Which benchmark economics each company is exposed to, by industry segment. Exposure is not a company result: no volumes, weights, hedges or costs of the company are used.</p>
+    return ['Which figures belong to which company', `<p class="sub">By what each company makes. None of the company’s own volumes, contracts or costs are used.</p>
       <table class="ce-table ce-companies"><caption class="ce-visually-hidden">Company exposures to benchmark economics</caption>
-      <thead><tr><th scope="col">Company</th><th scope="col">Segment · model · latest</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table>
-      <div id="ceCompanyPanel" class="ce-company" aria-live="polite"></div>`;
+      <thead><tr><th scope="col">Company</th><th scope="col">Segment · model · latest</th><th scope="col"></th></tr></thead><tbody>${rows}</tbody></table>`];
   }
 
   function companyPanel(id) {
     const out = document.getElementById('ceCompanyPanel');
     const c = data.companies?.[id];
     if (!out || !c) return;
-    company = id;
-    for (const b of host.querySelectorAll('.ce-open')) b.setAttribute('aria-pressed', String(b.dataset.company === id));
-    out.innerHTML = `<h4>${esc(c.company.name)} · benchmark exposure</h4>` + c.panels.map((p, k) => {
+    out.innerHTML = `<h4>${esc(c.company.name)} : history, and what a 10 % rise does</h4>` + c.panels.map((p, k) => {
       if (!p.latest) return `<section class="ce-panel"><h5>${esc(p.segment)} · ${esc(p.label)}</h5><p class="ce-muted">Not computable yet: ${esc((p.missing || []).join('; '))}</p></section>`;
       const unitOf = key => p.latest.inputs.find(i => i.key === key)?.unit || '';
       const sens = (p.sensitivity || []).filter(s => s.delta).slice(0, 6).map(s =>
@@ -141,7 +130,7 @@
         <div class="ce-value">${num(p.latest.value)} <small>${esc(p.unit)}</small> <span class="ce-muted">${esc(period(p.latest.period))}</span></div>
         <div class="ce-chart" id="ceChart${k}"></div>
         <table class="ce-table ce-sens"><caption>Effect of a 10% rise in one input or assumption</caption><tbody>${sens}</tbody></table>
-        ${be}${p.explanation ? `<p class="ce-explain">${esc(readable(p.explanation.text))}</p>` : ''}
+        ${be}${N().cause(p) ? `<p class="ce-explain">It ${esc(N().cause(p))}</p>` : ''}
       </section>`;
     }).join('') + `<p class="ce-muted"><a href="${STOCKWATCH + encodeURIComponent(id)}">${esc(c.company.name)} on Stockwatch ↗</a></p>`;
     c.panels.forEach((p, k) => {
@@ -158,39 +147,33 @@
       .map(m => ({m, rel: Math.abs(m.change) / Math.max(Math.abs(m.previous.value), 1e-9)}))
       .sort((a, b) => b.rel - a.rel);
     if (!list.length) return '';
-    return `<h3 class="ce-h">What changed</h3><ol class="ce-changes">${list.map(({m}) => `<li>
+    return ['What changed since the period before', `<ol class="ce-changes">${list.map(({m}) => `<li>
       <span class="ce-dir" aria-hidden="true">${m.change > 0 ? '▲' : '▼'}</span>
-      <span><a href="#ce-${esc(m.model_id.replace('.', '-'))}">${esc(m.label)}</a>${esc(readable((m.explanation?.text || '').startsWith(m.label) ? m.explanation.text.slice(m.label.length) : ': ' + (m.explanation?.text || '')))}</span></li>`).join('')}</ol>`;
+      <span><a href="#ce-${esc(m.model_id.replace('.', '-'))}">${esc(m.label)}</a> ${esc(N().cause(m))}</span></li>`).join('')}</ol>`];
   }
 
-  function render() {
-    const o = data.overview;
-    const when = new Date(data.generated_at);
-    host.innerHTML = `<div class="ce-head"><h3>Industrial economics, computed automatically</h3>
-        <p class="sub">${esc(o.notice)} Inputs as of ${esc(period(o.as_of))}; refreshed ${when.toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC'})} UTC.</p></div>
-      ${strip()}${industry()}${companies()}${changes()}
-      <p class="ce-attr">Sources: U.S. Energy Information Administration; World Bank Commodity Price Data (Pink Sheet), CC BY 4.0; Eurostat energy prices, © European Union, reuse with attribution; ECB and Norges Bank exchange rates. Computed by the Nordl economics engine ${esc(o.engine_version)}.</p>`;
-    host.addEventListener('click', e => {
-      const b = e.target.closest('.ce-open');
-      if (b) companyPanel(b.dataset.company);
-    });
-    // Deep link from Stockwatch: ?economics_company=<directory id>#market opens that company's panel.
-    const linked = new URLSearchParams(location.search).get('economics_company') || '';
-    const first = Object.keys(data.companies || {})[0];
-    if (linked && data.companies?.[linked]) {
-      companyPanel(linked);
-      // The page scrolls to #market itself once loaded; scroll to the panel after that.
-      const go = () => setTimeout(() => document.getElementById('ceCompanyPanel')?.scrollIntoView({block: 'start'}), 400);
-      if (document.readyState === 'complete') go(); else addEventListener('load', go, {once: true});
-    } else if (first) companyPanel(company || first);
+  // Costs, prices and yearly figures that are not in the short list
+  function others() {
+    const left = data.overview.models.filter(m => !N().FIRST.includes(m.model_id));
+    return ['The other costs and prices', `<ul class="ce-list">${left.map(m => { const s = N().say(m); return s ? `<li><b>${esc(s.title)}, ${esc(s.period)}:</b> ${s.text}${s.left ? ` <b>${esc(s.left.text)}</b> ${esc(s.left.after)}.` : ''} ${esc(s.note)}</li>` : `<li><b>${esc(m.label)}:</b> we have no figure yet. Missing: ${esc((m.missing || []).join(' and '))}.</li>`; }).join('')}</ul>`];
   }
+  const fold = (id, part) => part ? `<details class="pa-fold" id="${id}"><summary>${esc(part[0])}</summary><div>${part[1]}</div></details>` : '';
 
-  // only when the panel is opened
-  window.NordlData.when(['market'], () => fetch('data/economics-v1.json', {cache: 'no-cache'})
-    .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
-    .then(d => {
-      if (d?.schema !== 'nordl.economics.export.v1' || !d.overview?.models?.length) throw new Error('shape');
-      data = d; render();
-    })
-    .catch(() => { host.innerHTML = '<p class="sub">The automatic economics overview is not available right now. The scenario calculator below still works with the latest published inputs.</p>'; }));
+  function render(d) {
+    data = d; const o = d.overview, when = new Date(d.generated_at);
+    host.innerHTML = `<details class="pa-fold" id="ceCompanyFold" hidden><summary></summary><div id="ceCompanyPanel" class="ce-company"></div></details>${fold('ceOthers', others())}${fold('ceModels', industry())}${fold('cePrices', prices())}${fold('ceCompanies', companies())}${fold('ceChanges', changes() || null)}
+      <p class="ce-attr">Each figure says which time it is for. Fetched ${when.toLocaleString('en-GB', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC'})} UTC. Sources: U.S. Energy Information Administration; World Bank Commodity Price Data (Pink Sheet), CC BY 4.0; Eurostat energy prices, © European Union, reuse with attribution; Energinet, CC BY 4.0; EEX; USGS; ECB and Norges Bank exchange rates. Computed by the Nordl economics engine ${esc(o.engine_version)}.</p>`;
+    document.getElementById('ceCompanyFold').addEventListener('toggle', e => { if (e.target.open) companyPanel(company); });   // a chart needs its width
+  }
+  host.addEventListener('click', e => {
+    const b = e.target.closest('.ce-open'), a = e.target.closest('a[href^="#ce-"]');
+    if (b) { const s = document.getElementById('coPick'); s.value = 'c:' + b.dataset.company; s.dispatchEvent(new Event('change')); s.focus({preventScroll: true}); document.getElementById('market').scrollIntoView({block: 'start'}); }
+    if (a) { e.preventDefault(); document.getElementById('ceModels').open = true; document.getElementById(a.getAttribute('href').slice(1))?.scrollIntoView({block: 'start'}); }
+  });
+  window.NordlEconomics = {render, company(id) {
+    const f = document.getElementById('ceCompanyFold'), c = data?.companies?.[id]; if (!f) return; company = id;
+    for (const b of host.querySelectorAll('.ce-open')) b.setAttribute('aria-pressed', String(b.dataset.company === id));
+    f.hidden = !c?.panels.length; if (f.hidden) f.open = false; else f.querySelector('summary').textContent = `${c.company.name}: history, and what a 10 % rise does`;
+    if (f.open) companyPanel(id);
+  }};
 })();
