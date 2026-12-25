@@ -49,7 +49,10 @@ function ask(){clearTimeout(timer);const m=missing();if(!m.length)return;tries++
  for(const n of m){const s=document.createElement('script');s.src=src[n]+(src[n].includes('?')?'&':'?')+'again='+tries;s.async=true;document.body.append(s);}
  timer=setTimeout(ask,waits[tries]||8000);}
 only();
-window.addEventListener('hashchange',()=>{if(ran['portal.js'])return;show();if(location.hash==='#day')get('day').scrollIntoView();else window.scrollTo({top:0,behavior:'instant'});});
+// the browser jumps down to the section once more when the page has loaded: stay at the top until then, or until the visitor scrolls
+let hold=false;const top=()=>{if(hold&&!ran['portal.js'])window.scrollTo({top:0,behavior:'instant'});},settle=()=>requestAnimationFrame(()=>requestAnimationFrame(top));
+for(const k of ['wheel','touchstart','pointerdown','keydown'])window.addEventListener(k,()=>{hold=false;},{passive:true,capture:true});window.addEventListener('load',settle);
+window.addEventListener('hashchange',()=>{if(ran['portal.js'])return;show();hold=location.hash!=='#day';if(hold){top();settle();}else get('day').scrollIntoView();});
 return {groups,
  again(n){if(ran[n])return true;ran[n]=true;if(n==='portal.js')style.remove();if(!missing().length){clearTimeout(timer);if(window.NordlData)say('');}return false;},   // the script says it runs; true = a second copy, which must do nothing
  end(){show();for(const n of need){const s=document.querySelector('script[src^="'+n+'"]');src[n]=s.getAttribute('src');s.addEventListener('error',()=>{if(!tries)ask();});}
@@ -212,7 +215,7 @@ return {groups,
   <p>Contact Nordl: <a href="mailto:vidar@nordl.dev">Email</a> · <a href="https://t.me/NordlOfficial" rel="noopener noreferrer">Telegram</a> · <a href="https://github.com/LordOftheIdiot5" rel="noopener noreferrer">GitHub</a></p></footer>
 </main></div></div>
 <script src="data-cache.js?v=9015"></script><script>if(!window.NordlData)document.write('<script src="data-cache.js?v=9015&again=1"><\/script>')</script><script src="kit/nordl-cards.js?v=2.1" defer></script><script src="workspace.js?v=k23" defer></script>
-<script src="portal.js?v=pf7" defer></script>
+<script src="portal.js?v=pf8" defer></script>
 <script src="energy-land.js?v=36" defer></script>
 <script src="map-navigation.js?v=71" defer></script>
 <script src="terminal.js?v=9012" defer></script>

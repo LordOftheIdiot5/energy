@@ -20,13 +20,15 @@ function route(){const h=location.hash.slice(1),key=h.startsWith('asset/')?'asse
 // Every way to #prices, #hydro and #grid (address, menu, reload, back) lands at the top, where the answer is; #day lands on the hour chart below it, and #gridMix and the others on their part of the page.
 // Parts of the page arrive later and move it, so the place is held until the visitor scrolls, taps or types.
 let landed=false;const TOPS=['#prices','#hydro','#hydroLab','#grid'],PLACES=['#day','#demand'];
-function land(){if(landed)return;const h=location.hash;if(TOPS.includes(h))window.scrollTo({top:0,behavior:'instant'});else if(PLACES.includes(h)||(h.startsWith('#grid')&&get(h.slice(1))?.open))get(h.slice(1)).scrollIntoView({behavior:'instant'});}
+// Any other page picked in the menu also stays at its top: while the page still loads, the browser itself jumps down to the section, past the title.
+let picked=false;const pageTop=h=>TOPS.includes(h)||(picked&&groups[h.slice(1)]?.[0]===h.slice(1)),settle=()=>requestAnimationFrame(()=>requestAnimationFrame(land));
+function land(){if(landed)return;const h=location.hash;if(pageTop(h))window.scrollTo({top:0,behavior:'instant'});else if(PLACES.includes(h)||(h.startsWith('#grid')&&get(h.slice(1))?.open))get(h.slice(1)).scrollIntoView({behavior:'instant'});}
 function arrive(){landed=false;history.scrollRestoration=([...TOPS,...PLACES].includes(location.hash)||location.hash.startsWith('#grid'))?'manual':'auto';land();}
 for(const k of ['wheel','touchstart','pointerdown','keydown'])window.addEventListener(k,()=>{landed=true;},{passive:true,capture:true});
 new ResizeObserver(land).observe(document.querySelector('main'));
 document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(a&&TOPS.includes(a.hash)&&a.hash===location.hash&&a.pathname===location.pathname)arrive();});   // the same address gives no hashchange
-window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0);arrive();});
-window.addEventListener('pageshow',arrive);arrive();
+window.addEventListener('hashchange',()=>{picked=true;route();window.scrollTo(0,0);arrive();settle();});
+window.addEventListener('load',settle);window.addEventListener('pageshow',e=>{if(e.persisted){picked=false;arrive();}else land();});   // the first one comes when loading ends: whoever has scrolled by then is left alonearrive();
 function node(tag,cls,value){const el=document.createElement(tag);if(cls)el.className=cls;if(value!==undefined)el.textContent=value;return el;}
 function finite(v){return typeof v==='number'&&Number.isFinite(v);}
 function avg(v){return Array.isArray(v)&&v.length&&v.every(finite)?v.reduce((a,b)=>a+b,0)/v.length:null;}

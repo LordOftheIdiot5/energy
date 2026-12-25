@@ -42,6 +42,21 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
     await p.locator('#enLate button').waitFor({timeout: 60000}); assert.match(await p.locator('#enLate').innerText(), /could not be loaded/); assert.equal(asked['portal.js'], 5); assert.ok(await p.evaluate(() => window.most) <= 3);
     await ctx.close();
   }
+  // A page picked in the menu while the whole page still loads: the visitor stands at its top, before and after the loading ends. Who scrolls is left alone.
+  async function early(width) {
+    for (const how of ['fine', 'ever']) for (const h of ['#gas', '#market', '#gas scroll', '#hydro scroll']) {
+      const held = [], [hash, scroll] = h.split(' ');
+      const c = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo'}), q = await c.newPage(), y = () => q.evaluate(() => scrollY);
+      await q.route('**/brand/energy-mark.svg', r => { held.push(r); }); if (how === 'ever') await q.route(u => u.pathname.endsWith('/portal.js'), r => r.abort());
+      await q.goto(base + 'index.html#prices', {waitUntil: 'commit'}); await q.locator('#priceNow .pa-big').waitFor({timeout: 30000});
+      if (width < 700) await q.locator('#enMenu').click(); await q.locator(`#enNav a[href="${hash}"]`).click(); await q.locator(hash).waitFor(); await q.waitForTimeout(400);
+      assert.equal(await q.evaluate(() => document.readyState), 'interactive', 'still loading'); assert.ok(await y() < 50, `${how} ${hash} before: ${await y()}`);
+      if (scroll) { await q.mouse.move(width / 2, 500); await q.mouse.wheel(0, 600); await q.waitForFunction(() => scrollY > 200); }
+      for (const r of held) await r.continue(); await q.waitForFunction(() => document.readyState === 'complete'); await q.waitForTimeout(700);
+      if (scroll) assert.ok(await y() > 200, `${how}: left alone after scrolling, ${await y()}`); else assert.ok(await y() < 50, `${how} ${hash} after: ${await y()}`);
+      await c.close();
+    }
+  }
   async function noData(width) {   // without data-cache.js there are no figures: say so, one section only
     const {p, ctx} = await open(width, {'data-cache.js': 'ever'}); await p.locator('#enLate button').waitFor({timeout: 30000}); assert.deepEqual(await seen(p), PRICES); await ctx.close();
   }
@@ -50,7 +65,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
   }
   try {
     // two pages at a time: most of this is waiting
-    const jobs = [normal, once, slow, never, noData, overview].flatMap(f => [1200, 390].map(w => [f, w])), bad = [];
+    const jobs = [normal, once, slow, never, early, noData, overview].flatMap(f => [1200, 390].map(w => [f, w])), bad = [];
     const work = async () => { for (let j; (j = jobs.shift());) await j[0](j[1]).then(() => console.log('ok', j[0].name, j[1]), e => { bad.push(e); console.log('FAIL', j[0].name, j[1], String(e.message).split('\n')[0]); }); };
     await Promise.all([work(), work()]); if (bad.length) throw bad[0];
     console.log('page scripts ok');
