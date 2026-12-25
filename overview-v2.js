@@ -876,7 +876,7 @@ ${cur >= 0 ? `<line x1="${f1(X(cur))}" x2="${f1(X(cur))}" y1="16" y2="150" strok
     if (lost('eg')) return none('', 'eg');
     const eu = Object.keys(st.geo.europe.anchors);
     const list = Object.values(st.d.C).filter(c => c.netImportMw != null && eu.includes(c.code)).map(c => ({ k: c.code, v: c.netImportMw / 1000, from: c.src + (ageNote(c.time) ? ' · ' + ageNote(c.time) : '') })).sort((a, b) => a.v - b.v);
-    if (!list.length) return none('No flow data right now.', 'eg');
+    if (!list.length) return none('No flow data in the latest figures.', 'eg');
     const top = list.length > 16 ? list.slice(0, 8).concat(list.slice(-8)) : list;
     const m = Math.max(...top.map(x => Math.abs(x.v)), .1), rh = 22, H = top.length * rh + 26, X = v => 300 + v / m * 220;
     return `<svg viewBox="0 0 600 ${H}" role="img" aria-label="Net cross-border balance by country: largest exporter ${esc(NAMES[top[0].k] || top[0].k)}, largest importer ${esc(NAMES[top[top.length - 1].k] || top[top.length - 1].k)}" class="ov2-chart">
