@@ -108,8 +108,8 @@ ${s ? `<p class="pa-level wa-${s.kind}"><b>${{ colder: 'Colder than the last two
   }
   function folds() { for (const id in FOLD) { const d = $(id); if (d.open) put(d.querySelector('div'), S.sum ? FOLD[id](S.sum) : S.sum === null ? '<p>These figures could not be loaded.</p>' : '<p>Loading\u2026</p>'); } }
   function draw() { if (box.hidden) return; get('sum', SUM); get('eg', EG); put($('waAnswer'), answer()); put($('waWhy'), why()); folds(); }
-  // #demand is the calculator on this page: open it and go there
-  function arrive() { if (location.hash === '#demand') { $('demandFold').open = true; requestAnimationFrame(() => $('demand').scrollIntoView({ behavior: 'instant' })); } }
+  // #demand is the calculator on this page: open it (portal.js goes there and holds the place while the parts above arrive)
+  function arrive() { if (location.hash === '#demand') $('demandFold').open = true; }
 
   sel.addEventListener('change', () => { S.area = sel.value; try { localStorage.setItem(KEY, S.area); } catch { /* private window */ } draw(); });
   for (const id in FOLD) $(id).addEventListener('toggle', folds);
