@@ -16,8 +16,14 @@ P = see(st(no.grid.byCountry, no.grid.flows, { flowsUnconfirmed: [{ areas: ['NO2
 const se = st({ SE: { hydro: 12900, nuclear: 5960, consumption: 19140 } }, [{ from: 'SE4', to: 'DK2', mw: 4300 }]);
 P = see(se, back({ SE: eg(2, 14100, { hydro: 13200, nuclear: 5960 }) }), 'SE'); assert.deepEqual([P.make.src, P.make.used, P.net, P.gap], ['ENTSO-E', 14100, -4300, null]);
 P = see(se, back({ SE: eg(12, 14100, { hydro: 13200, nuclear: 5960 }) }), 'SE'); assert.equal(P.make.src, 'Statnett');
-// figures from the same hour that do not add up are said to: 19140 used, 18860 made, 4300 sent out
-assert.equal(Math.round(P.gap), 19140 - 18860 + 4300);
+// Statnett's use for Sweden is wrong: never shown, but worked out from made and the borders, and called an estimate; not known without certain borders
+assert.deepEqual([P.make.used, P.make.usedKind, P.net, P.gap], [18860 - 4300, 'estimated', -4300, null]);
+P = see(st(se.grid.byCountry, se.grid.flows, { flowsUnconfirmed: [{ areas: ['SE4', 'PL'], mw: 300 }] }), null, 'SE'); assert.deepEqual([P.make.used, P.make.usedKind, P.net, P.kind], [null, 'unknown', null, 'part']);
+const N = require('../generation-now.js'), two = { ...se.grid, byCountry: { ...se.grid.byCountry, NO: { hydro: 11000, consumption: 16100 } } };
+assert.equal(N.useTogether(two), 'about 30,700 MW used (Sweden estimated)'); assert.equal(N.useTogether({ ...two, flows: [] }), 'use not known now'); assert.equal(N.useTogether({ byCountry: { NO: { hydro: 1, consumption: 16100 } } }), '16,100 MW used'); assert.equal(N.useTogether(null), 'use not known now');
+let all = N.newest(null, two, null, NOW); assert.deepEqual([], Object.keys(all)); all = N.newest(null, { grid: two }, null, NOW); assert.deepEqual([all.SE.loadMw, all.SE.loadKind, all.NO.loadMw, all.NO.loadKind], [14560, 'estimated', 16100, 'measured']);
+// figures from the same hour that do not add up are said to: 16100 used, 11000 made, 1000 taken in
+P = see(st({ NO: { hydro: 11000, consumption: 16100 } }, [{ from: 'SE3', to: 'NO1', mw: 1000 }]), null, 'NO'); assert.equal(P.gap, 4100);
 
 // estimated: a direction only when the gap is larger than the country's own usual error, and 5 %
 const one = (k, load, made) => see(null, back({ [k]: eg(2, load, { gas: made }) }), k);
