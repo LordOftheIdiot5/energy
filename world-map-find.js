@@ -106,11 +106,22 @@
     return { now: vals[i], mean: real.reduce((t, v) => t + v, 0) / real.length, min: Math.min(...real), max: Math.max(...real), source };
   }
   const CODE = { Norway: 'NO', Sweden: 'SE', Finland: 'FI', Denmark: 'DK' };
+  /* What a country uses. Statnett's figure for Sweden is wrong: most often about 4,100 MW above the load ENTSO-E reports (77 hours, 20-24 Dec 2026) and too high in
+   * every week since October, but at times far below. It is never shown. Instead: made + taken in - sent out, called an estimate; within USE_OFF MW of that load in nine of ten hours.
+   * Not known when a border of the country is missing or its direction is not certain. The other countries' figures agree with that load and are shown. */
+  const USE_OFF = { Sweden: 900 };
+  function use(g, country, c, makes) {
+    if (!USE_OFF[country]) return { uses: c.consumption, usesKind: 'measured' };
+    const k = CODE[country], home = a => String(a).slice(0, 2) === k, flows = (g.flows || []).filter(f => home(f.from) !== home(f.to));
+    if (!flows.length || !flows.every(f => Number.isFinite(f.mw)) || (g.flowsUnconfirmed || []).some(u => (u.areas || []).some(home))) return { uses: null, usesKind: 'unknown' };
+    const uses = makes + flows.reduce((t, f) => t + (home(f.to) ? f.mw : -f.mw), 0);
+    return uses > 0 ? { uses, usesKind: 'estimated', usesGive: USE_OFF[country] } : { uses: null, usesKind: 'unknown' };
+  }
   function supply(energy, country, now = Date.now()) {
     const g = energy && energy.grid, c = g && g.byCountry && g.byCountry[CODE[country]]; if (!c || !(c.consumption > 0) || (country === 'Denmark' && !g.denmark)) return null;   // Statnett's Danish production stands still
     const mix = Object.entries(c).filter(([k, v]) => k !== 'consumption' && v > 0).sort((a, b) => b[1] - a[1]), makes = mix.reduce((t, m) => t + m[1], 0); if (!makes) return null;
     const at = g.since && g.since[CODE[country]] || g.checkedAt;
-    return { makes, uses: c.consumption, top: mix.slice(0, 2).map(([k, v]) => [k, v / makes]), hours: (now - Date.parse(at)) / 3600e3, source: country === 'Denmark' && g.denmark ? g.denmark.source : g.source };
+    return { makes, ...use(g, country, c, makes), top: mix.slice(0, 2).map(([k, v]) => [k, v / makes]), hours: (now - Date.parse(at)) / 3600e3, source: country === 'Denmark' && g.denmark ? g.denmark.source : g.source };
   }
   const water = (energy, zone) => { const r = energy && energy.reservoirs, z = r && r.zones && r.zones[zone]; return z && z.fill > 0 ? { fill: z.fill * 100, normal: z.normal > 0 ? z.normal * 100 : null, week: r.week } : null; };
 

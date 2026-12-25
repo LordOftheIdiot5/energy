@@ -86,6 +86,7 @@ on:
       - tests/test_change_report_browser.cjs
       - tests/test_sim_labels_browser.cjs
       - tests/test_world_where_browser.cjs
+      - tests/test_sim_use_browser.cjs
       - scripts/nordic_climate.py
       - data/world-map/nordic-climate-v1.json
       - tests/test_world_result.cjs
@@ -248,6 +249,7 @@ jobs:
           node tests/test_world_where.cjs
           node tests/test_world_change.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_where_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_use_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_simulated_browser.cjs
           node tests/test_sim_real.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_real_browser.cjs
