@@ -20,6 +20,13 @@ on:
       - tests/test_ship_count.cjs
       - tests/test_ship_count_browser.cjs
       - prices-answer.css
+      - grid-answer.js
+      - grid-answer.css
+      - feed-freshness.js
+      - nordic-observations.js
+      - shared-energy.js
+      - tests/test_grid_answer.cjs
+      - tests/test_grid_answer_browser.cjs
       - portal.js
       - tests/test_prices_answer.cjs
       - weather-answer.js
@@ -191,6 +198,7 @@ jobs:
           node tests/test_prices_answer.cjs
           node tests/test_weather_answer.cjs
           python3 -m unittest discover -s tests -p "test_weather_demand.py"
+          node tests/test_grid_answer.cjs
           node tests/test_hydro_answer.cjs
           python3 -m unittest discover -s tests -p "test_nve_normal.py"
           node tests/test_ship_count.cjs
@@ -206,6 +214,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_prices_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_prices_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_weather_answer_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_grid_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_hydro_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_page_scripts_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_ship_count_browser.cjs

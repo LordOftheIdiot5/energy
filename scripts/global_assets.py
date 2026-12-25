@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.request import Request,urlopen
 from hydro_extended import write_json
 from asset_reference import ZIP,WRI
+from public_owners import clean, clean_file
 LICENSE="https://creativecommons.org/licenses/by/4.0/"
 ATTR="Global Energy Observatory, Google, KTH Royal Institute of Technology in Stockholm, Enipedia, World Resources Institute (2021), Global Power Plant Database v1.3.0; normalized by Nordl"
 FILE="global-plants-wri-v130.json"
@@ -35,7 +36,7 @@ def validate(doc):
 def collect(root):
     root=Path(root);root.mkdir(parents=True,exist_ok=True);p=root/FILE
     if p.exists():
-        doc=validate(json.loads(p.read_text()));print("WRI retained",len(doc["rows"]),"rows");return doc
+        clean_file(p);doc=validate(json.loads(p.read_text()));print("WRI retained",len(doc["rows"]),"rows");return doc
     with urlopen(Request(ZIP,headers={"User-Agent":"Nordl Energy (https://energy.nordl.dev/)"}),timeout=90) as response:raw=response.read(25_000_001)
     if len(raw)>25_000_000:raise ValueError("Archive exceeds bounded size")
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
@@ -43,7 +44,7 @@ def collect(root):
         if len(members)!=1:raise ValueError("Unexpected WRI archive")
         with z.open(members[0]) as f:rows,rejected=normalize(csv.DictReader(io.TextIOWrapper(f,encoding="utf-8-sig")))
     doc={"schema_version":1,"provider":"wri-global","source":WRI,"license":LICENSE,"attribution":ATTR,"release":"1.3.0","release_year":2021,"generated":datetime.now(timezone.utc).isoformat(),"source_sha256":hashlib.sha256(raw).hexdigest(),"source_rows":len(rows)+rejected,"rejected":rejected,"notice":"Historical snapshot (2021), not current operational status or ownership. Source records may overlap other registers.","rows":rows}
-    validate(doc);write_json(p,doc);print("WRI worldwide",len(rows),"rows",len({r["country"] for r in rows}),"countries",rejected,"rejected");return doc
+    clean(FILE,doc);validate(doc);write_json(p,doc);print("WRI worldwide",len(rows),"rows",len({r["country"] for r in rows}),"countries",rejected,"rejected");return doc
 def public_files(root):
     p=root/FILE
     if p.exists():validate(json.loads(p.read_text()));yield FILE
