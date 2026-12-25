@@ -56,6 +56,12 @@ class Rule(unittest.TestCase):
             self.assertEqual(archive(name), name)
         self.assertEqual([archive("Eksempel Renewables (Karen Eksempel)"), archive("Karen Eksempel/ Powergen")], ["Eksempel Renewables", "Powergen"], "the company stays, the person goes")
         self.assertEqual([archive("Eksempel Energy (EE) / Karen Eksempel"), archive("Eksempel Power (Karen Eksempel/Peel Energy)")], ["Eksempel Energy (EE)", "Eksempel Power (Peel Energy)"])
+        # two companies with a person's name stay, on the whole name only
+        for name in ("John Laing", "Bernard Matthews", "Eksempel Solar/ John Laing", "Eksempel Power (John Laing/Peel Energy)"):
+            self.assertEqual(archive(name), name)
+        for name in ("John Eksempel", "Bernard Eksempel", "John Laing Eksempel", "John Eksempel Laing", "Karen John Laing", "Mr John Laing"):
+            self.assertEqual(archive(name), HIDDEN, name)
+        self.assertEqual(archive("Eksempel Solar/ John Eksempel"), "Eksempel Solar")
         self.assertEqual(archive("Eksempel Solar Ltd - Kari - kari@eksempel.com"), "Eksempel Solar Ltd")
 
 

@@ -30,9 +30,15 @@ FIRM_WORD = re.compile(r"(?<!\w)(ltda?|limited|plc|llp|llc|l\.?p|inc|incorporate
                        r"mall|hotel|casino|resort|bank|insurance|consult\w*|construction|contract\w*|associates|enterprises?|trading|brewer\w*|dairy|landfill|waste|heat\w*|supply|network|nurser\w*|quarr\w*|photovoltai\w*|pv|memorial|laborator\w*|manufactur\w*|refin\w*|irrigation|dam|reservoir|cie|army|navy|bureau|agency|department|mcr|distill\w*|e\.e\.)(?!\w)", re.I)
 INITIALS = re.compile(r"([A-Z]\.?){1,2}$")
 
+# Companies with a person's name, matched on the whole name only. Each is checked at Companies House and as owner of such a plant:
+# John Laing Limited 01345670 (Dungavel and Llynfi wind farms, sold by John Laing Group plc), Bernard Matthews Wind Farm (Weston) LLP OC384941.
+KNOWN_COMPANIES = frozenset(("John Laing", "Bernard Matthews"))
+
 
 def like_a_person(name):
     """A given name or initials, then a family name, and nothing that shows a company, council, farm business or group."""
+    if " ".join(name.split()) in KNOWN_COMPANIES:
+        return False
     words = re.sub(r"\s+(and|&)\s+(sons?|bros\.?|brothers|daughters?|partners?)\.?$", "", " ".join(re.sub(r"^\s*(ing|dipl\.-ing|herr|frau)\.?\s", "", name, flags=re.I).split()), flags=re.I)
     if FIRM_WORD.search(words):
         return False
