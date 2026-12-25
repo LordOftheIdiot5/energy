@@ -90,6 +90,10 @@ class Collectors(unittest.TestCase):
         self.assertNotIn("987654321", json.dumps(d), "nor the number of a private owner")
         self.run_on("hydro-plants-v1.json", [{"id": i, "owner": "Kari Eksempel", "owner_orgnr": "987654321"} for i in range(100)], lambda f: hydro_extended.refresh_plants(f / "hydro-plants-v1.json", None))
 
+    def test_the_first_version_of_the_file(self):
+        d = clean("nve-projects-v1.json", {"rows": [{"vannkraftverkEier": "", "ownerNotShown": True}, {"vannkraftverkEier": ""}]})
+        self.assertEqual((d["rows"], d["owners_not_shown"]), ([{"vannkraftverkEier": HIDDEN}, {"vannkraftverkEier": ""}], 1), "private stays private, not known stays not known")
+
     def test_archives(self):
         self.run_on("europe-plants-v1.json", [{"id": "a", "owner": "Mrs Kari Eksempel"}], asset_reference.europe)
         check, global_assets.validate = global_assets.validate, lambda d: d

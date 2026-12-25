@@ -52,6 +52,8 @@ def clean(name, data):
     """The same data without private owners. Twice gives the same answer. Rows, sizes and places stay."""
     field, rule, number = FILES[name]
     for r in data["rows"]:
+        if r.pop("ownerNotShown", None):      # how the first version of this rule marked a private owner
+            r[field] = HIDDEN
         if r.get(field) is None or r.get(field) == "":
             continue
         r[field] = rule(r[field])
