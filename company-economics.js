@@ -136,7 +136,7 @@ function init(d){
  $("ceClear").addEventListener("click",()=>{for(const id of ["ceAluminium","cePower","ceEurUsd","ceTtf","ceCarbon","ceCrude","ceGasoline","ceHeating","ceProductionBpd","ceAmmonia","ceGasPerTonne"])setInput(id,"");setInput("ceSource","");setInput("ceObservedDate","");clearOutput("Custom assumptions cleared.");});
  host.querySelectorAll("input").forEach(input=>input.addEventListener("input",()=>{if(input.id!=="ceDate"){if(["ceCrude","ceGasoline","ceHeating","ceAluminium","cePower","ceEurUsd","ceTtf","ceCarbon","ceAmmonia"].includes(input.id)){scenario.value="custom";$("ceDateWrap").hidden=true;setInput("ceSource","");setInput("ceObservedDate","");coverage.textContent="Market input edited. Re-enter source and observation date for the custom scenario.";}clearOutput("Inputs changed. Recalculate to refresh the result.");}}));
  modelFields(model.value);note();
- if(!referencePromise)referencePromise=fetch("data/economic-reference-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Reference data unavailable");return r.json();}).then(data=>{reference=data;loadInputs();}).catch(()=>{reference=null;loadInputs();});else if(reference)loadInputs();
+ if(!referencePromise)referencePromise=window.NordlData.fetch("data/economic-reference-v1.json",{part:"ceCoverage",what:"the public prices"}).then(r=>{if(!r.ok)throw Error("Reference data unavailable");return r.json();}).then(data=>{reference=data;loadInputs();}).catch(()=>{reference=null;loadInputs();});else if(reference)loadInputs();
 }
 window.NordlCompanyEconomics={render:init};
 })();

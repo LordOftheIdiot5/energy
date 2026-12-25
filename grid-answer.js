@@ -180,6 +180,7 @@
   addEventListener('hashchange', () => requestAnimationFrame(() => { draw(); unfold(); }));
   setInterval(() => { if (!document.hidden) draw(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
-  if (typeof DATA !== 'undefined' && DATA) S.d = DATA; else if ($('stamp')?.textContent === 'could not load data') S.gone = true;
+  if (typeof DATA !== 'undefined' && DATA) { S.d = DATA; together(S.d); }   // the figures can be here before this script
+  else if ($('stamp')?.textContent === 'could not load data') S.gone = true;
   requestAnimationFrame(() => { draw(); unfold(); });
 })(typeof window === 'undefined' ? globalThis : window);
