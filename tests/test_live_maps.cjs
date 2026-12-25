@@ -35,6 +35,9 @@ fs.mkdirSync(out,{recursive:true});
   await shot('03-norway-catchments','#geoEuropeMap');
   report('NORWAY',{catchments:await page.locator('#geoEuropeMap').getAttribute('data-record-count'),polygonFragments:await page.locator('#geoEuropeMap').getAttribute('data-rendered-polygons')});
   await page.goto(base+'#hydro',{waitUntil:'domcontentloaded',timeout:60000});
+  // the map of the reservoirs stands on the classic atlas; a visitor gets there with the link on the hydro page, and finds the hydro layer open
+  await page.locator('.pa-more a[href="#energyMap"]:visible').first().click();
+  await page.waitForFunction(()=>location.hash==='#energyMap'&&window.NordlEnergyMapSnapshot?.layer==='hydro',{}, {timeout:60000});
   await ready('#atlasMap [data-observation]',5);
   await shot('04-hydro','#atlasMap');
   await page.locator('#energyMap [data-layer="weather"]').click();
