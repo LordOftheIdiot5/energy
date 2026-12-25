@@ -92,6 +92,9 @@ def stage(root,out):
             if kind=="weather-forecast" and r.get("source")!="https://api.met.no/weatherapi/locationforecast/2.0/":raise ValueError("Unapproved weather archive")
         copy(root,out,"data/"+item["path"])
     copy(root,out,"data/archive/index-v1.json")
+    # Never a private owner on the site, also when an older copy of the file came back in a merge
+    from energy_geography import without_private_owners
+    (out/"data/nve-projects-v1.json").write_text(json.dumps(without_private_owners(load(root/"data/nve-projects-v1.json")),ensure_ascii=False),encoding="utf-8")
     # Only publish the already licensed NVE register; curated third-party records remain private.
     from project_register import project_register
     (out/"data/energy-projects-v1.json").write_text(json.dumps(project_register(load(root/"data/nve-projects-v1.json")),ensure_ascii=False),encoding="utf-8")
