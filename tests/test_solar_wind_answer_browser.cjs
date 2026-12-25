@@ -22,6 +22,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', url = base
       const old = E.places.find(x => !x.from && x.to) || E.places.find(x => !x.from);
       await p.locator('#swPlace').selectOption(old.name); await has([`The whole year ${old.year.period}`, 'not for now']); a.equal((await answer()).includes('twelve months before'), false);
       a.equal(await p.locator('#swPlace option[value="Norway"]').count(), 0, 'Norway is there once');
+      const names = await p.locator('#swPlace option').allTextContents(); a.deepEqual(names.filter(n => /[()]/.test(n)), [], 'names as people write them'); a.equal(new Set(names).size, names.length, 'no name twice');
       // the choice is remembered, and no page is wider than the screen
       await p.locator('#swPlace').selectOption('Denmark'); await p.reload(); await p.waitForFunction(() => document.querySelector('#swTitle').textContent.includes('Denmark'));
       a.equal(await p.locator('#swPlace').inputValue(), 'Denmark');
@@ -40,6 +41,21 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', url = base
     const p = await b.newPage({ viewport: { width: 390, height: 844 } });
     for (const id of ['ember-world', 'renew-places', 'norway-renewables', 'state-renewables', 'renew-generation', 'gb-generation', 'renew-evidence']) {
       await p.goto('about:blank'); await p.goto(url + '#' + id); await p.waitForFunction(i => { const e = document.getElementById(i), d = e.closest('details'); return d.open && !d.dataset.script; }, id);
+    }
+    // The data comes late: the visitor stands at the top of what they asked for, before and after it arrives. Once they scroll themselves, they are left alone.
+    for (const width of [1200, 390]) {
+      const c = await b.newContext({ viewport: { width, height: 844 } }), q = await c.newPage(); let hold = [], late = true;
+      await q.route('**/data/**', r => (late ? hold.push(r) : r.continue()));
+      const top = i => q.evaluate(x => Math.round(document.getElementById(x).getBoundingClientRect().top), i), let_go = async () => { late = false; await Promise.all(hold.splice(0).map(r => r.continue())); };
+      const filled = { 'ember-world': '#ember-rows tr', 'renew-places': '#renew-rows tr', 'norway-renewables': '#no-renew-rows tr', 'state-renewables': '#state-rows tr', 'renew-generation': '#gen-rows tr', 'gb-generation': '#gb-gen-rows tr' };
+      const there = async (i, when) => { const at = await q.waitForFunction(x => { const y = document.getElementById(x).getBoundingClientRect().top, end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2; return (y >= -1 && y <= 120) || (end && y > 0 && y < innerHeight); }, i, { timeout: 5000 }).catch(() => null); a.ok(at, `${width} #${i} ${when}: top ${await top(i)}`); };
+      for (const id in filled) {
+        late = true; await q.goto('about:blank'); await q.goto(url + '#' + id); await q.waitForTimeout(300); await there(id, 'before the data');
+        await let_go(); await q.locator(filled[id]).first().waitFor({ state: 'attached' }); await q.locator('#swAnswer .pa-card').first().waitFor({ state: 'attached' }); await q.waitForTimeout(300); await there(id, 'after the data');
+      }
+      late = true; await q.goto('about:blank'); await q.goto(url + '#renew-places'); await q.waitForTimeout(300); await q.mouse.move(width / 2, 400); await q.mouse.wheel(0, -500); await q.waitForTimeout(200);
+      await let_go(); await q.locator('#renew-rows tr').first().waitFor({ state: 'attached' }); await q.waitForTimeout(300); a.ok(await top('renew-places') > 844, `${width}: left alone after scrolling, top ${await top('renew-places')}`);
+      await c.close();
     }
     // a file that does not come is said, and "Try again" fetches it
     await p.goto('about:blank'); await p.route('**/data/solar-wind-answer-v1.json', r => r.fulfill({ status: 404, body: '' })); await p.goto(url); await p.locator('#swAnswer [data-load-again]').waitFor();

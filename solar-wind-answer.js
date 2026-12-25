@@ -29,7 +29,9 @@
     const who = seen.length ? seen.map(r => `${r[0]} rose from ${r[1]} to ${r[2]}`).join(' and that of ') : `${up.map(W).join(' and ')} rose a little`;
     return `The share of ${who}. Part of the reason is that all power made fell by ${fix(100 * (1 - A.now / A.before), 1)} %.`;
   }
-  const LONG = { World: 'The world', AU: 'African Union', EU: 'European Union', MENA: 'Middle East and North Africa' }, label = n => LONG[n] || n;
+  // Ember's names as people write them; a name that is not here loses only a "(the ...)" at its end
+  const LONG = { World: 'The world', AU: 'African Union', EU: 'European Union', MENA: 'Middle East and North Africa', 'Bosnia Herzegovina': 'Bosnia and Herzegovina', 'Brunei Darussalam': 'Brunei', Congo: 'Republic of the Congo', 'Congo (DRC)': 'DR Congo', "Cote d'Ivoire": 'C\u00f4te d\u2019Ivoire', 'Falkland Islands (Malvinas)': 'Falkland Islands', 'Hong Kong (SAR of China)': 'Hong Kong', 'Lao PDR': 'Laos', 'Latin America and Caribbean': 'Latin America and the Caribbean', 'Macao (SAR of China)': 'Macao', 'Palestine (State of)': 'Palestine', Reunion: 'R\u00e9union', 'Sao Tome and Principe': 'S\u00e3o Tom\u00e9 and Pr\u00edncipe', 'Taiwan (China)': 'Taiwan', 'The Philippines': 'Philippines', 'Viet Nam': 'Vietnam', 'Virgin Islands (British)': 'British Virgin Islands', 'Virgin Islands (U.S.)': 'US Virgin Islands' };
+  const label = n => LONG[n] || n.replace(/ \(the\b[^)]*\)$/, '');
   const api = { twh, share, change, fell, month, label };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
 
@@ -77,7 +79,7 @@ ${F ? `<p class="pa-level"><b>${esc(F.year)} was the first year with more power 
 ${f ? `<p class="pa-small">${f}</p>` : ''}
 <p class="pa-small">${p.region ? 'Not every country has reported yet, so Ember estimates what is missing. A region is not added to its countries.' : 'Ember\u2019s figures can contain estimates.'} The shares are worked out from Ember\u2019s monthly figures.</p>`;
   }
-  const list = L => `<ol>${L.map(r => `<li><span>${esc(r.name)}</span><b>${r.twh != null ? twh(r.twh) : fix(r.share, 0) + ' %'}</b></li>`).join('')}</ol>`;
+  const list = L => `<ol>${L.map(r => `<li><span>${esc(label(r.name))}</span><b>${r.twh != null ? twh(r.twh) : fix(r.share, 0) + ' %'}</b></li>`).join('')}</ol>`;
   function now() {
     const d = S.gb, r = d && Array.isArray(d.rows) && d.rows[d.rows.length - 1], t = r ? Date.parse(r.timeUtc) : NaN;
     if (d === undefined || d === false) return 'Loading\u2026';
@@ -113,7 +115,7 @@ ${y ? `<div><dt>Why another figure can be right too</dt><dd>For ${esc(N.year.per
   }
   function places(D) {   // Norway is Statistics Norway, so Ember's Norway is not offered here
     if (sel.dataset.full || !D.ember) return; sel.dataset.full = '1';
-    const L = D.ember.places.filter(p => p.name !== 'Norway' && p.name !== 'World'), o = p => `<option value="${esc(p.name)}">${esc(label(p.name))}</option>`;
+    const L = D.ember.places.filter(p => p.name !== 'Norway' && p.name !== 'World').sort((a, b) => label(a.name).localeCompare(label(b.name), 'en')), o = p => `<option value="${esc(p.name)}">${esc(label(p.name))}</option>`;
     sel.insertAdjacentHTML('beforeend', `<optgroup label="Countries">${L.filter(p => !p.region).map(o).join('')}</optgroup><optgroup label="Regions">${L.filter(p => p.region).map(o).join('')}</optgroup>`);
   }
   function draw() {
@@ -135,10 +137,15 @@ ${y ? `<div><dt>Why another figure can be right too</dt><dd>For ${esc(N.year.per
     s.onerror = () => { s.remove(); d.dataset.script = src; const e = d.querySelector('[role=status]'); if (e) e.textContent = 'This part could not be loaded. Close it and open it again to try once more.'; };
   }
   document.querySelectorAll('details[data-script]').forEach(d => { d.addEventListener('toggle', () => start(d)); start(d); });
+  // The visitor is kept at the top of what they asked for while the parts around it still arrive, until they do something themselves.
+  let held = null;
+  const see = () => { if (held) held.scrollIntoView({ behavior: 'instant', block: 'start' }); }, free = () => { held = null; };
+  const watch = new ResizeObserver(see); watch.observe($('swMain')); watch.observe($('swFolds'));
+  for (const type of ['wheel', 'touchstart', 'pointerdown', 'mousedown', 'keydown']) addEventListener(type, free, { capture: true, passive: true });
   function go() {
-    const id = location.hash.slice(1), e = id && $(id); if (!e || !e.closest('#swFolds')) return;
+    const id = location.hash.slice(1), e = id && $(id); if (!e || !e.closest('#swFolds')) { free(); return; }
     for (let d = e.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
-    setTimeout(() => e.scrollIntoView({ behavior: 'instant' }), 60);
+    held = e; requestAnimationFrame(see);
   }
   addEventListener('hashchange', go); go();
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#"]'); if (a && a.hash === location.hash) go(); });   // the same link once more

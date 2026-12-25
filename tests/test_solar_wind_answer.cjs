@@ -9,6 +9,7 @@ a.equal(W.fell(d([170, 160], [20, 10], [1, 1])), '', 'all power made rose: nothi
 a.equal(W.fell(d([150, 160], [5, 10], [0.1, 1])), '', 'no share rose');
 a.equal(W.fell(d([null, 160], [5, 10], [0.1, 1])), '', 'not known');
 a.equal(W.month('2026-11'), 'November 2026');
+a.deepEqual(['Cook Islands (the)', 'Tanzania (the United Republic of)', 'Viet Nam', 'Congo (DRC)', 'Germany'].map(W.label), ['Cook Islands', 'Tanzania', 'Vietnam', 'DR Congo', 'Germany']);
 // No figure from the sources may stand in the script itself
 const s = require('node:fs').readFileSync(require.resolve('../solar-wind-answer.js'), 'utf8');
 a.ok(!/\d+(\.\d+)? (TWh|GW)\b(?! is a)/.test(s.replace(/\/\/.*$/gm, '')), 'a figure is typed in');
