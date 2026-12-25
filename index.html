@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="visual-terminal.css?v=g07a"/>
 <link rel="stylesheet" href="energy-pro.css?v=pf2"/><link rel="stylesheet" href="overview-v2.css?v=13"/>
 <link rel="stylesheet" href="/brand/nordl-foundation-v1.css?v=1"/>
-<link rel="stylesheet" href="prices-answer.css?v=1"/><link rel="stylesheet" href="hydro-answer.css?v=1"/><link rel="stylesheet" href="overview-layout.css?v=5c2"/>
+<link rel="stylesheet" href="prices-answer.css?v=1"/><link rel="stylesheet" href="grid-answer.css?v=1"/><link rel="stylesheet" href="hydro-answer.css?v=1"/><link rel="stylesheet" href="overview-layout.css?v=5c2"/>
 </head>
 <body data-theme="dark" class="nd-ui"><script>
 /* Which sections belong to which address, and what to do when a script does not arrive. This stands in the page itself, so it is always there.
@@ -32,13 +32,13 @@
    portal.js and workspace.js (menu on a phone, light and dark) are asked for again after 4, 7, 17 and 47 seconds; an error is acted on at once.
    data-cache.js is asked for again right where it stands. overview-v2.js has its own fallback (see data-cache.js). */
 window.NordlPages=(()=>{'use strict';
-const groups={energyMap:['energyMap'],prices:['priceNow','day','priceZones'],day:['priceNow','day','priceZones'],grid:['energyMap','grid'],hydro:['hydroNow','hydro','hydroLab','history'],gas:['gas'],fuels:['fuels'],pump:['pump'],market:['market'],weather:['energyMap','weather','demand'],calculators:['calculators'],news:['news'],sources:['sources','datasets'],history:['history'],chartLab:['chartLab'],countries:['countries'],demand:['demand'],analyst:['analyst'],datasets:['datasets'],hydroLab:['hydroNow','hydro','hydroLab','history'],plants:['plants'],assetProfile:['assetProfile']};
+const groups={energyMap:['energyMap'],prices:['priceNow','day','priceZones'],day:['priceNow','day','priceZones'],grid:['grid'],gridMix:['grid'],gridDay:['grid'],gridNordic:['grid'],gridFinland:['grid'],gridHistory:['grid'],gridSources:['grid'],hydro:['hydroNow','hydro','hydroLab','history'],gas:['gas'],fuels:['fuels'],pump:['pump'],market:['market'],weather:['energyMap','weather','demand'],calculators:['calculators'],news:['news'],sources:['sources','datasets'],history:['history'],chartLab:['chartLab'],countries:['countries'],demand:['demand'],analyst:['analyst'],datasets:['datasets'],hydroLab:['hydroNow','hydro','hydroLab','history'],plants:['plants'],assetProfile:['assetProfile']};
 const need=['workspace.js','portal.js'],waits=[4000,3000,10000,30000],ran={},src={},get=id=>document.getElementById(id);const style=document.createElement('style');let tries=0,timer=0;
 function key(){const h=location.hash.slice(1);return h.startsWith('asset/')?'assetProfile':Object.hasOwn(groups,h)?h:'overview';}
 const home=['overview','enKpis','enPortal','researchQuick'];
 function only(){const k=key(),on=k==='overview'?['energyMap']:groups[k];document.body.dataset.workspace=k;   // from the first moment until portal.js runs; other scripts may open a section of their own in between
  style.textContent='main > section.panel'+on.map(i=>':not(#'+i+')').join('')+(k==='overview'?'':','+home.map(i=>'#'+i).join(',')+',.en-disclaimer')+'{display:none!important}';if(!style.isConnected)document.head.append(style);}
-function show(){only();const k=key(),h=k==='overview',a=document.querySelector('#enNav a[href="#'+(k==='day'?'prices':k)+'"]');for(const i of home)get(i).hidden=!h;document.querySelector('.en-disclaimer').hidden=!h;
+function show(){only();const k=key(),h=k==='overview',a=document.querySelector('#enNav a[href="#'+(k==='day'?'prices':groups[k]?.[0]==='grid'?'grid':k)+'"]');for(const i of home)get(i).hidden=!h;document.querySelector('.en-disclaimer').hidden=!h;
  for(const p of document.querySelectorAll('main > section.panel'))p.hidden=h?p.id!=='energyMap':!groups[k].includes(p.id);
  get('enDetailHead').hidden=h||!a;if(a)get('enDetailTitle').textContent=[...a.childNodes].filter(n=>n.nodeType===3).map(n=>n.data).join('').trim();}
 function say(text,again){let p=get('enLate');if(!text){p?.remove();return;}if(!p){p=document.createElement('p');p.id='enLate';p.setAttribute('role','status');document.querySelector('main').prepend(p);}p.textContent=text+' ';
@@ -90,12 +90,22 @@ return {groups,
     <div class="axis" id="zoneAxis"></div></details><article class="terminal-chart"><h3>Great Britain — separate wholesale market index</h3><div id="gbMarketIndex">Awaiting published reference.</div><p class="sub">Elexon APXMIDP index, not a day-ahead auction or necessarily a complete delivery day. Excluded from cross-zone rankings.</p></article><details class="pa-fold" id="priceModelFold"><summary>Research: how well a price model did in NO2</summary><article class="terminal-chart" id="priceModelResearch"><h3>NO2 historical price model evaluation</h3><div id="priceModelRows">Loading research benchmark…</div></article></details>
   </section>
 
-  <section class="panel" id="grid"><article class="terminal-chart"><h3>Finland · electricity system observations</h3><p class="sub">Fingrid measured system data; source intervals every three minutes, collected hourly. Source Fingrid / data.fingrid.fi, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><div id="fingridObservations" role="status">Loading source observations…</div></article>
-    <h2>Electricity generation and cross-border flows</h2>
-        <p class="sub">What is generating this minute, and which way it is flowing. <span class="hint" tabindex="0" data-tip="A zone is dear when it is exporting into a dearer neighbour and cheap when its power has nowhere to go. NO2 runs down the cables to Germany and England; NO4 sits behind constrained transmission.">The flows explain the price map above.</span></p>
-    <p class="sub">Source reference: <a href="https://transparency.entsoe.eu/">ENTSO-E Transparency Platform</a> · reported observations and published source coverage.</p><div id="mix"></div>
-    <div id="france"></div>
-    <div id="flows"></div><div id="sharedEntsoe" class="en-extended-panel"><h3>ENTSO-E · shared Stockwatch data</h3><p>Loading historical day-ahead load forecasts and physical flows…</p></div>
+  <section class="panel" id="grid" aria-labelledby="gaTitle">
+    <div class="pa-top"><label for="gaCountry">Country</label><select id="gaCountry"></select><p id="gaGuess"></p></div>
+    <div id="gaAnswer"><h2 id="gaTitle">Power now</h2><p class="sub">Loading the newest figures&hellip;</p></div><div id="gaWhy"></div>
+    <h3 class="ga-proof">The figures behind it</h3>
+    <details class="pa-fold" id="gridMix"><summary>All sources and borders: <span id="gaMixName"></span></summary><div id="gaProof"></div></details>
+    <details class="pa-fold" id="gridDay"><summary>The last 24 hours: <span id="gaDayName"></span></summary><div id="gaHours"></div></details>
+    <details class="pa-fold" id="gridNordic"><summary>The Nordic and Baltic countries together</summary><p class="sub">What they make together, and the largest flows between price areas. The areas in Norway, Sweden and Denmark have their own prices. Source: Statnett; Denmark: Energinet.</p><div id="mix"></div><div id="flows"></div></details>
+    <details class="pa-fold" id="gridFinland"><summary>Finland, every three minutes</summary><p class="sub">Measured by Fingrid and fetched every hour. Source Fingrid / data.fingrid.fi, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><div id="fingridObservations" role="status">Loading the figures&hellip;</div></details>
+    <details class="pa-fold" id="gridHistory"><summary>Older ENTSO-E figures: forecasts and flows</summary><div id="sharedEntsoe"><p>Loading&hellip;</p></div></details>
+    <details class="pa-fold" id="gridSources"><summary>Sources and method</summary><dl class="ga-method">
+      <div><dt>Measured</dt><dd>Reported by the grid companies. For Norway, Sweden, Finland and the Baltic countries we read <a href="https://driftsdata.statnett.no/">Statnett</a>, for Denmark <a href="https://www.energidataservice.dk/tso-electricity/PowerSystemRightNow">Energinet</a>, for Great Britain <a href="https://bmrs.elexon.co.uk/generation-by-fuel-type">Elexon</a>. Other countries come from <a href="https://energy-charts.info/">Energy-Charts</a>, or from <a href="https://transparency.entsoe.eu/">ENTSO-E</a> while Energy-Charts is behind. In or out is the sum of the borders.</dd></div>
+      <div><dt>Estimated</dt><dd>When we have no border figures, we take what a country used minus what it made. We compared this with reported figures from 20 to 24 December 2026. We only name a direction when the gap is larger than the usual error for that country. Tested that way, the direction was wrong in 3 of 765 hours. The size is rougher.</dd></div>
+      <div><dt>Not known</dt><dd>We say so. Nothing missing is counted as zero, and figures older than 7 hours are never shown as now.</dd></div>
+      <div><dt>Great Britain</dt><dd>The source only shows cables that bring power in, so we do not know the total. Small solar and wind plants are not in the figure. Contains BMRS data &copy; Elexon Limited copyright and database right.</dd></div>
+    </dl><div id="france"></div></details>
+    <p class="pa-more">See also: <a href="map.html?layers=flows">flows on the map</a> &middot; <a href="#prices">power prices</a> &middot; <a href="#energyMap">classic atlas</a></p>
   </section>
 
   <section class="panel" id="weather">
@@ -189,16 +199,16 @@ return {groups,
        your bill is higher than the number here — what moves is what matters.</p>
   <p>Contact Nordl: <a href="mailto:vidar@nordl.dev">Email</a> · <a href="https://t.me/NordlOfficial" rel="noopener noreferrer">Telegram</a> · <a href="https://github.com/LordOftheIdiot5" rel="noopener noreferrer">GitHub</a></p></footer>
 </main></div></div>
-<script src="data-cache.js?v=9014"></script><script>if(!window.NordlData)document.write('<script src="data-cache.js?v=9014&again=1"><\/script>')</script><script src="kit/nordl-cards.js?v=2.1" defer></script><script src="workspace.js?v=k23" defer></script>
-<script src="portal.js?v=pf4h" defer></script>
+<script src="data-cache.js?v=9015"></script><script>if(!window.NordlData)document.write('<script src="data-cache.js?v=9015&again=1"><\/script>')</script><script src="kit/nordl-cards.js?v=2.1" defer></script><script src="workspace.js?v=k23" defer></script>
+<script src="portal.js?v=pf5" defer></script>
 <script src="energy-land.js?v=36" defer></script>
 <script src="map-navigation.js?v=71" defer></script>
 <script src="terminal.js?v=9012" defer></script>
 <script src="geo-labels.js?v=36" defer></script><script src="energy-map.js?v=9015h" defer></script>
 <script src="nordl-charts.js?v=905a" defer></script><script src="research-tools.js?v=905a" defer></script><script src="chart-lab.js?v=905b" defer></script><script src="ssb-energy.js?v=906" defer></script><script src="energinet-energy.js?v=906b" defer></script>
 <script src="hydro-intelligence.js?v=9011" defer></script>
-<script src="shared-energy.js?v=9011" defer></script>
-<script src="infrastructure.js?v=pf1" defer></script><script src="geography.js?v=9024" defer></script><script src="asset-research.js?v=9011" defer></script><script src="market-reference.js?v=pf1" defer></script><script src="company-economics.js?v=1"></script><script src="economics-overview.js?v=2" defer></script><script src="energy-data-access.js?v=906b" defer></script><script src="nordic-observations.js?v=906b" defer></script>
+<script src="shared-energy.js?v=9012" defer></script>
+<script src="infrastructure.js?v=pf1" defer></script><script src="geography.js?v=9024" defer></script><script src="asset-research.js?v=9011" defer></script><script src="market-reference.js?v=pf1" defer></script><script src="company-economics.js?v=1"></script><script src="economics-overview.js?v=2" defer></script><script src="energy-data-access.js?v=906b" defer></script><script src="nordic-observations.js?v=907" defer></script>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -910,8 +920,8 @@ refreshPublished();setInterval(()=>{if(!document.hidden)refreshPublished();},300
 <script src="weather-geography.js?v=9012" defer></script>
 <script src="plant-profile.js?v=9013" defer></script>
 <script src="release-research.js?v=9011p" defer></script>
-<script src="feed-freshness.js?v=9012ph" defer></script>
-<script src="intl-fuel.js?v=2" defer></script><script src="overview-insights.js?v=4" defer></script><script src="outages-now.js?v=1" defer></script><script src="gas-use.js?v=2" defer></script><script src="generation-now.js?v=1" defer></script><script src="overview-v2.js?v=28h" defer></script><script src="prices-answer.js?v=1" defer></script><script src="hydro-answer.js?v=1" defer></script><script src="ship-count.js?v=1" defer></script><script src="overview-world.js?v=7" defer></script>
+<script src="feed-freshness.js?v=9013" defer></script>
+<script src="intl-fuel.js?v=2" defer></script><script src="overview-insights.js?v=4" defer></script><script src="outages-now.js?v=1" defer></script><script src="gas-use.js?v=2" defer></script><script src="generation-now.js?v=1" defer></script><script src="overview-v2.js?v=28h" defer></script><script src="prices-answer.js?v=1" defer></script><script src="grid-answer.js?v=1" defer></script><script src="hydro-answer.js?v=1" defer></script><script src="ship-count.js?v=1" defer></script><script src="overview-world.js?v=7" defer></script>
 <script>NordlPages.end()</script>
 </body>
 </html>

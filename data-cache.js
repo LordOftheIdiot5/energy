@@ -11,7 +11,7 @@ if(document.getElementById('ov2')){
  window.addEventListener('energy:overview-v2-failed',fallback);
  setTimeout(fallback,20000);
 }
-function when(ids,callback){let started=false;const run=()=>{if(started)return;if(ids.some(id=>{const p=document.getElementById(id);return p&&!p.hidden&&p.getClientRects().length;})){started=true;callback();}};for(const type of ['hashchange','energy:overview-fallback'])window.addEventListener(type,()=>requestAnimationFrame(run));requestAnimationFrame(run);}
+function when(ids,callback){let started=false;const run=()=>{if(started)return;if(ids.some(id=>{const p=document.getElementById(id);return p&&!p.hidden&&!p.closest('details:not([open])')&&p.getClientRects().length;})){started=true;callback();}};for(const type of ['hashchange','energy:overview-fallback'])window.addEventListener(type,()=>requestAnimationFrame(run));document.addEventListener('toggle',()=>requestAnimationFrame(run),true);requestAnimationFrame(run);}
 function day(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Oslo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function comparable(z){return !z.stale&&z.zone!=='GB'&&z.marketType!=='market_index'&&(z.today?z.today.date===day()&&z.today.complete===true&&z.today.eur?.length>0&&z.today.eur.every(Number.isFinite):z.date===day()&&z.complete===true&&z.cents?.length>0&&z.cents.every(Number.isFinite));}
 // The live overview's files. One request per file for all its sections; a file that does not arrive is asked for again a few
