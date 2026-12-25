@@ -26,8 +26,8 @@ class Pages(unittest.TestCase):
         self.assertLessEqual(set(codes), places)
 
     def test_project_tiles_are_filled_by_published_files(self):
-        self.assertIn('id="ukProjectKpis"', text("index.html"))
-        self.assertIn("uk-projects-summary-v1.json", text("infrastructure.js"))
+        self.assertIn('id="plCountry"', text("index.html"))
+        self.assertIn("planned-projects-v1.json", text("planned-answer.js"))
         self.assertIn("uk-projects-summary-v1.json", text("scripts/build_public_site.py"))
 
 
