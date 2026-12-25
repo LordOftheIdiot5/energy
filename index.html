@@ -79,7 +79,7 @@ function tell(name){const hosts=Object.keys(PART).filter(k=>PART[k].split(' ').i
   const p=document.createElement('p'),b=document.createElement('button');p.id=id;p.className='en-lost';p.setAttribute('role','status');p.append(document.createElement('span'));p.firstChild.textContent=hosts.length?'This part did not load in full. ':'Part of this page could not be loaded. ';
   b.type='button';b.textContent='Load the page again';b.addEventListener('click',()=>location.reload());p.append(b);
   if(/^(ov2w?|enPortal|enKpis)$/.test(h.id)){p.dataset.on='overview';h.before(p);}else{h.prepend(p);for(const e of h.querySelectorAll('*'))if(!e.children.length&&/^(Loading|Checking|Awaiting|Waiting)/.test(e.textContent.trim()))e.textContent='';}}   // nothing is on its way any more; the Overview draws its sections anew, so its note stands before them
- if(/^(overview-v2|outages-now|generation-now)$/.test(name))dispatchEvent(new Event('energy:overview-v2-failed'));}
+ if(name==='overview-v2')dispatchEvent(new Event('energy:overview-v2-failed'));}
 function reload(){try{if(used||sessionStorage.getItem(KEY))return false;sessionStorage.setItem(KEY,'1');if(sessionStorage.getItem(KEY)!=='1')return false;}catch{return false;}location.reload();return true;}   // no storage: never by itself
 async function get(src){const c=new AbortController(),t=setTimeout(()=>c.abort(),LIMIT);try{const r=await fetch(src+(src.includes('?')?'&':'?')+'again=1',{signal:c.signal});if(!r.ok||!/javascript/.test(r.headers.get('content-type')))throw r.status;return await r.text();}finally{clearTimeout(t);}}
 addEventListener('error',e=>{const s=e.target,name=s?.tagName==='SCRIPT'&&s.src.startsWith(location.origin+'/')?new URL(s.getAttribute('src'),location.href).pathname.slice(new URL('.',location.href).pathname.length):'';
@@ -970,7 +970,7 @@ refreshPublished();setInterval(()=>{if(!document.hidden)refreshPublished();},300
 <script src="plant-profile.js?v=9013" defer></script>
 <script src="release-research.js?v=9011pr" defer></script>
 <script src="feed-freshness.js?v=9015" defer></script>
-<script src="intl-fuel.js?v=2" defer></script><script src="overview-insights.js?v=6" defer></script><script src="outages-now.js?v=1" defer></script><script src="gas-use.js?v=2" defer></script><script src="generation-now.js?v=3" defer></script><script src="overview-v2.js?v=32" defer></script><script src="prices-answer.js?v=2" defer></script><script src="last-weeks.js?v=2" defer></script><script src="grid-answer.js?v=4" defer></script><script src="weather-answer.js?v=2" defer></script><script src="planned-answer.js?v=1" defer></script><script src="hydro-answer.js?v=2" defer></script><script src="ship-count.js?v=1" defer></script><script src="overview-world.js?v=8" defer></script>
+<script src="intl-fuel.js?v=2" defer></script><script src="overview-insights.js?v=6" defer></script><script src="outages-now.js?v=1" defer></script><script src="gas-use.js?v=2" defer></script><script src="generation-now.js?v=3" defer></script><script src="overview-v2.js?v=33" defer></script><script src="prices-answer.js?v=2" defer></script><script src="last-weeks.js?v=2" defer></script><script src="grid-answer.js?v=4" defer></script><script src="weather-answer.js?v=2" defer></script><script src="planned-answer.js?v=1" defer></script><script src="hydro-answer.js?v=2" defer></script><script src="ship-count.js?v=1" defer></script><script src="overview-world.js?v=8" defer></script>
 <script>NordlPages.end()</script>
 </body>
 </html>

@@ -69,6 +69,15 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       const o = await open(width, {'gas-use.js': once()}); for (let i = 0; i < 300 && o.pages() < 2; i++) await o.p.waitForTimeout(100); assert.equal(o.pages(), 2); await o.p.waitForLoadState('load', {timeout: 60000});
       await o.p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000}); assert.doesNotMatch(await o.p.locator('#ov2').innerText(), /No gas data available/); assert.equal(await o.p.locator('.en-lost').count(), 0); await o.end();
     },
+    async stays(width) { // each script that others need, lost for good: the Overview has figures, and nothing on it says "Loading" for ever
+      const first = (await (await fetch(base + 'index.html')).text()).match(/FIRST='([^']+)'/)[1].split(' '); assert.ok(first.length >= 9);
+      for (const name of [...first, 'overview-v2', 'overview-world']) {
+        const o = await open(width, {[name + '.js']: ever}); await o.notes.first().waitFor({timeout: 60000}); await o.settled(); const w = o.p.locator('#ov2w'); if (await w.isVisible()) await w.scrollIntoViewIfNeeded();   // this section starts when it is reached
+        const loading = () => o.p.evaluate(() => [...document.querySelectorAll('main *')].filter(e => !e.children.length && /^\s*Loading/.test(e.textContent) && e.checkVisibility()).map(e => e.textContent.trim()));
+        for (let i = 0; i < 60 && (await loading()).length; i++) await o.p.waitForTimeout(250); assert.deepEqual(await loading(), [], name);
+        assert.equal(await o.p.locator('#ov2 .ov2-svg:visible, #energyMap:visible').count(), 1, name + ': one overview, not blank'); await o.end();
+      }
+    },
     async circle(width) { // lost for good: one new load, then the note, and nothing more by itself
       const o = await open(width, {'generation-now.js': ever}, '#grid'); await o.notes.waitFor({timeout: 60000}); await o.p.waitForTimeout(4000); assert.equal(o.pages(), 2, 'loaded again once'); assert.match(await o.notes.innerText(), /^Part of this page could not be loaded\.\s*Load the page again$/);
       await o.notes.locator('button').click(); for (let i = 0; i < 200 && o.pages() < 3; i++) await o.p.waitForTimeout(100); await o.p.waitForLoadState('load'); await o.notes.waitFor({timeout: 60000}); await o.p.waitForTimeout(3000); assert.equal(o.pages(), 3, 'the button loads once, not twice'); await o.end();
