@@ -175,17 +175,40 @@
     draw();
   }
   // while the map swaps its data for new data, MapLibre can throw "feature index out of bounds" for a moment. Moving the pointer: nothing found just then.
-  // A press is not lost: the same place is asked again on the next frames, for up to 300 ms, and only then is it a press on empty map
-  let lost = null, pressed = 0;
+  // And when new data comes twice in a row, a thing can be gone from the map for a moment without an error, until the second is drawn.
+  // A press is not lost: the same place is asked again on the next frames, for up to 300 ms after an error and until the real things are drawn (4 s at most),
+  // and only then is it a press on empty map. The visitor's next press, key or turn of the wheel ends it: nothing opens behind them
+  let lost = null, pressed = 0, sure = true, tries = 0, timer = 0;      // sure: the map has been quiet since its last news of the real things, and it finds them
+  // the map can say "loaded" between two rounds of data, with the old answer in and the new one still under way (seen on slow machines): so it must have been quiet for a while too.
+  // It can even stay like that on a still map: drawn, but not found by any press until the data is given again. So what is on screen is looked for once after each drawing
+  const drawing = () => on && !!map.getSource('real-here') && (!sure || !map.isSourceLoaded('real-here'));
+  const LAYERS = ['line', 'station', 'plant', 'station-name', 'plant-name'].map(k => 'real-here-' + k);
+  // the build asks the names too, and when that fails it gives up after 300 ms without asking us: seen here, so that the press is kept
+  const failing = q => { if (!on || !map.getSource('real-here')) return false; try { map.queryRenderedFeatures([[q.x - 12, q.y - 12], [q.x + 12, q.y + 12]], { layers: LAYERS.filter(l => map.getLayer(l)) }); return false; } catch (e) { if (!swapping(e)) throw e; return true; } };
+  function news() { sure = false; clearTimeout(timer); timer = setTimeout(check, 400); }
+  function check() {
+    if (!on || !map.getSource('real-here')) { sure = true; return; }
+    if (!map.isSourceLoaded('real-here')) { timer = setTimeout(check, 400); return; }
+    if (found()) { sure = true; tries = 0; } else if (tries < 3) { tries++; news(); draw(); } else sure = true;      // given up until the next drawing
+  }
+  function found() {      // everything on screen, a little inside its edges; of the lines those with two corners there, not so close that nothing is drawn
+    if (!view || !sim.on()) return true;
+    const c = map.getCanvas(), w = c.clientWidth, h = c.clientHeight, at = p => { const q = map.project(p); return q.x > 20 && q.y > 20 && q.x < w - 20 && q.y < h - 20 ? q : null; };
+    const crosses = path => { let a = null; return path.some(p => { const q = at(p); if (q && !a) a = q; return !!q && Math.hypot(q.x - a.x, q.y - a.y) > 6; }); };
+    try { const ids = new Set(map.queryRenderedFeatures({ layers: LAYERS.filter(l => map.getLayer(l)) }).map(f => f.properties.id)); return [...view.station, ...view.plant].every(t => ids.has(t.id) || !at([t.lon, t.lat])) && view.line.every(t => ids.has(t.id) || !crosses(t.path)); }
+    catch (e) { if (!swapping(e)) throw e; return false; }
+  }
   const swapping = e => /feature index out of bounds/.test(e && e.message);
-  function hit(point) { lost = null; try { return under(point); } catch (e) { if (!swapping(e)) throw e; lost = point; return null; } }
+  function hit(point) { lost = null; try { const t = under(point); if (!t && drawing()) lost = point; return t; } catch (e) { if (!swapping(e)) throw e; lost = point; return null; } }
   function press(e) {      // the build's own answer to the press comes first: it may be placing or connecting something
-    const mine = ++pressed, end = performance.now() + 300, again = () => {
+    const mine = ++pressed, start = performance.now(), early = lost === e.point, unasked = !early && failing(e.point), again = () => {
       if (mine !== pressed || !on || !sim.on() || !document.querySelector('#wmPlace').hidden) return;
-      let t; try { t = under(map.project(e.lngLat)); } catch (x) { if (!swapping(x)) throw x; if (performance.now() < end) requestAnimationFrame(again); return; }      // the place that was pressed, also when the map has moved since
+      const ms = performance.now() - start; if (unasked && (ms < 320 || !document.querySelector('#wmInfo').hidden)) { if (ms < 4000) requestAnimationFrame(again); return; }      // the build's answer first; if it opened something, that is the answer
+      const more = drawing(); let t = null, failed = false; try { t = under(map.project(e.lngLat)); } catch (x) { if (!swapping(x)) throw x; failed = true; }      // the place that was pressed, also when the map has moved by itself since
+      if (!t && (more ? ms < 4000 : failed && ms < 300)) requestAnimationFrame(again);
       if (t) { if (window.NordlWhere) NordlWhere.forget(); card(t); }
     };
-    requestAnimationFrame(() => { if (lost === e.point) again(); });
+    requestAnimationFrame(() => { if (early || unasked || lost === e.point) again(); });
   }
   function under(point) {
     if (!on || !view) return null;
@@ -194,7 +217,7 @@
     }
     return null;
   }
-  const refresh = () => { look(); draw(); panel(); sim.note(); };
+  const refresh = () => { tries = 0; look(); draw(); panel(); sim.note(); };
   async function show(to) {
     on = to; failed = false; if (!to) { if (shown) api.closeInfo(); refresh(); return; }
     busy = true; panel(); const ok = await load(api.get).catch(() => false); busy = false; if (!ok) { on = false; failed = true; }
@@ -250,7 +273,7 @@
     box.parentElement.scrollTop = 0; box.querySelector('h2').focus({ preventScroll: true });
     box.querySelector('.wm-x').onclick = () => api.closeInfo(); box.querySelector('[data-add]').onclick = () => sim.add(t);
   }
-  function attach(m, o, s) { map = m; api = o; sim = s; map.on('moveend', () => { if (on && sim.on()) refresh(); }); map.on('click', press); }
+  function attach(m, o, s) { map = m; api = o; sim = s; map.on('moveend', () => { if (on && sim.on()) refresh(); }); map.on('click', press); for (const k of ['sourcedata', 'sourcedataloading']) map.on(k, e => { if (e.sourceId === 'real-here') news(); }); if (root.addEventListener) for (const k of ['pointerdown', 'wheel', 'keydown']) root.addEventListener(k, () => { pressed++; }, { capture: true, passive: true }); }
 
   root.NordlReal = { read, load, get, title, copy, clean, state, words, fits, taken, corrections, correct, gone, entry, within, thin, attach, add, hit, card, panel, refresh, facts, original, pieced,
     off() { on = false; shown = null; failed = false; view = null; draw(); }, forget() { shown = null; }, get on() { return on; }, get all() { return all; }, get view() { return view; } };
