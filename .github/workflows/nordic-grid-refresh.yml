@@ -23,12 +23,15 @@ on:
       - scripts/nordic_grid_capacity.py
       - scripts/gem_power_plants.py
       - scripts/norway_small_hydro.py
+      - scripts/norway_wind.py
       - tests/test_nordic_power.py
       - tests/test_nordic_grid_capacity.py
       - tests/test_norway_small_hydro.py
+      - tests/test_norway_wind.py
       - data/world-map/nordic-power-v1.json
       - data/world-map/nordic-grid-capacity-v1.json
       - data/world-map/norway-small-hydro-v1.json
+      - data/norway-wind-v1.json
 permissions:
   contents: read
 concurrency:
@@ -38,6 +41,7 @@ env:
   POWER: data/world-map/nordic-power-v1.json
   CAPACITY: data/world-map/nordic-grid-capacity-v1.json
   HYDRO: data/world-map/norway-small-hydro-v1.json
+  WIND: data/norway-wind-v1.json
 jobs:
   check:
     if: github.event_name == 'pull_request'
@@ -54,6 +58,7 @@ jobs:
           python -m unittest discover -s tests -p test_nordic_power.py
           python -m unittest discover -s tests -p test_nordic_grid_capacity.py
           python -m unittest discover -s tests -p test_norway_small_hydro.py
+          python -m unittest discover -s tests -p test_norway_wind.py
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
@@ -85,8 +90,9 @@ jobs:
             *) echo "Not this month."; exit 0 ;;
           esac
           accept=(); case " $ACCEPT " in *" power "*) accept=(--accept) ;; esac
-          if ! timeout 25m python scripts/nordic_power.py --latest "$RUNNER_TEMP/power" --out "$POWER" --report "$RUNNER_TEMP/power.md" "${accept[@]}"; then
-            git checkout -- "$POWER"
+          # first which wind farms run in Norway (NVE), then the plants
+          if ! python scripts/norway_wind.py "${accept[@]}" || ! timeout 25m python scripts/nordic_power.py --latest "$RUNNER_TEMP/power" --out "$POWER" --report "$RUNNER_TEMP/power.md" "${accept[@]}"; then
+            git checkout -- "$POWER" "$WIND"
             echo "failed=1" >> "$GITHUB_OUTPUT"
             printf '**The grid file could not be rebuilt.** The last good one stays. The reason is in the log of the run.\n' > "$RUNNER_TEMP/power.md"
           fi
@@ -115,6 +121,7 @@ jobs:
           python -m unittest discover -s tests -p test_nordic_power.py
           python -m unittest discover -s tests -p test_nordic_grid_capacity.py
           python -m unittest discover -s tests -p test_norway_small_hydro.py
+          python -m unittest discover -s tests -p test_norway_wind.py
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
@@ -125,7 +132,7 @@ jobs:
         run: |
           cat "$RUNNER_TEMP/capacity.md" "$RUNNER_TEMP/hydro.md" >> "$GITHUB_STEP_SUMMARY"
           [ ! -f "$RUNNER_TEMP/power.md" ] || cat "$RUNNER_TEMP/power.md" >> "$GITHUB_STEP_SUMMARY"
-          if git diff --quiet -- "$POWER" "$CAPACITY" "$HYDRO"; then echo "Nothing changed, so no pull request."; exit 0; fi
+          if git diff --quiet -- "$POWER" "$CAPACITY" "$HYDRO" "$WIND"; then echo "Nothing changed, so no pull request."; exit 0; fi
           title="Nordic grid: new figures $(date -u +%F)"
           {
             echo "Made by [a scheduled run]($RUN). Nothing is live until this is merged."
@@ -139,7 +146,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git add -- "$POWER" "$CAPACITY" "$HYDRO"
+          git add -- "$POWER" "$CAPACITY" "$HYDRO" "$WIND"
           git commit -m "$title"
           # only this branch, which belongs to this workflow; each run starts again from main
           git push --force origin "HEAD:refs/heads/$BRANCH"

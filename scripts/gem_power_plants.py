@@ -27,6 +27,8 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
+import norway_wind
+
 URL = "https://publicgemdata.nyc3.cdn.digitaloceanspaces.com/Current_maps/integrated-power/{r}/integrated_map_{r}.csv"
 SOURCE_PAGE = "https://globalenergymonitor.org/projects/global-integrated-power-tracker/"
 LICENSE = "https://creativecommons.org/licenses/by/4.0/"
@@ -131,7 +133,9 @@ def main(argv=None) -> int:
             text = r.read().decode("utf-8", "replace")
     else:
         text = Path(a.csv).read_text(encoding="utf-8", errors="replace")
-    ps = plants(csv.DictReader(io.StringIO(text)))
+    kept, left, _ = norway_wind.checked(csv.DictReader(io.StringIO(text)))
+    print("Left out in Norway:", json.dumps(left, ensure_ascii=False))
+    ps = plants(kept)
     if len(ps) < 50_000:
         raise SystemExit(f"Only {len(ps)} plants: refusing a partial release")
     idx = write(ps, Path(a.out), a.release)

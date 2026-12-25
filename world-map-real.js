@@ -10,7 +10,7 @@
   const OF = { plant: 'Power plants', station: 'Substations', line: 'Lines' };
   const real = v => typeof v === 'number' && Number.isFinite(v), text = (s, n) => typeof s === 'string' ? s.trim().slice(0, n) : '';
   const long = p => p.slice(1).reduce((t, q, i) => t + F.km(p[i], q), 0);
-  let all = null, from = null, small = null;      // small: Norway's small hydro plants, null while they are not here
+  let all = null, from = null, small = null, not = [];      // small: Norway's small hydro plants, null while they are not here
 
   // things kept in squares of about 3 km, so that the ones near a place are found quickly
   const cell = (x, y) => Math.floor(x * 20) + ',' + Math.floor(y * 40);
@@ -36,10 +36,10 @@
   /* The data as things: plants, substations (mapped yards within 400 m count as one) and lines (mapped pieces that continue each other, same voltage,
      kind and number of circuits, up to a substation or a place where any third piece has a point). Pieces under 300 m are mostly wiring at a substation and are left out. */
   function read(d) {
-    const day = s => (/\((\d{4}-\d\d(?:-\d\d)?)/.exec(s || '') || [])[1] || String(d.generated || '').slice(0, 10), plants = [], stations = [], lines = [], yards = new Map();
+    const day = s => (/\((\d{4}-\d\d(?:-\d\d)?)/.exec(s || '') || [])[1] || String(d.generated || '').slice(0, 10), plants = [], stations = [], lines = [], yards = new Map(); not = Array.isArray(d.plantsLeftOut) ? d.plantsLeftOut : []; const said = new Map((Array.isArray(d.plantNotes) ? d.plantNotes : []).map(x => [x[0], { size: x[1] === 'size', text: x[2], source: x[1] === 'size' ? d.sources.windInNorway || x[3] : x[3] }]));      // not: wind farms of the source that NVE does not confirm, [name, MW, why]
     from = { gem: { source: d.sources.plants, date: day(d.sources.plants) }, grid: { source: d.sources.grid, date: day(d.sources.grid) } };      // each thing names its own source: a second plant list can join with its own credit and date
     if (small) { from.nve = { source: small.source, date: day(small.source) }; for (const p of small.plants) plants.push({ of: 'plant', from: 'nve', lon: p[0], lat: p[1], kind: 'hydro', mw: real(p[2]) && p[2] > 0 ? p[2] : null, name: p[3] || '', gwh: real(p[4]) && p[4] > 0 ? p[4] : null }); }
-    for (const p of d.plants) if (KIND[p[2]]) plants.push({ of: 'plant', from: 'gem', lon: p[0], lat: p[1], kind: KIND[p[2]], mw: real(p[3]) && p[3] > 0 ? p[3] : null, name: p[4] || '' });
+    for (const p of d.plants) if (KIND[p[2]]) plants.push({ of: 'plant', from: 'gem', lon: p[0], lat: p[1], kind: KIND[p[2]], mw: real(p[3]) && p[3] > 0 ? p[3] : null, name: p[4] || '', said: said.get(p[4]) || null });
     for (const s of d.stations) {
       const kvs = s[2].split('/').map(Number).filter(v => v > 0), one = near(yards, s, YARD);
       if (one) { one.kvs = [...new Set([...one.kvs, ...kvs])].sort((a, b) => b - a); one.name = one.name || s[3] || ''; one.operator = one.operator || s[4] || ''; continue; }
@@ -82,7 +82,7 @@
   }
 
   // ------------------------------------------------------------------ the copy in a build: { real: { of, source, date, was } }, closed
-  const r6 = p => [+p[0].toFixed(6), +p[1].toFixed(6)], record = (t, was) => ({ of: t.of, source: from[t.from].source, date: from[t.from].date, was });
+  const r6 = p => [+p[0].toFixed(6), +p[1].toFixed(6)], record = (t, was) => ({ of: t.of, source: from[t.from].source + (t.said && t.said.size ? `. Size: ${t.said.source}` : ''), date: from[t.from].date, was });
   function copy(t) {      // as the build keeps it, without its number
     if (t.of === 'line') {
       const p = thin(t.path, POINTS).map(r6), end = (s, q) => s ? { at: r6([s.lon, s.lat]), name: (s.name || 'Substation without a name').slice(0, 60), kvs: s.kvs.slice(0, 4) } : { at: q, name: 'End of the mapped line', kvs: [] };
@@ -207,6 +207,9 @@
   }
   function panel() {
     const box = document.querySelector('[data-here]'); if (!box) return;
+    // a fold somebody opened stays open, and one they closed stays closed, when the panel is drawn again: every move and zoom of the map does that
+    const foldOf = d => d.dataset.realOf || 'left', folds = () => [...box.querySelectorAll('[data-real-of], [data-real-left]')], keep = d => { d.open ? opened.add(foldOf(d)) : opened.delete(foldOf(d)); };
+    folds().forEach(keep); const heading = folds().find(d => d.querySelector('summary') === document.activeElement);
     const wrong = corrections(sim.added()); wrong.forEach(({ t, x }) => newer.set(x.real.was, t));
     const key = wrong.map(({ x }) => x.id).join(); if (key && key !== told) queueMicrotask(() => api.status(`The map has a corrected number for ${wrong.length === 1 ? 'a line' : wrong.length + ' lines'} in your plan. See Build.`)); told = key;      // after the plan is open: opening it clears the message
     const e = api.esc, held = box.contains(document.activeElement) ? document.activeElement.dataset : null, c = map.getCenter(), away = t => t.of === 'line' ? F.off(t.path, c.lng, c.lat) : F.km([c.lng, c.lat], [t.lon, t.lat]), count = view ? view.plant.length + view.station.length + view.line.length : 0;
@@ -216,12 +219,12 @@
       <p class="wm-note" role="status">${failed ? 'The real data could not load. Press the button to try again.' : !on || busy ? 'See the real plants, substations and lines, and add them to your plan.' : count ? 'Press a real thing on the map, or pick one from a list below.' : outside() ? 'This works in Norway, Sweden, Finland and Denmark so far. Move the map there.' : 'Nothing in our data in this view. That does not mean nothing is there.'}</p>
       ${on && view && count ? Object.entries(OF).map(([of, name]) => { const l = view[of]; if (!l.length) return ''; const top = opened.has(of) ? l.map(t => [away(t), t]).sort((p, q) => p[0] - q[0]).slice(0, LIST).map(x => x[1]) : [];
         return `<details data-real-of="${of}"${opened.has(of) ? ' open' : ''}><summary>${name}<span class="wm-n">${api.fmt(l.length)}</span></summary>${top.map(t => `<button type="button" class="wm-item" data-real="${t.id}"><span>${e(title(t))}<small>Real · ${e(sub(t))}</small></span></button>`).join('')}${l.length > LIST ? `<p class="wm-src">The ${LIST} nearest to the middle of the map. Zoom in or move the map for others.</p>` : ''}</details>`; }).join('') : ''}
-      ${on && view ? `<details class="wm-src"><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV: zoom in to see them. ${small ? 'Zoom in for Norway’s hydro plants under 20 MW too. ' : ''}` : ''}${small ? `In Norway, ${small.leftOut.tooSmall} hydro units under 0.1 MW, and ${small.leftOut.maybeCounted.length} small ones that a large plant nearby may already include. In the other countries and for other kinds, plants under 20 MW` : '<b>Norway’s hydro plants under 20 MW did not load. Hide and show again to retry.</b> Other plants under 20 MW'}, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p><p>${Object.values(from).map(s => e(s.source)).join('; ')}.</p></details>` : ''}`;
+      ${on && view ? `<details class="wm-src" data-real-left${opened.has('left') ? ' open' : ''}><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV: zoom in to see them. ${small ? 'Zoom in for Norway’s hydro plants under 20 MW too. ' : ''}` : ''}${small ? `In Norway, ${small.leftOut.tooSmall} hydro units under 0.1 MW, and ${small.leftOut.maybeCounted.length} small ones that a large plant nearby may already include. In the other countries and for other kinds, plants under 20 MW` : '<b>Norway’s hydro plants under 20 MW did not load. Hide and show again to retry.</b> Other plants under 20 MW'}, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p>${not.length ? `<p>In Norway a wind farm is only shown when NVE, the energy directorate, lists it as running, or when its owner shows that it runs. ${not.length} in our other source ${not.length > 1 ? 'are' : 'is'} left out for that reason:</p><ul data-real-not>${not.map(x => `<li>${e(x[0])}, ${api.fmt(x[1])} MW. ${e(x[2])}</li>`).join('')}</ul>` : ''}<p>${Object.values(from).map(s => e(s.source)).join('; ')}.</p></details>` : ''}`;
     box.querySelector('[data-real="show"]').onclick = () => { if (!busy) show(!on); };
     box.querySelectorAll('[data-correct]').forEach(b => { b.onclick = () => takeOver(b.dataset.correct === 'all' ? wrong : wrong.filter(({ x }) => String(x.id) === b.dataset.correct)); });
-    box.querySelectorAll('[data-real-of]').forEach(d => { d.ontoggle = () => { const of = d.dataset.realOf; if (d.open === opened.has(of)) return; d.open ? opened.add(of) : opened.delete(of); panel(); }; });
+    folds().forEach(d => { d.ontoggle = () => { if (!d.isConnected || d.open === opened.has(foldOf(d))) return; keep(d); if (d.dataset.realOf) panel(); }; });      // a list is filled when it is opened
     box.querySelectorAll('button[data-real]:not([data-real="show"])').forEach(b => { b.onclick = () => { const t = get(b.dataset.real); sim.see(t); card(t); }; });
-    if (held) { const b = held.real ? box.querySelector(`[data-real="${held.real}"]`) : null, d = [...box.querySelectorAll('[data-real-of]')].find(x => x.dataset.realOf === held.realOf); if (b) b.focus({ preventScroll: true }); else if (d) d.querySelector('summary').focus({ preventScroll: true }); else if (held.real) box.querySelector('[data-real="show"]').focus({ preventScroll: true }); }
+    if (held) { const b = held.real ? box.querySelector(`[data-real="${held.real}"]`) : null, d = heading && folds().find(x => foldOf(x) === foldOf(heading)); if (b) b.focus({ preventScroll: true }); else if (d) d.querySelector('summary').focus({ preventScroll: true }); else if (held.real) box.querySelector('[data-real="show"]').focus({ preventScroll: true }); }
   }
   // each value with how sure it is: From source (read there), Estimated (ours, or a rule of thumb), Not known
   const SURE = { source: 'From source', estimated: 'Estimated', unknown: 'Not known', yours: 'Yours' };
@@ -240,7 +243,7 @@
     box.hidden = false; document.body.classList.add('wm-detail'); document.body.classList.remove('wm-open'); api.panelState();
     box.innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker wm-isreal">Real · ${e(what)}</p><h2 tabindex="-1">${e(title(t))}</h2>
       <button type="button" class="wm-btn wm-build" data-add>Add to my plan</button><p class="wm-src">You get a copy to change and build on. The real map stays as it is.</p>
-      ${facts(original(t.of, src.was, sim.kind), e)}${t.of === 'line' ? `<p class="wm-src">${pieced(t.pieces)}</p>` : ''}${t.of === 'line' && !(t.ends[0] && t.ends[1]) ? '<p class="wm-src">It ends at a branch or where the mapping stops, not at a substation we hold.</p>' : ''}
+      ${facts(original(t.of, src.was, sim.kind), e)}${t.said ? `<p class="wm-note" data-said>${e(t.said.text)}${t.said.size ? '' : ` <span class="wm-src">Source: ${/ https:/.test(t.said.source) ? `<a href="${e(t.said.source.split(' ').pop())}" target="_blank" rel="noopener">${e(t.said.source.split(': http')[0])}</a>` : e(t.said.source)}</span>`}</p>` : ''}${t.of === 'line' ? `<p class="wm-src">${pieced(t.pieces)}</p>` : ''}${t.of === 'line' && !(t.ends[0] && t.ends[1]) ? '<p class="wm-src">It ends at a branch or where the mapping stops, not at a substation we hold.</p>' : ''}
       <p class="wm-src">Source: ${e(src.source)}${src.date ? `, data of ${e(src.date)}` : ''}. “From source” means we read it there. We did not measure it ourselves.</p>`;
     box.parentElement.scrollTop = 0; box.querySelector('h2').focus({ preventScroll: true });
     box.querySelector('.wm-x').onclick = () => api.closeInfo(); box.querySelector('[data-add]').onclick = () => sim.add(t);
