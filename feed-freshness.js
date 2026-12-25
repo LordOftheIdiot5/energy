@@ -7,7 +7,6 @@ const kept=w.filter(x=>x.stale);note('weather',kept.length?'No new forecast for 
 note('hydro','NVE weekly observation: '+(r.year||'unknown')+' W'+(r.week||'–')+(r.stale?' · last known':'')+' · normal is NVE’s median for the week.',!!r.stale);
 note('gas','GIE aggregate gas day: '+([...new Set(gas.map(x=>x.date).filter(Boolean))].join(', ')||'not supplied')+' · '+gas.filter(x=>x.stale).length+' retained rows',gas.some(x=>x.stale));
 note('fuels','Nordl Market Data / EIA · dated official spot observations; exchange quotes remain unavailable.',false);
-note('market','Illustrative margin and historical correlation models, not company forecasts or verified current trading quotes · source dates can differ.',false);
 }
 window.addEventListener('energy:snapshot',e=>render(e.detail));if(typeof DATA!=='undefined'&&DATA)render(DATA);
 })();

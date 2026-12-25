@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="visual-terminal.css?v=g07a"/>
 <link rel="stylesheet" href="energy-pro.css?v=pf2"/><link rel="stylesheet" href="overview-v2.css?v=13"/>
 <link rel="stylesheet" href="/brand/nordl-foundation-v1.css?v=1"/>
-<link rel="stylesheet" href="prices-answer.css?v=1"/><link rel="stylesheet" href="grid-answer.css?v=1"/><link rel="stylesheet" href="weather-answer.css?v=1"/><link rel="stylesheet" href="planned-answer.css?v=1"/><link rel="stylesheet" href="hydro-answer.css?v=1"/><link rel="stylesheet" href="last-weeks.css?v=1"/><link rel="stylesheet" href="overview-layout.css?v=5c2"/>
+<link rel="stylesheet" href="prices-answer.css?v=1"/><link rel="stylesheet" href="grid-answer.css?v=1"/><link rel="stylesheet" href="weather-answer.css?v=1"/><link rel="stylesheet" href="planned-answer.css?v=1"/><link rel="stylesheet" href="hydro-answer.css?v=1"/><link rel="stylesheet" href="last-weeks.css?v=1"/><link rel="stylesheet" href="company-answer.css?v=1"/><link rel="stylesheet" href="overview-layout.css?v=5c2"/>
 </head>
 <body data-theme="dark" class="nd-ui"><script>
 /* Which sections belong to which address, and what to do when a script does not arrive. This stands in the page itself, so it is always there.
@@ -169,14 +169,13 @@ return {groups,
   </section>
 
   <section class="panel" id="market">
-    <h2>Energy and company economics</h2>
-    <p class="sub"><span class="hint" tabindex="0" data-tip="A margin is arithmetic, not a fitted relationship. Smelting aluminium takes about 14 MWh a tonne, so a smelter's economics ARE the metal price minus fourteen times the power price. It cannot be a coincidence, because it is the cost structure.">Margins first</span>,
-       because they are arithmetic rather than association. Correlations below
-       are the check on them, never the argument.</p>
-    <div id="economicsOverview" class="ce-overview" aria-live="polite"></div>
-    <details class="ce-advanced" id="advancedScenario">
-      <summary>Advanced Scenario Analysis</summary>
-      <p class="sub">The calculator is pre-filled with the latest published benchmark inputs. Change any value to test a scenario; results stay in your browser and are labelled as scenarios.</p>
+    <div class="pa-top"><label for="coPick">Company or industry</label><select id="coPick" disabled></select></div>
+    <div id="coAnswer" aria-live="polite"><h2>What is left when the main cost is paid</h2><p class="sub">Loading the newest figures&hellip;</p></div>
+    <h3 class="ga-proof">The figures behind it</h3>
+    <div id="economicsOverview" class="ce-overview"></div>
+    <details class="pa-fold" id="advancedScenario">
+      <summary>The calculator: try your own figures</summary>
+      <p class="sub">It starts with the newest public prices where we may show them. Change any figure and calculate again. Everything stays in your browser.</p>
       <div id="margins"></div>
       <div id="cohorts"></div>
       <div id="correlations"></div>
@@ -220,7 +219,7 @@ return {groups,
 <script src="nordl-charts.js?v=905a" defer></script><script src="research-tools.js?v=905a" defer></script><script src="chart-lab.js?v=905b" defer></script><script src="ssb-energy.js?v=906" defer></script><script src="energinet-energy.js?v=906b" defer></script>
 <script src="hydro-intelligence.js?v=9011" defer></script>
 <script src="shared-energy.js?v=9013" defer></script>
-<script src="infrastructure.js?v=pf2" defer></script><script src="geography.js?v=9024" defer></script><script src="asset-research.js?v=9011" defer></script><script src="market-reference.js?v=pf1" defer></script><script src="company-economics.js?v=1"></script><script src="economics-overview.js?v=2" defer></script><script src="energy-data-access.js?v=906b" defer></script><script src="nordic-observations.js?v=907" defer></script>
+<script src="infrastructure.js?v=pf2" defer></script><script src="geography.js?v=9024" defer></script><script src="asset-research.js?v=9011" defer></script><script src="market-reference.js?v=pf1" defer></script><script src="company-economics.js?v=2"></script><script src="economics-overview.js?v=3" defer></script><script src="company-answer.js?v=1" defer></script><script src="energy-data-access.js?v=906b" defer></script><script src="nordic-observations.js?v=907" defer></script>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -722,7 +721,7 @@ function renderMarket(d) {
     if ($("companyEconomicsWorkspace")) return; // Preserve browser-local scenario inputs across five-minute snapshot refreshes.
     $("margins").innerHTML = '<div id="companyEconomicsWorkspace"></div>';
     $("cohorts").innerHTML = '<div class="group-title">Company exposure map · business-model classification, not share performance</div><div class="cohorts"><div class="cohort"><div class="co-head"><span class="co-name">Energy producers</span></div><div class="co-why">Potentially benefit from higher realised commodity prices, subject to production mix, hedging, taxes and costs.</div><ul><li>Equinor</li><li>Aker BP</li><li>Vår Energi</li></ul></div><div class="cohort"><div class="co-head"><span class="co-name">Power-intensive industry</span></div><div class="co-why">Exposed to electricity and feedstock input costs; contract coverage can dominate spot sensitivity.</div><ul><li>Norsk Hydro</li><li>Yara</li><li>Boliden</li><li>SSAB</li><li>Elkem</li></ul></div><div class="cohort"><div class="co-head"><span class="co-name">Power generation & renewables</span></div><div class="co-why">Exposed to capture prices, fuel inputs, carbon costs and generation profile.</div><ul><li>Fortum</li><li>Ørsted</li></ul></div></div>';
-    $("correlations").innerHTML = '<p class="v901-reference">Historical company-share correlations are withheld until dated, rights-cleared price histories are available. Physical margin scenarios are not measured equity-return relationships.</p>';
+    $("correlations").innerHTML = '<p class="v901-reference">We have no comparison with share prices: we have no price history that we may use for it.</p>';
     if (window.NordlCompanyEconomics) window.NordlCompanyEconomics.render(d);
     else $("margins").textContent = "Guided economics workspace unavailable. Refresh the page to retry.";
     return;
@@ -932,7 +931,7 @@ refreshPublished();setInterval(()=>{if(!document.hidden)refreshPublished();},300
 <script src="weather-geography.js?v=9012" defer></script>
 <script src="plant-profile.js?v=9013" defer></script>
 <script src="release-research.js?v=9011p" defer></script>
-<script src="feed-freshness.js?v=9014" defer></script>
+<script src="feed-freshness.js?v=9015" defer></script>
 <script src="intl-fuel.js?v=2" defer></script><script src="overview-insights.js?v=4" defer></script><script src="outages-now.js?v=1" defer></script><script src="gas-use.js?v=2" defer></script><script src="generation-now.js?v=2" defer></script><script src="overview-v2.js?v=29" defer></script><script src="prices-answer.js?v=2" defer></script><script src="last-weeks.js?v=1" defer></script><script src="grid-answer.js?v=2" defer></script><script src="weather-answer.js?v=2" defer></script><script src="planned-answer.js?v=1" defer></script><script src="hydro-answer.js?v=1" defer></script><script src="ship-count.js?v=1" defer></script><script src="overview-world.js?v=7" defer></script>
 <script>NordlPages.end()</script>
 </body>
