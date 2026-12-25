@@ -16,6 +16,8 @@ plants still missing, so neither empty nor 0); see SHORT.
 When Energy-Charts falls hours behind, grid_backup.py adds a "backup" section with the countries that are then shown
 from ENTSO-E; the Energy-Charts rows stay as they are, so nothing from the two sources is mixed in one row.
 
+Some countries' first figures are corrected a lot later. grid_corrections.py measures which, and "corrections" says so per country.
+
 Licence gate: every response must carry Energy-Charts' CC BY 4.0 licence field, or it is refused.
 """
 from __future__ import annotations
@@ -33,6 +35,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import grid_backup
+import grid_corrections
 
 NAME = "europe-grid-v1.json"
 API = "https://api.energy-charts.info/v2/"
@@ -672,7 +675,9 @@ def merge(previous: dict, fresh: dict, now: datetime) -> dict:
                  "in an hour, whose group is then null, or the sum of the others when the missing one is small. netImportMw: Energy-Charts sign, "
                  "positive = import. Countries are refreshed in rotation (Energy-Charts rate limit); each entry "
                  "carries its own fetchedAt. Great Britain: see gb-fuel-mix-v1.json (Elexon). 'installed': yearly "
-                 "installed capacity per group (GW), one country refreshed per run, each about monthly."),
+                 "installed capacity per group (GW), one country refreshed per run, each about monthly. 'corrections': hours whose "
+                 "first total was compared with the last one, how many were corrected by more than 10%, and 'early': true when "
+                 "that is often (null = not enough hours yet)."),
         "groups": list(GROUPS), "hourlyFields": HOURLY_FIELDS,
         "countries": keep("countries"), "flows": keep("flows"), "frequency": freq, "installed": inst,
         "lastFailed": dict(sorted(failed.items())),
@@ -722,6 +727,9 @@ def validate(d: dict, now: datetime | None = None) -> bool:
             raise ValueError("europe grid installed value")
     if d.get("backup") is not None:
         grid_backup.validate(d["backup"], list(GROUPS), HOURLY_FIELDS, now + timedelta(minutes=5))
+    for code, c in (d.get("corrections") or {}).items():
+        if code not in COUNTRIES or not 0 <= c["over"] <= c["hours"] or c["early"] not in (True, False, None):
+            raise ValueError("europe grid corrections")
     f = d.get("frequency")
     if f is not None and not (45 <= f["latest"]["hz"] <= 55 and len(f["minutes"]) <= 60):
         raise ValueError("europe grid frequency")
@@ -755,6 +763,8 @@ def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, b
     for code, row in doc["countries"].items():   # no new answer in this run, and not shown from ENTSO-E either
         if code not in fresh["countries"] and code not in doc["backup"]["countries"]:
             doc["countries"][code] = recheck(row)
+    record = grid_corrections.collect(root, COUNTRIES, fresh["countries"], HOURLY_FIELDS)
+    doc["corrections"] = {code: grid_corrections.verdict(s) for code, s in record.items()}
     if not report["ok"]:
         print("EUROPE_GRID " + json.dumps(report))
         if doc["backup"]["status"] != "ok" or not doc["backup"]["countries"]:

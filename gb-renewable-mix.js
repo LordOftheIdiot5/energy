@@ -28,5 +28,5 @@ function render(d){
  }
  for(const r of d.rows){const tr=E('tr');[utc(r.t),...r.vals.map(fmt)].forEach(v=>tr.append(E('td',v)));$('gb-gen-rows').append(tr);}
 }
-(async()=>{try{const r=await fetch('data/gb-renewable-mix-v1.json',{cache:'no-cache'});if(!r.ok)throw Error('Unavailable');render(observations(await r.json()));}catch{$('gb-gen-kpis').replaceChildren();$('gb-gen-chart').replaceChildren();$('gb-gen-rows').replaceChildren();$('gb-gen-status').textContent='British generation unavailable — no validated source snapshot. Other generation and capacity sources are unaffected.';}})();
+(async()=>{try{const r=await window.NordlData.fetch('data/gb-renewable-mix-v1.json',{part:'gb-gen-status',what:'the British production'});if(!r.ok)throw Error('Unavailable');render(observations(await r.json()));}catch{$('gb-gen-kpis').replaceChildren();$('gb-gen-chart').replaceChildren();$('gb-gen-rows').replaceChildren();$('gb-gen-status').textContent='British generation unavailable — no validated source snapshot. Other generation and capacity sources are unaffected.';}})();
 })();

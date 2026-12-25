@@ -33,9 +33,9 @@
   // than this page allows, Statnett's own reading of the Nordic and Baltic countries, which is newer while the others are hours behind.
   const LINK = { Statnett: STATNETT, Energinet: 'https://www.energidataservice.dk/tso-electricity/PowerSystemRightNow', 'Energy-Charts': CHARTS, 'ENTSO-E': ENTSOE, Elexon: ELEXON };
   function readings(d, eg, gb, k, now) {
-    const out = [], add = (t, len, mix, used, name, src, kind) => { const p = parts(mix), made = sum(p.map(x => x.mw)); if (isFinite(t) && made > 0) out.push({ t, end: t + len, mix: p, made, used: num(used) && used > 0 ? used : null, usedKind: kind || 'measured', src, url: LINK[name] }); };
+    const out = [], add = (t, len, mix, used, name, src, kind, first) => { const p = parts(mix), made = sum(p.map(x => x.mw)); if (isFinite(t) && made > 0) out.push({ t, end: t + len, mix: p, made, used: num(used) && used > 0 ? used : null, usedKind: kind || 'measured', first: !!first, src, url: LINK[name] }); };
     const f = RULE.newest(eg, d, gb, now)[k], c = f && ((eg && eg.backup && eg.backup.countries || {})[k] || (eg && eg.countries || {})[k]);
-    if (f) add(time(f.time), f.provider === 'Elexon' ? 1800e3 : /^(Energy-Charts|ENTSO-E)$/.test(f.provider) ? (c.intervalMinutes || 60) * 60e3 : 0, f.mix, f.loadMw, f.provider, f.src, f.loadKind);
+    if (f) add(time(f.time), f.provider === 'Elexon' ? 1800e3 : /^(Energy-Charts|ENTSO-E)$/.test(f.provider) ? (c.intervalMinutes || 60) * 60e3 : 0, f.mix, f.loadMw, f.provider, f.src, f.loadKind, f.first);
     const s = d && d.grid, m = s && s.byCountry && s.byCountry[k], name = k === 'DK' ? 'Energinet' : 'Statnett';
     const u = RULE.use(s, k);
     if (m && (k !== 'DK' || s.denmark)) add(time((s.since || {})[k] || s.checkedAt), 0, Object.fromEntries(Object.entries(m).filter(([x]) => x !== 'consumption')), u.mw, name, name, u.kind);
@@ -118,7 +118,7 @@
         : `<p class="pa-miss"><b>We have no figures from the last 7 hours.</b> ${P.lastMake ? `The newest we have is from ${stamp(P.lastMake, P.tz, now)}.` : 'None have reached us.'}</p>`);
     }
     const when = isNow ? `Now: ${stamp(m, P.tz, now)} local time` : `The newest figures are from ${stamp(m, P.tz, now)}, local time`, o = [head(isNow ? `Power now: ${P.name}` : `Power in ${the(P.k)}`)];
-    o.push(`<p class="pa-when">${when}</p><p class="ga-say">${isNow ? 'Makes' : 'Made'} <b>${gw(m.made)}</b>, ${madeText(m)}.</p><p class="ga-say">${netText(P).replace(/^(Takes in|Sends out) ([\d.]+ [GM]W)/, '$1 <b>$2</b>')}${b && P.net != null && Math.abs(b.end - m.end) > HOUR ? ` <small>Borders: ${stamp(b, P.tz, now)}.</small>` : ''}</p>`);
+    o.push(`<p class="pa-when">${when}</p><p class="ga-say">${isNow ? 'Makes' : 'Made'} <b>${gw(m.made)}</b>, ${madeText(m)}.</p>${m.first ? `<p class="pa-small ga-first">${RULE.FIRST}</p>` : ''}<p class="ga-say">${netText(P).replace(/^(Takes in|Sends out) ([\d.]+ [GM]W)/, '$1 <b>$2</b>')}${b && P.net != null && Math.abs(b.end - m.end) > HOUR ? ` <small>Borders: ${stamp(b, P.tz, now)}.</small>` : ''}</p>`);
     const net = { measured: () => [`${P.net > 0 ? 'Takes in' : 'Sends out'}`, gw(P.net), MEASURED, stamp(b, P.tz, now)], even: () => ['In and out', 'About even', MEASURED, stamp(b, P.tz, now)],
       estimated: () => [`Probably ${P.net > 0 ? 'takes in' : 'sends out'}`, 'About ' + gw(P.net), ESTIMATED, `Used minus made. Give or take ${gw(P.give)}.`], balance: () => ['In or out', 'About even', ESTIMATED, `Used minus made. Give or take ${gw(P.give)}.`], unsure: () => ['In or out', 'Not known', UNKNOWN, `Used minus made is ${gw(P.est)}, but can be off by ${gw(P.give)}.`],
       part: () => ['In or out', 'Not known', UNKNOWN, b.part ? 'The source only shows cables that bring power in.' : 'The direction on one border is not certain.'], none: () => ['In or out', 'Not known', UNKNOWN, 'We have no border figures from the last 7 hours.'] }[P.kind]();
@@ -154,7 +154,7 @@
   }
   function hours(P, now) {
     const G = against(rowsOf(P.k), now); if (!G) return '<p class="pa-small">We have no complete hours from the last day for this country.</p>';
-    return table(`${esc(P.name)}, whole hours, local time, MW`, ['Hour', 'Made', 'Used', 'Wind', 'Sun', 'Source'], G.past.slice().reverse().map(r => [`${day(r.t, P.tz)}, ${clock(r.t, P.tz)}`, mw(r.made), r.load == null ? 'not given' : mw(r.load), mw(r.wind), mw(r.solar), esc(r.src)])) + '<p class="pa-small">Hours with a source missing are left out.</p>';
+    return table(`${esc(P.name)}, whole hours, local time, MW`, ['Hour', 'Made', 'Used', 'Wind', 'Sun', 'Source'], G.past.slice().reverse().map(r => [`${day(r.t, P.tz)}, ${clock(r.t, P.tz)}`, mw(r.made), r.load == null ? 'not given' : mw(r.load), mw(r.wind), mw(r.solar), esc(r.src)])) + `<p class="pa-small">Hours with a source missing are left out.${RULE.marked(S.eg, P.k) && G.past.some(r => r.src === 'Energy-Charts') ? ' ' + RULE.FIRST : ''}</p>`;
   }
   function put(id, html) {   // changed parts only, and the keyboard keeps its place
     const e = $(id); if (!e || e.dataset.was === html) return; const a = document.activeElement, i = e.contains(a) ? [...e.querySelectorAll('a,button,[tabindex]')].indexOf(a) : -1;
@@ -180,6 +180,7 @@
   addEventListener('hashchange', () => requestAnimationFrame(() => { draw(); unfold(); }));
   setInterval(() => { if (!document.hidden) draw(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
-  if (typeof DATA !== 'undefined' && DATA) S.d = DATA; else if ($('stamp')?.textContent === 'could not load data') S.gone = true;
+  if (typeof DATA !== 'undefined' && DATA) { S.d = DATA; together(S.d); }   // the figures can be here before this script
+  else if ($('stamp')?.textContent === 'could not load data') S.gone = true;
   requestAnimationFrame(() => { draw(); unfold(); });
 })(typeof window === 'undefined' ? globalThis : window);

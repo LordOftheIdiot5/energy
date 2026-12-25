@@ -61,7 +61,7 @@
     const live = {};
     // the same figure per country as the Overview (generation-now.js); this page shows none over seven hours old
     Object.entries(NordlGeneration.newest(eg, en, gb, now)).forEach(([cc, c]) => { if (!(c.genMw > 0) || !(now - Date.parse(c.time) <= FRESH_MS)) return;
-      live[cc] = { genMw: c.genMw, loadMw: c.loadMw, ren: c.ren, at: c.time, src: c.src, provider: c.provider, atLeast: !!c.atLeast }; });
+      live[cc] = { genMw: c.genMw, loadMw: c.loadMw, ren: c.ren, at: c.time, src: c.src, provider: c.provider, atLeast: !!c.atLeast, first: !!c.first }; });
     const prices = {};
     ((en && en.europe) || []).forEach(z => {
       if (z.stale || !Array.isArray(z.startsUtc) || !Array.isArray(z.cents)) return;
@@ -118,7 +118,7 @@
     const kp = [];
     const badge = $('pmBadge');
     if (R.live) {
-      const lv = cs.filter(c => c.live && c.live.genMw);
+      const lv = cs.filter(c => c.live && c.live.genMw && !c.live.first), firsts = cs.filter(c => c.live && c.live.first).map(c => c.name);      // first figures are in no total
       const gen = lv.reduce((a, c) => a + c.live.genMw, 0), ren = lv.reduce((a, c) => a + c.live.genMw * c.live.ren / 100, 0);
       const pr = cs.filter(c => c.live && c.live.price != null), avgP = pr.length ? pr.reduce((a, c) => a + c.live.price, 0) / pr.length : null;
       const big = D.eu.flows.slice().sort((a, b) => b.mw - a.mw)[0];
@@ -127,6 +127,7 @@
       badge.textContent = (now ? 'Live · ' : lv.length ? 'Latest figures · ' : 'No recent generation figures · ') + R.name; badge.className = 'pm-eyebrow';
       $('pmLede').textContent = now ? `${lv.length} of ${cs.length} countries reporting live generation.`
         : `${lv.length} of ${cs.length} countries have generation figures from the last 7 hours.` + (old.length ? ` ${old.length === lv.length ? 'All' : old.length} over 2 hours old (oldest: ${ageNote(first)}).` : '');
+      if (firsts.length) $('pmLede').textContent += ` Not in the totals: ${firsts.join(', ')}. ${NordlGeneration.FIRST}`;
       kp.push(kpi(now ? 'Generation now' : 'Generation, latest', gen ? fmt(gen / 1000) + ' GW' : null, lv.length + ' countries' + part));
       kp.push(kpi(now ? 'Renewable share now' : 'Renewable share, latest', gen ? fmt(100 * ren / gen) + ' %' : null, 'hydro, wind, solar, biomass' + part));
       kp.push(kpi('Average day-ahead price', avgP != null ? '€' + fmt(avgP) + '/MWh' : null, pr.length + ' countries, this hour'));
@@ -171,7 +172,7 @@
     const shareH = R.live ? 'Renewable' : 'Wind+solar';
     $('pmTop').innerHTML = `<table class="pm-table"><thead><tr><th>Country</th><th>GW</th><th>${shareH}</th>${R.live ? '<th>€/MWh</th>' : '<th>Plants</th>'}</tr></thead><tbody>${
       cs.slice(0, R.country ? 1 : 15).map(c => { const s = shareOf(c), tot = Object.values(c.gw).reduce((a, v) => a + v, 0);
-        return `<tr><td><button type="button" data-code="${esc(c.code)}">${esc(c.name)}</button></td><td>${fmt(tot, tot < 10 ? 1 : 0)}</td><td>${s == null ? '<span class="pm-na">no data</span>' : (R.live && c.live.atLeast ? '≥ ' : '') + fmt(s) + ' %' + (R.live && isOld(c.live.at) ? `<small class="pm-old">${hoursAgo(c.live.at)}</small>` : '')}</td>${
+        return `<tr><td><button type="button" data-code="${esc(c.code)}">${esc(c.name)}</button></td><td>${fmt(tot, tot < 10 ? 1 : 0)}</td><td>${s == null ? '<span class="pm-na">no data</span>' : (R.live && c.live.atLeast ? '≥ ' : '') + fmt(s) + ' %' + (R.live && isOld(c.live.at) ? `<small class="pm-old">${hoursAgo(c.live.at)}</small>` : '') + (R.live && c.live.first ? '<small class="pm-old">first figures</small>' : '')}</td>${
           R.live ? `<td>${c.live && c.live.price != null ? fmt(c.live.price) : '<span class="pm-na">no data</span>'}</td>` : `<td>${fmt(c.plants)}</td>`}</tr>`; }).join('')}</tbody></table>`
       + (cs.length > 15 && !R.country ? `<p class="pm-na" style="font-size:11px;margin:4px 0 0">Largest 15 of ${cs.length} by capacity; all are on the map.</p>` : '');
     $('pmTop').querySelectorAll('button[data-code]').forEach(b => b.addEventListener('click', () => focusCountry(b.dataset.code)));
@@ -264,7 +265,7 @@
     const tot = Object.values(c.gw).reduce((a, v) => a + v, 0), top = Object.entries(c.gw).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const rows = [`<p>Operating capacity ${fmt(tot, tot < 10 ? 1 : 0)} GW · ${fmt(c.plants)} plants</p>`,
       `<p>Largest: ${top.map(([f, v]) => FUEL[f][0] + ' ' + fmt(v, v < 10 ? 1 : 0) + ' GW').join(', ')}</p>`];
-    if (R.live) rows.push(c.live && c.live.ren != null ? `<p>Renewable share ${isOld(c.live.at) ? '' : 'now '}${c.live.atLeast ? 'at least ' : ''}${fmt(c.live.ren)} % of ${fmt(c.live.genMw / 1000, 1)} GW (${ageNote(c.live.at) || hhmm(c.live.at) + ' UTC'})</p><p>Source: ${esc(c.live.src)}${c.live.atLeast ? '. Its thermal power is not split by fuel, so biomass is not counted.' : ''}</p>` : '<p class="pm-na">No generation figures from the last 7 hours</p>',
+    if (R.live) rows.push(c.live && c.live.ren != null ? `<p>Renewable share ${isOld(c.live.at) ? '' : 'now '}${c.live.atLeast ? 'at least ' : ''}${fmt(c.live.ren)} % of ${fmt(c.live.genMw / 1000, 1)} GW (${ageNote(c.live.at) || hhmm(c.live.at) + ' UTC'})</p><p>Source: ${esc(c.live.src)}${c.live.atLeast ? '. Its thermal power is not split by fuel, so biomass is not counted.' : ''}</p>${c.live.first ? `<p>${NordlGeneration.FIRST}</p>` : ''}` : '<p class="pm-na">No generation figures from the last 7 hours</p>',
       c.live && c.live.price != null ? `<p>Day-ahead price now €${fmt(c.live.price)}/MWh</p>` : '<p class="pm-na">No price this hour</p>');
     rows.push(c.ember && c.ember.share != null ? `<p>Wind + solar ${fmt(c.ember.share, 1)} % of generation (${esc(c.ember.year)})</p>` : '<p class="pm-na">No yearly wind and solar data</p>');
     return `<div class="pm-pop"><h3>${esc(c.name)}</h3>${rows.join('')}</div>`;
