@@ -73,13 +73,14 @@
     get('hist', HIST); get('norm', NORM); get('eg', EG);
     if (S.snow === undefined) { S.snow = false;
       const m = new Date().toISOString().slice(0, 7), n = +m.slice(0, 4) * 12 + +m.slice(5) - 1, name = i => `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`;
-      NordlData.load('data/archive/index-v1.json').then(ix => {
+      const index = ix => {
         const months = ((ix && ix.partitions) || []).filter(p => p.kind === 'snow-water').map(p => p.path).sort().filter(p => p >= `archive/snow-water/${name(n - 7)}.json`), part = [];
         if (!months.length) { S.snow = null; draw(); return; }
         // shown when every month has answered: a missing month must not look like the start of the series
         const show = () => { S.snow = part.filter(Boolean); S.snowGone = months.length - S.snow.length; draw(); };
         Promise.all(months.map((p, i) => NordlData.load('data/' + p, doc => { part[i] = doc; show(); }).then(doc => { part[i] = part[i] || doc; }))).then(show);
-      });
+      };
+      NordlData.load('data/archive/index-v1.json', index).then(index);   // also when the index comes late
     }
   }
   function gauge(A) {   // the span of all years, NVE's normal and now, on one line

@@ -60,6 +60,11 @@ async function run(width) {
     // portal.js never comes: the page itself still knows that this address belongs here
     const n = await open('#gridFinland', { noPortal: true }); await n.p.waitForFunction(() => /Takes in/.test(document.querySelector('#gaAnswer').textContent), null, { timeout: 30000 });
     assert.deepEqual(await n.p.evaluate(() => [document.querySelector('#enDetailTitle').textContent, [...document.querySelectorAll('main > section.panel')].filter(e => e.checkVisibility()).map(e => e.id)]), ['Generation & flows', ['grid']]); await n.c.close();
+    { // the figures arrive before this page's scripts, as on a slow line: the use of the Nordic countries is still filled in
+      const p = await browser.newPage({ viewport: { width, height: 844 } }); await p.route('**/portal.js*', async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue(); });
+      const now = await file('energy.json'); await p.route('**/data/energy.json*', r => r.fulfill({ json: now }));
+      await p.goto(base + 'index.html#grid', { waitUntil: 'commit' }); await p.waitForFunction(() => document.getElementById('nordicUse'), null, { timeout: 45000 }); assert.equal(await p.locator('#nordicUse').textContent(), '', 'the figures came first');
+      await p.waitForFunction(() => /MW used/.test(document.getElementById('nordicUse').textContent), null, { timeout: 8000 }).catch(() => assert.fail('the use is filled in when the scripts come')); await p.close(); }
     console.log('PASS generation and flows', width);
   } finally { await browser.close(); }
 }
