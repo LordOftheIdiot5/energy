@@ -184,23 +184,25 @@
   /* A press is not lost: the same place on the map is asked again on the next frames, for up to 300 ms. Then it is the empty map, except while connecting:
      there that would add a corner nobody asked for, so the visitor is told to press again. Right after a drawing a real substation can also be missing without
      an error. A press on one while connecting is then kept until the map finds it, as long as an ordinary press on a real thing is; no corner is left meanwhile.
-     The visitor's next press, Escape or anything else that stops the connection ends it */
+     The visitor's next press, Escape or anything else that stops the connection ends it. The same goes for the visitor's own things, which are missing in the same
+     way after a jump or when Undo brings one back: there an ordinary press is kept too, and nothing else at that place is opened first */
   let presses = 0;
   const due = q => L.due(q) || (!!map.getSource('sim-real') && !map.isSourceLoaded('sim-real') && reals().some(r => { const p = map.project([r.lon, r.lat]); return Math.abs(p.x - q.x) < 20 && Math.abs(p.y - q.y) < 20; }));
+  const ownDue = q => !!map.getSource('sim') && !map.isSourceLoaded('sim') && items.some(i => { const p = map.project([i.lon, i.lat]); return Math.abs(p.x - q.x) < 14 && Math.abs(p.y - q.y) < 14; });
   function press(e) {
     if (placing) { presses++; put(e.lngLat); return; }
     const mine = ++presses, start = performance.now(), busy = joining, again = () => requestAnimationFrame(() => { if (mine === presses && on && !placing && joining === busy) ask(map.project(e.lngLat)); }), answer = (hit, t) => {
       if (busy) reach(hit, e.lngLat); else if (t) L.card(t); else if (hit === null && window.NordlWhere && NordlWhere.shown) { select(null); NordlWhere.tap([e.lngLat.lng, e.lngLat.lat]); } else { if (window.NordlWhere) NordlWhere.forget(); select(hit); }
     };
     const ask = point => {
-      let hit, t = null; const ms = performance.now() - start, wait = !!busy && !!busy.from && due(point);
-      try { steady(point); hit = at(point, !!busy); if (!busy && hit === null) t = L.hit(point); } catch (x) {
+      let hit, t = null; const ms = performance.now() - start, own = ownDue(point), wait = own || (!!busy && !!busy.from && due(point));
+      try { steady(point); hit = at(point, !!busy); if (own && typeof hit !== 'number') hit = null; if (!busy && !own && hit === null) t = L.hit(point); } catch (x) {
         if (!swapping(x)) throw x;
         if (ms < (wait ? L.PATIENCE : 300)) again();
         else if (busy) api.status('The map was busy for a moment. Press once more.'); else answer(null, null);
         return;
       }
-      if (wait && hit === null) { if (ms < L.PATIENCE) again(); else api.status('The map was busy for a moment. Press once more.'); return; }
+      if (wait && hit === null && (busy || ms < L.PATIENCE)) { if (ms < L.PATIENCE) again(); else api.status('The map was busy for a moment. Press once more.'); return; }
       answer(hit, t);
     };
     ask(e.point);
@@ -714,7 +716,7 @@
     document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => set(b.dataset.mode === 'sim'));
     $('#wmPlace [data-middle]').onclick = () => put(map.getCenter());
     const cancel = () => { stop(); draw(); panel(); info(); }; $('#wmPlace [data-cancel]').onclick = cancel;
-    map.on('click', e => { if (on && Date.now() - dragged >= 300) press(e); }); addEventListener('pointerdown', () => { if (joining) presses++; }, { capture: true, passive: true });
+    map.on('click', e => { if (on && Date.now() - dragged >= 300) press(e); }); addEventListener('pointerdown', () => { presses++; }, { capture: true, passive: true });
     map.on('mousemove', e => {
       if (!on || drag) return;
       const id = placing || joining ? null : quiet(() => at(e.point)); map.getCanvas().style.cursor = placing || joining ? 'crosshair' : id ? (item(id) || { real: 1 }).real ? 'pointer' : 'grab' : L.hit(e.point) ? 'pointer' : '';
@@ -737,7 +739,7 @@
     window.addEventListener('keydown', e => {
       if (!on || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
       const z = (e.ctrlKey || e.metaKey) && e.key.toLowerCase();
-      if (e.key === 'Escape') { if (placing || joining) cancel(); else if (chosen) select(null); }
+      if (e.key === 'Escape') { presses++; if (placing || joining) cancel(); else if (chosen) select(null); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && chosen && !placing && !joining) { e.preventDefault(); remove(chosen); }
       else if (z === 'z' && !e.shiftKey) { e.preventDefault(); ACT.undo(); } else if (z === 'y' || (z === 'z' && e.shiftKey)) { e.preventDefault(); ACT.redo(); }
     });

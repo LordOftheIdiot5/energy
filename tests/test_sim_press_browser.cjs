@@ -1,14 +1,15 @@
 // A press on the Simulated map while the map swaps its data: MapLibre then throws "feature index out of bounds" for a moment. The error is made here, so that
 // it comes every time. Uses the public build (ENERGY_TEST_URL).
-const assert = require('node:assert/strict'), { chromium } = require('playwright');
+const assert = require('node:assert/strict'), { chromium } = require('playwright'), told = require('./map_report.cjs');
 const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
 const HALL = { id: 1, kind: 'datacentre', name: 'Hall', lon: 10.3, lat: 59.9, size: 100, turn: 0 }, YARD = { id: 2, kind: 'substation', name: 'Yard', lon: 10.5, lat: 59.95, size: 200, turn: 0 };
 
 async function run(width, height) {
   const phone = width < 760, browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const c = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce' }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(String(e.message)));
+    const c = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce' }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(String(e.message))); told.files(p);
     await p.goto(base + 'map.html?map=simulated', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.NordlSim && NordlSim.on && window.__wm && window.__wm.getLayer && window.__wm.getLayer('sim-dot') && window.__wm.getLayer('real-here-line'), null, { timeout: 60000 });
+    await told.listen(p);
     // from the first question on, the map fails for `ms`; only: for questions about these layers
     await p.evaluate(() => {
       const m = window.__wm, ask = m.queryRenderedFeatures.bind(m); window.__fail = null; window.__failed = 0;
@@ -29,9 +30,9 @@ async function run(width, height) {
     assert.ok(await failed() > 0); assert.deepEqual([l.a, l.b, l.via], [{ item: 1 }, { item: 2 }, []]);
 
     // 3. the same for a real substation, whose layers alone fail
-    await start(); await p.evaluate(() => { if (!NordlReal.on) document.querySelector('[data-real="show"]').click(); }); await p.waitForFunction(() => NordlReal.view && NordlReal.view.station.length, null, { timeout: 30000 });
+    await start(); await p.evaluate(() => { if (!NordlReal.on) document.querySelector('[data-real="show"]').click(); }); await told.waited(p, p.waitForFunction(() => NordlReal.view && NordlReal.view.station.length, null, { timeout: 30000 }));
     const s = await p.evaluate(() => { const v = NordlReal.view.station.filter(x => x.kvs[0] >= 100), far = x => Math.min(...NordlReal.view.station.concat(NordlReal.view.plant).filter(y => y !== x).map(y => Math.hypot(x.lon - y.lon, 2 * (x.lat - y.lat)))); const x = v.sort((a, b) => far(b) - far(a))[0]; return { title: NordlReal.title(x), at: [x.lon, x.lat] }; });
-    await p.evaluate(() => document.querySelector('[data-go="1"]').click()); await click('[data-from="line"]'); await home(s.at, 11); await fail(120, 'real-here'); await press(s.at); await p.waitForFunction(() => NordlSim.links.length === 1, null, { timeout: 5000 }); [l] = await links();
+    await p.evaluate(() => document.querySelector('[data-go="1"]').click()); await click('[data-from="line"]'); await home(s.at, 11); await fail(120, 'real-here'); await press(s.at); await told.waited(p, p.waitForFunction(() => NordlSim.links.length === 1, null, { timeout: 5000 }), s.at); [l] = await links();
     assert.ok(await failed() > 0); assert.equal(l.b.name, s.title.slice(0, 60)); assert.deepEqual(l.via, []);
 
     // 4. an error that stays: no corner that nobody asked for, the visitor is told, and the next press works
