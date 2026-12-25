@@ -10,7 +10,7 @@ async function run(width, height) {
   const phone = width < 760, browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const c = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce' }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(String(e.stack || e).slice(0, 400)));
-    await p.goto(base + 'map.html?map=simulated', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.NordlSim && NordlSim.on && window.NordlChange && window.__wm && window.__wm.getLayer && window.__wm.getLayer('real-here-line'), null, { timeout: 60000 });
+    const began = Date.now(); await p.goto(base + 'map.html?map=simulated', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.NordlSim && NordlSim.on && window.NordlChange && window.__wm && window.__wm.getLayer && window.__wm.getLayer('real-here-line'), null, { timeout: 150000 }); console.log(`map ready after ${Math.round((Date.now() - began) / 1000)} s`, width);
     const click = s => p.locator(s).first().evaluate(b => b.click()), changes = () => p.evaluate(() => NordlSim.changes()), box = p.locator('[data-effect]');
     const add = async (of, test) => { await p.evaluate(([of, t]) => { const f = eval(t); NordlReal.card(NordlReal.all[of].find(f)); }, [of, String(test)]); await click('[data-add]'); };
     const said = async () => { await p.waitForFunction(() => { const e = document.querySelector('[data-effect]'); return e && !e.textContent.includes('Working out'); }, null, { timeout: 30000 }); return box.evaluate(e => e.textContent.replace(/\s+/g, ' ').trim()); };

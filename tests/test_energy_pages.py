@@ -12,7 +12,7 @@ def text(name):
 
 class Pages(unittest.TestCase):
     def test_each_commodity_link_opens_its_own_panel(self):
-        portal = text("portal.js")
+        portal = text("index.html")   # the list of sections per address
         for key in ("fuels", "pump", "market"):
             self.assertIn(f"{key}:['{key}']", portal)
         # The spot price chart sits in the fuels panel, so it must load when that panel opens.
