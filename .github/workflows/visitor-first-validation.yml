@@ -22,6 +22,12 @@ on:
       - prices-answer.css
       - portal.js
       - tests/test_prices_answer.cjs
+      - hydro-answer.js
+      - hydro-answer.css
+      - tests/test_hydro_answer.cjs
+      - tests/test_hydro_answer_browser.cjs
+      - scripts/nve_normal.py
+      - tests/test_nve_normal.py
       - workspace.js
       - tests/test_page_scripts_browser.cjs
       - tests/test_prices_answer_browser.cjs
@@ -177,6 +183,8 @@ jobs:
           sleep 1
           node tests/test_overview_insights.cjs
           node tests/test_prices_answer.cjs
+          node tests/test_hydro_answer.cjs
+          python3 -m unittest discover -s tests -p "test_nve_normal.py"
           node tests/test_ship_count.cjs
           node tests/test_gas_use.cjs
           python3 -m unittest discover -s tests -p "test_gas_use_check.py"
@@ -189,6 +197,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_prices_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_prices_answer_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_hydro_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_page_scripts_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_ship_count_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_denmark_mix_browser.cjs

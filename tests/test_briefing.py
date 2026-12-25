@@ -108,9 +108,9 @@ class Tomorrow(unittest.TestCase):
 
 class Reservoirs(unittest.TestCase):
     # NVE's figures for week 51 of 2026: the zones add up to 50.87 TWh and 58.2%, the national row says 50.66 and 57.9%
-    zones = {"NO1": (0.584, 3.51, 6.0, 0.6833), "NO2": (0.4448, 15.14, 34.04, 0.7469), "NO3": (0.583, 5.2, 8.92, 0.664),
-             "NO4": (0.8459, 17.83, 21.08, 0.7129), "NO5": (0.5286, 9.19, 17.39, 0.704)}
-    energy = {"reservoirs": {"year": 2026, "week": 50, "national": {"fill": 0.5794, "twh": 50.66}, "zones": {
+    zones = {"NO1": (0.584, 3.51, 6.0, 0.6804), "NO2": (0.4448, 15.14, 34.04, 0.7313), "NO3": (0.583, 5.2, 8.92, 0.6477),
+             "NO4": (0.8459, 17.83, 21.08, 0.6906), "NO5": (0.5286, 9.19, 17.39, 0.695)}
+    energy = {"reservoirs": {"year": 2026, "week": 50, "national": {"fill": 0.5794, "twh": 50.66, "normal": 0.7014}, "zones": {
         k: {"fill": f, "twh": t, "capacityTwh": c, "normal": n, "years": 31} for k, (f, t, c, n) in zones.items()}}}
 
     def changed(self, **more):
@@ -119,16 +119,16 @@ class Reservoirs(unittest.TestCase):
     def test_national_row_is_used_when_the_zones_add_up_to_something_else(self):
         self.assertAlmostEqual(sum(z[1] for z in self.zones.values()), 50.87)
         s = b.reservoir_story(self.energy, NOW)
-        self.assertEqual(s["title"], "Norway's reservoirs 57.9% full, 13.8 points below normal")
+        self.assertEqual(s["title"], "Norway's reservoirs 57.9% full, 12.2 points below normal")
         self.assertIn("hold 50.7 TWh", s["detail"])
         self.assertNotIn("50.9", s["detail"])
-        self.assertIn("Normal for the week is 71.7%, from the 31-year medians of the five price zones", s["detail"])
+        self.assertIn("Normal for the week is 70.1%, NVE's own median", s["detail"])
         self.assertIn("NO2 is furthest off at 44.5%", s["detail"])
-        self.assertEqual((s["value"], s["normal"]), (57.94, 71.73))
+        self.assertEqual((s["value"], s["normal"]), (57.94, 70.14))
         self.assertEqual(s["ageNote"], "as of 13 Dec \u00b7 9 d ago")
 
     def test_no_national_row_no_national_claim(self):
-        for national in (None, {}, {"fill": None, "twh": 50.66}, {"fill": 0.5794}, {"fill": float("nan"), "twh": 50.66}):
+        for national in (None, {}, {"fill": None, "twh": 50.66}, {"fill": 0.5794}, {"fill": float("nan"), "twh": 50.66}, {"fill": 0.5794, "twh": 50.66, "normal": None}):
             self.assertIsNone(b.reservoir_story(self.changed(national=national), NOW), national)
 
     def test_a_missing_zone_gives_no_normal_for_the_country(self):
