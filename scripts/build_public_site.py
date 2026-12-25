@@ -52,6 +52,9 @@ def stage(root,out):
     out.mkdir(parents=True)
     for p in SITE:copy(root,out,p)
     for p in DATA:copy(root,out,"data/"+p)
+    # No private owner on the site, also when an older copy of a file came back in a merge
+    from public_owners import FILES as OWNER_FILES, clean_file
+    for name in OWNER_FILES:clean_file(out/"data"/name)
     # Today in energy: dated daily briefings written from data already published here (scripts/briefing.py)
     for p in sorted((root/"data/briefings").glob("*.json")):copy(root,out,"data/briefings/"+p.name)
     # World infrastructure map: points the map at the published grid and plant tiles (world-map-tiles.yml)
@@ -92,9 +95,6 @@ def stage(root,out):
             if kind=="weather-forecast" and r.get("source")!="https://api.met.no/weatherapi/locationforecast/2.0/":raise ValueError("Unapproved weather archive")
         copy(root,out,"data/"+item["path"])
     copy(root,out,"data/archive/index-v1.json")
-    # Never a private owner on the site, also when an older copy of the file came back in a merge
-    from energy_geography import without_private_owners
-    (out/"data/nve-projects-v1.json").write_text(json.dumps(without_private_owners(load(root/"data/nve-projects-v1.json")),ensure_ascii=False),encoding="utf-8")
     # Only publish the already licensed NVE register; curated third-party records remain private.
     from project_register import project_register
     (out/"data/energy-projects-v1.json").write_text(json.dumps(project_register(load(root/"data/nve-projects-v1.json")),ensure_ascii=False),encoding="utf-8")
@@ -108,8 +108,9 @@ def stage(root,out):
     observations=[]
     for name in list(public_files(root/"data"))+list(ssb_files(root/"data"))+list(denmark_files(root/"data"))+list(sodir_files(root/"data"))+list(global_files(root/"data")):
         copy(root,out,"data/"+name)
+        if name in OWNER_FILES:clean_file(out/"data"/name)
         item=load(root/"data"/name)
-        observations.append({"path":name,"provider":item["provider"],"rows":len(item["rows"]),"generated":item.get("generated"),"month":item.get("month"),"year":item.get("year"),"license":item["license"],"attribution":item["attribution"],"sha256":sha(root/"data"/name)})
+        observations.append({"path":name,"provider":item["provider"],"rows":len(item["rows"]),"generated":item.get("generated"),"month":item.get("month"),"year":item.get("year"),"license":item["license"],"attribution":item["attribution"],"sha256":sha(out/"data"/name)})
     # C09: eight-feed Fingrid projection, generated per build from the monthly archive (never committed).
     from fingrid_v2 import publish as publish_fingrid_v2
     publish_fingrid_v2(root/"data",out/"data/fingrid-v2.json")

@@ -97,7 +97,9 @@ def plant_records(raw):
     return [result[k] for k in sorted(result)]
 
 def refresh_plants(path,get_json):
+    from public_owners import clean, clean_file
     path=Path(path)
+    clean_file(path)      # no private owners, also in a file that is still new enough
     if path.exists():
         try:
             old=json.loads(path.read_text(encoding="utf-8"))
@@ -107,7 +109,7 @@ def refresh_plants(path,get_json):
             pass
     records=plant_records(get_json(PLANTS,timeout=40))
     if len(records)<100: raise ValueError("Incomplete NVE plant register")
-    write_json(path,{"schema_version":1,"generated":datetime.now(timezone.utc).isoformat(),"source":PLANTS,"license":LICENSE,"attribution":"NVE; Nordl normalization","rows":records})
+    write_json(path,clean("hydro-plants-v1.json",{"schema_version":1,"generated":datetime.now(timezone.utc).isoformat(),"source":PLANTS,"license":LICENSE,"attribution":"NVE; Nordl normalization","rows":records}))
 
 # NVE public map layer N5000; explicit geographic coordinates requested.
 ZONE_LAYER = "https://gis3.nve.no/map/rest/services/Mapservices/Omradekonsesjoner/MapServer/0/query"
