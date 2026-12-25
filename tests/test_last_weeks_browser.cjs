@@ -11,6 +11,10 @@ const { chromium } = require('playwright'), a = require('node:assert/strict'), L
       await p.locator('#paZone').selectOption(z); await p.locator('#paWeeks > summary').click(); await p.locator('#paWeeks svg').waitFor();
       const P = L.part(D.prices.days, D.prices.zones[z]); a.equal(await p.locator('#paWeeks rect').count(), P.vals.filter(v => v !== null).length); a.equal(await p.locator('#paWeeks tbody tr').count(), P.days.length);
       const t = await text('#paWeeks'); for (const x of [L.priceText(P).replace(/<\/?b>/g, ''), 'too short to say what is usual', L.gapText(P)]) a.ok(t.includes(x), `"${x}" in ${t.slice(0, 700)}`); a.ok(await wide(), 'price');
+      // a day from another source is named, and every link to terms is whole
+      const both = known.find(k => L.origin(D.prices.days, D.prices.from[k])?.others.length); if (both) { await p.locator('#paZone').selectOption(both); await p.waitForFunction(() => /came from another source/.test(document.querySelector('#paWeeks').textContent)); }
+      const late = known.find(k => L.part(D.prices.days, D.prices.zones[k]).days[0] > D.prices.since); if (late) { await p.locator('#paZone').selectOption(late); await p.waitForFunction(() => /We have kept this zone since/.test(document.querySelector('#paWeeks').textContent)); }
+      for (const h of await p.locator('#paWeeks p a').evaluateAll(x => x.map(e => e.getAttribute('href')))) a.match(h, /^https:\/\/[^\s()]+$/);
       const other = await p.locator('#paZone option').evaluateAll((o, k) => o.map(x => x.value).find(v => !k.includes(v)), known);
       await p.locator('#paZone').selectOption(other); await p.waitForFunction(() => /not kept the prices/.test(document.querySelector('#paWeeks').textContent)); a.equal(await p.locator('#paWeeks svg').count(), 0);
       await p.goto(base + '#gas'); await p.locator('#gasWeeks > summary').click(); await p.locator('#gasWeeks svg').waitFor();
