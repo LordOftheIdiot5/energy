@@ -50,8 +50,15 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
     async hangs(width) { // the second request never ends: 15 seconds, then the part says so
       const o = await open(width, {'company-answer.js': n => n === 1 ? 'lost' : 'hangs'}, '#market'); await o.notes.waitFor({timeout: 45000}); assert.equal(o.asked['company-answer.js'], 2); assert.deepEqual(o.errors, []); await o.end();
     },
+    async map(width) { // the Overview's own script lost once: the map comes by itself, also when energy.json is refused at the same time
+      for (const refused of [false, true]) {
+        const o = await open(width, {'overview-v2.js': once()}, '', p => refused ? p.route('**/data/energy.json*', r => r.fulfill({status: 404, body: ''})) : null); await o.p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
+        assert.equal(o.asked['overview-v2.js'], 2); assert.equal(o.pages(), 1); assert.equal(await o.p.locator('.en-lost').count(), 0); assert.equal(await o.p.evaluate(() => document.body.classList.contains('ov2-ready')), true, 'the new Overview, not the old one'); assert.deepEqual(o.errors, []); await o.end();
+      }
+    },
     async overview(width) { // without its script the old overview comes, and the note stands on the Overview only
       const o = await open(width, {'overview-v2.js': ever}); await o.notes.waitFor({timeout: 40000}); assert.equal(await o.notes.count(), 1); assert.equal(await o.p.evaluate(() => document.body.classList.contains('ov2-wait')), false, 'the old overview is there');
+      assert.match(await o.notes.innerText(), /^This part did not load in full\.\s*Load the page again$/); assert.ok(await o.p.locator('#energyMap').isVisible(), 'not blank'); if (shots) await o.p.screenshot({path: `${shots}/lost-overview-${width}.png`});
       await o.p.evaluate(() => { location.hash = '#prices'; }); await o.p.locator('#priceNow .pa-big').waitFor({timeout: 30000}); assert.equal(await o.notes.count(), 0); await o.end();
     },
     async needed(width) { // others need it: the page loads again by itself, once, and forgets it when all is well
