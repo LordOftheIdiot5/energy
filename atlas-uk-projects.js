@@ -19,6 +19,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={validate,filtere
 const $=id=>document.getElementById(id),host=$('atlasMap'),toggle=$('globalUkProjects');if(!host||!toggle)return;
 const E=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e;};
 let map=null,active=false,doc=null,request=null,failed=false,rows=[],markers=[],frame=0,selected=null,popup=null;
+let waiting=false;   // a choice was made before the map was ready, so the map still has to go there
 function clear(){for(const marker of markers)marker.remove();markers=[];host.dataset.ukMarkers='0';host.dataset.ukViewportRecords='0';}
 function close(){popup?.remove();popup=null;}
 function count(n){return Number(n).toLocaleString('en-GB');}
@@ -26,6 +27,7 @@ function inspect(r,focus=false){
  if(!r)return;selected=r.id;close();const box=$('ukProjectInspector');box.hidden=false;
  box.replaceChildren(E('h3',r.name),E('p',r.country+(r.region?' · '+r.region:'')+(r.county?' · '+r.county:'')),E('p',r.technology+' · REPD development status: '+r.status),E('p','Short development status: '+(r.status_short||'Not supplied')),E('p',r.reported_mw===null?'Reported electric capacity not supplied':'Reported project capacity: '+r.reported_mw.toLocaleString('en-GB')+' MW (not verified generation)'),E('p','Official record '+r.source_record+' · updated '+(r.updated||'date not supplied')),E('p','DESNZ October 2026 register; planning and operating statuses are source-reported, not independently verified.'));
  const link=E('a','DESNZ REPD source · OGL v3');link.href=SOURCE;link.target='_blank';link.rel='noopener noreferrer';box.append(link);
+ if(focus)waiting=!(map&&active);
  if(focus&&map&&active){map.easeTo({center:r.geometry,zoom:Math.max(10,map.getZoom()),duration:0});}
  schedule();
 }
@@ -65,8 +67,9 @@ function schedule(){if(!frame)frame=requestAnimationFrame(draw);}
 function update(){
  rows=toggle.checked&&doc?filtered(doc.rows,{country:$('ukProjectCountry').value,technology:$('ukProjectTechnology').value,status:$('ukProjectStage').value,query:$('ukProjectFind').value}):[];
  host.dataset.ukRecords=String(rows.length);
- const sel=$('ukProjectResults');sel.replaceChildren(Object.assign(E('option','Choose UK project'),{value:''}));
+ const sel=$('ukProjectResults'),picked=sel.value;sel.replaceChildren(Object.assign(E('option','Choose UK project'),{value:''}));
  for(const r of rows.slice(0,250))sel.append(Object.assign(E('option',r.name+' · '+r.status),{value:r.id}));
+ if(rows.slice(0,250).some(r=>r.id===picked))sel.value=picked;else waiting=false;
  $('ukProjectStatus').textContent=!toggle.checked?'UK project layer off':failed?'Official UK project archive unavailable; toggle to retry':!doc?'Loading licensed UK REPD project archive…':count(rows.length)+' matching source records · first 250 in selection · '+(!active?'Detailed map required':'loading map symbols');
  if(!toggle.checked){clear();close();$('ukProjectInspector').hidden=true;}
  schedule();
@@ -93,6 +96,7 @@ function attach(m,on){
  if(m!==map){map?.off('moveend',schedule);map?.off('resize',schedule);close();clear();map=m;map?.on('moveend',schedule);map?.on('resize',schedule);}
  active=!!on;
  if(active&&toggle.checked&&!doc&&!request&&!failed)load();else update();
+ if(active&&waiting)setTimeout(()=>{if(waiting&&active)inspect(rows.find(r=>r.id===$('ukProjectResults').value),true);});   // after the first view of the map, which is set right after this
 }
 toggle.addEventListener('change',load);
 for(const id of ['ukProjectCountry','ukProjectTechnology','ukProjectStage','ukProjectFind'])$(id).addEventListener(id==='ukProjectFind'?'input':'change',()=>{close();update();});
