@@ -51,19 +51,19 @@
     const joins = { made: 0, sharp: 0 }, turn = (a, b, c) => { const w = Math.cos(b[1] * Math.PI / 180), t = Math.abs(Math.atan2((b[0] - a[0]) * w, b[1] - a[1]) - Math.atan2((c[0] - b[0]) * w, c[1] - b[1])) * 180 / Math.PI; return Math.min(t, 360 - t); };
     const at = new Map(), yard = k => { if (!at.has(k)) at.set(k, near(yards, k.split(',').map(Number), NEAR)); return at.get(k); };
     L.forEach((l, i) => {
-      if (used.has(i)) return; used.add(i); let path = l.p, pieces = 1;
+      if (used.has(i)) return; used.add(i); let path = l.p, pieces = 1; const mix = { kvs: new Set(), km: 0, known: true }, with_ = x => { if (x.shared) { x.shared.kvs.forEach(v => mix.kvs.add(v)); mix.km += long(x.p); mix.known = mix.known && x.shared.known; } }; with_(l);
       for (let side = 0; side < 2; side++) {      // on from the last point; then turned round, on from the other end
         for (let now = i; ;) {
           const k = path[path.length - 1].join(), meet = ends.get(k); if (yard(k) || meet.length !== 2 || points.get(k) !== 2) break;
           const n = meet[0] === now ? meet[1] : meet[0], m = L[n]; if (used.has(n) || m.kv !== l.kv || m.cable !== l.cable || m.circuits !== l.circuits) break;
           const more = first(m) === k ? m.p : [...m.p].reverse(); joins.made++; pieces++; if (turn(path[path.length - 2], path[path.length - 1], more[1]) > 60) joins.sharp++;
-          used.add(n); path = path.concat(more.slice(1)); now = n;
+          used.add(n); with_(m); path = path.concat(more.slice(1)); now = n;
         }
         path = [...path].reverse();
       }
       const km = long(path); if (km < SHORT) return;
       const xs = path.map(q => q[0]), ys = path.map(q => q[1]);
-      lines.push({ of: 'line', from: 'grid', pieces, type: l.cable ? 'cable' : 'line', kv: l.kv, circuits: Math.max(1, l.circuits || 1), km, path, ends: [yard(path[0].join()), yard(path[path.length - 1].join())], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+      lines.push({ of: 'line', from: 'grid', pieces, type: l.cable ? 'cable' : 'line', kv: l.kv, circuits: Math.max(1, l.circuits || 1), ...(mix.kvs.size ? { shared: { kvs: [...mix.kvs].sort((a, b) => b - a), km: Math.min(km, mix.km), known: mix.known } } : {}), km, path, ends: [yard(path[0].join()), yard(path[path.length - 1].join())], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
     });
     all = { plant: plants, station: stations, line: lines, yards, joins };
     for (const of of Object.keys(OF)) all[of].forEach((t, i) => { t.id = of + i; });      // for this visit only
@@ -87,7 +87,7 @@
     if (t.of === 'line') {
       const p = thin(t.path, POINTS).map(r6), end = (s, q) => s ? { at: r6([s.lon, s.lat]), name: (s.name || 'Substation without a name').slice(0, 60), kvs: s.kvs.slice(0, 4) } : { at: q, name: 'End of the mapped line', kvs: [] };
       const via = p.slice(t.ends[0] ? 0 : 1, t.ends[1] ? p.length : -1);
-      return { type: t.type, a: end(t.ends[0], p[0]), b: end(t.ends[1], p[p.length - 1]), via, kv: t.kv, circuits: t.circuits, real: record(t, { pieces: t.pieces, type: t.type, kv: t.kv, circuits: t.circuits, km: +t.km.toFixed(2) }) };
+      return { type: t.type, a: end(t.ends[0], p[0]), b: end(t.ends[1], p[p.length - 1]), via, kv: t.kv, circuits: t.circuits, real: record(t, { pieces: t.pieces, type: t.type, kv: t.kv, circuits: t.circuits, km: +t.km.toFixed(2), ...(t.shared ? { shared: { ...t.shared, km: +t.shared.km.toFixed(2) } } : {}) }) };
     }
     const kind = t.of === 'station' ? 'substation' : t.kind === 'turbine' && sea(t) ? 'offshore' : t.kind, name = title(t).slice(0, 60);
     return { kind, name, lon: +t.lon.toFixed(6), lat: +t.lat.toFixed(6), size: t.of === 'plant' ? t.mw : null, turn: 0, real: record(t, t.of === 'plant' ? { kind, name, mw: t.mw, ...(t.from === 'nve' ? { gwh: t.gwh } : {}) } : { name, kvs: t.kvs.slice(0, 6), operator: t.operator.slice(0, 80), mva: null }) };
@@ -99,7 +99,8 @@
     const w = r.was, kvs = (Array.isArray(w.kvs) ? w.kvs : []).filter(v => real(v) && v >= 1 && v <= 1500).slice(0, 6), num = v => real(v) && v > 0 && v <= 1e9 ? v : null; let was;
     if (r.of === 'plant') { if (!makes.has(w.kind)) return null; was = { kind: w.kind, name: text(w.name, 60) || 'Power plant', mw: num(w.mw), ...('gwh' in w ? { gwh: num(w.gwh) } : {}) }; }      // gwh: only where the source gives a normal year
     else if (r.of === 'station') was = { name: text(w.name, 60) || 'Substation', kvs, operator: text(w.operator, 80), mva: null };
-    else { if ((w.type !== 'line' && w.type !== 'cable') || !(w.kv >= 1 && w.kv <= 1500) || !Number.isInteger(w.circuits) || w.circuits < 1 || w.circuits > 40) return null; was = { type: w.type, kv: w.kv, circuits: w.circuits, km: num(w.km) || 0, pieces: Number.isInteger(w.pieces) && w.pieces > 1 ? w.pieces : 1 }; }
+    else { if ((w.type !== 'line' && w.type !== 'cable') || !(w.kv >= 1 && w.kv <= 1500) || !Number.isInteger(w.circuits) || w.circuits < 1 || w.circuits > 40) return null; was = { type: w.type, kv: w.kv, circuits: w.circuits, km: num(w.km) || 0, pieces: Number.isInteger(w.pieces) && w.pieces > 1 ? w.pieces : 1 };
+      const m = w.shared, v = m && Array.isArray(m.kvs) ? m.kvs.filter(v => real(v) && v >= 1 && v <= 1500).slice(0, 6) : []; if (v.length) was.shared = { kvs: v, km: num(m.km) || 0, known: m.known === true }; }      // other voltages on the same masts
     return { of: r.of, source: text(r.source, 200) || 'Source not named', date: /^\d{4}-\d\d(-\d\d)?$/.test(r.date) ? r.date : '', was };
   }
   // 'same' as in our data, 'changed' by the visitor or 'closed' by the visitor; '' for something new
@@ -121,10 +122,18 @@
     const spots = [.25, .5, .75].map(f => along(path, f)), on = l => spots.every(q => q[0] >= l.box[0] - .01 && q[0] <= l.box[2] + .01 && q[1] >= l.box[1] - .01 && q[1] <= l.box[3] + .01 && F.off(l.path, q[0], q[1]) < .25);
     const fit = all.line.filter(l => l.type === w.type && like(l.kv, w.kv) && on(l)); if (fit.length < 2) return only(fit);
     // side by side: the very same line, or none. A copy that ends at a substation has the mapped end as its second point
-    const ends = [path[0], path[1], path[path.length - 2], path[path.length - 1]], same = l => l.kv === w.kv && l.circuits === w.circuits && Math.abs(l.km - w.km) < .02 && [l.path[0], l.path[l.path.length - 1]].every(q => ends.some(r => F.km(q, r) < .012));
+    const ends = [path[0], path[1], path[path.length - 2], path[path.length - 1]], same = l => l.kv === w.kv && (l.circuits === w.circuits || !!l.shared) && Math.abs(l.km - w.km) < .02 && [l.path[0], l.path[l.path.length - 1]].every(q => ends.some(r => F.km(q, r) < .012));
     return fit.filter(same);
   }
   function along(p, f) { let left = long(p) * f; for (let i = 1; i < p.length; i++) { const d = F.km(p[i - 1], p[i]); if (d >= left && d > 0) return [p[i - 1][0] + left / d * (p[i][0] - p[i - 1][0]), p[i - 1][1] + left / d * (p[i][1] - p[i - 1][1])]; left -= d; } return p[p.length - 1]; }
+  // a line saved in a plan before 24 December 2026 can have all the circuits on its masts counted at the highest voltage. The plan is never changed
+  // by itself: the page says so, and the visitor can take the corrected number over. added: { id of the row: the copy }, from taken()
+  const corrections = added => !all ? [] : [...added].map(([id, x]) => ({ t: get(id), x })).filter(({ t, x }) => t && t.of === 'line' && t.shared && !x.real.was.shared && t.circuits < x.real.was.circuits);
+  // the plan with the corrected number in the copy's memory. A number the visitor typed stays; the old one from us is replaced
+  function correct(plan, list) {
+    const by = new Map(list.map(({ t, x }) => [x.id, t]));
+    return { ...plan, links: plan.links.map(l => { const t = by.get(l.id); if (!t || !l.real) return l; const w = copy(t).real; return { ...l, circuits: l.circuits === l.real.was.circuits ? t.circuits : l.circuits, real: { ...l.real, source: w.source, date: w.date, was: { ...l.real.was, circuits: w.was.circuits, shared: w.was.shared } } }; }) };
+  }
   // no longer in our data: true, false, or null while the data is not here
   const gone = (x, path) => { const m = fits(x, path); return m === null ? null : !m.length; };
   // which rows are in the build already: { id of the row: the copy }; of two lines mapped alike each copy takes its own
@@ -163,7 +172,20 @@
     map.addLayer({ id: 'real-here-plant-name', type: 'symbol', source: 'real-here', filter: of('plant'), ...label(7) });
     draw();
   }
-  function hit(point) {
+  // while the map swaps its data for new data, MapLibre can throw "feature index out of bounds" for a moment. Moving the pointer: nothing found just then.
+  // A press is not lost: the same place is asked again on the next frames, for up to 300 ms, and only then is it a press on empty map
+  let lost = null, pressed = 0;
+  const swapping = e => /feature index out of bounds/.test(e && e.message);
+  function hit(point) { lost = null; try { return under(point); } catch (e) { if (!swapping(e)) throw e; lost = point; return null; } }
+  function press(e) {      // the build's own answer to the press comes first: it may be placing or connecting something
+    const mine = ++pressed, end = performance.now() + 300, again = () => {
+      if (mine !== pressed || !on || !sim.on() || !document.querySelector('#wmPlace').hidden) return;
+      let t; try { t = under(map.project(e.lngLat)); } catch (x) { if (!swapping(x)) throw x; if (performance.now() < end) requestAnimationFrame(again); return; }      // the place that was pressed, also when the map has moved since
+      if (t) { if (window.NordlWhere) NordlWhere.forget(); card(t); }
+    };
+    requestAnimationFrame(() => { if (lost === e.point) again(); });
+  }
+  function under(point) {
     if (!on || !view) return null;
     for (const [layers, d] of [[['real-here-plant', 'real-here-station'], 9], [['real-here-line'], 7]]) {
       const f = map.queryRenderedFeatures([[point.x - d, point.y - d], [point.x + d, point.y + d]], { layers: layers.filter(l => map.getLayer(l)) })[0]; if (f) return get(f.properties.id);
@@ -178,16 +200,25 @@
     refresh();
   }
   const outside = () => { const c = map.getCenter(); return !F.possible(c.lng, c.lat); };
+  const newer = new WeakMap(), circuitWord = n => `${n} circuit${n === 1 ? '' : 's'}`; let told = '';      // newer: the memory of a copy -> the row with the corrected number, for the copy's card
+  function takeOver(list) {
+    NordlSim.read(JSON.stringify(correct({ schemaVersion: 2, items: NordlSim.items, links: NordlSim.links }, list))); sim.see(list[0].t); api.status('The corrected number is in your plan. Undo brings the old one back.');
+    const b = document.querySelector('[data-correct]') || document.querySelector('[data-real="show"]'); if (b) b.focus({ preventScroll: true });
+  }
   function panel() {
     const box = document.querySelector('[data-here]'); if (!box) return;
+    const wrong = corrections(sim.added()); wrong.forEach(({ t, x }) => newer.set(x.real.was, t));
+    const key = wrong.map(({ x }) => x.id).join(); if (key && key !== told) queueMicrotask(() => api.status(`The map has a corrected number for ${wrong.length === 1 ? 'a line' : wrong.length + ' lines'} in your plan. See Build.`)); told = key;      // after the plan is open: opening it clears the message
     const e = api.esc, held = box.contains(document.activeElement) ? document.activeElement.dataset : null, c = map.getCenter(), away = t => t.of === 'line' ? F.off(t.path, c.lng, c.lat) : F.km([c.lng, c.lat], [t.lon, t.lat]), count = view ? view.plant.length + view.station.length + view.line.length : 0;
     const sub = t => t.of === 'plant' ? (t.mw === null ? 'size not known' : `${api.fmt(t.mw, Number.isInteger(t.mw) ? 0 : 1)} MW`) : t.of === 'station' ? `${t.kvs.join('/')} kV` : `${t.km < 10 ? t.km.toFixed(1) : Math.round(t.km)} km`;
     box.innerHTML = `<button type="button" class="wm-btn wm-herebtn${on ? ' on' : ''}" data-real="show" aria-pressed="${on}" aria-busy="${busy}">${busy ? 'Loading…' : on ? 'Hide what’s here' : 'Show what’s here'}</button>
+      ${wrong.map(({ t, x }) => `<div class="wm-note" data-corrected="${x.id}"><b>${e(title(t))}</b>, in your plan: the map has a corrected number for this line, ${t.circuits} instead of ${x.real.was.circuits}. The other circuits on the same masts run at ${t.shared.kvs.join(' and ')} kV.<div class="wm-acts"><button type="button" class="wm-btn" data-correct="${x.id}">Use ${circuitWord(t.circuits)}</button></div></div>`).join('')}${wrong.length > 1 ? `<button type="button" class="wm-btn" data-correct="all">Use the corrected number for all ${wrong.length}</button>` : ''}
       <p class="wm-note" role="status">${failed ? 'The real data could not load. Press the button to try again.' : !on || busy ? 'See the real plants, substations and lines, and add them to your plan.' : count ? 'Press a real thing on the map, or pick one from a list below.' : outside() ? 'This works in Norway, Sweden, Finland and Denmark so far. Move the map there.' : 'Nothing in our data in this view. That does not mean nothing is there.'}</p>
       ${on && view && count ? Object.entries(OF).map(([of, name]) => { const l = view[of]; if (!l.length) return ''; const top = opened.has(of) ? l.map(t => [away(t), t]).sort((p, q) => p[0] - q[0]).slice(0, LIST).map(x => x[1]) : [];
         return `<details data-real-of="${of}"${opened.has(of) ? ' open' : ''}><summary>${name}<span class="wm-n">${api.fmt(l.length)}</span></summary>${top.map(t => `<button type="button" class="wm-item" data-real="${t.id}"><span>${e(title(t))}<small>Real · ${e(sub(t))}</small></span></button>`).join('')}${l.length > LIST ? `<p class="wm-src">The ${LIST} nearest to the middle of the map. Zoom in or move the map for others.</p>` : ''}</details>`; }).join('') : ''}
       ${on && view ? `<details class="wm-src"><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV: zoom in to see them. ${small ? 'Zoom in for Norway’s hydro plants under 20 MW too. ' : ''}` : ''}${small ? `In Norway, ${small.leftOut.tooSmall} hydro units under 0.1 MW, and ${small.leftOut.maybeCounted.length} small ones that a large plant nearby may already include. In the other countries and for other kinds, plants under 20 MW` : '<b>Norway’s hydro plants under 20 MW did not load. Hide and show again to retry.</b> Other plants under 20 MW'}, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p><p>${Object.values(from).map(s => e(s.source)).join('; ')}.</p></details>` : ''}`;
     box.querySelector('[data-real="show"]').onclick = () => { if (!busy) show(!on); };
+    box.querySelectorAll('[data-correct]').forEach(b => { b.onclick = () => takeOver(b.dataset.correct === 'all' ? wrong : wrong.filter(({ x }) => String(x.id) === b.dataset.correct)); });
     box.querySelectorAll('[data-real-of]').forEach(d => { d.ontoggle = () => { const of = d.dataset.realOf; if (d.open === opened.has(of)) return; d.open ? opened.add(of) : opened.delete(of); panel(); }; });
     box.querySelectorAll('button[data-real]:not([data-real="show"])').forEach(b => { b.onclick = () => { const t = get(b.dataset.real); sim.see(t); card(t); }; });
     if (held) { const b = held.real ? box.querySelector(`[data-real="${held.real}"]`) : null, d = [...box.querySelectorAll('[data-real-of]')].find(x => x.dataset.realOf === held.realOf); if (b) b.focus({ preventScroll: true }); else if (d) d.querySelector('summary').focus({ preventScroll: true }); else if (held.real) box.querySelector('[data-real="show"]').focus({ preventScroll: true }); }
@@ -200,7 +231,7 @@
   function original(of, w, kinds) {
     return of === 'plant' ? [['Kind', kinds(w.kind), 'source'], ['Size', w.mw === null ? '' : mwText(w.mw), w.mw === null ? 'unknown' : 'source'], ...('gwh' in w ? [['Makes in a normal year', w.gwh === null ? '' : `${api.fmt(w.gwh, w.gwh < 100 ? 1 : 0)} GWh, average of 1991–2020`, w.gwh === null ? 'unknown' : 'source']] : [])]
       : of === 'station' ? [['Voltage', w.kvs.length ? w.kvs.join('/') + ' kV' : '', w.kvs.length ? 'source' : 'unknown'], ['Size', '', 'unknown'], ...(w.operator ? [['Operator', w.operator.split(';').join(', '), 'source']] : [])]
-        : [['Voltage', w.kv + ' kV', 'source'], ['Circuits', ...circuitsText(w.circuits)], ['Length', `${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km`, 'source'], ['Load today', '', 'unknown']];
+        : [['Voltage', w.kv + ' kV', 'source'], ...(newer.has(w) ? [['Corrected on the map', `${circuitWord(newer.get(w).circuits)} at ${w.kv} kV instead of ${w.circuits}. You can take it over under Build`, 'source']] : []), ['Circuits', ...(!w.shared ? circuitsText(w.circuits) : w.shared.known ? [`${w.circuits} at ${w.kv} kV`, 'source'] : [`At least ${w.circuits} at ${w.kv} kV. The map does not say how many`, 'estimated'])], ...(w.shared ? [['On the same masts', `${w.shared.kvs.join(' and ')} kV${w.shared.km < w.km * .95 ? `, for ${w.shared.km < 10 ? w.shared.km.toFixed(1) : Math.round(w.shared.km)} km of the way` : ''}`, 'source']] : []), ['Length', `${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km`, 'source'], ['Load today', '', 'unknown']];
   }
   const pieced = n => n > 1 ? `Pieced together from ${n} pieces of map data. The real line may start or end elsewhere.` : 'One piece of map data. The real line may go on beyond it.';
   function card(t) {
@@ -214,8 +245,8 @@
     box.parentElement.scrollTop = 0; box.querySelector('h2').focus({ preventScroll: true });
     box.querySelector('.wm-x').onclick = () => api.closeInfo(); box.querySelector('[data-add]').onclick = () => sim.add(t);
   }
-  function attach(m, o, s) { map = m; api = o; sim = s; map.on('moveend', () => { if (on && sim.on()) refresh(); }); }
+  function attach(m, o, s) { map = m; api = o; sim = s; map.on('moveend', () => { if (on && sim.on()) refresh(); }); map.on('click', press); }
 
-  root.NordlReal = { read, load, get, title, copy, clean, state, words, fits, taken, gone, entry, within, thin, attach, add, hit, card, panel, refresh, facts, original, pieced,
+  root.NordlReal = { read, load, get, title, copy, clean, state, words, fits, taken, corrections, correct, gone, entry, within, thin, attach, add, hit, card, panel, refresh, facts, original, pieced,
     off() { on = false; shown = null; failed = false; view = null; draw(); }, forget() { shown = null; }, get on() { return on; }, get all() { return all; }, get view() { return view; } };
 })(typeof window === 'undefined' ? globalThis : window);
