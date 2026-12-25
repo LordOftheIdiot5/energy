@@ -158,8 +158,9 @@
     const list = (Array.isArray(changes) ? changes : []).filter(x => x && HOW[x.of] && x.was && (x.state === 'closed' || (x.state === 'changed' && x.now))).map(x => {
       const y = { ...x, now: x.state === 'closed' ? null : x.now }, r = HOW[x.of](y, c, say);
       if (x.gone) r.why.push('It is no longer in the newest version of its source, so the figures before may be out of date.');
+      if (x.gone === null) r.why.push('The map data did not load. So we could not look for a note about it, or check that it is still in its source.');
       if (x.date) r.facts.push(['Data from', x.date, M, x.source || 'Source not given']);
-      return { id: x.id, key: x.key, of: x.of, title: TITLES[x.of](y), today: SHORT[x.of](y.was, say), plan: y.now ? SHORT[x.of](y.now, say) : x.of === 'plant' ? 'closed' : 'taken away', source: x.source || 'Source not given', date: x.date || '', calculated: r.rows.some(z => !z.quiet && known(z.diff)), answer: sentence(y, r.rows, say), why: r.why, rows: r.rows.map(z => put(z, say)), facts: r.facts };
+      return { id: x.id, key: x.key, of: x.of, title: TITLES[x.of](y), note: x.note && x.note.text ? { text: x.note.text, source: x.note.source || 'Source not given' } : null, today: SHORT[x.of](y.was, say), plan: y.now ? SHORT[x.of](y.now, say) : x.of === 'plant' ? 'closed' : 'taken away', source: x.source || 'Source not given', date: x.date || '', calculated: r.rows.some(z => !z.quiet && known(z.diff)), answer: sentence(y, r.rows, say), why: r.why, rows: r.rows.map(z => put(z, say)), facts: r.facts };
     });
     // lines and substations have no name here, so a number tells them apart
     for (const x of list) { const like = x.of === 'plant' ? [] : list.filter(y => y.of === x.of && y.title.replace(/ [0-9]+$/, '') === x.title); if (like.length > 1) like.forEach((y, n) => { y.title += ` ${n + 1}`; }); }
@@ -187,7 +188,7 @@
   const WORD = { [M]: 'From source', [C]: 'Calculated', [E]: 'Estimated', [Y]: 'Yours', [U]: 'Not known' }, mark = k => `<em class="wm-kind-${k === U ? 'unknown' : k}">${WORD[k]}</em>`;
   function html(r, all, e, opened = new Set()) {
     const one = r.changes[0]; if (!one) return ''; const x = { ...one, rows: one.rows.filter(w => !w.quiet) };
-    const together = all && all.changes.length > 1 && all.total.some(t => t.of > 1) ? `<p class="wm-src"><b>All your changes to real plants:</b> ${e(all.answer)}${known(all.total[0].diff) ? ' Estimated.' : ''}</p>` : '';
+    const together = all && all.changes.length > 1 && all.total.some(t => t.of > 1) ? `<p class="wm-src"><b>All your changes to real plants:</b> ${e(all.answer)}${known(all.total[0].diff) ? ' Estimated.' : ''}${e(notes(all))}</p>` : '';
     if (!x.calculated) return `<p class="wm-src">The effect of this change is not calculated yet. ${x.why.map(e).join(' ')}</p>${together}`;
     const fold = (id, head, body) => `<details class="wm-res" data-row="${id}"${opened.has(id) ? ' open' : ''}><summary>${head}</summary>${body}</details>`, cell = (n, f) => `<dt>${n}</dt><dd>${known(f) ? e(f.text) + ' ' : ''}${mark(f.kind)}</dd>`;
     return `<h3>Before and after</h3><p class="wm-verdict" role="status"><span><b>${e(x.answer)}</b> ${mark((x.rows.find(w => known(w.diff)) || x.rows[0]).diff.kind)}</span></p>
@@ -199,22 +200,24 @@
   // ------------------------------------------------------------------ the whole plan: for the report, beside another plan, and as a table for a spreadsheet
   const KIND_OF = { plant: ['power plant', 'power plants'], station: ['substation', 'substations'], line: ['line or cable', 'lines or cables'] };
   // the short answer: how much is changed, then what it leads to together
+  // a note about a plant stands beside every sum it is in: its MW are not to be read without it
+  const noted = r => r.changes.filter(x => x.note), notes = r => noted(r).map(x => ` ${r.changes.length > 1 ? `${x.title}: ` : ''}${x.note.text}`).join('');
   function summary(r) {
     if (!r.changes.length) return r.answer;
     const n = r.changes.length, parts = ['plant', 'station', 'line'].map(of => [r.changes.filter(x => x.of === of).length, KIND_OF[of]]).filter(p => p[0]).map(([k, w]) => `${k} ${w[k > 1 ? 1 : 0]}`);
-    return `This plan changes ${n} real thing${n > 1 ? 's' : ''}: ${names(parts)}. ${r.total.length || n === 1 ? r.answer : 'What they lead to together is not worked out, because lines and substations in different places cannot be added.'}`;
+    return `This plan changes ${n} real thing${n > 1 ? 's' : ''}: ${names(parts)}. ${r.total.length || n === 1 ? r.answer : 'What they lead to together is not worked out, because lines and substations in different places cannot be added.'}${notes(r)}`;
   }
   const amount = (f, e, text) => known(f) ? `${e(text)} ${mark(f.kind)}` : mark(U), figure = (r, e) => `<th scope="row">${e(r.title)}<small>${e(r.unit)}</small></th>`;
   const left = (t, e) => t.unknown ? `<p>${e(t.title)}: counts ${t.of - t.unknown} of ${t.of} plants. Left out, because it is not known: ${e(t.left.join(', '))}.</p>` : '';
   const grid = (rows, e) => `<table class="ba"><thead><tr><th scope="col">Figure</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Difference</th></tr></thead><tbody>${rows.map(r => `<tr>${figure(r, e)}<td>${amount(r.before, e, r.before.num)}</td><td>${amount(r.after, e, r.after.num)}</td><td>${amount(r.diff, e, r.diff.signed)}</td></tr>`).join('')}</tbody></table>`;
   // what each source was used for, with the figure taken from it
-  const sources = x => [`${x.source}${x.date ? `, data of ${x.date}` : ''}`, ...x.facts.filter(f => f[3] !== x.source && !/^Your own/.test(f[3])).map(f => `${f[0]}: ${f[2] === U ? 'not known' : `${f[1]} (${WORD[f[2]].toLowerCase()})`}. ${f[3]}`)];
+  const sources = x => [`${x.source}${x.date ? `, data of ${x.date}` : ''}`, ...(x.note ? [`Note on ${x.title}: ${x.note.source}`] : []), ...x.facts.filter(f => f[3] !== x.source && !/^Your own/.test(f[3])).map(f => `${f[0]}: ${f[2] === U ? 'not known' : `${f[1]} (${WORD[f[2]].toLowerCase()})`}. ${f[3]}`)];
   // the changes for a page that prints; everything here is about real things, so new things of the visitor stay out of it
   function report(r, e) {
     if (!r.changes.length) return '';
     return `<p class="v">${e(summary(r))}</p>${r.why.length && r.changes.length > 1 ? `<ul>${r.why.map(t => `<li>${e(t)}</li>`).join('')}</ul>` : ''}
       ${r.total.length ? `<section class="thing"><h3>All changed plants together</h3>${grid(r.total, e)}${r.total.map(t => left(t, e)).join('')}</section>` : ''}
-      ${r.changes.map(x => `<section class="thing"><h3>${e(x.title)}</h3><p>Today: ${e(x.today)}. In this plan: ${e(x.plan)}.</p><p><b>${e(x.answer)}</b></p>${grid(x.rows, e)}<ul>${x.why.map(t => `<li>${e(t)}</li>`).join('')}</ul></section>`).join('')}
+      ${r.changes.map(x => `<section class="thing"><h3>${e(x.title)}</h3><p>Today: ${e(x.today)}. In this plan: ${e(x.plan)}.</p>${x.note ? `<p data-note><b>Note:</b> ${e(x.note.text)}</p>` : ''}<p><b>${e(x.answer)}</b></p>${grid(x.rows, e)}<ul>${x.why.map(t => `<li>${e(t)}</li>`).join('')}</ul></section>`).join('')}
       <h3>Not worked out</h3><p>${r.open.map(e).join('. ')}.</p>
       ${[['How it was worked out', x => x.rows.filter(w => known(w.before) || known(w.after)).map(w => `${w.title}: ${w.from}`)], ['Sources', sources]].map(([h, f]) => `<h3>${h}</h3><ul>${[...new Set(r.changes.flatMap(f))].map(t => `<li>${e(t)}</li>`).join('')}</ul>`).join('')}`;
   }
@@ -243,8 +246,8 @@
   function csv(r) {
     // a spreadsheet runs a text that starts like this as a formula, and names come from files
     const text = t => { const s = /^[=+@\t\r-]/.test(t) ? `'${t}` : t; return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }, num = f => !known(f) ? '' : String(f.kind === M || f.kind === Y ? f.v : +f.v.toPrecision(3)), three = w => ['before', 'after', 'diff'].flatMap(k => [num(w[k]), WORD[w[k].kind]]);
-    const lines = r.changes.flatMap(x => x.rows.map(w => [text('A plan on a simulated map, not reality'), text(x.title), text(KIND_OF[x.of][0]), text(x.today), text(x.plan), text(w.title), text(w.unit), ...three(w), text(w.from), text([...new Set(sources(x))].join(' | ')), x.date, '']));
-    for (const t of r.total) lines.push([text('A plan on a simulated map, not reality'), 'All changed plants together', 'sum', '', '', text(t.title), text(t.unit), ...three(t), text(t.from), 'The rows above', '', text(t.unknown ? `Counts ${t.of - t.unknown} of ${t.of} plants. Left out, because it is not known: ${t.left.join(', ')}` : `Counts all ${t.of} plants`)]);
+    const lines = r.changes.flatMap(x => x.rows.map(w => [text('A plan on a simulated map, not reality'), text(x.title), text(KIND_OF[x.of][0]), text(x.today), text(x.plan), text(w.title), text(w.unit), ...three(w), text(w.from), text([...new Set(sources(x))].join(' | ')), x.date, text(x.note ? x.note.text : '')]));
+    for (const t of r.total) lines.push([text('A plan on a simulated map, not reality'), 'All changed plants together', 'sum', '', '', text(t.title), text(t.unit), ...three(t), text(t.from), 'The rows above', '', text((t.unknown ? `Counts ${t.of - t.unknown} of ${t.of} plants. Left out, because it is not known: ${t.left.join(', ')}` : `Counts all ${t.of} plants`) + noted(r).map(x => `. ${x.title}: ${x.note.text}`).join(''))]);
     return '\ufeff' + [HEAD.map(text), ...lines].map(l => l.join(',')).join('\r\n') + '\r\n';
   }
 
