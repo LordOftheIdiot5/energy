@@ -1,7 +1,7 @@
-(()=>{'use strict';
+(()=>{'use strict';if(window.NordlPages.again('portal.js'))return;
 const get=id=>document.getElementById(id);
 const cats=[["prices","01 · POWER MARKETS","Electricity markets","European spot prices, regional differences and cheaper charging hours."],["grid","02 · POWER SYSTEM","Grid intelligence","Generation mix, interconnectors and cross-border electricity flows."],["hydro","03 · STORAGE","Hydro and storage","Reservoir levels, seasonal comparisons and European gas storage."],["fuels","04 · COMMODITIES","Commodity intelligence","Fuels, carbon, currency and energy-related company economics."],["weather","05 · ENERGY WEATHER","Weather intelligence","Temperatures, wind and heating demand across energy zones."],["calculators","06 · ENERGY TOOLS","Energy calculators","Estimate household, equipment and electric vehicle electricity costs."]];
-const groups={energyMap:['energyMap'],prices:['priceNow','day','priceZones'],day:['priceNow','day','priceZones'],grid:['energyMap','grid'],hydro:['hydroNow','hydro','hydroLab','history'],gas:['gas'],fuels:['fuels'],pump:['pump'],market:['market'],weather:['energyMap','weather','demand'],calculators:['calculators'],news:['news'],sources:['sources','datasets'],history:['history'],chartLab:['chartLab'],countries:['countries'],demand:['demand'],analyst:['analyst'],datasets:['datasets'],hydroLab:['hydroNow','hydro','hydroLab','history'],plants:['plants'],assetProfile:['assetProfile']};
+const groups=window.NordlPages.groups;   // stands in index.html
 let gasAvailable=false;
 const homeAtlas=get('energyMap'),homeLayout=homeAtlas.querySelector('.en-map-layout');
 const atlasAnchor=document.createComment('atlas detail position'),layoutAnchor=document.createComment('atlas layout detail position');

@@ -1,6 +1,7 @@
 /* Workspace presentation; all published values still come from energy.json. */
 (() => {
   'use strict';
+  if(window.NordlPages?.again('workspace.js'))return;
   const get=id=>document.getElementById(id);
   const theme=get('enTheme');
   function setTheme(t){document.body.dataset.theme=t;if(theme){theme.textContent=t==='light'?'☀':'☾';theme.setAttribute('aria-pressed',String(t==='light'));}try{localStorage.setItem('energy-theme',t);}catch{}}
