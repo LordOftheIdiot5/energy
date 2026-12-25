@@ -30,6 +30,11 @@ const F = globalThis.NordlFind, root = path.join(__dirname, '..');
   assert.equal(F.price(e, 'NO2', t), null); assert.equal(F.price(e, 'NO1', t + 5 * 3600e3), null); assert.equal(F.price(null, 'NO1', t), null);
   const s = F.supply(e, 'Norway', t); assert.deepEqual([s.makes, s.uses, s.top[0][0], s.hours], [100, 80, 'hydro', 3]); assert.equal(F.supply(e, 'Finland', t), null);
   // Denmark comes from Energinet with its own time, not from the overview's
+  // Sweden: Statnett's own figure is wrong and never shown; made plus net import instead, called an estimate, or not known
+  const se = { grid: { ...e.grid, byCountry: { SE: { hydro: 12000, nuclear: 6000, consumption: 20500 } }, since: { SE: '2026-12-23T10:10:00Z' }, flows: [{ from: 'SE4', to: 'DK2', mw: 4500 }, { from: 'NO4', to: 'SE1', mw: 500 }, { from: 'SE1', to: 'SE2', mw: 3000 }] } };
+  const w = F.supply(se, 'Sweden', t); assert.deepEqual([w.makes, w.uses, w.usesKind, w.usesGive], [18000, 14000, 'estimated', 900]); assert.equal(s.usesKind, 'measured');
+  for (const g of [{ flows: [] }, { flows: undefined }, { flowsUnconfirmed: [{ areas: ['SE4', 'PL'], mw: 300 }] }, { flows: [{ from: 'SE4', to: 'DK2', mw: null }] }]) { const x = F.supply({ grid: { ...se.grid, ...g } }, 'Sweden', t); assert.deepEqual([x.makes, x.uses, x.usesKind], [18000, null, 'unknown']); }
+  assert.equal(F.supply({ grid: { ...se.grid, flowsUnconfirmed: [{ areas: ['NO2', 'DK1'], mw: 300 }] } }, 'Sweden', t).uses, 14000, 'a border of another country does not matter');
   const dk = { grid: { ...e.grid, byCountry: { DK: { wind: 80, thermal: 20, consumption: 90 } }, since: { DK: '2026-12-23T10:10:00Z' }, denmark: { source: 'Energinet' } } }, d = F.supply(dk, 'Denmark', t);
   assert.deepEqual([d.source, d.top[0][0], Math.round(d.hours * 60)], ['Energinet', 'wind', 10]);
   assert.equal(F.supply({ grid: { ...dk.grid, denmark: undefined } }, 'Denmark', t), null);
