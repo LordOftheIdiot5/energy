@@ -11,9 +11,12 @@ Rules the templates keep:
 - data up to 2 hours old gets no age text, older data says "as of ... · N h ago" (or "N d ago");
 - a missing or stale source drops its story; nothing is ever shown as zero in its place;
 - where two published files hold the same series, the one with the newest day is read;
-- a claim about a whole country needs the source's own national figure, never our sum of its parts.
+- a claim about a whole country needs the source's own national figure, never our sum of its parts;
+- a published text that turns out wrong is not rewritten: the story keeps it and gets a visible "correction"
+  {said, right, corrected}, which a later run of the same day keeps.
 
 Usage: python scripts/briefing.py [--data data] [--out data/briefings] [--now 2026-12-22T06:20:00Z]
+       python scripts/briefing.py --correct 2026-12-22 brent --said "what it said" --right "what is right"
 """
 from __future__ import annotations
 
@@ -204,13 +207,16 @@ def price_stories(archive_rows, energy, now: datetime) -> list[dict]:
         peak_t, peak_v = (max if direction > 0 else min)(slots.get(zone) or [(None, None)], key=lambda s: s[1] if s[1] is not None else 0)
         word = "above" if direction > 0 else "below"
         rel = f"{num(abs(p))}% {word} normal" if p is not None and abs(normal) >= 5 else f"{eur(abs(x - normal))} {word} normal"
+        # a record of the 30 days: name the last day that went as far, or say when our records begin
+        beyond = [d for d in series if d < today and (series[d] - x) * direction >= 0]
         if record:
-            title = f"{name} power at {eur(x)}, the {'highest' if direction > 0 else 'lowest'} since {day_label(hist_days[0])}"
+            title = (f"{name} power at {eur(x)}, the {'highest' if direction > 0 else 'lowest'} since "
+                     + (day_label(max(beyond)) if beyond else f"our records began on {day_label(min(series))}"))
         else:
             title = f"{name} power at {eur(x)}, {rel}"
         detail = (f"The day-ahead average for {day_label(today)} is {eur(x)} against a 30-day normal of {eur(normal)}"
                   + (f"; the {'dearest' if direction > 0 else 'cheapest'} hour is {eur(peak_v)} at {hour_label(peak_t)}" if peak_t else "")
-                  + (f". Our records for {zone} start on {day_label(hist_days[0])}." if record else "."))
+                  + ".")
         src, url = sources.get(zone, ("Energy-Charts", None))
         link = {"href": "#overview", "view": "europe", "layer": "price", "label": "Price map"}
         if peak_t:
@@ -526,9 +532,12 @@ def chokepoint_story(oil, now: datetime) -> dict | None:
 
 
 # ------------------------------------------------------------------ assembly
-def archive_rows(data: Path, kind: str, now: datetime) -> list:
+def archive_rows(data: Path, kind: str, now: datetime, every: bool = False) -> list:
+    """The last months, or every month: "since our records began" needs them all."""
     rows = []
-    for m in sorted({(now - timedelta(days=d)).strftime("%Y-%m") for d in (0, 20, 40)}):
+    months = ({p.stem for p in (data / "archive" / kind).glob("????-??.json")} if every
+              else {(now - timedelta(days=d)).strftime("%Y-%m") for d in (0, 20, 40)})
+    for m in sorted(months):
         a = load(data / "archive" / kind / f"{m}.json")
         if a and isinstance(a.get("rows"), list):
             rows += a["rows"]
@@ -540,7 +549,7 @@ def candidates(data: Path, now: datetime) -> tuple[list, list]:
     oil = load(data / "oil-flow-v1.json")
     reference = load(data / "economic-reference-v1.json")
     flows = load(data / "entsog-gas-flows-v1.json")
-    da = archive_rows(data, "day-ahead", now)
+    da = archive_rows(data, "day-ahead", now, every=True)
     gs = archive_rows(data, "gas-storage", now)
     out, skipped = [], []
     makers = [("price", lambda: price_stories(da, energy, now)),
@@ -587,15 +596,56 @@ def build(data: Path, now: datetime) -> dict:
             "candidates": [{k: s[k] for k in ("type", "topic", "score", "title")} for s in sorted(cands, key=lambda s: -s["score"])]}
 
 
+def keep_corrections(brief: dict, before: dict | None) -> None:
+    """A correction made to this day's briefing stays when the day is written again, also when its story is not picked any more."""
+    for old in (before or {}).get("stories") or []:
+        if not old.get("correction"):
+            continue
+        new = next((s for s in brief["stories"] if s["type"] == old["type"]), None)
+        if new:
+            new["correction"] = old["correction"]
+        else:
+            at = next((i for i, s in enumerate(brief["stories"]) if s["type"] == "tomorrow"), len(brief["stories"]))
+            brief["stories"].insert(at, old)
+    for i, s in enumerate(brief["stories"]):
+        s["rank"] = i + 1
+
+
+def index_lead(brief: dict) -> str:
+    """The line in the list of days: the first story that has not been corrected."""
+    return next((s for s in brief["stories"] if not s.get("correction")), brief["stories"][0])["title"]
+
+
+def dump(path: Path, doc: dict) -> None:
+    path.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def correct(out: Path, day: str, kind: str, said: str, right: str, now: datetime) -> None:
+    """Add a correction under one story of a published briefing. The story's own text is not touched."""
+    brief = load(out / f"{day}.json")
+    s = next((s for s in (brief or {}).get("stories") or [] if s["type"] == kind), None)
+    if not s or not said or not right:
+        raise SystemExit(f"nothing to correct: {day} {kind}")
+    s["correction"] = {"said": said, "right": right, "corrected": now.date().isoformat()}
+    dump(out / f"{day}.json", brief)
+    if (load(out / "latest.json") or {}).get("date") == day:
+        dump(out / "latest.json", brief)
+    idx = load(out / "index.json") or {"schemaVersion": SCHEMA, "briefings": []}
+    for e in idx["briefings"]:
+        if e.get("date") == day:
+            e["lead"] = index_lead(brief)
+    dump(out / "index.json", idx)
+
+
 def write(brief: dict, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
+    keep_corrections(brief, load(out / f"{brief['date']}.json"))
     text = json.dumps(brief, ensure_ascii=False, indent=1)
     (out / f"{brief['date']}.json").write_text(text + "\n", encoding="utf-8")
     (out / "latest.json").write_text(text + "\n", encoding="utf-8")
     idx = load(out / "index.json") or {"schemaVersion": SCHEMA, "briefings": []}
     entries = [e for e in idx.get("briefings", []) if e.get("date") != brief["date"]]
-    lead = brief["stories"][0]
-    entries.append({"date": brief["date"], "generated": brief["generated"], "lead": lead["title"], "stories": len(brief["stories"])})
+    entries.append({"date": brief["date"], "generated": brief["generated"], "lead": index_lead(brief), "stories": len(brief["stories"])})
     idx["briefings"] = sorted(entries, key=lambda e: e["date"], reverse=True)[:400]
     (out / "index.json").write_text(json.dumps(idx, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
@@ -606,9 +656,15 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=None)
     ap.add_argument("--now", default=None)
     ap.add_argument("--print", action="store_true", help="print the briefing instead of writing it")
+    ap.add_argument("--correct", nargs=2, metavar=("DATE", "TYPE"), help="add a correction under one published story")
+    ap.add_argument("--said", default="")
+    ap.add_argument("--right", default="")
     a = ap.parse_args(argv)
     now = parse_time(a.now) if a.now else datetime.now(timezone.utc).replace(microsecond=0)
     data = Path(a.data)
+    if a.correct:
+        correct(Path(a.out) if a.out else data / "briefings", *a.correct, a.said, a.right, now)
+        return 0
     brief = build(data, now)
     if a.print:
         for s in brief["stories"]:

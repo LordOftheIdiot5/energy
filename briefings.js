@@ -5,6 +5,8 @@
   const get = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
   const days = document.getElementById('days'), box = document.getElementById('brief');
   const label = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  // A text that was wrong stays as it was published; what is right stands under it.
+  const correction = c => !c || !c.right ? '' : `<div class="fix"><p><b>Corrected ${esc(label(c.corrected))}</b></p><p>It said: ${esc(c.said)}</p><p>Right: ${esc(c.right)}</p></div>`;
   const valid = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 
   function show(date, list) {
@@ -14,7 +16,7 @@
       if (!b || !Array.isArray(b.stories)) { box.innerHTML = '<p class="meta">This briefing could not be loaded.</p>'; return; }
       const gen = b.generated ? new Date(b.generated) : null;
       box.innerHTML = `<p class="meta">${esc(label(b.date))}${gen && !isNaN(gen) ? ' · written ' + esc(gen.toISOString().slice(11, 16)) + ' UTC' : ''}</p>` +
-        b.stories.map(s => `<article class="story"><p class="tag">${esc(TOPIC[s.topic] || s.topic)}</p><h2>${esc(s.title)}</h2><p class="detail">${esc(s.detail)}</p>` +
+        b.stories.map(s => `<article class="story"><p class="tag">${esc(TOPIC[s.topic] || s.topic)}</p><h2>${esc(s.title)}</h2><p class="detail">${esc(s.detail)}</p>${correction(s.correction)}` +
           `<p class="src">${s.sourceUrl && /^https:\/\//.test(s.sourceUrl) ? `<a href="${esc(s.sourceUrl)}" rel="noopener">${esc(s.source)}</a>` : esc(s.source)}` +
           `${s.ageNote ? ' · ' + esc(s.ageNote) : ''}${s.estimate ? ' · <span class="est">estimate</span>' : ''}</p></article>`).join('');
     });
