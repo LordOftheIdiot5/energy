@@ -16,7 +16,10 @@ const pathOf = x => x.real.of === 'line' ? [x.a.at, ...x.via, x.b.at] : undefine
   for (const [x, y] of [[2.3, 48.8], [4.9, 52.3], [30.3, 59.9], [27.6, 53.9], [-30, 50]]) assert.equal(L.where(x, y), null, 'nothing of ours at ' + [x, y].join());
 
   // how much of a country is here, in plain words; nothing claimed for the Nordic countries or where we have nothing
-  assert.match(L.share(13.4, 52.5), /^About \d+% of Germany’s installed power is on this map; most solar and about half of the wind is missing\.$/); assert.match(L.share(24.75, 59.4), /^About \d+% of Estonia’s installed power is on this map; most solar is missing\.$/); assert.deepEqual([L.share(10.7, 59.9), L.share(2.3, 48.8)], ['', '']);
+  const says = [[24.75, 59.4], [24.1, 56.95], [25.3, 54.7], [21, 52.2], [13.4, 52.5]].map(q => L.share(...q)); if (process.env.SAY) console.log(says.join('\n'));
+  assert.match(says[0], /^About \d+% of Estonia’s installed power is on this map\. Missing: most bioenergy and solar; about half of the gas and oil power\. The oil shale power plants near Narva \(Eesti, Balti and Auvere\) are missing: our source does not have them\.$/);
+  assert.match(says[4], /^About \d+% of Germany’s installed power is on this map\. Missing: most solar, bioenergy and hydropower; about half of the wind\. The new wind farms at sea He Dreiht and Borkum Riffgrund 3 are missing/); assert.ok(says.every(t => t && !/undefined|null|NaN/.test(t)));
+  assert.deepEqual([L.share(10.7, 59.9), L.share(2.3, 48.8)], ['', '']);
 
   // one country, and only its file; asked for twice at the same time it is still fetched once
   asked.length = 0; let t0 = Date.now(); assert.deepEqual(await Promise.all([L.load(get, ['EE']), L.load(get, ['EE'])]), [true, true]); assert.deepEqual(asked, ['real-ee-v1.json']); assert.deepEqual(L.lands, ['EE']);
@@ -43,7 +46,7 @@ const pathOf = x => x.real.of === 'line' ? [x.a.at, ...x.via, x.b.at] : undefine
   const plan = (lon, lat, was) => { const items = [{ id: 1, kind: 'datacentre', name: 'Site', lon, lat, size: 50 }, { id: 2, kind: 'coal', name: 'Old plant', lon: lon + .1, lat, size: 300, real: { of: 'plant', was } }], links = [{ id: 1, type: 'line', a: { item: 1 }, b: { item: 2 }, via: [], kv: 110, circuits: 1 }];
     const build = { items, links, length: () => 7, name: () => 'Line', mw: () => 50 }, c = { item: items[0], role: 'use', area: null, climate: null, fmt: (v, d) => v.toFixed(d), far: v => v + ' km', faults: [], build, flows: { groups: [{ nodes: [1, 2], items, links, real: [], uses: 50, makes: 300, stores: 0 }], link: new Map([[1, 50]]) } };
     return globalThis.NordlResult.answer(c).rows.find(r => r.id === 'grid').more.join(' '); };
-  let said = plan(13.4, 52.5, { rough: true }); assert.match(said, /About \d+% of Germany’s installed power is on this map; .*An empty place on the map does not mean that nothing is there/); assert.match(said, /The place of Old plant is only roughly known, so the lengths of lines to it are not exact/); said = plan(10.7, 59.9, {}); assert.doesNotMatch(said, /installed power|roughly/);
+  let said = plan(13.4, 52.5, { rough: true }); assert.match(said, /About \d+% of Germany’s installed power is on this map\. .*An empty place on the map does not mean that nothing is there/); assert.match(said, /The place of Old plant is only roughly known, so the lengths of lines to it are not exact/); said = plan(10.7, 59.9, {}); assert.doesNotMatch(said, /installed power|roughly/);
 
   // copies in a plan ask for their own country and nothing else; the Nordic set beside the others is as it is alone
   asked.length = 0; const before = L.all.plant.length; assert.equal(await L.load(get, ['']), true); assert.deepEqual(asked, ['nordic-power-v1.json', 'norway-small-hydro-v1.json'].sort()); const north = L.all.plant.slice(before); assert.ok(north.length > 2000 && north.every(p => p.land === '')); assert.ok(!('land' in L.copy(north[0]).real)); assert.equal(L.gone(L.copy(north[0])), false);

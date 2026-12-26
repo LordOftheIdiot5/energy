@@ -60,14 +60,32 @@ def installed(rows, codes) -> dict:
     return found
 
 
-def share(plants: list, known: tuple) -> dict:
-    """How much of the installed power is in our plants, in whole percent. Only solar and wind are told apart: the sources sort fuels differently."""
+# our kinds of plant -> Ember's. Oil, oil shale and gas are one group: the sources sort them differently
+KINDS = {"solar": ("Solar",), "wind": ("Wind",), "hydro": ("Hydro",), "bioenergy": ("Bioenergy",), "nuclear": ("Nuclear",), "coal": ("Coal",), "gas": ("Gas", "Other fossil")}
+# large plants that run today and that Global Energy Monitor does not have, or calls unfinished (looked up on 26 December 2026): said on the page until one of them is in the file
+GONE = {
+    "EST": (("Eesti power", "Balti power", "Auvere"), "The oil shale power plants near Narva (Eesti, Balti and Auvere) are missing: our source does not have them."),
+    "DEU": (("He Dreiht", "Borkum Riffgrund 3"), "The new wind farms at sea He Dreiht and Borkum Riffgrund 3 are missing: our source still has them as being built."),
+}
+
+
+def share(plants: list, known: tuple, pumped=frozenset()) -> dict:
+    """How much of the installed power is in our plants, in whole percent, and each kind of which a large part is missing, the largest gap first: [kind, percent we have].
+    pumped: names of pumped storage plants, left out because Ember leaves them out. What we have of a kind counts up to Ember's figure, so that too much of one never hides a gap in another."""
     year, mw = known
-    ours = Counter()
+    ours, whole = Counter(), sum(mw.values())
     for p in plants:
-        ours["wind" if p[2] == "offshore" else p[2]] += p[3]
-    part = lambda a, b: min(100, round(100 * a / b)) if b else None  # noqa: E731
-    return {"year": year, "all": part(sum(ours.values()), sum(mw.values())), "solar": part(ours["solar"], mw.get("Solar")), "wind": part(ours["wind"], mw.get("Wind"))}
+        if p[4] not in pumped:
+            ours["wind" if p[2] == "offshore" else p[2]] += p[3]
+    there = {k: sum(mw.get(s, 0) for s in names) for k, names in KINDS.items()}
+    have = {k: min(ours[k], v) for k, v in there.items()}
+    gaps = sorted(((there[k] - have[k], k) for k in KINDS if there[k] and have[k] / there[k] < .85 and there[k] - have[k] >= whole / 100), reverse=True)
+    return {"year": year, "all": round(100 * sum(have.values()) / whole) if whole else None, "missing": [[k, round(100 * have[k] / there[k])] for _, k in gaps]}
+
+
+def gone(c: str, plants: list) -> str:
+    names, words = GONE.get(c, ((), ""))
+    return "" if any(n.lower() in p[4].lower() for n in names for p in plants) else words
 
 
 def compact(d: dict) -> bytes:
@@ -177,13 +195,14 @@ def main(argv=None) -> int:
     land = Land(json.loads(nordic.save(BORDERS, work / "borders-10m.geojson").read_text(encoding="utf-8"))["features"])
     nordic_file = json.loads((ROOT / "data/world-map/nordic-power-v1.json").read_text(encoding="utf-8"))
     with open(nordic.save(gem.URL.format(r=gem_release), work / f"plants-{gem_release}.csv"), encoding="utf-8", errors="replace", newline="") as f:
-        plants = plants_of(gem.plants(csv.DictReader(f)), land)
+        listed = gem.plants(csv.DictReader(f))
+        plants, pumped = plants_of(listed, land), {p["name"] for p in listed if p["tech"] == "pumped storage"}
     with open(nordic.save(EMBER, work / "ember.csv"), encoding="utf-8-sig", newline="") as f:
         known = installed(csv.DictReader(f), COUNTRIES)
     grids = grid_of(nordic.rows(raw), land, nordic_file)
     stamp, files, rows, less = now.strftime("%Y-%m-%dT%H:%M:%SZ"), {}, [], []
     index = {"schemaVersion": 1, "generated": stamp, "sources": {"outlines": "Natural Earth, public domain, simplified", "installed": "Ember, Yearly Electricity Data, CC BY 4.0"},
-             "note": "share: the part of the installed power that our plants cover, in percent, worked out by us from Ember's figures for that year. kb: the size of the file as sent.",
+             "note": "share: the part of the installed power that our plants cover, in percent, worked out by us from Ember's figures for that year, without pumped storage. missing: each kind of which a large part is not here, with the percent we have. gone: large plants that our source does not have. kb: the size of the file as sent.",
              "countries": [{"code": two, "name": name, "nordic": True, "rings": land.rings(c)} for c, (two, name) in NORDIC.items()]}
     for c, (two, name) in COUNTRIES.items():
         stations, lines, shared = grids[c]
@@ -201,7 +220,7 @@ def main(argv=None) -> int:
             if same(old, d):
                 d = old
         files[target] = compact(d)
-        index["countries"].append({"code": two, "name": name, "file": target.name, "kb": round(len(gzip.compress(files[target], 9, mtime=0)) / 1024), "share": share(d["plants"], known[c]), "rings": land.rings(c)})
+        index["countries"].append({"code": two, "name": name, "file": target.name, "kb": round(len(gzip.compress(files[target], 9, mtime=0)) / 1024), "share": share(d["plants"], known[c], pumped), **({"gone": words} if (words := gone(c, d["plants"])) else {}), "rings": land.rings(c)})
         rows.append("| " + " | ".join([name, *(f"{len(old[k]) if old else 0:,} → {len(d[k]):,}" for k in nordic.COUNTED), lengths(lines)]) + " |")
     if less and not a.accept:
         raise SystemExit(f"Much smaller than the last files ({'; '.join(less)}). The published files are kept.")
