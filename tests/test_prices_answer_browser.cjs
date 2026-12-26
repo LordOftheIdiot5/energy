@@ -1,32 +1,34 @@
 // The Prices page answers first: price now, cheap or dear, the cheapest and dearest hours, then what belongs to it, then the proof.
-// Prices are made here, relative to the real clock; the rest of the page uses the public build at ENERGY_TEST_URL.
+// Prices are made here, relative to the time at the start, which the page is given too; the rest of the page uses the public build at ENERGY_TEST_URL.
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = process.env.PRICE_SHOTS;
 const HOUR = 3600e3, OSLO = 'Europe/Oslo';
 const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
 (async () => {
+  const NOW = Date.now();      // one time for the test and for the page: the hour can turn while this runs
   const browser = await chromium.launch({args: ['--no-sandbox']});
   try {
     const real = await (await fetch(new URL('data/energy.json', base))).json();
     // the whole local day around now and the next one, whatever the time of day
-    let start = Math.floor(Date.now() / HOUR) * HOUR; const today = dayIn(start); while (dayIn(start - HOUR) === today) start -= HOUR;
+    let start = Math.floor(NOW / HOUR) * HOUR; const today = dayIn(start); while (dayIn(start - HOUR) === today) start -= HOUR;
     let end = start; while (dayIn(end) === today) end += HOUR;
     const hours = (from, n) => Array.from({length: n}, (_, i) => from + i * HOUR), T = hours(start, (end - start) / HOUR), M = hours(end, 24);
     const eur = (list, f) => ({date: dayIn(list[0]), complete: true, currency: 'NOK', hours: list.map((_, i) => i), hourLabels: list.map((_, i) => String(i).padStart(2, '0') + ':00'), hourStartsUtc: list.map(t => new Date(t).toISOString()),
-      eur: list.map(f), local: list.map((t, i) => f(t, i) * 10), max: Math.max(...list.map(f)) * 10, min: 0, mean: 1, sourceUrl: 'https://example.com/prices', retrievedAt: new Date(Date.now() - 7 * HOUR).toISOString()});
-    const cents = (list, f) => ({date: dayIn(list[0]), complete: true, marketType: 'day_ahead', intervalSeconds: 3600, startsUtc: list.map(t => new Date(t).toISOString()), cents: list.map(f), priceSource: 'Test feed', retrievedAt: new Date().toISOString()});
+      eur: list.map(f), local: list.map((t, i) => f(t, i) * 10), max: Math.max(...list.map(f)) * 10, min: 0, mean: 1, sourceUrl: 'https://example.com/prices', retrievedAt: new Date(NOW - 7 * HOUR).toISOString()});
+    const cents = (list, f) => ({date: dayIn(list[0]), complete: true, marketType: 'day_ahead', intervalSeconds: 3600, startsUtc: list.map(t => new Date(t).toISOString()), cents: list.map(f), priceSource: 'Test feed', retrievedAt: new Date(NOW).toISOString()});
     const zone = (z, f, tomorrow) => ({zone: z, country: z.slice(0, 2), label: 'Zone ' + z, currency: 'NOK', stale: false, today: eur(T, f), tomorrow: tomorrow ? eur(M, f) : null});
-    const doc = (over = {}) => ({...real, generated: new Date(Date.now() - 60e3).toISOString(), zones: [zone('NO1', (t, i) => (i + 1) / 100, true), zone('NO5', (t, i) => (i + 1) / 100, true), zone('SE3', () => .001, true)],
+    const doc = (over = {}) => ({...real, generated: new Date(NOW - 60e3).toISOString(), zones: [zone('NO1', (t, i) => (i + 1) / 100, true), zone('NO5', (t, i) => (i + 1) / 100, true), zone('SE3', () => .001, true)],
       europe: [{...cents(T, (t, i) => i - 3), zone: 'FR', name: 'France', country: 'FR', unit: 'eurocent/kWh', stale: false}], ...over});
     async function open(width, d, opt = {}) {
       const ctx = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce', timezoneId: opt.tz || OSLO, hasTouch: width < 700}), p = await ctx.newPage(), errors = [];
+      await p.clock.setFixedTime(NOW);
       p.on('pageerror', e => errors.push(String(e)));
       await p.route('**/data/energy.json*', r => { const x = typeof d === 'function' ? d() : d; return x ? r.fulfill({json: x}) : r.abort(); });
       await p.goto(base + (opt.hash || '#prices'), {waitUntil: 'domcontentloaded'});
       return {p, ctx, errors, text: s => p.locator(s).innerText()};
     }
-    const i = Math.floor((Date.now() - start) / HOUR), left = T.length - i;
+    const i = Math.floor((NOW - start) / HOUR), left = T.length - i;
     // every way in lands on the answer, also when the page grows later, and lets go when the visitor scrolls
     for (const width of [1200, 390]) {
       const {p, ctx, errors} = await open(width, doc()), top = () => p.evaluate(() => Math.round(document.querySelector('#priceNow').getBoundingClientRect().top));
@@ -88,7 +90,7 @@ const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
       assert.deepEqual(errors, []); await ctx.close();
     }
     { // old file: its age is said; the old address of the hour chart still leads to it
-      const {p, ctx, errors, text} = await open(1200, doc({generated: new Date(Date.now() - 5 * HOUR).toISOString()}), {hash: '#day', tz: 'Europe/Stockholm'});
+      const {p, ctx, errors, text} = await open(1200, doc({generated: new Date(NOW - 5 * HOUR).toISOString()}), {hash: '#day', tz: 'Europe/Stockholm'});
       await p.locator('#priceNow .pa-big').waitFor(); assert.equal(await p.locator('#paZone').inputValue(), 'SE3'); assert.match(await text('#paAnswer'), /data file is from 5 h ago/); assert.match(await text('.pa-level'), /^About the same all day/);
       await p.evaluate(() => { location.hash = 'overview'; }); await p.waitForTimeout(200); await p.evaluate(() => { location.hash = 'day'; });
       await p.waitForFunction(() => { const t = document.querySelector('#day').getBoundingClientRect().top; return t > -40 && t < 400; }); assert.equal(await p.locator('#enNav a[aria-current]').getAttribute('href'), '#prices');
