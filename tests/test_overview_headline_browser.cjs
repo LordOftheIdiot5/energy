@@ -8,7 +8,7 @@ const ago = h => new Date(Math.floor((Date.now() - h * 3600e3) / 900e3) * 900e3)
   const eu = await (await fetch(new URL('data/europe-grid-v1.json', base))).json(), energy = await (await fetch(new URL('data/energy.json', base))).json();
   const row = (k, h, mw) => ({name: k, ecCode: k.toLowerCase(), groupsReported: ['windOnshore', 'gas'], fetchedAt: ago(0), hourly: [],
     latest: {timeUtc: ago(h), loadMw: mw, netImportMw: 0, renewableShareOfLoadPct: null, mixMw: {windOnshore: mw * .6, gas: mw * .4}, missingSeries: []}});
-  const file = big => ({...eu, backup: undefined, collectedAt: ago(0), countries: Object.fromEntries([['DE', big, 60000], ['FR', big, 60000], ['ES', big, 60000], ['PL', big, 30000], ['AT', .5, 9000], ['CH', .5, 9000]].map(([k, h, mw]) => [k, row(k, h, mw)]))});
+  const file = big => ({...eu, corrections: undefined, backup: undefined, collectedAt: ago(0), countries: Object.fromEntries([['DE', big, 60000], ['FR', big, 60000], ['ES', big, 60000], ['PL', big, 30000], ['AT', .5, 9000], ['CH', .5, 9000]].map(([k, h, mw]) => [k, row(k, h, mw)]))});
   const browser = await chromium.launch({args: ['--no-sandbox']});
   try {
     for (const width of [1200, 390]) for (const hours of [8, 5, .5]) {   // 5 h: reporting, but not "right now"
