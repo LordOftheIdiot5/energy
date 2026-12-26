@@ -7,6 +7,7 @@ const STOPS = { 'maplibre-gl.js': /The map library could not load/, 'world-map.j
 // what the line over the map names; the scripts not here take only an extra with them
 const NAMED = { 'pmtiles.js': 'Power lines, power plants', 'outages-now.js': 'Power outages now', 'outages-large.js': 'Large outages in Europe', 'outage-history.js': 'How often the power goes out',
   'world-map-sim.js': 'the Simulated map', 'world-map-find.js': 'the Simulated map', 'world-map-real.js': 'the Simulated map', 'world-map-result.js': 'the Simulated map' };
+const BOTH = 'together';
 (async () => {
   const html = await (await fetch(base + 'map.html')).text(), all = html.split('<script').slice(1).filter(x => x.split('>')[0].includes('src="')).map(x => x.split('src="')[1].split('"')[0].split('?')[0]);
   assert.ok(all.length >= 16, 'the scripts were read from map.html'); for (const n of [...Object.keys(STOPS), ...Object.keys(NAMED)]) assert.ok(all.some(f => f.endsWith('/' + n) || f === n), n + ' is on the page');
@@ -35,9 +36,27 @@ const NAMED = { 'pmtiles.js': 'Power lines, power plants', 'outages-now.js': 'Po
       clean(s); await s.context().close(); console.log('PASS', at);
     } catch (e) { failed.push(at); console.error('FAIL', at, String(e.message).slice(0, 500)); }
   };
+  // the line about the lost script and the satellite note are both there, and neither lies on the other, the credits or the zoom buttons, whatever the note says.
+  // The pictures are made here: nothing is asked of EOX or NASA
+  const together = async (_, size) => {
+    const at = `the line and the satellite note ${size[0]}`, dot = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    try {
+      const p = await open('outage-history.js', 'map.html?layers=refineries#map=9/52/5', size); for (const host of ['**/gibs.earthdata.nasa.gov/**', '**/*eox.at/**']) await p.route(host, r => r.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: dot }));
+      await layer(p, 'refineries'); await p.waitForFunction(() => document.querySelector('[data-reset]')); await pick(p, '[data-base=satellite]'); await layer(p, 's2');
+      for (const [zoom, words] of [[9, '^Satellite pictures from 2016$'], [15, 'coarse this close'], [17, 'No satellite picture this close'], [9, '^Satellite pictures from 2016$']]) {
+        await p.evaluate(z => window.__wm.jumpTo({ center: [5, 52], zoom: z }), zoom);
+        const look = () => p.evaluate(() => { const box = q => { const e = document.querySelector(q), r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null; };
+          return { says: document.querySelector('#wmSat span').textContent, line: box('#wmLost .wm-lostnote'), note: box('#wmSat'), credits: box('.maplibregl-ctrl-attrib'), zoom: box('.maplibregl-ctrl-group'), bars: box('.wm-base'), screen: [0, 0, innerWidth, innerHeight] }; });
+        const apart = (a, b) => Math.min(a[2], b[2]) <= Math.max(a[0], b[0]) || Math.min(a[3], b[3]) <= Math.max(a[1], b[1]), good = s => s.line && s.note && new RegExp(words).test(s.says) && [[s.line, s.note], [s.line, s.credits], [s.line, s.zoom], [s.line, s.bars], [s.note, s.credits], [s.note, s.zoom]].every(([a, b]) => apart(a, b)) && s.line[1] >= 0 && s.line[2] <= s.screen[2];
+        let s = await look(); for (let n = 0; n < 60 && !good(s); n++) { await p.waitForTimeout(250); s = await look(); } assert.ok(good(s), `zoom ${zoom}: ${JSON.stringify(s)}`); if (shots) await p.screenshot({ path: `${shots}/together-${size[0]}-${zoom}.png` });
+      }
+      clean(p); await p.context().close(); console.log('PASS', at);
+    } catch (e) { failed.push(at); console.error('FAIL', at, String(e.message).slice(0, 700)); }
+  };
   try {
     const jobs = ['', ...all].filter(f => !process.env.ONLY || f.includes(process.env.ONLY)).map(f => [f, [1200, 800]]); if (!process.env.ONLY) jobs.push(...all.filter(f => ['outage-history.js', 'world-map-real.js', 'world-map.js'].includes(f)).map(f => [f, [390, 844]]));
-    const worker = async () => { while (jobs.length) await tryOne(...jobs.shift()); }; await Promise.all([worker(), worker()]);
+    if (!process.env.ONLY || process.env.ONLY === BOTH) jobs.push([BOTH, [390, 844]], [BOTH, [1200, 800]]);
+    const worker = async () => { while (jobs.length) { const [file, size] = jobs.shift(); await (file === BOTH ? together : tryOne)(file, size); } }; await Promise.all([worker(), worker()]);
   } finally { await browser.close(); }
   if (failed.length) process.exit(1); console.log('Every script of the map lost in turn: the map stands, and says what is missing');
 })().catch(e => { console.error(e); process.exit(1); });
