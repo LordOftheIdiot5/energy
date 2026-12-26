@@ -95,6 +95,13 @@ button, input, select { font: inherit; color: inherit; }
 .wm-x { position: absolute; top: 8px; right: 10px; border: 0; background: transparent; font-size: 22px; line-height: 1; color: var(--ink2); cursor: pointer; }
 .wm-status { position: fixed; z-index: 2; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; padding: 0 12px; color: var(--ink2); font-size: 12px; text-shadow: 0 1px 3px #000; pointer-events: none; }
 .wm-timed .wm-status { bottom: 84px; }
+/* away from the colour keys: they are at the bottom left here, and at the top left on a phone */
+.wm-lost { position: fixed; z-index: 1; left: 384px; top: 66px; width: max-content; max-width: min(440px, calc(100% - 396px)); }
+.wm-closed .wm-lost { left: 12px; }
+.wm-lostnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 14px; border: 1px solid #6b5426; border-left: 3px solid #f2a541; border-radius: 8px; background: #1d1a12; color: #ffe3b0; font-size: 13px; line-height: 1.45; }
+.wm-lostnote > span { flex: 1 1 200px; min-width: 0; }
+.wm-lostnote:focus { outline: none; }
+.wm-lostnote .wm-btn { min-height: 44px; border-color: #f2a541; color: #ffe3b0; }
 .wm-3dnote { position: fixed; z-index: 2; right: 12px; top: 62px; margin: 0; padding: 3px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--ink2); font-size: 12px; pointer-events: none; }
 .wm-3dnote[hidden] { display: none; }
 /* time bar: over the map, clear of the panel on its left and the zoom buttons and credits on its right */
@@ -138,6 +145,9 @@ button, input, select { font: inherit; color: inherit; }
   .wm-status { bottom: auto; top: 140px; width: calc(100% - 24px); text-align: center; }
   .wm-time, .wm-closed .wm-time { position: sticky; bottom: 6px; left: auto; right: auto; flex: none; margin: auto 12px 6px; max-width: none; background: #16222f; backdrop-filter: none; }
   .wm-timed .wm-status { bottom: auto; }
+  .wm-lost, .wm-closed .wm-lost { left: 12px; top: auto; bottom: 48px; max-width: calc(100% - 76px); }
+  .wm-detail .wm-lost { bottom: calc(var(--sheet) + 8px); }
+  .wm-panel .wm-lost { position: static; flex: none; width: auto; max-width: none; margin: 10px 12px 0; }
   /* the whole sheet scrolls, so the list keeps its room on a short phone */
   .wm-panel { overflow-y: auto; }
   .wm-layers { flex: none; overflow: visible; }

@@ -101,6 +101,7 @@ on:
       - tests/test_gas_map_labels_browser.cjs
       - world-map.css
       - tests/test_world_map_browser.cjs
+      - tests/test_ask_again_browser.cjs
       - 'data/world-map/model-*.json'
       - scripts/blender_map_models_more.py
       - tests/test_world_models.py
@@ -288,6 +289,7 @@ jobs:
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
           sleep 1
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_map_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_ask_again_browser.cjs
           python3 -m unittest discover -s tests -p test_world_models.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_models_browser.cjs
           python3 -m unittest discover -s tests -p test_nordic_power.py
@@ -306,14 +308,6 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_prices_age_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_flow_ages_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_gas_map_labels_browser.cjs
-      - name: TEMPORARY, to be removed before release - repeat the wait for the real substations
-        if: matrix.part == 'building'
-        continue-on-error: true
-        timeout-minutes: 11
-        run: |
-          python3 -m http.server 8767 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-repeat-http.log 2>&1 &
-          sleep 1
-          ENERGY_TEST_URL=http://127.0.0.1:8767/ node tests/tmp_lines.cjs
       - name: Building map
         if: matrix.part == 'building'
         run: |
