@@ -196,6 +196,7 @@ button, input, select { font: inherit; color: inherit; }
 .wm-mode { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(0, 0, 0, .3); }
 .wm-mode button { border: 0; background: transparent; color: var(--ink2); padding: 4px 5px; border-radius: 7px; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
 @media (max-width: 760px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse) { .wm-mode button { padding: 4px 8px; } }
+.wm-mode button:disabled { opacity: .45; cursor: default; }
 .wm-mode button.on { background: rgba(242, 165, 65, .22); color: var(--ink); }
 .wm-simming { --acc: #6fe3c4; }
 .wm-simming .wm-mode button.on, .wm-simming .wm-chip.on { background: rgba(111, 227, 196, .2); }

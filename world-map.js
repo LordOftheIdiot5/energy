@@ -54,13 +54,17 @@
 
   // ------------------------------------------------------------------ layer catalogue
   // kind: tiles = from the PMTiles manifest; json = our own file, loaded on first use and turned into GeoJSON
+  // A script can get lost on the way. What needs it is then left out and named in the line over the map (sayLost); the rest works.
+  // The Simulated map needs all four of its scripts
+  const SIM = window.NordlSim && window.NordlFind && window.NordlReal && window.NordlResult ? window.NordlSim : null;
+  const NO_PART = () => [!window.pmtiles && TILE_NAMES, !window.NordlOutages && 'Power outages now', !window.NordlLargeOutages && 'Large outages in Europe', !window.NordlOutageHistory && 'How often the power goes out', !SIM && 'the Simulated map'].filter(Boolean);
   const CAT = [
     { group: 'Electricity grid', items: [
       { id: 'grid', name: 'Power lines', on: true, kind: 'tiles', file: 'grid.pmtiles', note: 'Overhead lines and cables, coloured by voltage', legend: KV.map(k => [k[1], k[2]]) },
       { id: 'stations', name: 'Substations', kind: 'tiles', file: 'grid.pmtiles', note: 'Shown from zoom 4 (largest first)' },
-      { id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, read every 15 minutes. No live source elsewhere' },
-      { id: 'large', name: 'Large outages in Europe', kind: 'json', url: NordlLargeOutages.URL, color: NordlLargeOutages.COLORS.live, live: true, note: 'What companies report to ENTSO-E, read about every hour' },
-      { id: 'cuthistory', mb: 0.3, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden, Norway (2025) and the United States, per area, from the authorities. No figures for other places' }] },
+      ...(window.NordlOutages ? [{ id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, read every 15 minutes. No live source elsewhere' }] : []),
+      ...(window.NordlLargeOutages ? [{ id: 'large', name: 'Large outages in Europe', kind: 'json', url: NordlLargeOutages.URL, color: NordlLargeOutages.COLORS.live, live: true, note: 'What companies report to ENTSO-E, read about every hour' }] : []),
+      ...(window.NordlOutageHistory ? [{ id: 'cuthistory', mb: 0.3, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden, Norway (2025) and the United States, per area, from the authorities. No figures for other places' }] : [])] },
     { group: 'Power plants', items: [
       { id: 'plants', name: 'Every power plant', on: true, kind: 'tiles', file: 'plants.pmtiles', note: 'Size = capacity; faded = not operating', legend: TYPES.map(t => [t[1], t[2]]) }] },
     { group: 'Oil and gas', items: [
@@ -110,8 +114,8 @@
     { id: 'large', name: 'Large outages (Europe)', layers: ['large'], area: [-11, 35, 32, 71], at: [13, 51], z: 3.4 },
     { id: 'weather', name: 'Nordic weather', layers: ['weather', 'snow', 'price'], area: [4, 54, 31, 72], at: [15, 63], z: 3.9 }];
   // layers with a file that runs out: when it is too old they say that we don't know
-  const OUT = { outages: NordlOutages, large: NordlLargeOutages };
-  const ITEMS = Object.fromEntries(CAT.flatMap(g => g.items).map(i => [i.id, i]));
+  const OUT = { ...(window.NordlOutages && { outages: NordlOutages }), ...(window.NordlLargeOutages && { large: NordlLargeOutages }) };
+  const ITEMS = Object.fromEntries(CAT.flatMap(g => g.items).map(i => [i.id, i])), SETS = VIEWS.filter(v => v.layers.every(id => ITEMS[id]));
   const ZONES = { NO1: [10.75, 59.91], NO2: [8.0, 58.15], NO3: [10.4, 63.43], NO4: [18.96, 69.65], NO5: [5.32, 60.39], SE1: [22.15, 65.58], SE2: [17.31, 62.39],
     SE3: [18.07, 59.33], SE4: [13, 55.6], DK1: [9.9, 56.16], DK2: [11.3, 55], FI: [25, 62], GB: [-1.5, 53.4], NL: [5.3, 52.2], BE: [4.7, 50.8], FR: [2.5, 46.6],
     AT: [14.4, 47.5], CH: [8.2, 46.8], ES: [-3.7, 40.4], PL: [19.4, 52.1], 'DE-LU': [10.2, 51.15], 'IT-North': [10.2, 45.5], EE: [25, 58.7], LT: [24, 55.2], LV: [24.6, 56.9],
@@ -327,7 +331,7 @@
     under = map.getStyle().layers.map(l => l.id).pop(); addTiles();
     Object.keys(st.json).forEach(addJsonLayer);
     RASTERS.forEach(id => { if (st.on.has(id)) addRaster(id); });
-    if (window.NordlSim) NordlSim.add();
+    if (SIM) SIM.add();
     if (window.NordlMap3D) NordlMap3D.add();
     applyVisibility();
   }
@@ -433,7 +437,7 @@
     const below = BELOW.flatMap(ids).filter(live), own = new Set(CAT.flatMap(g => g.items).flatMap(i => ids(i.id)));
     const first = map.getStyle().layers.map(l => l.id).find(l => own.has(l) && !below.includes(l));
     if (first) below.forEach(l => map.moveLayer(l, first));
-    NordlOutageHistory.under(map);
+    if (window.NordlOutageHistory) NordlOutageHistory.under(map);
   }
   function addRaster(id) {
     if (id === 'nvegrid') {
@@ -540,7 +544,7 @@
     const rest = [...st.on].filter(id => !v.layers.includes(id) || st.own.has(id)); return new Set(v.layers.every(id => rest.includes(id)) ? rest.filter(id => !v.layers.includes(id)) : rest);
   }
   const LAYER_IDS = { flows: ['flows-case', 'flows-unsure', 'flows', 'flows-arrow', 'flows-label'], reservoirs: ['reservoirs', 'reservoirs-label'], grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'],
-    weather: ['weather', 'weather-arrow', 'weather-label'], snow: ['snow', 'snow-label'], catchments: ['catchments', 'catchments-edge'], magasin: ['magasin', 'magasin-edge'], outages: NordlOutages.LAYERS, large: NordlLargeOutages.LAYERS, cuthistory: NordlOutageHistory.LAYERS, nvegrid: ['nvegrid-credit', 'nve-grid-national-image', 'nve-published-grid-overlay'] };
+    weather: ['weather', 'weather-arrow', 'weather-label'], snow: ['snow', 'snow-label'], catchments: ['catchments', 'catchments-edge'], magasin: ['magasin', 'magasin-edge'], outages: (window.NordlOutages || {}).LAYERS || [], large: (window.NordlLargeOutages || {}).LAYERS || [], cuthistory: (window.NordlOutageHistory || {}).LAYERS || [], nvegrid: ['nvegrid-credit', 'nve-grid-national-image', 'nve-published-grid-overlay'] };
   // the visitor's own choice: remembered on this device only
   async function setLayers(next) {
     const fresh = [...next].filter(id => !st.on.has(id));
@@ -552,7 +556,7 @@
   // which layers show their key on the map. On a phone with a sheet open the map is low: one key, that of what is open
   const keysOn = () => { const on = ['cuthistory', ...Object.keys(OUT)].filter(id => st.on.has(id) && st.json[id] && !simulated()), low = phone.matches && ['wm-detail', 'wm-open'].some(c => document.body.classList.contains(c));
     return low && on.length > 1 ? [on.includes(st.info) ? st.info : on[0]] : on; };
-  const cutKey = () => { const on = keysOn(); NordlOutageHistory.mapKey(map, on.includes('cuthistory'));
+  const cutKey = () => { const on = keysOn(); if (window.NordlOutageHistory) NordlOutageHistory.mapKey(map, on.includes('cuthistory'));
     Object.entries(OUT).forEach(([id, o]) => o.mapKey(map, on.includes(id), (st.json[id] || {}).cuts)); tidy(); };
   // on a phone the keys and the open credits can meet, sooner with a wide font: the credits fold. When the visitor opens them, a key that they reach steps aside until they are closed
   let asked = false;
@@ -577,7 +581,7 @@
     const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap, .wm-sat')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
     if (met.length && !asked) { line.classList.remove('maplibregl-compact-show'); placeLost(); }
     keys.forEach(k => { k.style.visibility = asked && met.includes(k) ? 'hidden' : ''; }); };
-  const simulated = () => !!(window.NordlSim && NordlSim.on);   // the Simulated map never shows real layers
+  const simulated = () => !!(SIM && SIM.on);   // the Simulated map never shows real layers
   function applyVisibility() {
     cutKey();
     CAT.flatMap(g => g.items).forEach(it => (LAYER_IDS[it.id] || [it.id]).forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', st.on.has(it.id) && !simulated() ? 'visible' : 'none'); }));
@@ -618,10 +622,10 @@
   function tryAgain() { gone.forEach((x, id) => { x.tries = 0; x.over = false; askAgain(id); }); }
   window.addEventListener('online', tryAgain);
   function sayLost() {
-    const el = $('#wmLost'), ids = [...gone.keys()].filter(id => simulated() ? id === TILES : isOn(id)), over = ids.some(id => gone.get(id).over);
-    const html = !ids.length ? '' : `<div class="wm-lostnote" role="status" tabindex="-1"><span>Could not be loaded: ${ids.map(id => id === TILES ? (simulated() ? 'the power plants in the search' : TILE_NAMES) : esc((st.json[id] && !OUT[id] ? 'part of ' : '') + ITEMS[id].name)).join('; ')}. ${over ? 'The data exist, but did not reach this page.' : 'The page is trying again by itself.'}</span>${over ? '<button type="button" class="wm-btn" data-lost-again>Try again</button>' : ''}</div>`;
+    const el = $('#wmLost'), ids = [...gone.keys()].filter(id => simulated() ? id === TILES : isOn(id)), over = ids.some(id => gone.get(id).over), parts = simulated() ? [] : NO_PART(), files = ids.filter(id => id !== TILES || !parts.includes(TILE_NAMES));
+    const html = !files.length && !parts.length ? '' : `<div class="wm-lostnote" role="status" tabindex="-1"><span>Could not be loaded: ${parts.concat(files.map(id => id === TILES ? (simulated() ? 'the power plants in the search' : TILE_NAMES) : esc((st.json[id] && !OUT[id] ? 'part of ' : '') + ITEMS[id].name))).join('; ')}. ${parts.length ? 'A part of this page did not arrive.' : over ? 'The data exist, but did not reach this page.' : 'The page is trying again by itself.'}</span>${parts.length || over ? `<button type="button" class="wm-btn" data-lost-again>${parts.length ? 'Load the page again' : 'Try again'}</button>` : ''}</div>`;
     if (el.dataset.says === html) return;
-    const had = el.contains(document.activeElement); el.innerHTML = el.dataset.says = html; placeLost(); const b = el.querySelector('button'); if (b) b.onclick = tryAgain; if (had && el.firstElementChild) el.firstElementChild.focus({ preventScroll: true });
+    const had = el.contains(document.activeElement); el.innerHTML = el.dataset.says = html; placeLost(); const b = el.querySelector('button'); if (b) b.onclick = parts.length ? () => location.reload() : tryAgain; if (had && el.firstElementChild) el.firstElementChild.focus({ preventScroll: true });
   }
   async function ensureJson(id) {
     if (ITEMS[id].kind === 'raster') { try { addRaster(id); } catch { /* style not parsed yet: addOverlays adds it on style.load */ } return; }
@@ -672,7 +676,7 @@
         <label>Size <select data-mw>${[[0, 'Any size'], [10, '10 MW+'], [100, '100 MW+'], [500, '500 MW+'], [1000, '1 GW+']].map(([v, n]) => `<option value="${v}"${st.minMw === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>` : ''}`;
     // colours and filters stay folded until asked for, so that the list of layers is short
     const more = it => { const x = extra(it).trim(); return x ? `<details class="wm-more" data-group="more-${it.id}"${st.open.has('more-' + it.id) ? ' open' : ''}><summary>${it.id === 'large' ? NordlLargeOutages.fold((st.json.large || {}).cuts) : it.id === 'canals' || it.id === 'hydrowaste' ? 'Colours' : 'Colours and filters'}</summary>${x}</details>` : ''; };
-    $('#wmLayers').innerHTML = `<div class="wm-views" role="group" aria-label="Ready-made views">${VIEWS.map(v => { const on = viewOn(v); return `<button type="button" class="wm-tchip${on ? ' on' : ''}" data-view="${v.id}" aria-pressed="${on}">${esc(v.name)}</button>`; }).join('')}</div>
+    $('#wmLayers').innerHTML = `<div class="wm-views" role="group" aria-label="Ready-made views">${SETS.map(v => { const on = viewOn(v); return `<button type="button" class="wm-tchip${on ? ' on' : ''}" data-view="${v.id}" aria-pressed="${on}">${esc(v.name)}</button>`; }).join('')}</div>
       <section class="wm-on"><div class="wm-head"><h2>On your map</h2>${chosen.length ? '<button type="button" class="wm-btn" data-clear>Clear all</button>' : ''}</div>${chosen.length ? chosen.map(it => `<div class="wm-row" data-on="${it.id}">${sw(it)}<span>${esc(it.name)}${counts(it.id)}${tileOk(it) ? '' : `<small>${wait}</small>`}${OUT[it.id] && st.json[it.id] ? `<small class="wm-cuts">${OUT[it.id].html(st.json[it.id].cuts)}</small>` : ''}${it.id === 'cuthistory' ? `<small>${NordlOutageHistory.words()}</small>` : ''}${it.id === 'flows' && st.json.flows ? `<small data-flow-age>${esc(oldFlows())}</small>` : ''}${it.id === 'price' && st.json.price ? `<small data-no-price>${esc(noPrice())}</small>` : ''}</span><button type="button" class="wm-rm" data-remove="${it.id}" aria-label="Remove ${esc(it.name)}" title="Remove">×</button></div>${more(it)}`).join('') : '<p class="wm-note">Nothing yet. Pick a view above or a layer below.</p>'}</section>
       <h2 class="wm-add">Add a layer</h2>`
       + CAT.map(g => { const n = g.items.filter(it => st.on.has(it.id)).length; return `<details class="wm-group" data-group="${esc(g.group)}"${st.open.has(g.group) ? ' open' : ''}><summary><h2>${esc(g.group)}</h2><span class="wm-n">${n ? n + ' of ' : ''}${g.items.length}</span></summary>${g.items.map(it => `
@@ -816,7 +820,7 @@
     const b = document.body.classList, open = phone.matches ? b.contains('wm-open') : !b.contains('wm-closed');
     $('.wm-panel-toggle').setAttribute('aria-expanded', open); cutKey();
   }
-  function closeInfo() { st.info = null; $('#wmInfo').hidden = true; document.body.classList.remove('wm-detail'); cutKey(); if (window.NordlSim) NordlSim.deselect(); }
+  function closeInfo() { st.info = null; $('#wmInfo').hidden = true; document.body.classList.remove('wm-detail'); cutKey(); if (SIM) SIM.deselect(); }
   function bindPanel() {
     $('.wm-panel-toggle').onclick = () => {
       if (phone.matches) { closeInfo(); document.body.classList.toggle('wm-open'); } else document.body.classList.toggle('wm-closed');
@@ -832,7 +836,7 @@
     else if (query.has('layers')) st.on = known(query.get('layers').split(','));
     else try { const mine = JSON.parse(localStorage.getItem(KEEP)); if (Array.isArray(mine)) st.on = known(mine); } catch { /* storage is off or unreadable: the normal start */ }
     bindPanel();
-    if (!window.maplibregl) { status('The map library could not load.'); return; }
+    if (!window.maplibregl) { status('The map library could not load.'); $('#wmLayers').textContent = 'The map library could not load. Load the page again to try once more.'; return; }
     if (window.pmtiles) { const proto = new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles', proto.tile); }
     // the map waits four seconds for the list at most: when it comes later, or not at all, everything else is there
     { const list = readTiles(), soon = await Promise.race([list, new Promise(done => setTimeout(done, 4000))]); if (soon) takeTiles(soon); else list.then(takeTiles); }
@@ -901,7 +905,7 @@
     document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));
     document.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => setProj(b.dataset.proj));
     bindTime(); renderPanel(); bindSearch();
-    if (window.NordlSim) NordlSim.attach(map, { get, esc, fmt, status, closeInfo, panelState, onMode: on => { if (on && timer) stopPlay(); applyVisibility(); } });
+    if (!SIM) $('[data-mode=sim]').disabled = true; else SIM.attach(map, { get, esc, fmt, status, closeInfo, panelState, onMode: on => { if (on && timer) stopPlay(); applyVisibility(); } });
     for (const id of st.on) await ensureJson(id);
     if (st.noTiles) status(NO_TILES);
   }
