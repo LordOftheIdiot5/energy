@@ -1,0 +1,65 @@
+name: Planned projects
+# Once a day: reads the grid projects and plans from NVE and puts the list on a branch of its own, live-planned, which always holds one commit with
+# one file. Main is not touched, so there is no deploy of the site. near.html reads
+#   https://raw.githubusercontent.com/LordOftheIdiot5/energy/live-planned/planned-near-v1.json
+# and takes the copy in data/ when that does not answer.
+# To be started once a day by the Nordl scheduler (nordl.dev, ops/scheduler/jobs.json), so there is no cron here.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/planned-projects.yml
+      - scripts/planned_projects.py
+      - 'near.*'
+      - data/planned-near-v1.json
+      - data/norway-places-v1.json
+      - tests/test_planned_projects.py
+      - 'tests/test_near*.cjs'
+permissions:
+  contents: read
+concurrency:
+  group: planned-projects-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_planned_projects.py
+      - run: python3 scripts/build_public_site.py --out "$RUNNER_TEMP/public"
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Distances and words, and the page at three sizes
+        run: |
+          python3 -m http.server 8783 --bind 127.0.0.1 -d "$RUNNER_TEMP/public" >/dev/null 2>&1 &
+          sleep 2
+          ENERGY_TEST_URL=http://127.0.0.1:8783/ node tests/test_near.cjs
+
+  collect:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Take the last list, so that a much smaller one is noticed
+        run: |
+          if git fetch -q --depth 1 origin live-planned; then git show FETCH_HEAD:planned-near-v1.json > data/planned-near-v1.json; fi
+      - name: Read NVE
+        run: python3 scripts/planned_projects.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Replace the branch with this one file
+        run: |
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          blob=$(git hash-object -w data/planned-near-v1.json)
+          tree=$(printf '100644 blob %s\tplanned-near-v1.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "Planned projects $(date -u +%F)")
+          git push --force origin "$commit:refs/heads/live-planned"

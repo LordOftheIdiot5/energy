@@ -38,8 +38,17 @@ class Rules(unittest.TestCase):
 
     def test_shares(self):
         plants = [[0, 0, "solar", 100, "", 0], [0, 0, "wind", 100, "", 0], [0, 0, "gas", 300, "", 0]]
-        self.assertEqual(e.share(plants, (2025, {"Solar": 1000, "Wind": 200, "Gas": 300})), {"year": 2025, "all": 33, "solar": 10, "wind": 50})
-        self.assertEqual(e.share(plants, (2025, {"Wind": 50})), {"year": 2025, "all": 100, "solar": None, "wind": 100}, "never over 100, and nothing known is not zero")
+        self.assertEqual(e.share(plants, (2025, {"Solar": 1000, "Wind": 200, "Gas": 300})), {"year": 2025, "all": 33, "missing": [["solar", 10], ["wind", 50]]}, "the largest gap first")
+        self.assertEqual(e.share(plants, (2025, {"Wind": 50})), {"year": 2025, "all": 100, "missing": []}, "never over 100")
+        self.assertIsNone(e.share(plants, (2025, {}))["all"], "nothing known is not zero")
+        self.assertEqual(e.share(plants, (2025, {"Gas": 200, "Other fossil": 400, "Coal": 400, "Nuclear": 5}))["missing"], [["coal", 0], ["gas", 50]], "a kind that is not here at all is named, a tiny one is not")
+        # too much gas here does not hide that the coal is missing, and pumped storage is on neither side
+        self.assertEqual(e.share([*plants, [0, 0, "hydro", 900, "Pumped", 0], [0, 0, "hydro", 10, "River", 0]], (2025, {"Gas": 100, "Coal": 80, "Hydro": 20}), {"Pumped"}), {"year": 2025, "all": 55, "missing": [["coal", 0], ["hydro", 50]]})
+
+    def test_large_plants_the_source_does_not_have(self):
+        self.assertRegex(e.gone("EST", [[0, 0, "wind", 39, "Narva wind farm", 0]]), "oil shale power plants near Narva")
+        self.assertEqual(e.gone("EST", [[0, 0, "gas", 270, "Auvere power station", 0]]), "", "not said any more when one of them is there")
+        self.assertEqual(e.gone("LVA", []), "")
 
 
 class Files(unittest.TestCase):
@@ -53,6 +62,7 @@ class Files(unittest.TestCase):
             self.assertTrue(c["rings"] and all(len(r) > 3 for r in c["rings"]), c["name"])
             if not c.get("nordic"):
                 self.assertTrue((FOLDER / c["file"]).exists() and 0 < c["share"]["all"] <= 100 and c["share"]["year"] >= 2024, c["name"])
+                self.assertEqual(c.get("gone", ""), e.gone(next(k for k, v in e.COUNTRIES.items() if v[0] == c["code"]), json.loads((FOLDER / c["file"]).read_text(encoding="utf-8"))["plants"]), c["name"])
 
     def test_every_country(self):
         north = read("nordic-power-v1.json")

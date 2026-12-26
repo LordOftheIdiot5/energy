@@ -13,12 +13,22 @@ OWNER = {
     "Stallbacka power station": (140, "the owner's figure, for two gas turbines of 70 MW", "Svenska kraftnät: https://energiforskmedia.blob.core.windows.net/media/23096/siddy-persson_svk_faskompensering.pdf"),
 }
 
+# the source puts these far from where they stand: the place is OpenStreetMap's (looked up on 26 December 2026). name: (longitude, latitude, place code, the words)
+OSM = "OpenStreetMap contributors (ODbL): https://www.openstreetmap.org/copyright"
+PLACE = {
+    "Patnow power station": (18.2392, 52.3033, 0, "The place is OpenStreetMap's. Global Energy Monitor puts this plant about 110 km away."),
+    "Nordsee One wind farm": (6.8247, 53.9787, 2, "The place is OpenStreetMap's. Global Energy Monitor puts this wind farm where another one, Nordsee Ost, stands."),
+}
+
 
 def said(plants: list[list]) -> list[list]:
     """Rows of [lon, lat, type, MW, name, ...]: puts in the owner's size and gives what must be said: [name, 'size' or 'doubt', the words, the source]."""
     notes = []
     for p in plants:
         name, ours = p[4], p[3]
+        if name in PLACE:
+            p[0], p[1], p[5] = PLACE[name][:3]
+            notes.append([name, "note", PLACE[name][3], OSM])
         if name in DOUBT:
             notes.append([name, "doubt", DOUBT[name], ""])
         elif name in OWNER and ours != OWNER[name][0]:
