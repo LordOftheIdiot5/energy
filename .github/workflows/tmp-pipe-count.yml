@@ -1,0 +1,30 @@
+name: Temporary count of a press on the map
+on:
+  push:
+    branches: [tmp/gas-pipe-count]
+permissions:
+  contents: read
+jobs:
+  count:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [main, change]
+        shard: [1, 2, 3, 4, 5]
+        include:
+          - { side: main, ref: 80105f2080bb1ec7372f56eef7e54d295a885f83 }
+          - { side: change, ref: 00e997f8911fb0be7f0e2be3c5e09f518e4dc809 }
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: tools }
+      - uses: actions/checkout@v7
+        with: { path: site, ref: '${{ matrix.ref }}' }
+      - run: cd site && python3 scripts/build_public_site.py --out "$RUNNER_TEMP/public"
+      - run: cd site && npm install --no-save --no-package-lock playwright@1.56.1 && npx playwright install chromium
+      - name: Count
+        run: |
+          cp tools/pipe-count.cjs site/tests/pipe-count.cjs
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/public" >/dev/null 2>&1 &
+          sleep 1; cd site && ENERGY_TEST_URL=http://127.0.0.1:8766/ TIMES=6 node tests/pipe-count.cjs
