@@ -1,0 +1,285 @@
+{
+ "schemaVersion": 1,
+ "date": "2026-12-26",
+ "generated": "2026-12-26T06:26:33Z",
+ "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
+ "stories": [
+  {
+   "type": "chokepoint",
+   "topic": "world",
+   "score": 3.709,
+   "title": "Strait of Hormuz: 26 transits in a week, against 340 a year ago",
+   "detail": "IMF PortWatch estimates 26 ship transits (4 tankers) from 14 Dec to 20 Dec, from AIS ship positions; the same week a year earlier had 340.",
+   "source": "Source: IMF PortWatch (portwatch.imf.org), estimates from AIS ship positions, adapted by Nordl",
+   "sourceUrl": "https://portwatch.imf.org/",
+   "asOf": "2026-12-20",
+   "ageNote": "as of 20 Dec · 6 d ago",
+   "estimate": true,
+   "link": {
+    "href": "#overview",
+    "scroll": "ov2w-choke",
+    "label": "Chokepoints"
+   },
+   "spark": {
+    "values": [
+     4,
+     1,
+     1,
+     0,
+     1,
+     2,
+     3,
+     2,
+     3,
+     7,
+     1,
+     1,
+     6,
+     0,
+     2,
+     2,
+     8,
+     1,
+     12,
+     1,
+     1,
+     2,
+     1,
+     5,
+     1,
+     2,
+     7,
+     2,
+     6,
+     3
+    ],
+    "normal": 48.6,
+    "unit": "transits a day",
+    "from": null,
+    "to": "2026-12-20"
+   },
+   "value": 26,
+   "normal": 340.0,
+   "chokepoint": "Strait of Hormuz",
+   "rank": 1
+  },
+  {
+   "type": "price_low",
+   "topic": "power",
+   "score": 3.656,
+   "title": "Southern Sweden power at €6.9/MWh, the lowest since our records began on 26 Dec",
+   "detail": "The day-ahead average for 26 Dec is €6.9/MWh against a 30-day normal of €205/MWh; the cheapest hour is −€6.9/MWh at 22:00 UTC.",
+   "source": "Day-ahead prices: Elpriset just nu",
+   "sourceUrl": "https://www.elprisetjustnu.se/api/v1/prices/2026/12-26_SE4.json",
+   "asOf": "2026-12-26",
+   "ageNote": null,
+   "estimate": false,
+   "link": {
+    "href": "#overview",
+    "view": "europe",
+    "layer": "price",
+    "label": "Price map at 22:00 UTC",
+    "hour": "2026-12-26T22:00:00Z"
+   },
+   "spark": {
+    "values": [
+     297.03,
+     315.89,
+     186.64,
+     136.9,
+     213.73,
+     148.38,
+     201.26,
+     272.41,
+     484.67,
+     261.74,
+     258.49,
+     262.81,
+     226.53,
+     211.24,
+     194.94,
+     188.02,
+     181.57,
+     174.0,
+     247.01,
+     168.17,
+     146.11,
+     166.98,
+     161.32,
+     129.62,
+     177.47,
+     192.86,
+     178.46,
+     147.61,
+     84.89,
+     118.58,
+     6.95
+    ],
+    "normal": 204.51,
+    "unit": "€/MWh",
+    "from": "2026-11-26",
+    "to": "2026-12-26"
+   },
+   "zone": "SE4",
+   "value": 6.95,
+   "normal": 204.51,
+   "record": true,
+   "rank": 2
+  },
+  {
+   "type": "negative_prices",
+   "topic": "power",
+   "score": 3.1,
+   "title": "Power below zero in 2 zones on 26 Dec",
+   "detail": "Southern Sweden reaches −€6.9/MWh at 22:00 UTC and stays below zero for 5 h in the day-ahead market; SE3 also go below zero.",
+   "source": "Day-ahead prices: Elpriset just nu",
+   "sourceUrl": "https://www.elprisetjustnu.se/api/v1/prices/2026/12-26_SE4.json",
+   "asOf": "2026-12-26",
+   "ageNote": null,
+   "estimate": false,
+   "link": {
+    "href": "#overview",
+    "view": "europe",
+    "layer": "price",
+    "hour": "2026-12-26T22:00:00Z",
+    "label": "Price map at 22:00 UTC"
+   },
+   "zones": [
+    "SE3",
+    "SE4"
+   ],
+   "value": -6.87,
+   "rank": 3
+  },
+  {
+   "type": "gas_storage",
+   "topic": "gas",
+   "score": 2.35,
+   "title": "EU gas storage 54.8% full, up 0.01 points in a day",
+   "detail": "On gas day 25 Dec Europe's storage changed by +0.01 points to 54.8% (620 TWh); the 30-day average change is −0.43 points a day.",
+   "source": "GIE AGSI",
+   "sourceUrl": "https://agsi.gie.eu/",
+   "asOf": "2026-12-25",
+   "ageNote": "as of 25 Dec · 30 h ago",
+   "estimate": false,
+   "link": {
+    "href": "#overview",
+    "view": "europe",
+    "layer": "gas",
+    "scroll": "ov2-gas",
+    "label": "Gas chart"
+   },
+   "spark": {
+    "values": [
+     -0.63,
+     -0.61,
+     -0.62,
+     -0.46,
+     -0.45,
+     -0.57,
+     -0.59,
+     -0.62,
+     -0.77,
+     -0.64,
+     -0.56,
+     -0.54,
+     -0.7,
+     -0.66,
+     -0.54,
+     -0.42,
+     -0.39,
+     -0.35,
+     -0.23,
+     -0.35,
+     -0.31,
+     -0.27,
+     -0.33,
+     -0.34,
+     -0.14,
+     -0.17,
+     -0.3,
+     -0.29,
+     -0.17,
+     0.0,
+     0.01
+    ],
+    "normal": -0.434,
+    "unit": "points a day",
+    "from": "2026-11-25",
+    "to": "2026-12-25"
+   },
+   "value": 0.01,
+   "normal": -0.434,
+   "rank": 4
+  },
+  {
+   "type": "tomorrow",
+   "topic": "tomorrow",
+   "score": 0.0,
+   "title": "Tomorrow's prices come after the noon auction",
+   "detail": "Day-ahead prices for 27 Dec are published around 12:45 CET; this briefing adds them at 12:50 UTC.",
+   "source": "Nord Pool day-ahead auction",
+   "sourceUrl": null,
+   "asOf": null,
+   "ageNote": null,
+   "estimate": false,
+   "link": {
+    "href": "#day",
+    "label": "Hourly prices"
+   },
+   "pending": true,
+   "rank": 5
+  }
+ ],
+ "skipped": [],
+ "candidates": [
+  {
+   "type": "chokepoint",
+   "topic": "world",
+   "score": 3.709,
+   "title": "Strait of Hormuz: 26 transits in a week, against 340 a year ago"
+  },
+  {
+   "type": "price_low",
+   "topic": "power",
+   "score": 3.656,
+   "title": "Southern Sweden power at €6.9/MWh, the lowest since our records began on 26 Dec"
+  },
+  {
+   "type": "negative_prices",
+   "topic": "power",
+   "score": 3.1,
+   "title": "Power below zero in 2 zones on 26 Dec"
+  },
+  {
+   "type": "reservoirs",
+   "topic": "power",
+   "score": 3.05,
+   "title": "Norway's reservoirs 57.9% full, 12.2 points below normal"
+  },
+  {
+   "type": "gas_storage",
+   "topic": "gas",
+   "score": 2.35,
+   "title": "EU gas storage 54.8% full, up 0.01 points in a day"
+  },
+  {
+   "type": "lng",
+   "topic": "gas",
+   "score": 1.229,
+   "title": "LNG into Europe at 5,027 GWh a day, 10% below normal"
+  },
+  {
+   "type": "brent",
+   "topic": "oil",
+   "score": 0.201,
+   "title": "Brent up 1.1% to $93.05"
+  },
+  {
+   "type": "us_crude",
+   "topic": "oil",
+   "score": 0.157,
+   "title": "US crude stocks rose 0.8 million barrels"
+  }
+ ]
+}
