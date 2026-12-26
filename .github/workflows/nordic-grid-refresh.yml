@@ -12,7 +12,7 @@ on:
         options: [auto, 'yes', 'no']
         default: auto
       accept:
-        description: Take a large change after you have looked at it. Source names with spaces (wattapp vattenfall kapacitetskort elenia epv jse kss svk), power or hydro
+        description: Take a large change after you have looked at it. Source names with spaces (wattapp vattenfall kapacitetskort elenia epv jse kss svk), power, hydro or europe
         type: string
         default: ''
   pull_request:
@@ -23,14 +23,20 @@ on:
       - scripts/nordic_grid_capacity.py
       - scripts/gem_power_plants.py
       - scripts/norway_small_hydro.py
+      - scripts/europe_real.py
       - scripts/norway_wind.py
+      - scripts/plant_doubts.py
       - tests/test_nordic_power.py
       - tests/test_nordic_grid_capacity.py
       - tests/test_norway_small_hydro.py
       - tests/test_norway_wind.py
+      - tests/test_plant_doubts.py
+      - tests/test_europe_real.py
+      - tests/test_europe_real.cjs
       - data/world-map/nordic-power-v1.json
       - data/world-map/nordic-grid-capacity-v1.json
       - data/world-map/norway-small-hydro-v1.json
+      - data/world-map/real-*.json
       - data/norway-wind-v1.json
 permissions:
   contents: read
@@ -58,7 +64,10 @@ jobs:
           python -m unittest discover -s tests -p test_nordic_power.py
           python -m unittest discover -s tests -p test_nordic_grid_capacity.py
           python -m unittest discover -s tests -p test_norway_small_hydro.py
+          python -m unittest discover -s tests -p test_europe_real.py
+          node tests/test_europe_real.cjs
           python -m unittest discover -s tests -p test_norway_wind.py
+          python -m unittest discover -s tests -p test_plant_doubts.py
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
@@ -66,7 +75,7 @@ jobs:
   refresh:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     permissions:
       contents: write
       pull-requests: write
@@ -99,7 +108,7 @@ jobs:
       - name: Room on the grid
         id: capacity
         run: |
-          accept=(); for s in $ACCEPT; do [ "$s" = power ] || [ "$s" = hydro ] || accept+=("$s"); done
+          accept=(); for s in $ACCEPT; do [ "$s" = power ] || [ "$s" = hydro ] || [ "$s" = europe ] || accept+=("$s"); done
           code=0
           python scripts/nordic_grid_capacity.py --out "$CAPACITY" --report "$RUNNER_TEMP/capacity.md" ${accept[@]:+--accept "${accept[@]}"} || code=$?
           case "$code" in
@@ -116,12 +125,30 @@ jobs:
             echo "failed=1" >> "$GITHUB_OUTPUT"
             printf '**The small hydro plants could not be read.** The last good file stays. The reason is in the log of the run.\n' > "$RUNNER_TEMP/hydro.md"
           fi
+      - name: Real things in more of Europe
+        id: europe
+        env:
+          WANTED: ${{ inputs.power }}
+        run: |
+          case "$WANTED:$(date -u +%m)" in
+            yes:*|auto:01|auto:04|auto:07|auto:10|:01|:04|:07|:10) ;;
+            *) echo "Not this month."; exit 0 ;;
+          esac
+          accept=(); case " $ACCEPT " in *" europe "*) accept=(--accept) ;; esac
+          if ! timeout 25m python scripts/europe_real.py --work "$RUNNER_TEMP/europe" --report "$RUNNER_TEMP/europe.md" "${accept[@]}"; then
+            git checkout -- data/world-map/real-*.json
+            echo "failed=1" >> "$GITHUB_OUTPUT"
+            printf '**The files for the other countries could not be rebuilt.** The last good ones stay. The reason is in the log of the run.\n' > "$RUNNER_TEMP/europe.md"
+          fi
       - name: Tests on the new files
         run: |
           python -m unittest discover -s tests -p test_nordic_power.py
           python -m unittest discover -s tests -p test_nordic_grid_capacity.py
           python -m unittest discover -s tests -p test_norway_small_hydro.py
+          python -m unittest discover -s tests -p test_europe_real.py
+          node tests/test_europe_real.cjs
           python -m unittest discover -s tests -p test_norway_wind.py
+          python -m unittest discover -s tests -p test_plant_doubts.py
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
           node tests/test_world_where.cjs
@@ -132,7 +159,8 @@ jobs:
         run: |
           cat "$RUNNER_TEMP/capacity.md" "$RUNNER_TEMP/hydro.md" >> "$GITHUB_STEP_SUMMARY"
           [ ! -f "$RUNNER_TEMP/power.md" ] || cat "$RUNNER_TEMP/power.md" >> "$GITHUB_STEP_SUMMARY"
-          if git diff --quiet -- "$POWER" "$CAPACITY" "$HYDRO" "$WIND"; then echo "Nothing changed, so no pull request."; exit 0; fi
+          [ ! -f "$RUNNER_TEMP/europe.md" ] || cat "$RUNNER_TEMP/europe.md" >> "$GITHUB_STEP_SUMMARY"
+          if git diff --quiet -- "$POWER" "$CAPACITY" "$HYDRO" "$WIND" data/world-map/real-*.json; then echo "Nothing changed, so no pull request."; exit 0; fi
           title="Nordic grid: new figures $(date -u +%F)"
           {
             echo "Made by [a scheduled run]($RUN). Nothing is live until this is merged."
@@ -140,13 +168,14 @@ jobs:
             cat "$RUNNER_TEMP/capacity.md"
             echo; cat "$RUNNER_TEMP/hydro.md"
             if [ -f "$RUNNER_TEMP/power.md" ]; then echo; cat "$RUNNER_TEMP/power.md"; fi
+            if [ -f "$RUNNER_TEMP/europe.md" ]; then echo; cat "$RUNNER_TEMP/europe.md"; fi
             echo
             echo "The tests for these files passed in the run. The browser tests do not start by themselves on a pull request made by a workflow: close and reopen it to start them."
           } > "$RUNNER_TEMP/body.md"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git add -- "$POWER" "$CAPACITY" "$HYDRO" "$WIND"
+          git add -- "$POWER" "$CAPACITY" "$HYDRO" "$WIND" data/world-map/real-*.json
           git commit -m "$title"
           # only this branch, which belongs to this workflow; each run starts again from main
           git push --force origin "HEAD:refs/heads/$BRANCH"
@@ -162,7 +191,7 @@ jobs:
             if [ -n "$issue" ]; then gh issue edit "$issue" --body-file "$RUNNER_TEMP/issue.md"; else gh issue create --title "$name" --body-file "$RUNNER_TEMP/issue.md"; fi
           fi
       - name: Say so when something was not refreshed
-        if: steps.power.outputs.failed || steps.capacity.outputs.kept || steps.hydro.outputs.failed
+        if: steps.power.outputs.failed || steps.capacity.outputs.kept || steps.hydro.outputs.failed || steps.europe.outputs.failed
         run: |
           echo "::error::Part of the files kept their last good content. See the summary of this run."
           exit 1

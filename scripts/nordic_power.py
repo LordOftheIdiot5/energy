@@ -32,6 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gem_power_plants as gem  # noqa: E402
 import norway_wind  # noqa: E402
+import plant_doubts  # noqa: E402
 from world_grid_extract import ATTRIBUTION, clean  # noqa: E402
 
 ZONES = {"NO1": "Norway", "NO2": "Norway", "NO3": "Norway", "NO4": "Norway", "NO5": "Norway", "SE1": "Sweden", "SE2": "Sweden", "SE3": "Sweden", "SE4": "Sweden",
@@ -160,9 +161,9 @@ def told(old: dict, new: dict) -> str:
                               f"Now from: {new['sources']['grid']}; {new['sources']['plants']}. Before: {old['sources']['grid']}; {old['sources']['plants']}."]) + "\n"
 
 
-def pull(release: str, target: Path) -> None:
+def pull(release: str, target: Path, box: tuple = BOX) -> None:
     import duckdb
-    w, s, e, n = BOX
+    w, s, e, n = box
     con = duckdb.connect()
     con.execute("SET threads=4; INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2';")
     con.execute(f"""COPY (SELECT id, class, source_tags['voltage'] AS voltage, source_tags['operator'] AS operator, names.primary AS name,
@@ -284,7 +285,7 @@ def main(argv=None) -> int:
     d = build(rows(raw), plants, zones, others, a.release, a.gem_release, aland)
     d["plantsLeftOut"] = [x for x in left if x[1] >= MIN_MW]
     shown = {p[4] for p in d["plants"]}
-    d["plantNotes"] = [x for x in notes if x[0] in shown]
+    d["plantNotes"] = sorted([x for x in notes if x[0] in shown] + plant_doubts.said(d["plants"]))
     d["sources"]["windInNorway"] = json.loads(norway_wind.OUT.read_text(encoding="utf-8"))["source"]
     if len(d["stations"]) < 3000 or len(d["lines"]) < 5000 or len(d["plants"]) < 400:
         raise SystemExit(f"Too little: {len(d['stations'])} substations, {len(d['lines'])} lines, {len(d['plants'])} plants. The published file is kept.")
