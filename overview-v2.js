@@ -8,6 +8,8 @@
   'use strict';
   const root = document.getElementById('ov2');
   if (!root) return;
+  // without these two scripts it would stop halfway, on "Loading" or blank: the older overview stands here instead
+  if (!window.NordlGeneration || !window.NordlOutages) { dispatchEvent(new Event('energy:overview-v2-failed')); return; }
 
   /* ---------- small helpers ---------- */
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
