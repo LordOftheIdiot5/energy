@@ -102,6 +102,7 @@ on:
       - tests/test_satellite_2016_browser.cjs
       - tests/test_map_press_browser.cjs
       - tests/test_map_buttons_browser.cjs
+      - tests/test_phone_turned_browser.cjs
       - tests/test_gas_map_labels_browser.cjs
       - world-map.css
       - tests/test_world_map_browser.cjs
@@ -315,6 +316,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_satellite_2016_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_press_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_buttons_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_phone_turned_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_gas_map_labels_browser.cjs
       - name: Building map
         if: matrix.part == 'building'
