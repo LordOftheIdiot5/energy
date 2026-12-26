@@ -8,9 +8,10 @@ const hurry = () => { const real = window.setTimeout; window.setTimeout = (f, ms
 
 async function run(width, height) {
   const phone = width < 760, browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), failed = [];
+  let net = [];      // requests that failed without the test asking for it: told when a case fails
   const visit = async (address, lost) => {      // lost: { part of a file's name: how many requests fail, or 'hangs': no answer at all }
     const c = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce' }), p = await c.newPage(), errors = [], asked = {}; p.setDefaultTimeout(+process.env.WAIT || 45000);
-    p.on('pageerror', e => errors.push(String(e.message))); await p.addInitScript(hurry);
+    p.on('pageerror', e => errors.push(String(e.message))); p.on('requestfailed', r => { if (!Object.keys(lost).some(k => r.url().includes(k))) net.push(`${r.url().slice(0, 120)} ${(r.failure() || {}).errorText}`); }); await p.addInitScript(hurry);
     for (const k of Object.keys(lost)) { asked[k] = 0; await c.route(u => u.pathname.includes(k), r => { asked[k]++; if (lost[k] === 'hangs') return; if (lost[k] > 0) { lost[k]--; return r.abort(); } return r.continue(); }); }
     await p.goto(base + address, { waitUntil: 'domcontentloaded' });
     const text = s => p.locator(s).first().innerText(), says = (s, re) => p.waitForFunction(([s, re]) => new RegExp(re).test((document.querySelector(s) || {}).textContent || ''), [s, re.source]);
@@ -76,7 +77,7 @@ async function run(width, height) {
       }
     },
     'world map: the line steps aside for the details': async () => {
-      const v = await visit('map.html?layers=refineries,large', { 'outages-large-v1.json': NEVER }); await v.says('#wmLost', /Try again/); await v.p.waitForFunction(() => window.__wm.getLayer('refineries') && document.querySelector('.large-onmap'));
+      const v = await visit('map.html?layers=refineries,large#map=6.5/51.6/4.6', { 'outages-large-v1.json': NEVER }); await v.says('#wmLost', /Try again/); await v.p.waitForFunction(() => window.__wm.getLayer('refineries') && document.querySelector('.large-onmap'));
       const spot = await (await v.p.waitForFunction(() => { const m = window.__wm; if (!m.areTilesLoaded()) return null; const box = m.getContainer().getBoundingClientRect(); for (const f of m.queryRenderedFeatures({ layers: ['refineries'] })) { if (f.geometry.type !== 'Point') continue; const q = m.project(f.geometry.coordinates), x = q.x + box.left, y = q.y + box.top; if (document.elementFromPoint(x, y) === m.getCanvas()) return { x, y }; } return null; })).jsonValue();
       await v.p.mouse.click(spot.x, spot.y); await v.p.locator('#wmInfo .wm-x').waitFor(); await v.p.waitForTimeout(600);
       const met = await v.p.evaluate(() => { const at = e => e.getBoundingClientRect(), l = document.querySelector('#wmLost'), a = at(l); if (getComputedStyle(l).visibility === 'hidden') return []; return [...document.querySelectorAll('.large-onmap, #wmInfo, .wm-top')].filter(e => { const b = at(e); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map(e => e.id || e.className); });
@@ -94,7 +95,7 @@ async function run(width, height) {
       v.lost['nordic-power-v1.json'] = 0; await v.p.locator('[data-result] [data-ask]').evaluate(b => b.click()); await v.p.waitForFunction(() => /Power it makes/.test(document.querySelector('[data-result]').textContent) && /price area/i.test(document.querySelector('[data-find]').textContent)); await v.end();
     }
   };
-  try { for (const [name, test] of Object.entries(cases)) if (!process.env.ONLY || name.includes(process.env.ONLY)) try { await test(); console.log('PASS', width, name); } catch (e) { failed.push(name); console.error('FAIL', width, name, String(e.message).split('\n').slice(0, 4).join(' ').slice(0, 900)); } }
+  try { for (const [name, test] of Object.entries(cases)) if (!process.env.ONLY || name.includes(process.env.ONLY)) try { net = []; await test(); console.log('PASS', width, name); } catch (e) { failed.push(name); if (net.length) console.error('  requests that failed by themselves:', net.slice(0, 6).join(' | ')); console.error('FAIL', width, name, String(e.message).split('\n').slice(0, 4).join(' ').slice(0, 900)); } }
   finally { await browser.close(); }
   return failed;
 }

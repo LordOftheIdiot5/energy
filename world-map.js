@@ -557,7 +557,8 @@
     if (phone.matches) { const c = rect('.maplibregl-ctrl-attrib')[0]; if (c && c.left < me.right && c.top < me.bottom + 6 && c.top - 6 - me.height > 110) el.style.bottom = `${Math.ceil(innerHeight - c.top + 6)}px`;
       const now = el.getBoundingClientRect(); if (rect('.cut-onmap, .large-onmap, .hist-onmap').some(k => k.width && k.bottom > now.top && k.top < now.bottom)) el.style.visibility = 'hidden'; return; }
     const right = Math.max(0, ...rect('.cut-onmap, .large-onmap').filter(k => k.top < me.bottom + 60 && k.right > me.left).map(k => k.right));
-    if (right) { el.style.left = `${Math.ceil(right + 8)}px`; el.style.maxWidth = `min(440px, calc(100% - ${Math.ceil(right + 20)}px))`; }
+    const info = $('#wmInfo').getBoundingClientRect(), from = right ? Math.ceil(right + 8) : me.left, room = (info.width ? info.left - 8 : innerWidth - 12) - from;
+    if (right) el.style.left = `${from}px`; el.style.maxWidth = `${Math.min(440, Math.floor(room))}px`; if (room < 200) el.style.visibility = 'hidden';      // too narrow to read beside open details
   };
   const tidy = () => { placeLost(); const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return;
     const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
@@ -815,7 +816,7 @@
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     { const line = document.querySelector('.maplibregl-ctrl-attrib'), left = document.querySelector('.maplibregl-ctrl-bottom-left');
       if (line) line.addEventListener('click', () => { asked = line.classList.contains('maplibregl-compact-show'); tidy(); });
-      if (line && left && typeof ResizeObserver === 'function') { const watch = new ResizeObserver(tidy); [line, left, map.getContainer()].forEach(x => watch.observe(x));
+      if (line && left && typeof ResizeObserver === 'function') { const watch = new ResizeObserver(tidy); [line, left, map.getContainer(), $('#wmInfo')].forEach(x => watch.observe(x));
         new MutationObserver(placeLost).observe(left, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] }); } }      // a key that comes, goes or moves
     // MapLibre sizes itself again 50 ms after a change, with the room it finds at that moment. When the details close and the list opens just around it, that is the
     // full height, and the browser reports no change afterwards because the room is half again: look once more in the next frame
