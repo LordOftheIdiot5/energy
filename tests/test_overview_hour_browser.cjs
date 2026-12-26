@@ -15,7 +15,7 @@ const GONE = '24 December 13:00 UTC is no longer on this line. You now see the n
     const row = back => [iso(back), ...eu.hourlyFields.map(f => f === 'loadMw' ? mw : f === 'netImportMw' ? 0 : f === 'renewableShareOfLoadPct' ? 50 : mix[f.slice(0, -2)] ?? null)];
     return {name, fetchedAt: iso(0), intervalMinutes: 60, groupsReported: Object.keys(mix), latest: {timeUtc: iso(newest), loadMw: mw, netImportMw: 0, renewableShareOfLoadPct: 50, mixMw: mix},
       hourly: runs.flatMap(([from, to]) => Array.from({length: from - to + 1}, (_, i) => row(from - i)))}; };
-  const grid = countries => ({...eu, backup: undefined, flows: {}, countries});
+  const grid = countries => ({...eu, corrections: undefined, backup: undefined, flows: {}, countries});
   const en = {...en0, grid: {...en0.grid, checkedAt: iso(-1), since: {SE: iso(-1)}, byCountry: {SE: {hydro: 30000, wind: 10000, nuclear: 20000, consumption: 60000}}, flows: []}}, noSweden = {...en, grid: {...en.grid, byCountry: {}, since: {}}};
   const noGB = {...gb0, rows: []}, GB = {...gb0, latestSourceTime: iso(-1), rows: Array.from({length: 50}, (_, i) => ({startUtc: new Date(H + 1800e3 - i * 1800e3).toISOString().slice(0, 19) + 'Z', settlementPeriod: 1, fuels: {CCGT: 60000}})).reverse()};
   // Germany and Finland (66 GW) have 24 hours up to 09:00, France (44 GW) 12 hours up to 08:00. Sweden's 60 GW (energy.json) make France
