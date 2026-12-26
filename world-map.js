@@ -29,6 +29,9 @@
       layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#02060b' } }, { id: 'sat', type: 'raster', source: 'sat' }]
     }
   };
+  // How close the satellite picture can be used: from "soft" on it is coarse and the page says so, from "end" on there is none, instead of one flat colour
+  const SAT = { soft: 8, end: 10.5, dot: 'about 500 m' };
+  BASES.satellite.layers[1].maxzoom = SAT.end; BASES.satellite.layers[0].paint['background-color'] = ['step', ['zoom'], '#02060b', SAT.end, '#16232e'];
   const DEM = { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 12,
     tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
     attribution: 'Elevation: Mapzen Terrain Tiles (AWS Open Data)' };
@@ -560,14 +563,18 @@
     if (list !== (el.parentElement === $('#wmPanel'))) { if (list) $('#wmPanel').prepend(el); else $('#wmStatus').after(el); }
     if (!box || list || !el.firstElementChild) return;
     const me = el.getBoundingClientRect(), rect = q => [...box.querySelectorAll(q)].map(k => k.getBoundingClientRect());
-    if (phone.matches) { const c = rect('.maplibregl-ctrl-attrib')[0]; if (c && c.left < me.right && c.top < me.bottom + 6 && c.top - 6 - me.height > 110) el.style.bottom = `${Math.ceil(innerHeight - c.top + 6)}px`;
+    if (phone.matches) { const c = rect('.maplibregl-ctrl-attrib, .wm-sat').filter(k => k.width && k.left < me.right).sort((a, b) => a.top - b.top)[0]; if (c && c.top < me.bottom + 6 && c.top - 6 - me.height > 110) el.style.bottom = `${Math.ceil(innerHeight - c.top + 6)}px`;
       const now = el.getBoundingClientRect(); if (rect('.cut-onmap, .large-onmap, .hist-onmap').some(k => k.width && k.bottom > now.top && k.top < now.bottom)) el.style.visibility = 'hidden'; return; }
     const right = Math.max(0, ...rect('.cut-onmap, .large-onmap').filter(k => k.top < me.bottom + 60 && k.right > me.left).map(k => k.right));
     const info = $('#wmInfo').getBoundingClientRect(), from = right ? Math.ceil(right + 8) : me.left, room = (info.width ? info.left - 8 : innerWidth - 12) - from;
     if (right) el.style.left = `${from}px`; el.style.maxWidth = `${Math.min(440, Math.floor(room))}px`; if (room < 200) el.style.visibility = 'hidden';      // too narrow to read beside open details
   };
-  const tidy = () => { placeLost(); const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return;
-    const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
+  // the details end above the zoom and compass buttons, wherever the credits and the time bar have put those
+  const spareButtons = box => { const b = box.querySelector('.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group'), i = $('#wmInfo'), high = phone.matches || !b ? '' : `${Math.max(120, Math.floor(b.getBoundingClientRect().top - 70))}px`; if (i.style.maxHeight !== high) i.style.maxHeight = high; };
+  const tidy = () => { placeLost(); const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return; spareButtons(box);
+    // on a wide screen the satellite note stands above the credits, however many lines they have
+    { const n = $('#wmSat'), up = Math.ceil(box.getBoundingClientRect().bottom - line.getBoundingClientRect().top + 6), low = !phone.matches && up > (document.body.classList.contains('wm-timed') ? 100 : 44) ? `${up}px` : ''; if (n.style.bottom !== low) n.style.bottom = low; }
+    const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap, .wm-sat')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
     if (met.length && !asked) { line.classList.remove('maplibregl-compact-show'); placeLost(); }
     keys.forEach(k => { k.style.visibility = asked && met.includes(k) ? 'hidden' : ''; }); };
   const simulated = () => !!(window.NordlSim && NordlSim.on);   // the Simulated map never shows real layers
@@ -791,7 +798,11 @@
   function setBase(b) {
     st.base = b;
     document.querySelectorAll('[data-base]').forEach(x => { const on = x.dataset.base === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-    map.setStyle(BASES[b], { transformStyle: latin });
+    map.setStyle(BASES[b], { transformStyle: latin }); satNote();
+  }
+  function satNote() {
+    const n = $('#wmSat'), z = map.getZoom(), on = st.base === 'satellite' && z >= SAT.soft, none = z >= SAT.end;
+    const t = none ? 'No satellite picture this close.' : `The satellite picture is coarse here: one dot is ${SAT.dot}.`, s = n.querySelector('span'); if (on && s.textContent !== t) s.textContent = t; if (n.hidden === on) { n.hidden = !on; tidy(); }
   }
   function setProj(p) {
     st.proj = p;
@@ -800,7 +811,7 @@
     try { map.setProjection({ type: p }); } catch { /* style not parsed yet: the style.load handler applies st.proj */ }
   }
   // The panel starts open on a desktop (wm-closed hides it) and closed on a phone (wm-open shows it).
-  const phone = matchMedia('(max-width: 760px)');
+  const phone = matchMedia('(max-width: 760px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse)');   // the same words as in world-map.css
   function panelState() {
     const b = document.body.classList, open = phone.matches ? b.contains('wm-open') : !b.contains('wm-closed');
     $('.wm-panel-toggle').setAttribute('aria-expanded', open); cutKey();
@@ -829,7 +840,7 @@
     if (q && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(q)) {
       const m = await get(q + 'manifest.json'); if (m) { Object.entries(m.files).forEach(([n, f]) => { f.url = q + n; }); st.tiles = m; }
     }
-    map = new maplibregl.Map({ container: 'wmMap', center: [14, 32], zoom: innerWidth < 760 ? 1.15 : 2.15, hash: 'map', attributionControl: { compact: true }, maxPitch: 70, canvasContextAttributes: { antialias: !phone.matches } });
+    map = new maplibregl.Map({ container: 'wmMap', center: [14, 32], zoom: !phone.matches ? 2.15 : innerHeight > 500 ? 1.15 : 0.75, hash: 'map', attributionControl: { compact: true }, maxPitch: 70, canvasContextAttributes: { antialias: !phone.matches } });
     window.__wm = map;
     if (window.NordlMap3D) NordlMap3D.attach(map, { get, onChange: n => { $('#wm3dNote').hidden = !n; } });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
@@ -849,7 +860,8 @@
     map.setStyle(BASES.dark, { transformStyle: latin });
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
     // The browser may take the graphics away (little memory, a computer that slept) and give them back empty: build the map again, or it stays blank
-    map.on('webglcontextrestored', () => map.setStyle(BASES[st.base], { diff: false, transformStyle: latin }));
+    if (window.NordlMapLost) NordlMapLost.watch(map, () => map.setStyle(BASES[st.base], { diff: false, transformStyle: latin }));
+    map.getContainer().append($('#wmSat')); $('#wmSat button').onclick = () => setBase('relief'); map.on('zoom', satNote);
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     map.on('moveend', () => { cutKey(); map.once('render', cutKey); });      // the key follows the country in view
     setInterval(refreshLive, 600000);
@@ -869,14 +881,20 @@
       return best; };
     const onTop = f => f.layer.type !== 'fill' && ABOVE.slice(1).includes(f.layer.id.split('-')[0]);      // drawn as high as the marks, or higher
     map.on('click', e => {
-      if (simulated()) return;
+      const mine = ++pressed, end = performance.now() + 300;
+      const again = q => { if (mine !== pressed || simulated()) return; try { press(q); } catch (x) { if (!swapping(x)) throw x; if (performance.now() < end) requestAnimationFrame(() => again({ point: map.project(e.lngLat), lngLat: e.lngLat })); } };      // the place that was pressed, also when the map has moved since
+      again(e);
+    });
+    // for a moment after a layer gets new figures the map cannot say what lies at a place
+    let pressed = 0; const swapping = x => /feature index out of bounds/.test(String(x && x.message || x));
+    const press = e => {
       const solid = window.NordlMap3D && NordlMap3D.hit(e.point); if (solid) { showInfo(solid); return; }
       const layers = clickable(), ask = where => map.queryRenderedFeatures(where, { layers }).filter(f => !isMark(f) || off(f.geometry.coordinates, e.point) < 40), near = ask([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]]);
       let f = near.find(sure), country = null; if (!f || !onTop(f)) f = markAt(e) || f;
       if (!f || f.layer.type === 'fill') { const at = ask(e.point); f = at.find(sure) || at[0] || f || near[0]; if (f && sure(f)) country = countryAt(e.lngLat.wrap()); }
       if (f) showInfo(f, country);
-    });
-    map.on('mousemove', e => { if (simulated()) return; map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: clickable() }).length || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
+    };
+    map.on('mousemove', e => { if (simulated()) return; let on = false; try { on = map.queryRenderedFeatures(e.point, { layers: clickable() }).length > 0; } catch (x) { if (!swapping(x)) throw x; } map.getCanvas().style.cursor = on || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
     const tilt = document.querySelector('[data-tilt]');
     tilt.onclick = () => map.easeTo({ pitch: map.getPitch() > 10 ? 0 : 60, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700 });
     const leaning = () => { const on = map.getPitch() > 10; tilt.classList.toggle('on', on); tilt.setAttribute('aria-pressed', on); }; map.on('pitchend', leaning); leaning();
