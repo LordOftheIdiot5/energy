@@ -547,9 +547,21 @@
     Object.entries(OUT).forEach(([id, o]) => o.mapKey(map, on.includes(id), (st.json[id] || {}).cuts)); tidy(); };
   // on a phone the keys and the open credits can meet, sooner with a wide font: the credits fold. When the visitor opens them, a key that they reach steps aside until they are closed
   let asked = false;
-  const tidy = () => { const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return;
+  // the line about files that did not come stands beside the outage keys on a wide screen, and above the open credits on a phone.
+  // With the list open a phone has only half a map: the line is then the first thing in the list. With details open it steps aside when there is no room for it and a key
+  const placeLost = () => {
+    const el = $('#wmLost'), box = map && map.getContainer(), list = phone.matches && document.body.classList.contains('wm-open'); el.removeAttribute('style');
+    if (list !== (el.parentElement === $('#wmPanel'))) { if (list) $('#wmPanel').prepend(el); else $('#wmStatus').after(el); }
+    if (!box || list || !el.firstElementChild) return;
+    const me = el.getBoundingClientRect(), rect = q => [...box.querySelectorAll(q)].map(k => k.getBoundingClientRect());
+    if (phone.matches) { const c = rect('.maplibregl-ctrl-attrib')[0]; if (c && c.left < me.right && c.top < me.bottom + 6 && c.top - 6 - me.height > 110) el.style.bottom = `${Math.ceil(innerHeight - c.top + 6)}px`;
+      const now = el.getBoundingClientRect(); if (rect('.cut-onmap, .large-onmap, .hist-onmap').some(k => k.width && k.bottom > now.top && k.top < now.bottom)) el.style.visibility = 'hidden'; return; }
+    const right = Math.max(0, ...rect('.cut-onmap, .large-onmap').filter(k => k.top < me.bottom + 60 && k.right > me.left).map(k => k.right));
+    if (right) { el.style.left = `${Math.ceil(right + 8)}px`; el.style.maxWidth = `min(440px, calc(100% - ${Math.ceil(right + 20)}px))`; }
+  };
+  const tidy = () => { placeLost(); const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return;
     const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
-    if (met.length && !asked) line.classList.remove('maplibregl-compact-show');
+    if (met.length && !asked) { line.classList.remove('maplibregl-compact-show'); placeLost(); }
     keys.forEach(k => { k.style.visibility = asked && met.includes(k) ? 'hidden' : ''; }); };
   const simulated = () => !!(window.NordlSim && NordlSim.on);   // the Simulated map never shows real layers
   function applyVisibility() {
@@ -583,7 +595,7 @@
     const el = $('#wmLost'), ids = simulated() ? [] : [...gone.keys()].filter(id => st.on.has(id)), over = ids.some(id => gone.get(id).over);
     const html = !ids.length ? '' : `<div class="wm-lostnote" role="status" tabindex="-1"><span>Could not be loaded: ${ids.map(id => esc((st.json[id] && !OUT[id] ? 'part of ' : '') + ITEMS[id].name)).join('; ')}. ${over ? 'The data exist, but did not reach this page.' : 'The page is trying again by itself.'}</span>${over ? '<button type="button" class="wm-btn" data-lost-again>Try again</button>' : ''}</div>`;
     if (el.dataset.says === html) return;
-    const had = el.contains(document.activeElement); el.innerHTML = el.dataset.says = html; const b = el.querySelector('button'); if (b) b.onclick = tryAgain; if (had && el.firstElementChild) el.firstElementChild.focus({ preventScroll: true });
+    const had = el.contains(document.activeElement); el.innerHTML = el.dataset.says = html; placeLost(); const b = el.querySelector('button'); if (b) b.onclick = tryAgain; if (had && el.firstElementChild) el.firstElementChild.focus({ preventScroll: true });
   }
   async function ensureJson(id) {
     if (ITEMS[id].kind === 'raster') { try { addRaster(id); } catch { /* style not parsed yet: addOverlays adds it on style.load */ } return; }
@@ -803,7 +815,8 @@
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     { const line = document.querySelector('.maplibregl-ctrl-attrib'), left = document.querySelector('.maplibregl-ctrl-bottom-left');
       if (line) line.addEventListener('click', () => { asked = line.classList.contains('maplibregl-compact-show'); tidy(); });
-      if (line && left && typeof ResizeObserver === 'function') { const watch = new ResizeObserver(tidy); [line, left, map.getContainer()].forEach(x => watch.observe(x)); } }
+      if (line && left && typeof ResizeObserver === 'function') { const watch = new ResizeObserver(tidy); [line, left, map.getContainer()].forEach(x => watch.observe(x));
+        new MutationObserver(placeLost).observe(left, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] }); } }      // a key that comes, goes or moves
     // MapLibre sizes itself again 50 ms after a change, with the room it finds at that moment. When the details close and the list opens just around it, that is the
     // full height, and the browser reports no change afterwards because the room is half again: look once more in the next frame
     map.on('resize', () => requestAnimationFrame(() => { const c = map.getCanvas(), b = map.getContainer(); if (b.clientWidth && b.clientHeight && (c.clientWidth !== b.clientWidth || c.clientHeight !== b.clientHeight)) { map.resize(); map.triggerRepaint(); } }));

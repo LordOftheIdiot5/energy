@@ -43,7 +43,8 @@ async function run(width, height) {
       assert.ok(v.asked['data/energy.json'] >= 3, 'asked ' + v.asked['data/energy.json']); assert.equal(await v.p.locator('.ov2-loadnote').count(), 0); await v.end();
     },
     'power map: prices, shares and US figures never come': async () => {
-      let v = await visit('power-map.html?region=europe', { 'data/energy.json': NEVER }); await v.says('.pm-says', /day-ahead prices and Nordic generation.*Try again/); assert.match(await v.p.locator('#pmTop').textContent(), /not loaded/); assert.doesNotMatch(await v.p.locator('#pmTop').textContent(), /no data/); await v.shot('power_prices'); await v.end();
+      let v = await visit('power-map.html?region=europe', { 'data/energy.json': NEVER }); await v.says('.pm-says', /day-ahead prices and Nordic generation.*Try again/); assert.match(await v.p.locator('#pmTop').textContent(), /not loaded/); // the United Kingdom's share comes from files that did load: when those are over 7 hours old, "no data" is true for it
+      const rows = await v.p.locator('#pmTop tbody tr').evaluateAll(l => l.map(x => x.textContent)); assert.ok(rows.length > 5); for (const x of rows.filter(x => !x.startsWith('United Kingdom'))) assert.doesNotMatch(x, /no data/); await v.shot('power_prices'); await v.end();
       v = await visit('power-map.html?region=north-america', { 'ember-renewables-v1.json': NEVER, 'us-grid-v1.json': NEVER }); await v.says('.pm-says', /yearly wind and solar shares; demand and generation in the United States.*Try again/); const k = await v.p.locator('#pmKpis').textContent(); assert.match(k, /Wind \+ solar shareNot loaded/); assert.match(k, /US demand, averageNot loaded/); await v.end();
     },
     'world map: a layer comes at the third try': async () => {
@@ -64,6 +65,22 @@ async function run(width, height) {
     },
     'world map: a file that gets no answer': async () => {      // read in the background, where the limit is the real one
       const v = await visit('map.html?layers=refineries,price', { 'refineries-v1.json': 'hangs' }); await v.says('#wmLost', /Could not be loaded: Oil refineries/); await v.p.waitForFunction(() => window.__wm.getLayer('price')); await v.end();
+    },
+    'world map: the line covers no colour key and no credits': async () => {
+      for (const layers of ['large', 'outages', 'outages,large,cuthistory']) {
+        const v = await visit('map.html?layers=price,' + layers, { 'data/energy.json': NEVER, 'outages-large-v1.json': NEVER, 'outages-live-v1.json': NEVER }); await v.says('#wmLost', /Try again/); await v.p.waitForFunction(n => document.querySelectorAll('.large-onmap, .cut-onmap, .hist-onmap').length === n, layers.split(',').length);
+        const met = async () => { await v.p.waitForTimeout(400); return v.p.evaluate(() => { const at = e => e.getBoundingClientRect(), a = at(document.querySelector('#wmLost')); if (getComputedStyle(document.querySelector('#wmLost')).visibility === 'hidden') return []; return [...document.querySelectorAll('.large-onmap, .cut-onmap, .hist-onmap, .maplibregl-ctrl-attrib, #wmPanel, #wmInfo, .wm-top, .wm-base')].filter(e => { if (e.contains(document.querySelector('#wmLost'))) return false; const b = at(e); return getComputedStyle(e).visibility !== 'hidden' && b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map(e => e.id || e.className); }); };
+        await v.shot('line_' + layers.replaceAll(',', '_')); assert.deepEqual(await met(), [], layers); await v.seen('#wmLost button');
+        await v.p.evaluate(() => { const l = document.querySelector('.maplibregl-ctrl-attrib'); if (!l.classList.contains('maplibregl-compact-show')) l.querySelector('.maplibregl-ctrl-attrib-button').click(); }); assert.deepEqual(await met(), [], layers + ', credits open');
+        if (phone) { await v.p.locator('.wm-panel-toggle').click(); await v.p.waitForTimeout(400); assert.deepEqual(await met(), [], layers + ', list open'); await v.seen('#wmLost button'); assert.ok(await v.p.locator('#wmPanel #wmLost button').isVisible()); await v.shot('line_list_' + layers.replaceAll(',', '_')); await v.p.locator('.wm-panel-toggle').click(); await v.p.waitForTimeout(400); assert.deepEqual(await met(), [], layers + ', list closed again'); assert.ok(await v.p.locator('#wmLost button').isVisible()); } await v.end();
+      }
+    },
+    'world map: the line steps aside for the details': async () => {
+      const v = await visit('map.html?layers=refineries,large', { 'outages-large-v1.json': NEVER }); await v.says('#wmLost', /Try again/); await v.p.waitForFunction(() => window.__wm.getLayer('refineries') && document.querySelector('.large-onmap'));
+      const spot = await (await v.p.waitForFunction(() => { const m = window.__wm; if (!m.areTilesLoaded()) return null; const box = m.getContainer().getBoundingClientRect(); for (const f of m.queryRenderedFeatures({ layers: ['refineries'] })) { if (f.geometry.type !== 'Point') continue; const q = m.project(f.geometry.coordinates), x = q.x + box.left, y = q.y + box.top; if (document.elementFromPoint(x, y) === m.getCanvas()) return { x, y }; } return null; })).jsonValue();
+      await v.p.mouse.click(spot.x, spot.y); await v.p.locator('#wmInfo .wm-x').waitFor(); await v.p.waitForTimeout(600);
+      const met = await v.p.evaluate(() => { const at = e => e.getBoundingClientRect(), l = document.querySelector('#wmLost'), a = at(l); if (getComputedStyle(l).visibility === 'hidden') return []; return [...document.querySelectorAll('.large-onmap, #wmInfo, .wm-top')].filter(e => { const b = at(e); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map(e => e.id || e.className); });
+      await v.shot('line_details'); assert.deepEqual(met, []); await v.p.locator('#wmInfo .wm-x').click(); await v.p.waitForTimeout(600); assert.ok(await v.p.locator('#wmLost button').isVisible(), 'back when the details are closed'); await v.seen('#wmLost button'); await v.end();
     },
     'simulated map: a file that gets no answer': async () => {
       const v = await visit('map.html?map=simulated', { 'nordic-climate-v1.json': 'hangs' }); await v.p.waitForFunction(() => window.NordlSim && NordlSim.on && window.__wm && window.__wm.getLayer && window.__wm.getLayer('sim-dot'));

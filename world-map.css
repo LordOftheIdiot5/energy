@@ -146,7 +146,8 @@ button, input, select { font: inherit; color: inherit; }
   .wm-time, .wm-closed .wm-time { position: sticky; bottom: 6px; left: auto; right: auto; flex: none; margin: auto 12px 6px; max-width: none; background: #16222f; backdrop-filter: none; }
   .wm-timed .wm-status { bottom: auto; }
   .wm-lost, .wm-closed .wm-lost { left: 12px; top: auto; bottom: 48px; max-width: calc(100% - 76px); }
-  .wm-open .wm-lost, .wm-detail .wm-lost { bottom: calc(var(--sheet) + 8px); }
+  .wm-detail .wm-lost { bottom: calc(var(--sheet) + 8px); }
+  .wm-panel .wm-lost { position: static; flex: none; width: auto; max-width: none; margin: 10px 12px 0; }
   /* the whole sheet scrolls, so the list keeps its room on a short phone */
   .wm-panel { overflow-y: auto; }
   .wm-layers { flex: none; overflow: visible; }
