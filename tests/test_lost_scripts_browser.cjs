@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = process.env.LOST_SHOTS;
 (async () => {
-  const browser = await chromium.launch({args: ['--no-sandbox']});
+  const launch = () => chromium.launch({args: ['--no-sandbox']}); let browser = await launch();
   // block: name -> what happens to request n (1, 2, ...): 'lost', 'fine', 'hangs' or a number of ms to wait
   async function open(width, block, hash = '', before) {
     const c = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo'}), p = await c.newPage(), errors = [], asked = {}, again = []; let pages = 0;
@@ -72,10 +72,12 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
     async stays(width) { // each script that others need, lost for good: the Overview has figures, and nothing on it says "Loading" for ever
       const first = (await (await fetch(base + 'index.html')).text()).match(/FIRST='([^']+)'/)[1].split(' '); assert.ok(first.length >= 9);
       for (const name of [...first, 'overview-v2', 'overview-world']) {
-        const o = await open(width, {[name + '.js']: ever}); await o.notes.first().waitFor({timeout: 60000}); await o.settled(); const w = o.p.locator('#ov2w'); if (await w.isVisible()) await w.scrollIntoViewIfNeeded();   // this section starts when it is reached
+        const o = await open(width, {[name + '.js']: ever}); await o.notes.first().waitFor({timeout: 60000}); await o.settled(); const map = o.p.locator('#ov2 .ov2-svg:visible, #energyMap:visible'); await map.first().waitFor({timeout: 60000});
+        // "Europe and the world" is empty until the new Overview is ready, and starts when it is reached; under the older overview, or without its own script, it stays empty
+        if (name !== 'overview-world' && await o.p.evaluate(() => document.body.classList.contains('ov2-ready'))) { const w = o.p.locator('#ov2w'); await w.waitFor({timeout: 60000}); await w.scrollIntoViewIfNeeded(); await w.locator('section').first().waitFor({timeout: 60000}); }
         const loading = () => o.p.evaluate(() => [...document.querySelectorAll('main *')].filter(e => !e.children.length && /^\s*Loading/.test(e.textContent) && e.checkVisibility()).map(e => e.textContent.trim()));
         for (let i = 0; i < 60 && (await loading()).length; i++) await o.p.waitForTimeout(250); assert.deepEqual(await loading(), [], name);
-        assert.equal(await o.p.locator('#ov2 .ov2-svg:visible, #energyMap:visible').count(), 1, name + ': one overview, not blank'); await o.end();
+        assert.equal(await map.count(), 1, name + ': one overview, not blank'); await o.end(); await browser.close(); browser = await launch();   // a fresh browser for each: eleven full pages in one are heavy
       }
     },
     async circle(width) { // lost for good: one new load, then the note, and nothing more by itself
