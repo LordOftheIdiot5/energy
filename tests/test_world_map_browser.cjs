@@ -60,7 +60,9 @@ function offered(eg, now) {
       p.on('pageerror', e => errors.push(String(e)));
       // The tile bucket answers browsers on energy.nordl.dev only, so the test fetches the same published tiles itself.
       await p.route('https://tiles.nordl.dev/**', async r => {
-        const res = await r.fetch();
+        // an answer over the real network can stop halfway: asked for three times, then lost as for a visitor
+        let res = null; for (let n = 0; !res && n < 3; n++) res = await r.fetch({timeout: 20000}).catch(() => null);
+        if (!res) { console.log('No answer: ' + r.request().url()); await r.abort().catch(() => {}); return; }
         await r.fulfill({response: res, headers: {...res.headers(), 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Length,Content-Range,ETag,Accept-Ranges'}});
       });
       // What the map shows is compared with the very file the page read, in its latest version: the published files change every few

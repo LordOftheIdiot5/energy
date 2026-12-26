@@ -6,6 +6,7 @@
    Sizes are the visitor's own numbers. What a build leads to is worked out by world-map-result.js: answer first, then why, then the proof. */
 (function () {
   'use strict';
+  if (!window.NordlFind || !window.NordlReal || !window.NordlResult) return;   // one of them was lost on the way: then there is no Simulated map, and world-map.js says so
   const KEEP = 'nordl-sim-v1', NATURE = 'nordl-sim-nature', MAX = 200, MAX_LINKS = 300, CLOSE = 14.6, SHEET = [6, 6];   // picture sheet world-map-models.webp: columns, rows
   // kind, name, role in the totals, unit, starting size, group; in the order of the picture sheet
   const KINDS = [
