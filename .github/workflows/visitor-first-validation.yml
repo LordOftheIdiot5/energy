@@ -126,6 +126,10 @@ on:
       - scripts/nordic_climate.py
       - data/world-map/nordic-climate-v1.json
       - tests/test_world_result.cjs
+      - world-map-hours.js
+      - tests/test_world_hours.cjs
+      - scripts/nordic_hours.py
+      - tests/test_nordic_hours.py
       - scripts/nordic_power.py
       - data/world-map/nordic-power-v1.json
       - tests/test_nordic_power.py
@@ -309,6 +313,8 @@ jobs:
           sleep 1
           node tests/test_world_find.cjs
           node tests/test_world_result.cjs
+          node tests/test_world_hours.cjs
+          python3 -m unittest discover -s tests -p test_nordic_hours.py
           node tests/test_world_where.cjs
           node tests/test_world_change.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_where_browser.cjs
