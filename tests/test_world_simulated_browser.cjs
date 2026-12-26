@@ -158,7 +158,10 @@ async function power(width, height) {
     await act('undo'); await act('redo'); assert.deepEqual([await items(p), await links(p)], [i, l]);
     // by hand: a gas pipe with a corner, first and last thing tapped on the map
     await menu(); await place(p, 'gas', 10.7158, 59.944); await look(p, { ...SPOT, center: [10.711, 59.944], pitch: 0, zoom: 14 });
-    await p.locator('[data-from="gas"]').click(); await p.waitForTimeout(500); const xy = c => p.evaluate(c => { const q = window.__wm.project(c); return [q.x, q.y]; }, c);
+    await p.locator('[data-from="gas"]').click(); await p.waitForTimeout(500);
+    // the details close, and the map takes the whole screen only a moment later, on a busy machine after more than half a second: points measured before that lie half a screen too high
+    await p.waitForFunction(() => { const m = window.__wm; return m.getCanvas().clientHeight === m.getContainer().clientHeight && !document.body.classList.contains('wm-detail'); }, null, { timeout: 20000 });
+    const xy = c => p.evaluate(c => { const q = window.__wm.project(c); return [q.x, q.y]; }, c);
     await p.mouse.click(...await xy([10.711, 59.9405])); await p.mouse.click(...await xy([10.7058, 59.944])); l = await links(p);
     assert.deepEqual([l[2].type, l[2].a.item, l[2].b.item, l[2].via.length, l[2].kv], ['gas', 3, 1, 1, null]); assert.ok((await p.locator('#wmInfo').innerText()).includes('Gas pipe'));
     // turned into a power line: it needs a voltage, and says when it is too small
