@@ -70,6 +70,27 @@ class Water(unittest.TestCase):
         self.assertEqual(sum(left.values()), 3)
 
 
+class Website(unittest.TestCase):
+    rows = staticmethod(lambda: [{"id": "G7", "of": "grid", "link": "https://www.nve.no/x?id=7&type=A-1"}, {"id": "W900", "of": "water", "link": "https://www.nve.no/x?id=7&type=V-1"}, {"id": "P3", "of": "plan", "link": "https://plannett.nve.no/nettplaner"}])
+
+    def test_a_case_without_a_page_gets_no_link_and_the_two_kinds_have_their_own_numbers(self):
+        rows = self.rows()
+        p.links(rows, {"A": {1}, "V": {7}})
+        self.assertEqual([(r.get("page"), r.get("case"), "link" in r) for r in rows], [(False, 7, False), (True, 7, True), (None, None, True)])
+
+    def test_when_the_list_does_not_answer_we_do_not_know(self):
+        rows = self.rows()
+        p.links(rows, None)
+        self.assertEqual([(r.get("page"), "link" in r) for r in rows], [(None, False), (None, False), (None, True)])
+
+    def test_half_a_list_is_not_used(self):
+        real, p.ask = p.ask, lambda url: {"TotalCount": 9000, "Licenses": [{"Type": "A-1", "SoknadId": 1}]}
+        try:
+            self.assertIsNone(p.on_website())
+        finally:
+            p.ask = real
+
+
 class Published(unittest.TestCase):
     d = json.loads((ROOT / "data/planned-near-v1.json").read_text(encoding="utf-8"))
 
@@ -79,7 +100,11 @@ class Published(unittest.TestCase):
         self.assertEqual({r["of"] for r in rows}, {"grid", "plan", "water"})
         for r in rows:
             self.assertIn(r["step"], p.STEPS)
-            self.assertRegex(r["link"], r"^https://(www|plannett)\.nve\.no/")
+            if r["of"] == "plan" or r["page"]:
+                self.assertRegex(r["link"], r"^https://(www|plannett)\.nve\.no/")
+            else:
+                self.assertNotIn("link", r, "no link that leads nowhere")
+                self.assertTrue(r["case"])
             self.assertTrue(r["name"] and r["status"])
             for path in r.get("at") or r["area"]:
                 self.assertTrue(len(path) >= 2 and len(path) % 2 == 0)

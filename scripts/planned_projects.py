@@ -1,9 +1,11 @@
 """What is being built or planned in the Norwegian grid and in water power, one row per project, for near.html.
 
-Three open sources of NVE, the Norwegian Water Resources and Energy Directorate:
+Open sources of NVE, the Norwegian Water Resources and Energy Directorate:
   licence cases   lines and stations that are not built (map service NettanleggKonsesjon). Many pieces share one case, so a case is one row here
   grid plans      what the grid companies have told NVE that they mean to build (map service PlanNettv3, layer "Tiltak")
   water power     stations that are not built, from data/nve-projects-v1.json, which Fetch keeps up to date
+  website's list  the numbers of the cases that have a page on nve.no, asked for the way the list there asks when a visitor exports it. The map service
+                  has cases without a page, most of them permissions from before 2024: those get no link, and near.html says so
 
 Terms: NVE's page on open data (nve.no/om-nve/apne-data-og-api-fra-nve, read 24 December 2026) puts its data under NLOD, the Norwegian licence for open
 public data, "as is": name the source, say what was changed. Norway's catalogue of map data (geonorge.no) gives NLOD for "NVE Atlas", which shows both
@@ -11,6 +13,7 @@ layers, and for the register of water power, built and not built. It has no entr
 
 Never read: the names, telephones and email addresses of contact people and the initials of case workers. An owner is only kept when it is a company or a
 public body; private people own some small plants, and their names are left out. The free text of the plans is not read either, since it can hold names.
+The website's list comes with names; only the type and the number of each case are kept from it.
 
 Left out, and counted: refused, withdrawn, paused, other decisions, pieces without a case, and cases whose plan the grid company has ended.
 Usage: python scripts/planned_projects.py [--saved folder] [--out file] [--accept]
@@ -84,6 +87,37 @@ def layer(name: str, saved: Path | None = None) -> list[dict]:
         saved.mkdir(parents=True, exist_ok=True)
         (saved / f"{name}.json").write_text(json.dumps(out), encoding="utf-8")
     return out
+
+
+def on_website(saved: Path | None = None) -> dict | None:
+    """The numbers of the cases with a page on nve.no, grid (A) and water (V) apart, since the two are numbered on their own. None when it does not answer:
+    then no case gets a link of its own, rather than one that may lead nowhere."""
+    if saved and (saved / "website.json").exists():
+        return {k: set(v) for k, v in json.loads((saved / "website.json").read_text(encoding="utf-8")).items()}
+    q = {"filterText": "", "type": "0", "caseType": "00", "pageNumber": 1, "pageSize": 100000, "sortBy": "name", "sortDir": "ASC", "county": "00", "municipality": "00", "stadium": 0, "size": "0", "progress": 0}
+    try:
+        d = ask("https://www.nve.no/umbraco/api/license/getall?" + urllib.parse.urlencode(q))
+        out = {k: {int(x["SoknadId"]) for x in d["Licenses"] if str(x["Type"]).startswith(k)} for k in "AV"}
+        if d["TotalCount"] != len(d["Licenses"]) or len(out["A"]) < 1000 or len(out["V"]) < 5000:
+            raise ValueError(f"the website's list is not whole: {len(d['Licenses'])} of {d['TotalCount']}")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"nve.no's own list was not read ({type(e).__name__}: {str(e)[:120]}); no case gets a link", file=sys.stderr)
+        return None
+    if saved:
+        (saved / "website.json").write_text(json.dumps({k: sorted(v) for k, v in out.items()}), encoding="utf-8")
+    return out
+
+
+def links(rows: list, website: dict | None) -> None:
+    """Keep the link to a case only when nve.no has a page for it: page is False when it has none, None when we could not ask."""
+    for r in rows:
+        if r["of"] == "plan":
+            continue
+        kind, number = ("V", int(re.search(r"id=(\d+)", r["link"])[1])) if r["of"] == "water" else ("A", int(r["id"][1:]))
+        r["case"] = number
+        r["page"] = None if website is None else number in website[kind]
+        if not r["page"]:
+            del r["link"]
 
 
 def owner(name) -> str:
@@ -272,17 +306,18 @@ def water_rows(register: dict, running: list) -> tuple[list, Counter]:
     return out, left
 
 
-def document(lines, stations, plans, register, power, small, now: datetime) -> dict:
+def document(lines, stations, plans, register, power, small, now: datetime, website: dict | None = None) -> dict:
     grid, a = grid_cases(lines, stations, plans, Standing(power))
     plan, b = plan_rows(plans, {r["id"] for r in grid})
     water, c = water_rows(register, small["plants"])
     rows = sorted(grid + plan + water, key=lambda r: r["id"])
     if len({r["id"] for r in rows}) != len(rows):
         raise ValueError("Two projects have the same number")
+    links(rows, website)
     return {"schemaVersion": 1, "generated": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "source": f"NVE, licence cases and grid plans ({now:{STAMP}}), and water power not built ({register['generated'][:10]})", "license": "NLOD 1.0", "licenseUrl": "https://data.norge.no/nlod/no/1.0",
             "changed": "Nordl put the pieces of each case together, made the lines simpler (100 m) and left out private people's names.",
-            "leftOut": dict(sorted((a + b + c).items())), "form": "at: lines and points, area: outlines; lon, lat, lon, lat... in thousandths of a degree. stands: percent of the route where our map already has a line of that voltage",
+            "leftOut": dict(sorted((a + b + c).items())), "form": "at: lines and points, area: outlines; lon, lat, lon, lat... in thousandths of a degree. stands: percent of the route where our map already has a line of that voltage. page: whether nve.no shows the case, null when we could not ask",
             "projects": rows}
 
 
@@ -305,7 +340,7 @@ def main(argv=None) -> int:
         (ROOT / "data/norway-places-v1.json").write_bytes((json.dumps(places(), ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
         return 0
     saved, load = Path(a.saved) if a.saved else None, lambda p: json.loads((ROOT / p).read_text(encoding="utf-8"))
-    d = document(*(layer(n, saved) for n in LAYERS), load("data/nve-projects-v1.json"), load("data/world-map/nordic-power-v1.json"), load("data/world-map/norway-small-hydro-v1.json"), datetime.now(timezone.utc))
+    d = document(*(layer(n, saved) for n in LAYERS), load("data/nve-projects-v1.json"), load("data/world-map/nordic-power-v1.json"), load("data/world-map/norway-small-hydro-v1.json"), datetime.now(timezone.utc), on_website(saved))
     old = json.loads(Path(a.out).read_text(encoding="utf-8")) if Path(a.out).exists() else None
     kinds = lambda d: Counter(r["of"] for r in d["projects"])
     if old and not a.accept:
@@ -313,7 +348,7 @@ def main(argv=None) -> int:
         if less:
             raise SystemExit(f"Too many projects would go ({'; '.join(less)}). The last file is kept.")
     Path(a.out).write_bytes((json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
-    print(dict(kinds(d)), dict(Counter(r["step"] for r in d["projects"])), d["leftOut"], Path(a.out).stat().st_size, "bytes")
+    print(dict(kinds(d)), dict(Counter(r["step"] for r in d["projects"])), d["leftOut"], "without a page at nve.no:", dict(Counter(r["of"] for r in d["projects"] if r.get("page") is False)), Path(a.out).stat().st_size, "bytes")
     return 0
 
 

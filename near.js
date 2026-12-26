@@ -36,6 +36,7 @@
     if (x.of !== 'water' && x.stands == null && !x.old && (x.step === 'granted' || x.step === 'decided')) out.push('We could not check if it is already built.');
     if (x.step === 'building' && x.stands >= 80) out.push('Our map already has a line or substation here. The work may be finished, or it changes what stands there.');
     if (x.of === 'grid' && (x.step === 'granted' || x.step === 'decided') && x.stands >= 20 && x.stands < 80) out.push(`On about ${x.stands}% of the way, a line with this voltage already stands.`);
+    if (x.page === false) out.push(`NVE's map has this case, but NVE's website does not show it. ${x.step === 'building' ? 'We do not know why.' : 'It may be finished, or the permission may be out of use. We do not know.'}`);
     if (old(x)) out.push(`This status is more than ${OLD_YEARS} years old. We do not know if it is still planned.`);
     return out;
   }
@@ -73,7 +74,7 @@
   }
   let data = null, places = [], here = null, all = new Set();      // here: { at, name, own }: own when it is the visitor's own position
   const label = p => `${p[0]}, ${p[1]}`;
-  const link = x => /^https:\/\/(www|plannett)\.nve\.no\//.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${x.of === 'plan' ? 'Find the plan at NVE' : 'See the case at NVE'} ↗</a> <small>${x.of === 'plan' ? 'Plan' : 'Case'} number ${esc((/id=(\d+)/.exec(x.link) || [, x.id.slice(1)])[1])}</small>` : '';
+  const link = x => x.page === false ? `<small>Case number ${esc(x.case)} at NVE, without a page of its own.</small>` : x.page === null ? `<a href="https://www.nve.no/konsesjon/konsesjonssaker/" target="_blank" rel="noopener">NVE's list of cases ↗</a> <small>Case number ${esc(x.case)}</small>` : /^https:\/\/(www|plannett)\.nve\.no\//.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${x.of === 'plan' ? 'Find the plan at NVE' : 'See the case at NVE'} ↗</a> <small>${x.of === 'plan' ? 'Plan' : 'Case'} number ${esc(x.case || x.id.slice(1))}</small>` : '';
   const card = r => `<li class="nr-item"><h4 lang="no">${esc(r.x.name)}</h4><p class="nr-tags"><span class="nr-tag">${r.group === 'building' ? '' : 'Planned · '}${esc(r.x.status)}</span>${r.x.since ? ` <small>${r.x.of === 'plan' ? 'updated' : 'since'} ${date(r.x.since)}</small>` : ''}</p>
     <p>${facts(r).map(esc).join(' · ')}</p>${r.x.owner ? `<p>Owner: ${esc(r.x.owner)}</p>` : '<p>Owner: not shown, since it is not clearly a company</p>'}${years(r.x) ? `<p>${esc(years(r.x))}</p>` : ''}${notes(r.x).map(n => `<p class="nr-note">${esc(n)}</p>`).join('')}<p>${link(r.x)}</p></li>`;
   function groups(rows, id) {
