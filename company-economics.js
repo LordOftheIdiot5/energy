@@ -37,6 +37,7 @@ function showResult(title,value,unit,parts,notice,meta){
  const changes=parts.filter(([label,amount,u])=>u===unit||u===unit.replace(" electric","")).map(([label,amount])=>label+" +10%: "+fmt(amount*.1,unit)+" change");
  if(changes.length){sensitivity.textContent="Component sensitivity (other inputs fixed): "+changes.join(" · ");article.append(sensitivity);}
  out.append(article);
+ $("ceStatus").textContent="Calculated with the figures above.";
 }
 function init(d){
  const host=$("companyEconomicsWorkspace");if(!host)return;
@@ -54,10 +55,10 @@ function init(d){
  <div class="company-input-grid">
  <label data-ce-field="ceAluminium" hidden>Aluminium benchmark (USD/tonne)<input id="ceAluminium" type="number" min="0" step="any" placeholder="Enter authorised benchmark"></label>
  <label data-ce-field="cePower" hidden>Power (EUR/MWh)<input id="cePower" type="number" step="any" placeholder="Enter dated benchmark"></label>
- <label data-ce-field="ceIntensity" hidden>Electricity intensity (MWh/tonne)<input id="ceIntensity" type="number" min="0.01" step="any" value="14"></label>
+ <label data-ce-field="ceIntensity" hidden>Electricity intensity (MWh/tonne)<input id="ceIntensity" type="number" min="0.01" step="any" value="14.5"></label>
  <label data-ce-field="ceEurUsd" hidden>EUR/USD rate<input id="ceEurUsd" type="number" min="0" step="any" placeholder="Enter dated rate"></label>
  <label data-ce-field="ceTtf" hidden>TTF gas (EUR/MWh thermal)<input id="ceTtf" type="number" min="0" step="any" placeholder="Enter dated benchmark"></label>
- <label data-ce-field="ceEfficiency" hidden>CCGT efficiency (%)<input id="ceEfficiency" type="number" min="30" max="75" step="any" value="55"></label>
+ <label data-ce-field="ceEfficiency" hidden>CCGT efficiency (%)<input id="ceEfficiency" type="number" min="30" max="75" step="any" value="50"></label>
  <label data-ce-field="ceCarbon" hidden>Carbon (EUR/tonne CO₂)<input id="ceCarbon" type="number" min="0" step="any" placeholder="Enter dated benchmark"></label>
  <label data-ce-field="ceCrude">Brent crude (USD/barrel)<input id="ceCrude" type="number" min="0" step="any" placeholder="Load approved data"></label>
  <label data-ce-field="ceGasoline">Gasoline (USD/gallon)<input id="ceGasoline" type="number" min="0" step="any" placeholder="Load approved data"></label>
@@ -135,7 +136,7 @@ function init(d){
  $("ceClear").addEventListener("click",()=>{for(const id of ["ceAluminium","cePower","ceEurUsd","ceTtf","ceCarbon","ceCrude","ceGasoline","ceHeating","ceProductionBpd","ceAmmonia","ceGasPerTonne"])setInput(id,"");setInput("ceSource","");setInput("ceObservedDate","");clearOutput("Custom assumptions cleared.");});
  host.querySelectorAll("input").forEach(input=>input.addEventListener("input",()=>{if(input.id!=="ceDate"){if(["ceCrude","ceGasoline","ceHeating","ceAluminium","cePower","ceEurUsd","ceTtf","ceCarbon","ceAmmonia"].includes(input.id)){scenario.value="custom";$("ceDateWrap").hidden=true;setInput("ceSource","");setInput("ceObservedDate","");coverage.textContent="Market input edited. Re-enter source and observation date for the custom scenario.";}clearOutput("Inputs changed. Recalculate to refresh the result.");}}));
  modelFields(model.value);note();
- if(!referencePromise)referencePromise=fetch("data/economic-reference-v1.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Reference data unavailable");return r.json();}).then(data=>{reference=data;loadInputs();}).catch(()=>{reference=null;loadInputs();});else if(reference)loadInputs();
+ if(!referencePromise)referencePromise=window.NordlData.fetch("data/economic-reference-v1.json",{part:"ceCoverage",what:"the public prices"}).then(r=>{if(!r.ok)throw Error("Reference data unavailable");return r.json();}).then(data=>{reference=data;loadInputs();}).catch(()=>{reference=null;loadInputs();});else if(reference)loadInputs();
 }
 window.NordlCompanyEconomics={render:init};
 })();

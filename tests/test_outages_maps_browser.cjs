@@ -92,14 +92,6 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
       const told = await p.locator('#wmInfo').innerText();
       assert.match(told, /Customers without power[\s\S]*Postcode[\s\S]*Since[\s\S]*xpected back[\s\S]*Grid company[\s\S]*Credit[\s\S]*Position[\s\S]*Source: Power outages: UK Power Networks/);
       if (shots) await p.screenshot({path: `${shots}/map-detail-${width}.png`});
-      // a press in the same moment as the map moves: the power cut opens, not the company area under it, and not a mark that stood there before
-      const moved = await p.evaluate(() => { const m = window.__wm, c = m.getCanvas(), info = document.querySelector('#wmInfo'), marks = m.querySourceFeatures('outages', {filter: ['==', ['get', 'is'], 'cut']}).map(f => f.geometry.coordinates), out = [];
-        for (let k = 0; k < 10; k++) { m.jumpTo({center: [-2.6 + (k % 2 ? .8 : -.8), 53.6 + k * .1], zoom: 5}); const b = c.getBoundingClientRect(), at = marks.map(ll => m.project(ll)), i = at.findIndex(q => document.elementFromPoint(q.x + b.x, q.y + b.y) === c);
-          const press = q => { info.innerHTML = ''; ['mousedown', 'mouseup', 'click'].forEach(t => c.dispatchEvent(new MouseEvent(t, {clientX: q.x + b.x, clientY: q.y + b.y, bubbles: true, detail: 1}))); return info.innerText; };
-          if (i < 0) { out.push('no mark in view'); continue; } if (!/Customers without power/.test(press(at[i]))) out.push(`move ${k}: ${info.innerText.slice(0, 60)}`);
-          const was = {x: at[i].x + (k % 2 ? 1 : -1) * 60, y: at[i].y}; if (at.every(q => Math.hypot(q.x - was.x, q.y - was.y) > 45) && document.elementFromPoint(was.x + b.x, was.y + b.y) === c && /Customers without power/.test(press(was))) out.push(`move ${k}: a mark that is not there`); }
-        m.jumpTo({center: [-2.6, 54.2], zoom: 5}); return out; });
-      assert.deepEqual(moved, [], 'pressed while the map moves');
       // a press on an area without a live source says so; close up, a rough area takes the place of the mark
       const press = async (lon, lat) => { await sized(); await p.evaluate(ll => window.__wm.jumpTo({center: ll, zoom: 7}), [lon, lat]);
         await p.waitForFunction(ll => window.__wm.queryRenderedFeatures(window.__wm.project(ll), {layers: ['outages-cover', 'outages-gap']}).length, [lon, lat], {timeout: 60000});
@@ -115,6 +107,25 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
       assert.ok(await p.evaluate(() => window.__wm.queryRenderedFeatures({layers: ['outages-area']}).length > 0), 'the rough area is drawn');
       assert.equal(await p.evaluate(() => window.__wm.queryRenderedFeatures({layers: ['outages']}).length), 0, 'no exact mark close up');
       if (shots) await p.screenshot({path: `${shots}/map-close-${width}.png`});
+      // a press in the same moment as the map moves, with power cuts at fixed places: the one that stands there now opens, and none where one stood before
+      const FIXED = {T1: [-3.5, 50.7], T2: [-1.9, 52.5], T3: [.2, 51.3], T4: [-1.6, 54.9], T5: [.9, 52.6], T6: [-4, 51.8]}, HOME = {center: [-2, 52.8], zoom: 5, pitch: 0, bearing: 0};
+      answer = () => ({...dated(5 * 60e3), outages: Object.entries(FIXED).map(([place, [lon, lat]]) => ({...one, id: 'nged:' + place, place, lon, lat, customers: 400}))});
+      await p.goto(base + 'map.html?layers=outages&x=fixed'); await p.waitForFunction(() => window.__wm && document.querySelector('[data-reset]') && window.__wm.getLayer('outages'), null, {timeout: 60000});
+      let there = 0, before = 0; const wrong = [];
+      for (const by of [[1.6, .2], [-1.6, .3], [.3, 1.1], [-.4, -1.1], [1.5, -.9], [.1, 1.7], [-.1, -.8]]) {
+        await p.evaluate(h => { const x = document.querySelector('#wmInfo .wm-x'); if (x && !document.querySelector('#wmInfo').hidden) x.click(); window.__wm.jumpTo(h); }, HOME); await sized();
+        await p.evaluate(h => window.__wm.jumpTo(h), HOME);      // drawn: every mark in view is found where it stands
+        await p.waitForFunction(at => { const m = window.__wm, c = m.getCanvas(); return !m.isMoving() && Object.values(at).every(ll => { const q = m.project(ll); return q.x < 5 || q.y < 5 || q.x > c.clientWidth - 5 || q.y > c.clientHeight - 5 || m.queryRenderedFeatures(q, {layers: ['outages']}).length; }); }, FIXED, {timeout: 60000});
+        const r = await p.evaluate(([at, by, h]) => { const m = window.__wm, c = m.getCanvas(), b = c.getBoundingClientRect(), info = document.querySelector('#wmInfo'), names = Object.keys(at), was = names.map(n => m.project(at[n])), out = {there: 0, before: 0, wrong: []};
+          m.jumpTo({center: [h.center[0] + by[0], h.center[1] + by[1]]}); const now = names.map(n => m.project(at[n])), free = q => q.x > 0 && q.y > 0 && document.elementFromPoint(q.x + b.x, q.y + b.y) === c;
+          const press = q => { info.querySelectorAll('[data-old]').forEach(x => x.remove()); info.insertAdjacentHTML('beforeend', '<i data-old></i>'); ['mousedown', 'mouseup', 'click'].forEach(t => c.dispatchEvent(new MouseEvent(t, {clientX: q.x + b.x, clientY: q.y + b.y, bubbles: true, detail: 1}))); return info.querySelector('[data-old]') ? '' : info.innerText; };      // still the same box: nothing opened. It keeps its close button
+          names.forEach((n, i) => {
+            if (free(now[i])) { out.there++; const t = press(now[i]); if (!/Customers without power/.test(t) || !t.includes(n)) out.wrong.push(`${n} pressed, moved by ${by}: ${t.slice(0, 60)}`); }
+            if (free(was[i]) && now.every(q => Math.hypot(q.x - was[i].x, q.y - was[i].y) > 45)) { out.before++; const t = press(was[i]); if (/Customers without power/.test(t)) out.wrong.push(`${n} opens where it stood before, moved by ${by}`); }
+          }); return out; }, [FIXED, by, HOME]);
+        there += r.there; before += r.before; wrong.push(...r.wrong);
+      }
+      console.log(`${width}: ${there} presses on a power cut, ${before} where one stood before`); assert.ok(there >= 10 && before >= 5, 'enough places tried'); assert.deepEqual(wrong, [], 'pressed while the map moves');
       for (const [why, a] of [['too old', () => dated(24 * 3600e3)], ['no answer', () => null]]) {
         answer = a; await p.goto(base + 'map.html?layers=outages&x=' + why.length); await p.waitForFunction(() => window.__wm && document.querySelector('[data-reset]'), null, {timeout: 60000});
         await p.waitForFunction(() => document.querySelector('.wm-cuts'), null, {timeout: 30000}); assert.match(await row.innerHTML(), /don’t know right now/, why); assert.equal(await row.locator('.wm-n').count(), 0, 'no "0" for not known');

@@ -91,13 +91,13 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
           assert.ok(arcs > 0 !== told, `flows during playback: ${arcs}, ${told}`);
         }
         await p.locator('#ov2-hour').evaluate(s => { s.value = 0; s.dispatchEvent(new Event('input', {bubbles: true})); });
-        assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^\d\d:00 UTC/);
-        assert.match(await p.locator('#ov2 .ov2-side').innerText(), /EUROPE AT \d\d:00 UTC · /);
+        assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^(\d{1,2} [A-Z][a-z]{2}, )?\d\d:00 UTC$/);
+        assert.match(await p.locator('#ov2 .ov2-side').innerText(), /EUROPE AT (\d{1,2} [A-Z]{3}, )?\d\d:00 UTC · /);
         await p.locator('#ov2 [data-play]').click();
         assert.match(await p.locator('#ov2 [data-play]').innerText(), /Pause/);
         await p.locator('#ov2 [data-play]').click();
         await p.locator('#ov2 [data-live]').click();
-        assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^(Now|Latest)$/);
+        assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^(Now|Latest(, (\d{1,2} [A-Z][a-z]{2}, )?\d\d:\d\d UTC)?)$/);
       }
       // freshness under the heading: age only when the newest data is over 2 hours old
       assert.match(await p.locator('#ov2 .ov2-fresh').innerText(), /^(Data|Newest:) \d\d:\d\d UTC( \(\d+ (h|days) ago\))? · \d+ of \d+ countries from the last 7 hours$/);
@@ -112,12 +112,16 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.ok(await p.locator('#ov2 .ov2-mk').count() >= nChips, 'markers on the bar');
       const firstChip = chips.first(), label = await firstChip.innerText();
       await firstChip.click();
-      assert.equal(await p.locator('#ov2 .ov2-at').innerText().then(t => t.slice(0, 5)), label.slice(-5), 'jumped to ' + label);
+      assert.equal(await p.locator('#ov2 .ov2-at').innerText().then(t => t.slice(-9, -4)), label.slice(-5), 'jumped to ' + label);
       assert.equal(await p.locator('#ov2 .ov2-mkchip[aria-pressed=true]').count() >= 1, true);
       assert.ok((await p.locator('#ov2 .ov2-mkdetail').innerText()).length > 10);
       await p.locator('#ov2 [data-live]').click();
       // grid frequency and plants running now
-      assert.match(await p.locator('#ov2-freq').innerText(), /\d{2}\.\d{3}\s*Hz[\s\S]*mHz from 50 Hz[\s\S]*Energy-Charts/);
+      // the data file decides which answer is right: a reading from the last 24 hours, or the plain words that there is none
+      const hz = await p.evaluate(async () => (await (await fetch('data/europe-grid-v1.json')).json()).frequency?.latest?.timeUtc);
+      const hours = hz ? (Date.now() - Date.parse(hz)) / 36e5 : Infinity, freq = await p.locator('#ov2-freq').innerText();
+      if (hours < 23.9) assert.match(freq, /\d{2}\.\d{3}\s*Hz[\s\S]*mHz from 50 Hz[\s\S]*Energy-Charts/);
+      if (hours > 24) { assert.match(freq, /No frequency reading from the last 24 hours/); assert.doesNotMatch(freq, /\d{2}\.\d{3}\s*Hz[\s\S]*mHz from/); }
       assert.match(await p.locator('#ov2-plants').innerText(), /ESTIMATE[\s\S]*(Largest plants by estimated output now|still being collected|No country has generation figures from the last 6 hours)/i);
       // charts are all present; none of them is empty because of a script error
       assert.equal(await p.locator('#ov2 section.ov2-card h2').count(), 10);   // 9 charts + Today in energy
@@ -142,7 +146,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await p.locator('#ov2w').scrollIntoViewIfNeeded();
       await p.locator('#ov2w section.ov2-card h2').first().waitFor({timeout: 60000});
       assert.deepEqual(await p.locator('#ov2w section.ov2-card h2').allInnerTexts(), ['Prices across Europe today', 'Renewable share, country by country', 'A month of gas',
-        'Wind and solar, worldwide', 'Crude oil prices', 'Tankers through the chokepoints', 'Largest crude oil producers', 'The US grid by region']);
+        'Wind and solar, worldwide', 'Crude oil prices', 'Tankers counted in the chokepoints', 'Largest crude oil producers', 'The US grid by region']);
       assert.ok(await p.locator('#ov2w .ov2-heat').count() === 2, 'two heatmaps');
       // World view: oil layers
       await p.locator('#ov2 [data-view=world]').click();

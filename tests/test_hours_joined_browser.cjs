@@ -12,7 +12,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', HOUR = 360
   const a = {windOnshore: 20000, gas: 20000}, b = {windOnshore: 20800, gas: 20000}, s = {windOnshore: 1000, gas: 1000};   // 50 % and 51 %
   const countries = Object.fromEntries(['DE', 'FR', 'ES'].map(k => [k, row(35, 12, a, {name: k})]).concat([['SI', row(35, 12, s, {name: 'Slovenia'})], ['CH', row(35, 12, s, {name: 'Switzerland'})]]));
   const back = Object.fromEntries(['DE', 'FR', 'ES'].map(k => [k, row(14, 1, b, {source: 'ENTSO-E', ...(k === 'DE' ? {area: 'Germany and Luxembourg together'} : {})})]).concat([['SI', row(14, 1, s, {source: 'ENTSO-E'})]]));
-  const doc = {...eu, flows: {}, countries, backup: {provider: 'ENTSO-E Transparency Platform', countries: back}};
+  const doc = {...eu, corrections: undefined, flows: {}, countries, backup: {provider: 'ENTSO-E Transparency Platform', countries: back}};
   const browser = await chromium.launch({args: ['--no-sandbox']});
   try {
     for (const width of [1200, 390]) {

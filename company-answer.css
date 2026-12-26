@@ -1,0 +1,8 @@
+/* Company economics, the answer first (company-answer.js). The chooser, folds and small text are styled in prices-answer.css. */
+.co-list{list-style:none;margin:14px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.co-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel-lit)}
+.co-row h3{margin:0 0 6px;font-size:16px;font-weight:600;line-height:1.35}.co-row h3 small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+.co-row p{margin:0 0 6px;font-size:15px;line-height:1.5}.co-row .co-left{font-size:15px;margin:8px 0}.co-left b{font-size:22px;font-weight:700}
+.co-row .pa-small{font-size:13px}#coAnswer .pa-more a{color:var(--accent)}
+#market .pa-fold .ce-h{display:none}#market .pa-fold{margin-top:10px}#market .pa-fold>summary{padding-top:9px;padding-bottom:9px;line-height:1.35}
+#coPick:focus-visible,#market summary:focus-visible,#coAnswer a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}

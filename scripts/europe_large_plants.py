@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import norway_wind  # noqa: E402
 from europe_grid import COUNTRIES  # noqa: E402
 
 NAME = "europe-large-plants-v1.json"
@@ -113,7 +114,7 @@ def main(argv=None) -> int:
             text = r.read().decode("utf-8")
     else:
         text = a.csv.read_text(encoding="utf-8")
-    rows = plants(csv.DictReader(io.StringIO(text)))
+    rows = plants(norway_wind.checked(csv.DictReader(io.StringIO(text)))[0])
     if len(rows) < 500:
         raise SystemExit(f"only {len(rows)} plants: refusing a partial list")
     a.out.mkdir(parents=True, exist_ok=True)

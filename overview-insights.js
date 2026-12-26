@@ -73,9 +73,11 @@
   // The hours the European lines cover: at most 24 in a row. Countries start and end at different hours and the line holds only those
   // with every hour, so more hours cost countries. Taken is the run with the most hours x generation; of the runs within 2 % of
   // that, the newest. Runs under 6 hours, or with under half of the generation, count only when there is no other.
-  function lineHours(C, most) {
-    const all = Object.values(C).filter(c => c.genMw > 0), sum = a => a.reduce((x, c) => x + c.genMw, 0), whole = (c, h) => !!c.byHour[h] && num(c.byHour[h].gen);
-    const seen = [...new Set(all.flatMap(c => Object.keys(c.byHour).filter(h => whole(c, h))))].sort(); if (!seen.length) return [];
+  // now: hours that began more than 36 hours before it are left out, whatever their source.
+  const LINE_HOURS = 36;
+  function lineHours(C, most, now) {
+    const all = Object.values(C).filter(c => c.genMw > 0 && !c.first), sum = a => a.reduce((x, c) => x + c.genMw, 0), whole = (c, h) => !!c.byHour[h] && num(c.byHour[h].gen);
+    const seen = [...new Set(all.flatMap(c => Object.keys(c.byHour).filter(h => whole(c, h))))].filter(h => now == null || now - Date.parse(h + ':00:00Z') <= LINE_HOURS * 3600e3).sort(); if (!seen.length) return [];
     const t = h => Date.parse(h + ':00:00Z'), axis = []; for (let x = t(seen[0]); x <= t(seen[seen.length - 1]); x += 3600e3) axis.push(hk(x));
     const runs = [], half = HALF * sum(all);
     axis.forEach((h, e) => { let left = all; for (let n = 1; n <= (most || 24) && n <= e + 1 && left.length; n++) { left = left.filter(c => whole(c, axis[e - n + 1])); const mw = sum(left); if (mw) runs.push({ e, n, mw, score: mw * n }); } });
@@ -85,9 +87,10 @@
   }
   // The countries with a whole mix in every one of these hours. C: code -> { name, genMw (now), byHour: { h: { gen } } }.
   // share: their part of the generation of all countries with a figure now. Under half of it, no European line or average.
+  // first: figures that are often corrected later (generation-now.js) are in no European line
   function sameCountries(C, hours) {
-    const all = Object.keys(C).filter(k => C[k].genMw > 0), total = k => k.reduce((a, x) => a + C[x].genMw, 0);
-    const codes = hours.length ? all.filter(k => hours.every(h => C[k].byHour[h] && num(C[k].byHour[h].gen))) : [];
+    const all = Object.keys(C).filter(k => C[k].genMw > 0 && !C[k].first), total = k => k.reduce((a, x) => a + C[x].genMw, 0);
+    const codes = hours.length ? all.filter(k => hours.every(h => C[k].byHour[h] && num(C[k].byHour[h].gen) && !C[k].byHour[h].first)) : [];
     const share = all.length ? total(codes) / total(all) : 0;
     return { codes, n: codes.length, of: all.length, share, enough: share >= HALF, whole: codes.length === all.length,
       missing: all.filter(k => !codes.includes(k)).sort((a, b) => C[b].genMw - C[a].genMw).map(k => C[k].name || k) };
@@ -136,8 +139,9 @@
   function markers(inp) {
     const H = (inp && inp.hours) || [], idx = {}; H.forEach((h, i) => { idx[h] = i; });
     const S = inp.series || [], names = inp.names || {}, of = inp.scope || '', nm = c => names[c] || c, out = [];
-    // details name the day when the hour is not on the newest hour's day ("at 20:00 UTC yesterday")
-    const today = (H[H.length - 1] || '').slice(0, 10), at = h => `at ${hl(h)} UTC${h.slice(0, 10) < today ? ' yesterday' : ''}`;
+    // details name the day when the hour is not today, or without inp.now not on the newest hour's day ("at 20:00 UTC yesterday")
+    const today = inp.now != null ? new Date(inp.now).toISOString().slice(0, 10) : (H[H.length - 1] || '').slice(0, 10), before = today && new Date(Date.parse(today) - 864e5).toISOString().slice(0, 10);
+    const at = h => { const d = h.slice(0, 10); return `at ${hl(h)} UTC${d >= today ? '' : d === before ? ' yesterday' : ' on ' + new Date(d).toUTCString().slice(5, 11).replace(/^0/, '')}`; };
     const add = (kind, h, chip, detail) => { if (idx[h] == null) return; out.push({ kind, i: idx[h], h, chip, detail, rank: RANK[kind] }); };
     const argmax = f => { let b = null; S.forEach(s => { const v = f(s); if (num(v) && (!b || v > b.v)) b = { v, h: s.h }; }); return b; };
     const sp = argmax(s => (s.groups || {}).solar);
@@ -259,6 +263,6 @@
       .filter(function (p) { const k = p.country + p.fuel; this[k] = (this[k] || 0) + 1; return this[k] <= 2; }, {}).slice(0, n || 8);
   }
 
-  const api = { FRESH_HOURS, REPORT_HOURS, hourMix, hourRows, lineHours, sameCountries, explain, markers, pickChips, freshness, picture, frequency, utilisation, plantsNow, FUELS };
+  const api = { FRESH_HOURS, REPORT_HOURS, LINE_HOURS, hourMix, hourRows, lineHours, sameCountries, explain, markers, pickChips, freshness, picture, frequency, utilisation, plantsNow, FUELS };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.OvInsights = api;
 })(typeof window !== 'undefined' ? window : this);

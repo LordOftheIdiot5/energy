@@ -38,3 +38,8 @@
 #day .pill{min-height:44px;min-width:44px;font-size:14px}
 #priceZones .zone .place,#priceZones .zone .val small,#priceZones .zone .code i,#priceZones .axis,#priceZones .axis span{font-size:12px;color:var(--muted)}#priceZones .zone .val,#priceZones .zone .code{font-size:14px}
 #priceZones .zone .val small{white-space:normal}
+/* What a part says when its file did not come (data-cache.js), on every page. */
+.nd-wait .ov2-loadnote{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0;padding:10px 14px;border:1px solid #6b5426;border-left:3px solid #f2a541;border-radius:8px;background:#1d1a12;color:#ffe3b0;font:400 14px/1.45 Inter,sans-serif}
+.nd-wait .ov2-loadnote>span{flex:1 1 200px;min-width:0}
+.nd-wait .ov2-chip{min-height:44px;padding:8px 18px;border:1px solid #f2a541;border-radius:10px;background:transparent;color:#ffe3b0;font:600 15px Inter,sans-serif;cursor:pointer}
+.nd-wait .ov2-chip:focus-visible{outline:3px solid #f2a541;outline-offset:2px}
