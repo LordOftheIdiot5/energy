@@ -89,26 +89,28 @@ function windowAvg(days,idx,end,len){const start=shiftDays(end,-(len-1));const v
 function rolling(days,idx,len=7){return days.map((r,i)=>{const w=days.slice(Math.max(0,i-len+1),i+1).map(x=>x[idx]).filter(v=>v!==null);return [r[0],w.length>=Math.ceil(len*.7)?w.reduce((a,b)=>a+b,0)/w.length:null];});}
 function monthly(days,idx){const m=new Map();for(const r of days){if(r[idx]===null)continue;const k=r[0].slice(0,7);const a=m.get(k)||[0,0];a[0]+=r[idx];a[1]++;m.set(k,a);}return new Map([...m].map(([k,[s,n]])=>[k,{avg:s/n,n}]));}
 let PW=null;
-function renderPW(pw){
+function renderPW(pw,doc){
+  const HZ=window.ShipCount?.hormuz(doc),note=window.ShipCount?.say(HZ);$('pw-note').hidden=!note;$('pw-note').textContent=note||'';
   if(!pw?.chokepoints?.length){$('pw-status').textContent='Shipping data is not published yet.';return;}
   PW=pw;const latest=pw.latest;
-  $('pw-status').textContent=`Latest day reported: ${DAY(latest)}. Cards show the 7-day average of tankers crossing per day, compared with the same 7 days a year earlier.`;
+  $('pw-status').textContent=`Latest day reported: ${DAY(latest)}. Cards show the 7-day average of tankers counted per day, compared with the same 7 days a year earlier.`;
   const k=$('pw-kpis');k.replaceChildren();
   for(const name of OIL_CHOKES){const c=pw.chokepoints.find(x=>x.name===name);if(!c)continue;
     const now=windowAvg(c.days,1,latest,7),then=windowAvg(c.days,1,shiftYear(latest),7);
     let sub='Year-earlier comparison not available';if(now!==null&&then!==null&&then>0){const pct=(now-then)/then*100;sub=`${pct>=0?'+':'−'}${fmt(Math.abs(pct))}% vs ${fmt(then,1)} a year earlier`;}
-    k.append(kpi(name,now===null?'Not reported':`${fmt(now,1)} tankers/day`,sub));}
+    k.append(kpi(name,now===null?'Not reported':`${fmt(now,1)} tankers counted/day`,note&&name==='Strait of Hormuz'?sub+' · not the same as no traffic, see the note':sub));}
   const sel=$('pw-choke');sel.replaceChildren();for(const c of pw.chokepoints){const o=E('option',c.name);o.value=c.name;sel.append(o);}
   sel.disabled=false;$('pw-measure').disabled=false;
   sel.addEventListener('change',drawPW);$('pw-measure').addEventListener('change',drawPW);drawPW();
   // monthly comparison: Hormuz transits vs bypass outlets' exports
   const hormuz=pw.chokepoints.find(c=>c.name==='Strait of Hormuz');
-  const cols=[['Hormuz, tankers/day',hormuz?monthly(hormuz.days,1):new Map(),1]];
+  const cols=[['Hormuz, tankers counted/day',hormuz?monthly(hormuz.days,1):new Map(),1]];
   for(const id of ['port570','port362','port2129']){const p=pw.ports.find(x=>x.id===id);if(p)cols.push([`${p.name.replace(/ \(.*\)$/,'')} exports, t/day`,monthly(p.days,2),0]);}
   const gulf=pw.ports.filter(p=>p.group==='Inside the Gulf');
   if(gulf.length){const sum=new Map();for(const p of gulf)for(const [m,v] of monthly(p.days,2)){sum.set(m,(sum.get(m)||0)+v.avg);}cols.push([`${gulf.length} Gulf terminals, exports, t/day`,new Map([...sum].map(([m,v])=>[m,{avg:v}])),0]);}
+  if(HZ)cols.splice(1,0,['Kuwait, reported crude exports, thousand barrels/day (JODI)',new Map(Object.entries(HZ.exports).map(([m,v])=>[m,{avg:v}])),0]);
   const head=$('pw-month-head');head.replaceChildren();const hr=E('tr');hr.append(E('th','Month'));for(const c of cols)hr.append(E('th',c[0]));head.append(hr);
-  const months=[...new Set(cols.flatMap(c=>[...c[1].keys()]))].sort().slice(-13);
+  const months=[...new Set(cols.flatMap(c=>[...c[1].keys()]))].filter(m=>!hormuz||m>=hormuz.days[0][0].slice(0,7)).sort().slice(-13);
   const body=$('pw-month-rows');body.replaceChildren();
   for(const m of months){const tr=E('tr');tr.append(E('td',MONTH(m)+(m===latest.slice(0,7)?' (to date)':'')));for(const c of cols){const v=c[1].get(m);tr.append(E('td',v?fmt(v.avg,c[2]):'Not reported'));}body.append(tr);}
   // terminals, last 30 days vs a year earlier
@@ -151,7 +153,7 @@ function renderDrivers(d){
   // Each driver: [label, points (daily or weekly, already smoothed), unit, decimals, what a rise usually means]
   const drivers=[];
   if(pr.RBRTE)drivers.push(['Brent crude price',rolling(pr.RBRTE.points,1,5),'US$ per barrel, 5-day average',2,'—']);
-  if(hz)drivers.push(['Tankers through Hormuz',rolling(hz.days,1),'tankers per day, 7-day average',1,'More oil reaching the market; usually eases prices']);
+  if(hz)drivers.push(['Tankers counted in Hormuz',rolling(hz.days,1),'tankers per day, 7-day average',1,window.ShipCount?.hormuz(d)?.disagree?'Unsure now: the count and reported exports disagree, see Chokepoints':'More oil reaching the market; usually eases prices']);
   if(yanbu||fuj){const map=new Map();for(const p of [yanbu,fuj].filter(Boolean))for(const [day,v] of rolling(p.days,2))if(v!==null)map.set(day,(map.get(day)||0)+v);
     drivers.push(['Exports from bypass outlets (Yanbu + Fujairah)',[...map].sort((a,b)=>a[0]<b[0]?-1:1),'tonnes per day, 7-day average',0,'Oil rerouted around Hormuz; usually eases prices']);}
   if(cape)drivers.push(['Tankers rounding the Cape of Good Hope',rolling(cape.days,1),'tankers per day, 7-day average',1,'Longer voyages tie up tankers and raise delivered costs']);
@@ -181,7 +183,7 @@ async function load(){
   catch{$('oil-status').textContent='Country statistics could not be loaded.';$('us-status').textContent='Weekly series could not be loaded.';return;}
   if(d.status==='awaiting_first_publication'||d.schemaVersion!==1){$('oil-status').textContent='Awaiting the first publication.';$('us-status').textContent='Awaiting the first publication.';return;}
   renderUS(d.us_weekly);
-  renderPW(d.portwatch);
+  renderPW(d.portwatch,d);
   try{renderDrivers(d);}catch(e){$('drv-status').textContent='Price drivers could not be drawn.';}
   J=d.jodi;
   if(!J?.countries?.length){$('oil-status').textContent='Country statistics are not published yet.';return;}

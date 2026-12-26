@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "date": "2026-12-24",
- "generated": "2026-12-24T13:57:06Z",
+ "generated": "2026-12-24T19:17:13Z",
  "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
  "stories": [
   {
@@ -81,7 +81,12 @@
    "value": 57.94,
    "normal": 71.73,
    "week": 51,
-   "rank": 2
+   "rank": 2,
+   "correction": {
+    "said": "Normal 71.7%, 13.8 points below normal; NO2's median 74.7%.",
+    "right": "NVE's own normal for week 51 is 70.1%, so Norway's reservoirs were 12.2 points below normal; NO2's median is 73.1%. We had worked out the normal from the medians of the five price zones. 57.9% full and 50.7 TWh were right.",
+    "corrected": "2026-12-25"
+   }
   },
   {
    "type": "price_low",
@@ -144,18 +149,23 @@
    "value": 84.89,
    "normal": 215.0,
    "record": true,
-   "rank": 3
+   "rank": 3,
+   "correction": {
+    "said": "The lowest since 24 Nov. Our records for SE4 start on 24 Nov.",
+    "right": "Our records for SE4 start on 17 Nov, and the price was the lowest since then. 24 Nov was only the first of the 30 days we compared with.",
+    "corrected": "2026-12-25"
+   }
   },
   {
    "type": "gas_storage",
    "topic": "gas",
-   "score": 1.06,
-   "title": "EU gas storage 54.7% full, drawing down slower than usual",
-   "detail": "On gas day 23 Dec Europe's storage changed by −0.29 points to 54.7% (619 TWh); the 30-day average change is −0.46 points a day.",
+   "score": 1.73,
+   "title": "EU gas storage 54.8% full, drawing down slower than usual",
+   "detail": "On gas day 23 Dec Europe's storage changed by −0.18 points to 54.8% (620 TWh); the 30-day average change is −0.46 points a day.",
    "source": "GIE AGSI",
    "sourceUrl": "https://agsi.gie.eu/",
    "asOf": "2026-12-23",
-   "ageNote": "as of 23 Dec · 37 h ago",
+   "ageNote": "as of 23 Dec · 43 h ago",
    "estimate": false,
    "link": {
     "href": "#overview",
@@ -196,14 +206,14 @@
      -0.17,
      -0.3,
      -0.29,
-     -0.29
+     -0.18
     ],
     "normal": -0.464,
     "unit": "points a day",
     "from": "2026-11-23",
     "to": "2026-12-23"
    },
-   "value": -0.29,
+   "value": -0.18,
    "normal": -0.464,
    "rank": 4
   },
@@ -265,8 +275,14 @@
   {
    "type": "gas_storage",
    "topic": "gas",
-   "score": 1.06,
-   "title": "EU gas storage 54.7% full, drawing down slower than usual"
+   "score": 1.73,
+   "title": "EU gas storage 54.8% full, drawing down slower than usual"
+  },
+  {
+   "type": "lng",
+   "topic": "gas",
+   "score": 0.306,
+   "title": "LNG into Europe at 5,412 GWh a day, 3% below normal"
   },
   {
    "type": "brent",
@@ -279,12 +295,6 @@
    "topic": "oil",
    "score": 0.157,
    "title": "US crude stocks rose 0.8 million barrels"
-  },
-  {
-   "type": "lng",
-   "topic": "gas",
-   "score": 0.02,
-   "title": "LNG into Europe at 5,557 GWh a day, 0% below normal"
   }
  ]
 }

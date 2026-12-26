@@ -13,9 +13,11 @@ on:
     paths:
       - scripts/europe_grid.py
       - scripts/grid_backup.py
+      - scripts/grid_corrections.py
       - scripts/live_history.py
       - tests/test_europe_grid.py
       - tests/test_grid_backup.py
+      - tests/test_grid_corrections.py
       - tests/test_live_history.py
       - .github/workflows/europe-grid.yml
 permissions:
@@ -34,6 +36,7 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_europe_grid.py -v
       - run: python -m unittest discover -s tests -p test_grid_backup.py -v
+      - run: python -m unittest discover -s tests -p test_grid_corrections.py -v
       - run: python -m unittest discover -s tests -p test_live_history.py -v
         if: github.event_name == 'pull_request'   # a fault in the history must never hold back the live data
       - name: Collect
@@ -42,10 +45,10 @@ jobs:
       - name: Commit if changed
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
-          if git diff --quiet -- data/europe-grid-v1.json; then echo "No change"; exit 0; fi
+          if git diff --quiet -- data/europe-grid-v1.json data/europe-grid-corrections-v1.json; then echo "No change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/europe-grid-v1.json
+          git add data/europe-grid-v1.json data/europe-grid-corrections-v1.json
           git commit -m "europe grid: $(date -u +'%Y-%m-%d %H:%M') UTC"
           for i in 1 2 3 4 5; do
             git pull --rebase -q origin main && git push -q origin HEAD:main && break

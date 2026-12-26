@@ -1,0 +1,50 @@
+// The figures behind the Generation & flows page (grid-answer.js), without a browser.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), G = require('../grid-answer.js');
+const NOW = Date.parse('2026-12-24T22:50:00Z'), H = 3600e3, iso = h => new Date(NOW - h * H).toISOString();
+const st = (by, flows, more) => ({ grid: { checkedAt: iso(0), since: Object.fromEntries(Object.keys(by).map(k => [k, iso(.2)])), byCountry: by, flows, ...more } });
+const eg = (h, load, mix, net = null) => ({ intervalMinutes: 60, latest: { timeUtc: iso(h), loadMw: load, netImportMw: net, mixMw: mix } }), back = o => ({ countries: {}, flows: {}, backup: { countries: Object.fromEntries(Object.entries(o).map(([k, c]) => [k, { source: 'ENTSO-E', ...c }])) } });
+const see = (d, e, k, gb = null) => G.picture(d, e, gb, k, NOW);
+
+// measured: only borders with other countries count, EN is Great Britain, and the sum has a sign
+const no = st({ NO: { hydro: 11000, wind: 1500, consumption: 16100 } }, [{ from: 'SE3', to: 'NO1', mw: 2000 }, { from: 'NO4', to: 'SE1', mw: 300 }, { from: 'EN', to: 'NO2', mw: 1900 }, { from: 'NO2', to: 'NO1', mw: 900 }]);
+let P = see(no, null, 'NO'); assert.deepEqual([P.kind, P.net, P.b.nb], ['measured', 3600, [{ k: 'GB', mw: 1900 }, { k: 'SE', mw: 1700 }]]); assert.equal(P.make.made, 12500); assert.equal(P.gap, null);
+assert.equal(G.netText(P), 'Takes in 3.6 GW, most from Great Britain (1.9 GW).'); assert.equal(G.madeText(P.make), 'mostly from water (88 %)');
+// a border whose direction is not certain: no sum is made
+P = see(st(no.grid.byCountry, no.grid.flows, { flowsUnconfirmed: [{ areas: ['NO2', 'DK1'], mw: 800 }] }), null, 'NO'); assert.deepEqual([P.kind, P.net, P.b.unsure], ['part', null, [{ k: 'DK', mw: 800 }]]); assert.match(G.netText(P), /do not know/);
+
+// what is made and used is the figure every page shows; Statnett's own reading only when that one is older than 7 hours
+const se = st({ SE: { hydro: 12900, nuclear: 5960, consumption: 19140 } }, [{ from: 'SE4', to: 'DK2', mw: 4300 }]);
+P = see(se, back({ SE: eg(2, 14100, { hydro: 13200, nuclear: 5960 }) }), 'SE'); assert.deepEqual([P.make.src, P.make.used, P.net, P.gap], ['ENTSO-E', 14100, -4300, null]);
+P = see(se, back({ SE: eg(12, 14100, { hydro: 13200, nuclear: 5960 }) }), 'SE'); assert.equal(P.make.src, 'Statnett');
+// Statnett's use for Sweden is wrong: never shown, but worked out from made and the borders, and called an estimate; not known without certain borders
+assert.deepEqual([P.make.used, P.make.usedKind, P.net, P.gap], [18860 - 4300, 'estimated', -4300, null]);
+P = see(st(se.grid.byCountry, se.grid.flows, { flowsUnconfirmed: [{ areas: ['SE4', 'PL'], mw: 300 }] }), null, 'SE'); assert.deepEqual([P.make.used, P.make.usedKind, P.net, P.kind], [null, 'unknown', null, 'part']);
+const N = require('../generation-now.js'), two = { ...se.grid, byCountry: { ...se.grid.byCountry, NO: { hydro: 11000, consumption: 16100 } } };
+assert.equal(N.useTogether(two), 'about 30,700 MW used (Sweden estimated)'); assert.equal(N.useTogether({ ...two, flows: [] }), 'use not known now'); assert.equal(N.useTogether({ byCountry: { NO: { hydro: 1, consumption: 16100 } } }), '16,100 MW used'); assert.equal(N.useTogether(null), 'use not known now');
+let all = N.newest(null, two, null, NOW); assert.deepEqual([], Object.keys(all)); all = N.newest(null, { grid: two }, null, NOW); assert.deepEqual([all.SE.loadMw, all.SE.loadKind, all.NO.loadMw, all.NO.loadKind], [14560, 'estimated', 16100, 'measured']);
+// figures from the same hour that do not add up are said to: 16100 used, 11000 made, 1000 taken in
+P = see(st({ NO: { hydro: 11000, consumption: 16100 } }, [{ from: 'SE3', to: 'NO1', mw: 1000 }]), null, 'NO'); assert.equal(P.gap, 4100);
+
+// estimated: a direction only when the gap is larger than the country's own usual error, and 5 %
+const one = (k, load, made) => see(null, back({ [k]: eg(2, load, { gas: made }) }), k);
+P = one('FR', 50000, 60000); assert.deepEqual([P.kind, P.net, P.give], ['estimated', -10000, 2500]); assert.equal(G.netText(P), 'Probably sends out power, about 10.0 GW. We do not know to whom.');
+assert.equal(one('FR', 50000, 48000).kind, 'balance'); P = one('IT', 20000, 16100); assert.deepEqual([P.kind, P.net, P.est], ['unsure', null, 3900]); assert.match(G.netText(P), /^Used 3\.9 GW more than it made\. The figures are too rough/);
+assert.equal(one('IT', 20000, 14000).kind, 'estimated'); assert.equal(one('NO', 20000, 10000).kind, 'none', 'no error known for this country: nothing is guessed'); assert.equal(see(null, back({ FR: eg(2, null, { gas: 5 }) }), 'FR').kind, 'none');
+Object.values(G.ERR).forEach(v => assert.ok(v >= 5 && v < 40)); Object.keys(G.ERR).forEach(k => assert.ok(G.C[k], k));
+
+// measured goes before estimated; border figures older than 7 hours are only kept as old; nothing older than 7 hours is the answer
+const flows = h => ({ intervalMinutes: 60, neighbours: [{ id: 'germany', code: 'DE' }], latest: { timeUtc: iso(h), netImportMw: -9000, byNeighbourMw: { germany: -9000 } } });
+P = see(null, { ...back({ FR: eg(2, 50000, { gas: 60000 }) }), flows: { FR: flows(3) } }, 'FR'); assert.deepEqual([P.kind, P.net, P.b.src], ['measured', -9000, 'Energy-Charts']);
+P = see(null, { ...back({ FR: eg(2, 50000, { gas: 60000 }) }), flows: { FR: flows(9) } }, 'FR'); assert.deepEqual([P.kind, P.b, P.old.net], ['estimated', null, -9000]);
+P = see(null, back({ FR: eg(9, 50000, { gas: 60000 }) }), 'FR'); assert.deepEqual([P.make, P.kind], [null, 'none']); assert.ok(P.lastMake);
+const nothing = see(null, null, 'FR'); assert.deepEqual([nothing.make, nothing.kind, nothing.net], [null, 'none', null]);
+
+// Great Britain: only cables that bring power in are in the file, so never a sum
+const gb = { intervalMinutes: 30, rows: [{ startUtc: iso(.7), fuels: { WIND: 13000, CCGT: 3000, OCGT: 0, INTFR: 1200, INTELEC: 600, INTNEM: 0 } }] }; P = see(null, null, 'GB', gb);
+assert.deepEqual([P.kind, P.net, P.make.used, P.make.made, P.b.nb], ['part', null, null, 16000, [{ k: 'FR', mw: 1800 }]]);
+assert.deepEqual(G.parts({ windOnshore: 3, windOffshore: 1, gas: 4, solar: 0, coal: null }).map(x => [x.g, x.mw, x.share]), [['wind', 4, 50], ['gas', 4, 50]]);
+
+// the real files: every country gives an answer, and no figure is invented
+const read = f => JSON.parse(fs.readFileSync(path.join(__dirname, '../data', f), 'utf8')), d = read('energy.json'), e = read('europe-grid-v1.json'), b = read('gb-fuel-mix-v1.json'), then = Date.parse(d.generated) + 3e5;
+for (const k of Object.keys(G.C)) { const p = G.picture(d, e, b, k, then); assert.doesNotMatch(G.netText(p) + (p.make ? G.madeText(p.make) : ''), /NaN|undefined|null|Infinity/, k); if (p.net == null) assert.doesNotMatch(G.netText(p), /^(Takes in|Sends out|Probably)/, k); }
+console.log('PASS the figures of generation and flows');

@@ -5,11 +5,28 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
 const PLANT = { id: 1, kind: 'gas', name: 'Unknown size', lon: 10.8, lat: 59.95, size: null, real: { of: 'plant', source: 'Old source', date: '2020-01', was: { kind: 'gas', name: 'Unknown size', mw: null } } };
 const outside = (p, sel) => p.evaluate(sel => [...document.querySelectorAll(sel)].filter(e => !e.closest('.wm-sr') && !e.matches('option')).map(e => [e.tagName + '.' + e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < -1 || r.right > innerWidth + 1)).map(x => x[0]), sel);
 
+/* What the answer says about the connection. The line on top is the worst thing on the way ("132 kV goes straight into ..."), so it does not always name the
+   substation, and "Room on the grid" only names one that has a published figure. The connection itself is always in the row's facts: that is what is checked. */
 const UNJOINED = /not connected|not (on|to) the real grid/i;
 async function joined(p, title, why) {
   await p.waitForFunction(() => document.querySelector('[data-result] [data-row="grid"]'), null, { timeout: 30000 });
   const [line, wires] = await p.locator('[data-result] [data-row="grid"]').evaluate(r => [r.querySelector('summary').textContent, [...r.querySelectorAll('dt')].map(x => x.textContent)]);
   assert.doesNotMatch(line, UNJOINED, why); assert.ok(wires.some(w => w.includes(title.slice(0, 60))), `${why}: ${title} is not in ${JSON.stringify([line, wires])}`);
+}
+// the same for a substation with a published figure for room and for one without, and while the files behind the answer come late: until then it only says it is working
+async function lateAnswer(c) {
+  const p = await c.newPage(); let free, held = 0; const gate = new Promise(d => { free = d; });
+  for (const f of ['nordic-grid-capacity-v1', 'nordic-climate-v1', 'nordic-power-v1']) await p.route(`**/${f}.json*`, async r => { held++; await gate; await r.continue(); });
+  await p.goto(base + 'map.html?map=simulated', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.NordlSim && NordlSim.on && window.__wm && window.__wm.getLayer && window.__wm.getLayer('sim-dot'), null, { timeout: 60000 });
+  const open = (title, at, kv) => p.evaluate(([title, at, kv]) => {
+    window.__said = []; NordlSim.deselect(); NordlSim.read(JSON.stringify({ schemaVersion: 1, items: [{ id: 3, kind: 'datacentre', name: 'Hall', lon: at[0] + .05, lat: at[1] + .02, size: 100, turn: 0 }], links: [{ id: 1, type: 'line', a: { item: 3 }, b: { at, name: title, kvs: [kv] }, via: [], kv, circuits: 1 }] }));
+    const box = document.querySelector('#wmInfo'), note = () => { const r = box.querySelector('[data-result]'); if (r) window.__said.push(r.textContent); }; if (window.__watch) window.__watch.disconnect(); window.__watch = new MutationObserver(note); window.__watch.observe(box, { childList: true, subtree: true }); document.querySelector('[data-go="3"]').click(); note();
+  }, [title, at, kv]);
+  const room = JSON.parse(fs.readFileSync(require('node:path').join(__dirname, '../data/world-map/nordic-grid-capacity-v1.json'), 'utf8')).stations, known = Object.keys(room).find(k => { const [x, y] = k.split(','); return x > 9 && x < 11 && y > 59 && y < 61 && room[k].use; }).split(',').map(Number);
+  await open('With a figure', known, 132); await p.waitForTimeout(1500); assert.ok(held, 'the files are held back'); assert.equal(await p.locator('[data-result] [data-row]').count(), 0); assert.match(await p.locator('[data-result]').innerText(), /Working it out/); free();
+  await joined(p, 'With a figure', 'once the files are here'); assert.match(await p.locator('[data-row="room"] > summary').innerText(), /With a figure/); const none = [8.2, 60.4];
+  let said = await p.evaluate(() => window.__said); await open('Without a figure', none, 132); await joined(p, 'Without a figure', 'no published figure'); assert.ok(!(await p.locator('[data-row="room"] > summary').innerText()).includes('at Without a figure'));
+  said = said.concat(await p.evaluate(() => window.__said)); assert.ok(said.length > 2); assert.deepEqual(said.filter(t => UNJOINED.test(t)), [], 'never says it is not connected'); await p.close();
 }
 
 async function run(width, height) {
@@ -125,6 +142,7 @@ async function run(width, height) {
     await p.evaluate(() => document.querySelector('[data-mode="sim"]').click()); assert.equal((await items()).length, 1); assert.equal(await drawn('real-here'), 0, 'off until asked for again');
     // where we have nothing it says so (the countries outside the Nordics have a test of their own, test_europe_real_browser.cjs)
     await look({ center: [2.3, 48.8], zoom: 9, pitch: 0 }); await still(); await menu(); await click('[data-real="show"]'); await p.waitForFunction(() => /This works in Norway, Sweden, Finland, .* so far/.test(document.querySelector('[data-here]').textContent), null, { timeout: 30000 });
+    if (!phone) await lateAnswer(c);
     assert.deepEqual(errors, []); console.log('PASS real things in a build', width);
   } catch (e) { console.error(width, await tell()); throw e; } finally { await browser.close(); }
 }

@@ -194,6 +194,17 @@ class Publication(unittest.TestCase):
         self.assertEqual(out["FR"]["previousDay"]["date"], "2026-12-23")
         self.assertIn("SMARD", out["FR"]["previousDay"]["priceSource"])
 
+    def test_the_published_file_is_enough_after_midnight_with_energy_charts_down(self):
+        # The night to 25 December 2026: today came from the published "tomorrow", all 38 zones were dropped, and no file was saved.
+        down, published = (CHARTS,), []
+        for now in (MORNING, AFTERNOON, AFTER_MIDNIGHT):
+            rows = run(World(days=(D24, D25), down=down), now, published).values()
+            published = list(self.snapshot(rows).values())
+            self.assertEqual({r["zone"] for r in published}, {r["zone"] for r in rows}, now)
+            self.assertGreaterEqual(len(published), 38)
+        self.assertEqual({r["date"] for r in published}, {D25.isoformat()})
+        self.assertTrue(all(r["marketType"] == "day_ahead" and r["points"] == len(r["cents"]) for r in published))
+
     def test_unmarked_or_foreign_prices_stay_out(self):
         fr = run(World(down=(CHARTS,)), MORNING)["FR"]
         self.assertEqual(self.snapshot([{**fr, "rightsBasis": None}]), {})

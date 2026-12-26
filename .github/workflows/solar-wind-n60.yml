@@ -3,6 +3,24 @@ on:
   pull_request:
     paths:
       - 'solar-wind.*'
+      - 'solar-wind-answer.*'
+      - 'scripts/wind_sun_summary.py'
+      - 'tests/test_wind_sun_summary.py'
+      - 'data-cache.js'
+      - 'tests/test_shared_retry_browser.cjs'
+      - 'asset-research.js'
+      - 'energy-data-access.js'
+      - 'geography.js'
+      - 'hydro-answer.js'
+      - 'hydro-intelligence.js'
+      - 'infrastructure.js'
+      - 'nordic-observations.js'
+      - 'release-research.js'
+      - 'research-tools.js'
+      - 'shared-energy.js'
+      - 'weather-geography.js'
+      - 'company-economics.js'
+      - 'regional-atlas.js'
       - 'renewable-generation.js'
       - 'gb-renewable-mix.js'
       - 'ember-renewables.js'
@@ -27,11 +45,13 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: |
           python -m unittest discover -s tests -p test_solar_wind.py -v
+          python -m unittest discover -s tests -p test_wind_sun_summary.py -v
+          node tests/test_solar_wind_answer.cjs
           python -m unittest discover -s tests -p test_gb_renewable_mix.py -v
           python -m unittest discover -s tests -p test_ember_renewables.py -v
           python -m pip install openpyxl==3.1.5
@@ -54,12 +74,14 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium
           python -m http.server 8782 --bind 127.0.0.1 --directory "$RUNNER_TEMP/n60-validated" >/tmp/n60.log 2>&1 &
+          ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_solar_wind_answer_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_solar_wind_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_solar_wind_generation_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_gb_renewable_mix_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_ember_renewables_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_norway_renewables_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_eia_state_renewables_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_shared_retry_browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

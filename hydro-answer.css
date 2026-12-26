@@ -1,0 +1,18 @@
+/* The Hydro page: the answer (hydro-answer.js). The shared parts (pa-...) are in prices-answer.css. Colours come from the page's theme. */
+#hydroNow h2{margin:0 0 6px}#hydroNow p{margin:0 0 10px}
+#hydroNow .pa-big{margin:0;line-height:1.1;font-size:20px;color:var(--muted)}
+#hydroNow a:focus-visible,#hydroLab summary:focus-visible,#history summary:focus-visible,#hydro summary:focus-visible,.ha-scroll:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ha-lowest,.ha-low{border-color:var(--p4)}.ha-highest,.ha-high{border-color:var(--p1)}.ha-normal{border-color:var(--p0)}
+.ha-gauge{display:block;width:100%;max-width:520px;height:auto;margin:6px 0 8px}.ha-gauge text{fill:var(--muted);font:500 11px Inter,sans-serif}.ha-gauge .ha-now{fill:var(--ink);font-weight:700}
+.ha-all{fill:var(--panel-lit);stroke:var(--line)}.ha-span{fill:var(--muted);opacity:.45}.ha-norm{stroke:var(--ink);stroke-width:3}.ha-dot{fill:var(--accent);stroke:var(--ink);stroke-width:2}
+#haWhy:not(:empty){margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}#haWhy h3{margin:0 0 4px;font-size:17px}
+#haWhy dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 24px}
+#haWhy dt{font-weight:600;font-size:14px}#haWhy dd{margin:2px 0 0;font-size:15px;line-height:1.5}#haWhy small{display:block;font-size:12.5px;color:var(--muted)}
+#hydroNow .pa-more{margin:18px 0 0;font-size:14px}#hydroNow .pa-more a{color:var(--accent)}
+.ha-place{display:block;grid-column:1/-1;font-size:13px;line-height:1.5;color:var(--muted)}.ha-place:empty{display:none}
+#haSnow svg{display:block;width:100%;max-width:760px;height:auto}#haSnow path{fill:none;stroke-width:2}#haSnow text{fill:var(--muted);font:11px Inter,sans-serif}.ha-grid{stroke:var(--line)}
+.ha-key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}.ha-key i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
+.ha-scroll{max-height:320px;overflow:auto}.ha-scroll table{border-collapse:collapse;width:100%;font-size:13px}.ha-scroll caption{text-align:left;color:var(--muted);padding:0 0 8px}
+.ha-scroll th,.ha-scroll td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}.ha-scroll th:first-child,.ha-scroll td:first-child{text-align:left}
+@media (max-width:480px){#hydroNow .pa-top{margin-bottom:8px}#hydroNow .pa-top select{flex:1 1 0;min-width:0}#hydroNow .pa-level{font-size:15px;padding:8px 12px;line-height:1.4}}
+#reservoirs small,#hydroLab .en-eyebrow{font-size:12px}

@@ -180,7 +180,7 @@ ${V.quarter ? `<p class="pa-small">This quarter-hour, ${span(V.quarter.t, tz, V.
     const sig = S.zone + '|' + (V.hour ? V.hour.t : 0) + '|' + (S.d ? S.d.generated : ''); if (sig !== S.sig) { S.sig = sig; chart(); }
   }
   function chart() { if (!S.d || typeof renderCurves !== 'function') return; activeZone = S.zone; renderPills(S.d); renderCurves(S.d); }
-  function set(z) { if (!Z[z]) return; S.zone = z; S.first = false; sel.value = z; try { localStorage.setItem(KEY, z); } catch { /* private window */ } draw(); }
+  function set(z) { if (!Z[z]) return; S.zone = z; S.first = false; sel.value = z; try { localStorage.setItem(KEY, z); } catch { /* private window */ } draw(); dispatchEvent(new Event('nordl:price-zone')); }
   sel.addEventListener('change', () => set(sel.value));
   $('paTableFold')?.addEventListener('toggle', draw);
   box.addEventListener('click', e => { if (e.target.closest('[data-pa-again]') && g.refreshPublished) refreshPublished(); });

@@ -34,6 +34,7 @@ const E=(tag,v)=>{const el=document.createElement(tag);if(v!==undefined)el.textC
 let map=null,active=false,manifest=null,indexPromise=null,doc=null,rows=[],pending=new Map(),cache=new Map(),seq=0,frame=0,markers=[],selected='',popup=null,failed=false;
 const MAX_CACHED_INVENTORIES=2;
 const number=n=>Number(n).toLocaleString('en-US');
+let waiting=false;   // a choice was made before the map was ready, so the map still has to go there
 function clear(){for(const x of markers)x.remove();markers=[];host.dataset.usMarkers='0';host.dataset.usViewportRecords='0';}
 function close(){popup?.remove();popup=null;}
 function status(t){$('usGeneratorStatus').textContent=t;}
@@ -54,7 +55,7 @@ box.replaceChildren(E('h3',r.plant+' · generator '+r.generator_id),
  E('p','Plant ID '+r.plant_id+' / generator ID '+r.generator_id+' · '+(r.date?'reported date '+r.date:'date not reported')),
  E('p','EIA-860M September 2026 preliminary generator inventory; commissioning or present-day output not independently verified.'));
 const link=E('a','Official US EIA data and methodology');link.href=SOURCE;link.target='_blank';link.rel='noopener noreferrer';box.append(link);
-if(focus&&map&&active){map.jumpTo({center:r.coordinates,zoom:Math.max(11,map.getZoom())});}queue();}
+if(focus)waiting=!(map&&active);if(focus&&map&&active){map.jumpTo({center:r.coordinates,zoom:Math.max(11,map.getZoom())});}queue();}
 function bucketClick(bucket){if(bucket.length===1){inspect(bucket[0]);return;}
 if(map.getZoom()<13){const box=new window.maplibregl.LngLatBounds();for(const r of bucket)box.extend(r.coordinates);const arr=box.toArray();const [a,b]=arr;const k=.025;map.fitBounds([[a[0]===b[0]?a[0]-k:a[0],a[1]===b[1]?a[1]-k:a[1]],[a[0]===b[0]?b[0]+k:b[0],a[1]===b[1]?b[1]+k:b[1]]],{padding:48,maxZoom:Math.min(15,map.getZoom()+4),duration:0});return;}
 close();const panel=E('div');panel.className='atlas-nearby-list';panel.append(E('strong',number(bucket.length)+' nearby generator units'));
@@ -75,8 +76,9 @@ function queue(){if(!frame)frame=requestAnimationFrame(paint);}
 function opts(id,values,caption){const s=$(id);s.replaceChildren(Object.assign(E('option',caption),{value:''}));for(const val of [...new Set(values.filter(Boolean))].sort())s.append(Object.assign(E('option',val),{value:val}));}
 function update(){rows=toggle.checked&&doc?filtered(doc.rows,{state:$('usGeneratorState').value,technology:$('usGeneratorTechnology').value,status:$('usGeneratorStage').value,search:$('usGeneratorFind').value}):[];
 host.dataset.usRecords=String(rows.length);
-const select=$('usGeneratorResults');select.replaceChildren(Object.assign(E('option','Choose generator unit'),{value:''}));
+const select=$('usGeneratorResults'),picked=select.value;select.replaceChildren(Object.assign(E('option','Choose generator unit'),{value:''}));
 for(const r of rows.slice(0,250))select.append(Object.assign(E('option',r.plant+' · '+r.generator_id+' · '+r.status),{value:r.id}));
+if(rows.slice(0,250).some(r=>r.id===picked))select.value=picked;else waiting=false;
 status(!toggle.checked?'US generator layer off':failed?'US official dataset currently unavailable; toggle to retry':!doc?'Loading official EIA '+$('usGeneratorInventory').value+' units…':number(rows.length)+' matching '+doc.inventory.replace('_',' / ')+' source units · '+(!active?'Detailed map required':'rendering symbols'));
 if(!toggle.checked){clear();close();$('usGeneratorInspector').hidden=true;}queue();}
 // Keep up to two validated source partitions for fast inventory switches; completed
@@ -111,7 +113,9 @@ try{
  update();if(fit&&active)viewUS();
 }catch(e){if(token===seq){failed=true;doc=null;update();}}
 }
-function attach(m,on){if(m!==map){map?.off('moveend',queue);map?.off('resize',queue);clear();close();map=m;map?.on('moveend',queue);map?.on('resize',queue);}active=!!on;if(active&&toggle.checked&&!doc)load(true);else update();}
+function attach(m,on){if(m!==map){map?.off('moveend',queue);map?.off('resize',queue);clear();close();map=m;map?.on('moveend',queue);map?.on('resize',queue);}active=!!on;if(active&&toggle.checked&&!doc)load(true);else update();
+ if(active&&waiting)setTimeout(()=>{if(waiting&&active)inspect(rows.find(r=>r.id===$('usGeneratorResults').value),true);});   // after the first view of the map, which is set right after this
+}
 toggle.addEventListener('change',()=>load(true));
 $('usGeneratorInventory').addEventListener('change',()=>{
  // Inventory categories have different valid status/technology values.

@@ -62,13 +62,30 @@ class Prices(unittest.TestCase):
         s = got["price_high"]
         self.assertTrue(s["record"])
         self.assertIn("\u20ac155/MWh", s["title"])
-        self.assertIn("highest since", s["title"])
+        self.assertIn("the highest since our records began on 2 Dec", s["title"])
         self.assertIn("30-day normal of \u20ac100/MWh", s["detail"])
         self.assertIn("\u20ac260/MWh at 16:00 UTC", s["detail"])  # 17th slot of a day that starts 23:00 UTC
         self.assertEqual(s["link"]["hour"], "2026-12-22T16:00:00Z")
         self.assertIn("Energy-Charts", s["source"])
         self.assertIsNone(s["ageNote"])
         self.assertNotIn("price_low", got)
+
+    def test_a_record_names_the_last_day_that_went_as_far_or_where_the_records_begin(self):
+        # 40 days of records, compared with the last 30: the text said that the records begin with those 30
+        low = {**history(n=40), TODAY: 50.0}
+        s = next(s for s in b.price_stories(day_ahead_rows("SE4", low), {}, NOW) if s["type"] == "price_low")
+        self.assertIn("the lowest since our records began on 12 Nov", s["title"])
+        self.assertNotIn("22 Nov", s["title"] + s["detail"])
+        s = next(s for s in b.price_stories(day_ahead_rows("SE4", {**low, TODAY - timedelta(days=35): 40.0}), {}, NOW) if s["type"] == "price_low")
+        self.assertIn("the lowest since 17 Nov", s["title"])
+
+    def test_every_month_of_the_archive_counts_for_a_record(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "archive" / "day-ahead"
+            f.mkdir(parents=True)
+            for m in ("2026-06", "2026-12"):
+                (f / f"{m}.json").write_text(json.dumps({"rows": [{"zone": m}]}))
+            self.assertEqual([r["zone"] for r in b.archive_rows(Path(d), "day-ahead", NOW, every=True)], ["2026-06", "2026-12"])
 
     def test_too_little_history_gives_no_story(self):
         rows = day_ahead_rows("FR", {**history(n=10), TODAY: 300.0})
@@ -108,9 +125,9 @@ class Tomorrow(unittest.TestCase):
 
 class Reservoirs(unittest.TestCase):
     # NVE's figures for week 51 of 2026: the zones add up to 50.87 TWh and 58.2%, the national row says 50.66 and 57.9%
-    zones = {"NO1": (0.584, 3.51, 6.0, 0.6833), "NO2": (0.4448, 15.14, 34.04, 0.7469), "NO3": (0.583, 5.2, 8.92, 0.664),
-             "NO4": (0.8459, 17.83, 21.08, 0.7129), "NO5": (0.5286, 9.19, 17.39, 0.704)}
-    energy = {"reservoirs": {"year": 2026, "week": 50, "national": {"fill": 0.5794, "twh": 50.66}, "zones": {
+    zones = {"NO1": (0.584, 3.51, 6.0, 0.6804), "NO2": (0.4448, 15.14, 34.04, 0.7313), "NO3": (0.583, 5.2, 8.92, 0.6477),
+             "NO4": (0.8459, 17.83, 21.08, 0.6906), "NO5": (0.5286, 9.19, 17.39, 0.695)}
+    energy = {"reservoirs": {"year": 2026, "week": 50, "national": {"fill": 0.5794, "twh": 50.66, "normal": 0.7014}, "zones": {
         k: {"fill": f, "twh": t, "capacityTwh": c, "normal": n, "years": 31} for k, (f, t, c, n) in zones.items()}}}
 
     def changed(self, **more):
@@ -119,16 +136,16 @@ class Reservoirs(unittest.TestCase):
     def test_national_row_is_used_when_the_zones_add_up_to_something_else(self):
         self.assertAlmostEqual(sum(z[1] for z in self.zones.values()), 50.87)
         s = b.reservoir_story(self.energy, NOW)
-        self.assertEqual(s["title"], "Norway's reservoirs 57.9% full, 13.8 points below normal")
+        self.assertEqual(s["title"], "Norway's reservoirs 57.9% full, 12.2 points below normal")
         self.assertIn("hold 50.7 TWh", s["detail"])
         self.assertNotIn("50.9", s["detail"])
-        self.assertIn("Normal for the week is 71.7%, from the 31-year medians of the five price zones", s["detail"])
+        self.assertIn("Normal for the week is 70.1%, NVE's own median", s["detail"])
         self.assertIn("NO2 is furthest off at 44.5%", s["detail"])
-        self.assertEqual((s["value"], s["normal"]), (57.94, 71.73))
+        self.assertEqual((s["value"], s["normal"]), (57.94, 70.14))
         self.assertEqual(s["ageNote"], "as of 13 Dec \u00b7 9 d ago")
 
     def test_no_national_row_no_national_claim(self):
-        for national in (None, {}, {"fill": None, "twh": 50.66}, {"fill": 0.5794}, {"fill": float("nan"), "twh": 50.66}):
+        for national in (None, {}, {"fill": None, "twh": 50.66}, {"fill": 0.5794}, {"fill": float("nan"), "twh": 50.66}, {"fill": 0.5794, "twh": 50.66, "normal": None}):
             self.assertIsNone(b.reservoir_story(self.changed(national=national), NOW), national)
 
     def test_a_missing_zone_gives_no_normal_for_the_country(self):
@@ -237,6 +254,55 @@ class Oil(unittest.TestCase):
         self.assertIn("Strait of Hormuz: 21 transits in a week, against 378 a year ago", s["title"])
         self.assertGreater(s["score"], 3.5)
         self.assertIsNone(b.chokepoint_story({}, NOW))
+
+
+class Corrections(unittest.TestCase):
+    def day(self, *kinds):
+        return {"schemaVersion": 1, "date": "2026-12-22", "generated": "2026-12-22T06:20:00Z",
+                "stories": [{"type": k, "topic": "oil", "title": f"{k} title", "detail": f"{k} text", "rank": i + 1} for i, k in enumerate(kinds)]}
+
+    def test_a_correction_keeps_the_text_and_survives_the_next_run_of_the_day(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            read = lambda n: json.loads((out / n).read_text(encoding="utf-8"))
+            b.write(self.day("brent", "gas", "tomorrow"), out)
+            b.correct(out, "2026-12-22", "brent", "old", "new", NOW)
+            fix = {"said": "old", "right": "new", "corrected": "2026-12-22"}
+            for name in ("2026-12-22.json", "latest.json"):
+                s = read(name)["stories"][0]
+                self.assertEqual((s["title"], s["detail"], s["correction"]), ("brent title", "brent text", fix))
+            self.assertEqual(read("index.json")["briefings"][0]["lead"], "gas title")      # the list does not lead with it
+            b.write(self.day("brent", "gas", "tomorrow"), out)      # written again at noon
+            self.assertEqual(read("latest.json")["stories"][0]["correction"], fix)
+            self.assertEqual(read("index.json")["briefings"][0]["lead"], "gas title")
+            b.write(self.day("gas", "tomorrow"), out)      # not picked this time: the corrected story stays
+            self.assertEqual([(s["type"], s["rank"], "correction" in s) for s in read("latest.json")["stories"]],
+                             [("gas", 1, False), ("brent", 2, True), ("tomorrow", 3, False)])
+            b.write({**self.day("brent", "tomorrow"), "date": "2026-12-23"}, out)      # another day is another text
+            self.assertNotIn("correction", read("latest.json")["stories"][0])
+
+    def test_nothing_to_correct_is_an_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            b.write(self.day("gas"), Path(d))
+            for day, kind, right in (("2026-12-22", "brent", "x"), ("2026-12-21", "gas", "x"), ("2026-12-22", "gas", "")):
+                with self.assertRaises(SystemExit):
+                    b.correct(Path(d), day, kind, "said", right, NOW)
+
+    def test_the_wrong_texts_of_december_2026_have_their_correction(self):
+        folder = Path(__file__).resolve().parent.parent / "data" / "briefings"
+        for day, kind, title, right in (
+                ("22", "brent", "Brent at $83.33, 12% below", "$93.05"), ("23", "brent", "Brent at $83.33, 12% below", "$93.05"),
+                ("22", "reservoirs", "59.8% full, 13.6 points", "59.5% full"), ("23", "reservoirs", "58.2% full, 13.6 points", "57.9% full"),
+                ("24", "reservoirs", "57.9% full, 13.8 points", "12.2 points"), ("24", "price_low", "the lowest since 24 Nov", "17 Nov"),
+                ("25", "price_low", "the lowest since 25 Nov", "17 Nov")):
+            brief = json.loads((folder / f"2026-12-{day}.json").read_text(encoding="utf-8"))
+            s = next(s for s in brief["stories"] if s["type"] == kind)
+            self.assertIn(title, s["title"])      # what was published is still there
+            self.assertIn(right, s["correction"]["right"])
+            self.assertRegex(s["correction"]["corrected"], r"^2026-12-\d\d$")
+        for e in json.loads((folder / "index.json").read_text(encoding="utf-8"))["briefings"]:
+            brief = json.loads((folder / f"{e['date']}.json").read_text(encoding="utf-8"))
+            self.assertNotIn(e["lead"], [s["title"] for s in brief["stories"] if s.get("correction")])
 
 
 class Selection(unittest.TestCase):

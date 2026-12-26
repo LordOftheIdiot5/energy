@@ -181,10 +181,12 @@
   const gone = (x, path) => { const m = fits(x, path); return m === null ? null : !m.length; };
   // which rows are in the build already: { id of the row: the copy }; of two lines mapped alike each copy takes its own
   function taken(copies, pathOf) { const out = new Map(); for (const x of copies) { const t = (fits(x, pathOf(x)) || []).find(t => !out.has(t.id)); if (t) out.set(t.id, x); } return out; }
-  // one added real thing for "before and after": what it was, what it is now (null when closed), and where that comes from
+  // one added real thing for "before and after": what it was, what it is now (null when closed), and where that comes from. note: what our data says about this one
+  // plant beside its size, as that it does not feed the grid on land; it follows the copy into the report and the table. Looked up now, so an older plan has it too
   function entry(x, path) {
     const w = x.real.was, s = state(x), of = x.real.of, now = s === 'closed' ? null : of === 'plant' ? { kind: x.kind, name: x.name, mw: x.size } : of === 'line' ? { type: x.type, kv: x.kv, circuits: x.circuits, km: w.km } : { name: w.name, kvs: w.kvs, mva: x.size };
-    return { id: of === 'line' ? 'L' + x.id : x.id, of, state: s, gone: gone(x, path), was: { ...w }, now, source: x.real.source, date: x.real.date };
+    const row = of === 'plant' ? (fits(x, path) || [])[0] : null, said = row && row.said && !row.said.size ? row.said : null;
+    return { id: of === 'line' ? 'L' + x.id : x.id, of, state: s, gone: gone(x, path), ...(said ? { note: { text: said.text, source: said.source } } : {}), was: { ...w }, now, source: x.real.source, date: x.real.date };
   }
 
   // the real things in a box [west, south, east, north]; far out only the high voltages, and less says what is left out
@@ -216,17 +218,42 @@
     draw();
   }
   // while the map swaps its data for new data, MapLibre can throw "feature index out of bounds" for a moment. Moving the pointer: nothing found just then.
-  // A press is not lost: the same place is asked again on the next frames, for up to 300 ms, and only then is it a press on empty map
-  let lost = null, pressed = 0;
+  // And when new data comes twice in a row, a thing can be gone from the map for a moment without an error, until the second is drawn.
+  // A press is not lost: the same place is asked again on the next frames, for up to 300 ms after an error and until the real things are drawn (4 s at most),
+  // and only then is it a press on empty map. The visitor's next press, key or turn of the wheel ends it: nothing opens behind them
+  const PATIENCE = 4000; let lost = null, pressed = 0, sure = true, tries = 0, timer = 0;      // sure: the map has been quiet since its last news of the real things, and it finds them
+  // the map can say "loaded" between two rounds of data, with the old answer in and the new one still under way (seen on slow machines): so it must have been quiet for a while too.
+  // It can even stay like that on a still map: drawn, but not found by any press until the data is given again. So what is on screen is looked for once after each drawing
+  const drawing = () => on && !!map.getSource('real-here') && (!sure || !map.isSourceLoaded('real-here'));
+  const LAYERS = ['line', 'station', 'plant', 'station-name', 'plant-name'].map(k => 'real-here-' + k);
+  // the build asks the names too, and when that fails it gives up after 300 ms without asking us: seen here, so that the press is kept
+  const failing = q => { if (!on || !map.getSource('real-here')) return false; try { map.queryRenderedFeatures([[q.x - 12, q.y - 12], [q.x + 12, q.y + 12]], { layers: LAYERS.filter(l => map.getLayer(l)) }); return false; } catch (e) { if (!swapping(e)) throw e; return true; } };
+  function news() { sure = false; clearTimeout(timer); timer = setTimeout(check, 400); }
+  function check() {
+    if (!on || !map.getSource('real-here')) { sure = true; return; }
+    if (!map.isSourceLoaded('real-here')) { timer = setTimeout(check, 400); return; }
+    if (found()) { sure = true; tries = 0; } else if (tries < 3) { tries++; news(); draw(); } else sure = true;      // given up until the next drawing
+  }
+  function found() {      // everything on screen, a little inside its edges; of the lines those with two corners there, not so close that nothing is drawn
+    if (!view || !sim.on()) return true;
+    const c = map.getCanvas(), w = c.clientWidth, h = c.clientHeight, at = p => { const q = map.project(p); return q.x > 20 && q.y > 20 && q.x < w - 20 && q.y < h - 20 ? q : null; };
+    const crosses = path => { let a = null; return path.some(p => { const q = at(p); if (q && !a) a = q; return !!q && Math.hypot(q.x - a.x, q.y - a.y) > 6; }); };
+    try { const ids = new Set(map.queryRenderedFeatures({ layers: LAYERS.filter(l => map.getLayer(l)) }).map(f => f.properties.id)); return [...view.station, ...view.plant].every(t => ids.has(t.id) || !at([t.lon, t.lat])) && view.line.every(t => ids.has(t.id) || !crosses(t.path)); }
+    catch (e) { if (!swapping(e)) throw e; return false; }
+  }
   const swapping = e => /feature index out of bounds/.test(e && e.message);
-  function hit(point) { lost = null; try { return under(point); } catch (e) { if (!swapping(e)) throw e; lost = point; return null; } }
+  // for a press while connecting: one of our substations stands here, but no press finds it until the drawing is done. Elsewhere an empty place is empty at once
+  const due = q => !!view && sim.on() && drawing() && view.station.some(s => { const p = map.project([s.lon, s.lat]); return Math.abs(p.x - q.x) < 17 && Math.abs(p.y - q.y) < 17; });
+  function hit(point) { lost = null; try { const t = under(point); if (!t && drawing()) lost = point; return t; } catch (e) { if (!swapping(e)) throw e; lost = point; return null; } }
   function press(e) {      // the build's own answer to the press comes first: it may be placing or connecting something
-    const mine = ++pressed, end = performance.now() + 300, again = () => {
+    const mine = ++pressed, start = performance.now(), early = lost === e.point, unasked = !early && failing(e.point), again = () => {
       if (mine !== pressed || !on || !sim.on() || !document.querySelector('#wmPlace').hidden) return;
-      let t; try { t = under(map.project(e.lngLat)); } catch (x) { if (!swapping(x)) throw x; if (performance.now() < end) requestAnimationFrame(again); return; }      // the place that was pressed, also when the map has moved since
+      const ms = performance.now() - start; if (unasked && (ms < 320 || !document.querySelector('#wmInfo').hidden)) { if (ms < PATIENCE) requestAnimationFrame(again); return; }      // the build's answer first; if it opened something, that is the answer
+      const more = drawing(); let t = null, failed = false; try { t = under(map.project(e.lngLat)); } catch (x) { if (!swapping(x)) throw x; failed = true; }      // the place that was pressed, also when the map has moved by itself since
+      if (!t && (more ? ms < PATIENCE : failed && ms < 300)) requestAnimationFrame(again);
       if (t) { if (window.NordlWhere) NordlWhere.forget(); card(t); }
     };
-    requestAnimationFrame(() => { if (lost === e.point) again(); });
+    requestAnimationFrame(() => { if (early || unasked || lost === e.point) again(); });
   }
   function under(point) {
     if (!on || !view) return null;
@@ -235,7 +262,7 @@
     }
     return null;
   }
-  const refresh = () => { look(); draw(); panel(); sim.note(); };
+  const refresh = () => { tries = 0; look(); draw(); panel(); sim.note(); };
   // the lands in view, the one in the middle first; far out by their outer limits, close by at 25 points of the view
   function seen() {
     const c = map.getCenter(), b = map.getBounds(), out = new Set([where(c.lng, c.lat)]);
@@ -263,6 +290,9 @@
   function panel() {
     const box = document.querySelector('[data-here]'); if (!box) return;
     const unsure = busy || !absent.size ? [] : [...absent].filter(l => !sets.has(l) && [...NordlSim.items, ...NordlSim.links].some(x => x.real && (x.real.land || '') === l));
+    // a fold somebody opened stays open, and one they closed stays closed, when the panel is drawn again: every move and zoom of the map does that
+    const foldOf = d => d.dataset.realOf || 'left', folds = () => [...box.querySelectorAll('[data-real-of], [data-real-left]')], keep = d => { d.open ? opened.add(foldOf(d)) : opened.delete(foldOf(d)); };
+    folds().forEach(keep); const heading = folds().find(d => d.querySelector('summary') === document.activeElement);
     const wrong = corrections(sim.added()); wrong.forEach(({ t, x }) => newer.set(x.real.was, t));
     const key = wrong.map(({ x }) => x.id).join(); if (key && key !== noted) queueMicrotask(() => api.status(`The map has a corrected number for ${wrong.length === 1 ? 'a line' : wrong.length + ' lines'} in your plan. See Build.`)); noted = key;      // after the plan is open: opening it clears the message
     const e = api.esc, held = box.contains(document.activeElement) ? document.activeElement.dataset : null, c = map.getCenter(), away = t => t.of === 'line' ? F.off(t.path, c.lng, c.lat) : F.km([c.lng, c.lat], [t.lon, t.lat]), count = view ? view.plant.length + view.station.length + view.line.length : 0;
@@ -275,14 +305,13 @@
       ${here.filter(about).map(c => `<p class="wm-note" data-real-share="${c.code}">${e(about(c))} <em class="wm-kind-calculated">Calculated</em></p>`).join('')}
       ${on && view && count ? Object.entries(OF).map(([of, name]) => { const l = view[of]; if (!l.length) return ''; const top = opened.has(of) ? l.map(t => [away(t), t]).sort((p, q) => p[0] - q[0]).slice(0, LIST).map(x => x[1]) : [];
         return `<details data-real-of="${of}"${opened.has(of) ? ' open' : ''}><summary>${name}<span class="wm-n">${api.fmt(l.length)}</span></summary>${top.map(t => `<button type="button" class="wm-item" data-real="${t.id}"><span>${e(title(t))}<small>Real · ${e(sub(t))}</small></span></button>`).join('')}${l.length > LIST ? `<p class="wm-src">The ${LIST} nearest to the middle of the map. Zoom in or move the map for others.</p>` : ''}</details>`; }).join('') : ''}
-      ${on && view ? `<details class="wm-src" data-real-left ${opened.has('left') ? 'open' : ''}><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV: zoom in to see them. ${nordic && small ? 'Zoom in for Norway’s hydro plants under 20 MW too. ' : ''}` : ''}${!nordic ? 'Power plants under 20 MW' : small ? `In Norway, ${small.leftOut.tooSmall} hydro units under 0.1 MW, and ${small.leftOut.maybeCounted.length} small ones that a large plant nearby may already include. In the other countries and for other kinds, plants under 20 MW` : '<b>Norway’s hydro plants under 20 MW did not load. Hide and show again to retry.</b> Other plants under 20 MW'}, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p>${nordic && not.length ? `<p>In Norway a wind farm is only shown when NVE, the energy directorate, lists it as running, or when its owner shows that it runs. ${not.length} in our other source ${not.length > 1 ? 'are' : 'is'} left out for that reason:</p><ul data-real-not>${not.map(x => `<li>${e(x[0])}, ${api.fmt(x[1])} MW. ${e(x[2])}</li>`).join('')}</ul>` : ''}${here.map(c => `<p>${e(c.name)}: we show about ${pc(c.share.solar)} of the solar power and ${pc(c.share.wind)} of the wind power. We worked this out from Ember’s figures for ${c.share.year} (CC BY 4.0).</p>`).join('')}<p>${[...new Set([...sets.values()].flatMap(s => Object.values(s.from).map(f => f.source)))].map(e).join('; ')}.</p></details>` : ''}`;
+      ${on && view ? `<details class="wm-src" data-real-left${opened.has('left') ? ' open' : ''}><summary>What is left out</summary><p>${view.min ? `Lines and substations under ${view.min} kV: zoom in to see them. ${nordic && small ? 'Zoom in for Norway’s hydro plants under 20 MW too. ' : ''}` : ''}${!nordic ? 'Power plants under 20 MW' : small ? `In Norway, ${small.leftOut.tooSmall} hydro units under 0.1 MW, and ${small.leftOut.maybeCounted.length} small ones that a large plant nearby may already include. In the other countries and for other kinds, plants under 20 MW` : '<b>Norway’s hydro plants under 20 MW did not load. Hide and show again to retry.</b> Other plants under 20 MW'}, lines and substations under 45 kV, HVDC links, railway power and wiring shorter than 300 m are not shown.</p>${nordic && not.length ? `<p>In Norway a wind farm is only shown when NVE, the energy directorate, lists it as running, or when its owner shows that it runs. ${not.length} in our other source ${not.length > 1 ? 'are' : 'is'} left out for that reason:</p><ul data-real-not>${not.map(x => `<li>${e(x[0])}, ${api.fmt(x[1])} MW. ${e(x[2])}</li>`).join('')}</ul>` : ''}${here.map(c => `<p>${e(c.name)}: we show about ${pc(c.share.solar)} of the solar power and ${pc(c.share.wind)} of the wind power. We worked this out from Ember’s figures for ${c.share.year} (CC BY 4.0).</p>`).join('')}<p>${[...new Set([...sets.values()].flatMap(s => Object.values(s.from).map(f => f.source)))].map(e).join('; ')}.</p></details>` : ''}`;
     box.querySelector('[data-real="show"]').onclick = () => { if (!busy) show(!on); };
     box.querySelectorAll('[data-real-more]').forEach(b => { b.onclick = () => more(b.dataset.realMore); });
     box.querySelectorAll('[data-correct]').forEach(b => { b.onclick = () => takeOver(b.dataset.correct === 'all' ? wrong : wrong.filter(({ x }) => String(x.id) === b.dataset.correct)); });
-    box.querySelectorAll('[data-real-left]').forEach(d => { d.ontoggle = () => { d.open ? opened.add('left') : opened.delete('left'); }; });      // stays open when the panel is drawn again
-    box.querySelectorAll('[data-real-of]').forEach(d => { d.ontoggle = () => { const of = d.dataset.realOf; if (d.open === opened.has(of)) return; d.open ? opened.add(of) : opened.delete(of); panel(); }; });
+    folds().forEach(d => { d.ontoggle = () => { if (!d.isConnected || d.open === opened.has(foldOf(d))) return; keep(d); if (d.dataset.realOf) panel(); }; });      // a list is filled when it is opened
     box.querySelectorAll('button[data-real]:not([data-real="show"])').forEach(b => { b.onclick = () => { const t = get(b.dataset.real); sim.see(t); card(t); }; });
-    if (held) { const b = held.real ? box.querySelector(`[data-real="${held.real}"]`) : null, d = [...box.querySelectorAll('[data-real-of]')].find(x => x.dataset.realOf === held.realOf); if (b) b.focus({ preventScroll: true }); else if (d) d.querySelector('summary').focus({ preventScroll: true }); else if (held.real || 'realMore' in held) box.querySelector('[data-real="show"]').focus({ preventScroll: true }); }
+    if (held) { const b = held.real ? box.querySelector(`[data-real="${held.real}"]`) : null, d = heading && folds().find(x => foldOf(x) === foldOf(heading)); if (b) b.focus({ preventScroll: true }); else if (d) d.querySelector('summary').focus({ preventScroll: true }); else if (held.real || 'realMore' in held) box.querySelector('[data-real="show"]').focus({ preventScroll: true }); }
   }
   // each value with how sure it is: From source (read there), Estimated (ours, or a rule of thumb), Not known
   const SURE = { source: 'From source', estimated: 'Estimated', unknown: 'Not known', yours: 'Yours' };
@@ -309,8 +338,8 @@
   function attach(m, o, s) { map = m; api = o; sim = s; map.on('moveend', () => {
     if (!on || !sim.on()) return; refresh(); const l = middle();      // over a country that is not loaded: said once, since the panel may be closed
     if (l !== null && !busy && !sets.has(l) && !told.has(l)) { told.add(l); api.status(`To see what is in ${nameOf(l)}, press “Show ${nameOf(l)} too” under Build.`); }
-  }); map.on('click', press); }
+  }); map.on('click', press); for (const k of ['sourcedata', 'sourcedataloading']) map.on(k, e => { if (e.sourceId === 'real-here') news(); }); if (root.addEventListener) for (const k of ['pointerdown', 'wheel', 'keydown']) root.addEventListener(k, () => { pressed++; }, { capture: true, passive: true }); }
 
-  root.NordlReal = { read, load, list, where, share, get, title, copy, clean, state, words, fits, taken, corrections, correct, gone, entry, within, thin, attach, add, hit, card, panel, refresh, facts, original, pieced,
+  root.NordlReal = { read, load, list, where, share, get, title, copy, clean, state, words, fits, taken, corrections, correct, gone, entry, within, thin, attach, add, hit, due, PATIENCE, card, panel, refresh, facts, original, pieced,
     off() { on = false; shown = null; failed = false; view = null; draw(); }, forget() { shown = null; }, get on() { return on; }, get all() { return all; }, get lands() { return [...sets.keys()]; }, get view() { return view; } };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -35,13 +35,16 @@ fs.mkdirSync(out,{recursive:true});
   await shot('03-norway-catchments','#geoEuropeMap');
   report('NORWAY',{catchments:await page.locator('#geoEuropeMap').getAttribute('data-record-count'),polygonFragments:await page.locator('#geoEuropeMap').getAttribute('data-rendered-polygons')});
   await page.goto(base+'#hydro',{waitUntil:'domcontentloaded',timeout:60000});
+  // the map of the reservoirs stands on the classic atlas; a visitor gets there with the link on the hydro page, and finds the hydro layer open
+  await page.locator('.pa-more a[href="#energyMap"]:visible').first().click();
+  await page.waitForFunction(()=>location.hash==='#energyMap'&&window.NordlEnergyMapSnapshot?.layer==='hydro',{}, {timeout:60000});
   await ready('#atlasMap [data-observation]',5);
   await shot('04-hydro','#atlasMap');
   await page.locator('#energyMap [data-layer="weather"]').click();
   await page.waitForFunction(()=>window.NordlEnergyMapSnapshot?.layer==='weather'&&document.querySelectorAll('#atlasMap [data-observation]').length===window.NordlEnergyMapSnapshot.rows.length,{}, {timeout:60000});
   await ready('#atlasMap [data-observation]');
   await shot('05-weather','#atlasMap');
-  await page.goto(base+'#news',{waitUntil:'domcontentloaded',timeout:60000});
+  await page.goto(base+'#news',{waitUntil:'domcontentloaded',timeout:60000});await page.evaluate(()=>document.querySelector('#plRegister')?.setAttribute('open',''));
   const projects=await page.request.get(base+'data/energy-projects-v1.json');assert.ok(projects.ok());const projectData=await projects.json();
   assert.ok(projectData.rows.length>0);assert.ok(projectData.rows.every(r=>r.id.startsWith('nve-')));await page.waitForFunction(()=>document.querySelectorAll('#projectSelect option').length>0);await ready('#projectAtlas button[data-project-count]');await page.waitForFunction(()=>Number(document.querySelector('#projectAtlas').dataset.projectViewportRecords)>0);assert.ok(await page.locator('.en-project-sources a').first().isVisible());
   await shot('06-projects','#projectAtlas');

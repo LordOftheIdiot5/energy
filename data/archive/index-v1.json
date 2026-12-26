@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
- "generated": "2026-12-24T18:59:48+00:00",
- "notice": "Own versioned collection of cleared open-source observations; revisions retained. GIE AGSI included with mandatory attribution; Nordic reseller, GB, Yahoo and unchecked sources excluded.",
+ "generated": "2026-12-26T14:44:38+00:00",
+ "notice": "Own versioned collection of cleared open-source observations; revisions retained. day-ahead prices from Energinet or ENTSO-E where Energy-Charts gave none, and from Hva koster strommen and Elpriset just nu for their zones, each row with its source; GIE AGSI included with mandatory attribution; GB, Yahoo and unchecked sources excluded.",
  "partitions": [
   {
    "kind": "day-ahead",
@@ -13,9 +13,9 @@
   {
    "kind": "day-ahead",
    "month": "2026-12",
-   "rows": 276,
+   "rows": 335,
    "path": "archive/day-ahead/2026-12.json",
-   "sha256": "bf82b7232f62f64a34580816a019efdfb0453ab98220497ecadde0f7d3bc40db"
+   "sha256": "caabbd4330cb6f78bd7c3816b50f04ffdc4201cd5604d2287ed83e5f98ceecb8"
   },
   {
    "kind": "entsoe-series",
@@ -27,9 +27,9 @@
   {
    "kind": "entsoe-series",
    "month": "2026-12",
-   "rows": 483,
+   "rows": 525,
    "path": "archive/entsoe-series/2026-12.json",
-   "sha256": "90d63d3b328db3b40384d20a79aef07e047e8970610529f57b77d7cd38cf6ba8"
+   "sha256": "195626e99bcb4ea3228350af8e279865864952464f6aae8d41120843f109cf5c"
   },
   {
    "kind": "gas-storage",
@@ -41,9 +41,9 @@
   {
    "kind": "gas-storage",
    "month": "2026-12",
-   "rows": 333,
+   "rows": 348,
    "path": "archive/gas-storage/2026-12.json",
-   "sha256": "0b184156bc21a072605d83e5c197fd191925534cdd04d5d3e3bc8005ac72c261"
+   "sha256": "b80c1b1f65704865506ece5101a5db587a1eb80793f8f9d474fc6a3dc03a2588"
   },
   {
    "kind": "snow-water",
@@ -55,9 +55,9 @@
   {
    "kind": "snow-water",
    "month": "2026-12",
-   "rows": 110,
+   "rows": 120,
    "path": "archive/snow-water/2026-12.json",
-   "sha256": "b7794482e3f4aa1f795d4890ead3b9b8a08085eb444f267bd230d7f0b39df3ed"
+   "sha256": "1c8b8a1f850f59a1604b0dbe32eba72db2471f6a7858c0fe53bbf3aee7fea160"
   },
   {
    "kind": "weather-forecast",
@@ -69,9 +69,9 @@
   {
    "kind": "weather-forecast",
    "month": "2026-12",
-   "rows": 7627,
+   "rows": 8221,
    "path": "archive/weather-forecast/2026-12.json",
-   "sha256": "8e798eb013d95ee1f50e7d2a3a58c805275ea70ca0a385a0feafb7074dad414c"
+   "sha256": "42861d8e56feb3bcb1c0ba8db4402cf7c2db79cbbadc0f93c48d2da4425be37b"
   }
  ]
 }
