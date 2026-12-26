@@ -253,6 +253,10 @@
       for (const l of g.links) grid.facts.push([c.build.name(l), `${n(c.flows.link.get(l.id) || 0)} of about ${n(cap(l.type, l.kv) * l.circuits)} MW`, l.type === 'dc' || wire(l.type, l.kv).guess ? E : C, 'DC load flow at the hardest hour; wires as in pandapower’s standard types, planned at 85%']);
       if (top) grid.facts.push(['Lost on the way at full power', `${n(loss, loss < 1 ? 2 : 1)} MW, ${n(loss / top * 100, 1)}%`, C, 'Resistance of the wires; transformers are not counted']);
     }
+    // real things around the place: how much of the country is on the map, and plants whose place is only roughly known
+    const part = root.NordlReal && NordlReal.share(i.lon, i.lat), rough = g ? g.items.filter(x => x.real && x.real.was.rough) : [];
+    for (const x of rough) grid.more.push(`The place of ${x.name} is only roughly known, so the lengths of lines to it are not exact.`);
+    if (part) grid.more.push(`${part} An empty place on the map does not mean that nothing is there.`);
     rows.push(grid);
     if (country) rows.push(roomRow(c, g));
 

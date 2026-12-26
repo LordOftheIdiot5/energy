@@ -128,6 +128,7 @@ on:
       - tests/test_sim_press_browser.cjs
       - tests/test_connect_press_browser.cjs
       - tests/test_sim_flight_browser.cjs
+      - tests/test_sim_sideways_browser.cjs
       - tests/test_sim_note_browser.cjs
       - tests/test_sim_labels_browser.cjs
       - tests/test_world_where_browser.cjs
@@ -153,6 +154,11 @@ on:
       - tests/test_sim_real.cjs
       - data/world-map/norway-small-hydro-v1.json
       - tests/test_sim_real_browser.cjs
+      - scripts/europe_real.py
+      - data/world-map/real-*.json
+      - tests/test_europe_real.py
+      - tests/test_europe_real.cjs
+      - tests/test_europe_real_browser.cjs
       - tests/test_real_press_browser.cjs
       - overview-v2.js
       - data-cache.js
@@ -337,6 +343,9 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_simulated_browser.cjs
           node tests/test_sim_real.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_real_browser.cjs
+          python3 -m unittest discover -s tests -p test_europe_real.py
+          node tests/test_europe_real.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_europe_real_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_real_press_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_change_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_change_report_browser.cjs
@@ -345,6 +354,13 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_flight_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_note_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_labels_browser.cjs
+      # in the shortest part for now: the map parts are close to the time limit
+      - name: Simulated map on a phone on its side
+        if: matrix.part == 'overview'
+        run: |
+          python3 -m http.server 8767 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-sideways-http.log 2>&1 &
+          sleep 1
+          ENERGY_TEST_URL=http://127.0.0.1:8767/ node tests/test_sim_sideways_browser.cjs
       - uses: actions/upload-artifact@v7
         if: always() && matrix.part == 'overview'
         with:

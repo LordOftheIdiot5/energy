@@ -219,16 +219,27 @@
     map.on('movestart', e => { if (soon && !e.ours) queueMicrotask(() => { if (map.isMoving()) drop(); }); });
     map.on('move', e => { if (!soon) return; const v = view(); if (e.ours) was = v; else if (v.some((x, i) => Math.abs(x - was[i]) > 1)) drop(); });
   }
-  const goTo = i => settled(() => map.flyTo({ center: [i.lon, i.lat], zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 }, MINE));
-  const wideScreen = () => map.getCanvas().clientWidth > 760;
+  const goTo = i => settled(() => map.flyTo({ center: [i.lon, i.lat], ...middle(), zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 }, MINE));
+  const wideScreen = () => !matchMedia('(max-width: 760px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse)').matches;      // the same words as in world-map.css: a phone on its side has no panels over the map
+  // what the open panels take of the map from the left and from the right. A tablet held upright and a narrow window are asked for what is open now; a large screen keeps room for both
+  const ROOMY = 1190, taken = () => { const w = map.getCanvas().clientWidth, panel = $('#wmPanel'), box = $('#wmInfo');
+    return { left: document.body.classList.contains('wm-closed') ? 0 : panel.offsetLeft + panel.offsetWidth, right: box.hidden ? 0 : w - box.offsetLeft }; };
+  function sides() {
+    const w = map.getCanvas().clientWidth; if (w >= ROOMY) return { left: 420, right: 370 };
+    const t = taken(), left = t.left ? t.left + 48 : 60, right = t.right ? t.right + 38 : 60;
+    return w - left - right < 240 && t.left && t.right ? { left: t.left + 14, right: t.right + 14 } : { left, right };      // little room between the two: all of the strip. Small and whole is better than large and half under the details
+  }
+  // the middle of what is free, where that is not the middle of the map
+  const middle = () => { if (!wideScreen() || map.getCanvas().clientWidth >= ROOMY) return {}; const t = taken(); return { offset: [(t.left - t.right) / 2, 0] }; };
   function fit(points) {      // all of these in view, clear of the panels
     settled(() => { const b = points.reduce((x, p) => x.extend(p), new maplibregl.LngLatBounds(points[0], points[0])), c = map.getCanvas().clientHeight;
-      map.fitBounds(b, { padding: wideScreen() ? { left: 420, right: 370, top: 90, bottom: 90 } : { left: 45, right: 60, top: Math.min(170, c * .42), bottom: Math.min(95, c * .25) }, maxZoom: CLOSE, pitch: 0, bearing: 0, duration: 1400 }, MINE); });
+      map.fitBounds(b, { padding: wideScreen() ? { ...sides(), top: 90, bottom: 90 } : { left: 45, right: 60, top: Math.min(170, c * .42), bottom: Math.min(95, c * .25) }, maxZoom: CLOSE, pitch: 0, bearing: 0, duration: 1400 }, MINE); });
   }
   // on a phone the details cover the lower half: slide the map if the thing would be hidden there or behind the panels
   const reveal = i => settled(() => {
-    const q = map.project([i.lon, i.lat]), { clientWidth: w, clientHeight: h } = map.getCanvas(), side = w > 760 ? 390 : 60;
-    if (q.x < side || q.x > w - (w > 760 ? 350 : 60) || q.y < 170 || q.y > h - 100) map.easeTo({ center: [i.lon, i.lat], duration: 500 }, MINE);
+    const q = map.project([i.lon, i.lat]), { clientWidth: w, clientHeight: h } = map.getCanvas(), wide = wideScreen(), tight = wide && w < ROOMY, t = tight ? taken() : null;
+    const left = tight ? Math.max(60, t.left + 20) : wide ? 390 : 60, right = tight ? Math.max(60, t.right + 20) : wide ? 350 : 60;
+    if (q.x < left || q.x > w - right || q.y < Math.min(170, h * .42) || q.y > h - Math.min(100, h * .25)) map.easeTo({ center: [i.lon, i.lat], ...middle(), duration: 500 }, MINE);
   });
 
   // ------------------------------------------------------------------ placing, moving, removing
@@ -481,7 +492,7 @@
     });
   }
   async function given() {
-    const [ok, c] = await Promise.all([(copies().length ? L : NordlFind).load(api.get).catch(() => false), loadClimate().catch(() => null)]);
+    const [ok, c] = await Promise.all([(copies().length ? L : NordlFind).load(keen).catch(() => false), loadClimate().catch(() => null)]);
     return { climate: c, country: v => { const a = ok && NordlFind.area(...v.at); return a ? a.country : null; }, fmt: api.fmt, energy: v => v.was.gwh ? { gwh: v.was.gwh, year: 'a normal year (1991–2020)', source: v.source } : null };
   }
   const explained = async (its = items, ls = links) => { const g = await given(); return NordlChange.explain(planOf(its, ls), g); }, altered = () => copies().some(x => L.state(x) !== 'same');
@@ -551,7 +562,7 @@
   let climate = null, asking = 0;
   const allowed = () => { try { return localStorage.getItem(NATURE) === '1'; } catch { return !!allowed.now; } };
   const allow = () => { allowed.now = true; try { localStorage.setItem(NATURE, '1'); } catch { /* only for this visit then */ } };
-  // for the answers about a site: a file that does not come is asked for two times more before we say that it is missing
+  // for the answers about a site and for the real things of a country: a file that does not come is asked for two times more before we say that it is missing
   const keen = async u => { for (const ms of [0, 3000, 8000]) { if (ms) await new Promise(d => setTimeout(d, ms)); const d = await api.get(u); if (d) return d; } return null; };
   const lostLine = names => names.length ? `<p class="wm-note" role="status" data-lost>Could not be loaded: ${names.join('; ')}. <button type="button" class="wm-btn" data-ask>Try again</button></p>` : '';
   const loadClimate = () => climate || (climate = keen('data/world-map/nordic-climate-v1.json').then(d => { if (!d || d.schemaVersion !== 1) { climate = null; return null; } return d; }));
@@ -628,7 +639,7 @@
   // this plan beside one saved before: what each changes on real things, in the same rows
   async function comparePlans(t, file) {
     const d = unpack(t), box = $('#wmCompare'), e = api.esc; if (!d) { api.status('That file is not a build from this map.'); return; } api.status('');
-    if ([...d.items, ...d.links].some(x => x.real)) await L.load(api.get).catch(() => null);
+    if ([...d.items, ...d.links].some(x => x.real)) await L.load(keen).catch(() => null);
     const [a, b] = await Promise.all([explained(), explained(d.items, d.links)]), fresh = [[items, links], [d.items, d.links]].map(l => l.flat().filter(x => !x.real).length), other = String(file || 'Saved plan').replace(/\.json$/i, '').slice(0, 40); if (!on) return;
     box.setAttribute('aria-label', 'Compare two plans');
     box.innerHTML = `<button type="button" class="wm-x" aria-label="Close">×</button><h2>Two plans side by side</h2>${NordlChange.versusHtml(a, b, ['This plan', other], e)}${fresh[0] + fresh[1] ? `<p class="wm-src">Only changes to real things are compared. New things you placed are not in these figures: ${fresh[0]} in this plan, ${fresh[1]} in the other.</p>` : ''}`;
@@ -728,7 +739,7 @@
   }
   function attach(m, o) {
     map = m; api = o; yields(); if (window.NordlWhere) NordlWhere.attach(m, o);
-    L.attach(m, o, { on: () => on, note, add: include, clear: () => { stop(); select(null); }, kind: k => BY[k].name, added: () => L.taken(copies(), pathOf),
+    L.attach(m, { ...o, get: keen }, { on: () => on, note, add: include, clear: () => { stop(); select(null); }, kind: k => BY[k].name, added: () => L.taken(copies(), pathOf),
       see: t => { if (t.of === 'line') fit(t.path); else settled(() => map.easeTo({ center: [t.lon, t.lat], zoom: Math.max(map.getZoom(), 9.5), duration: 900 }, MINE)); } });
     try { ({ items, links } = unpack(localStorage.getItem(KEEP)) || { items: [], links: [] }); } catch { kept = false; }
     document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => set(b.dataset.mode === 'sim'));
