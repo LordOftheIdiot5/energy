@@ -42,7 +42,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
     async gone(width) { // lost for good: its part says so, the others do not
       const o = await open(width, {'company-answer.js': ever}, '#market'); await o.notes.waitFor({timeout: 40000}); await o.settled(); assert.equal(await o.notes.count(), 1);
       assert.match(await o.notes.innerText(), /^This part did not load in full\.\s*Load the page again$/); assert.equal(await o.notes.evaluate(e => e.parentElement.id), 'market'); assert.doesNotMatch(await o.p.locator('#market').innerText(), /Loading|Waiting/, 'and nothing still says it is loading'); assert.equal(o.asked['company-answer.js'], 2, 'once more, then no more');
-      const b = o.notes.locator('button'); assert.ok((await b.boundingBox()).height >= 44); assert.ok(await o.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+      const b = o.notes.locator('button'); assert.ok((await b.boundingBox()).height >= (width > 760 ? 32 : 44), 'large enough for a mouse, and for a finger on a phone'); assert.ok(await o.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
       if (shots) await o.p.screenshot({path: `${shots}/lost-${width}.png`});
       await o.p.evaluate(() => { location.hash = '#prices'; }); await o.p.locator('#priceNow .pa-big').waitFor({timeout: 30000}); assert.equal(await o.notes.count(), 0, 'not on another page');
       await o.p.evaluate(() => { location.hash = '#market'; }); await b.click(); await o.p.waitForFunction(() => performance.getEntriesByType('navigation')[0]?.type === 'reload', null, {timeout: 20000}); assert.equal(o.pages(), 2); await o.end();
@@ -68,6 +68,14 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
     async overviewNeeds(width) { // without gas-use.js the Overview would say that there is no gas data
       const o = await open(width, {'gas-use.js': once()}); for (let i = 0; i < 300 && o.pages() < 2; i++) await o.p.waitForTimeout(100); assert.equal(o.pages(), 2); await o.p.waitForLoadState('load', {timeout: 60000});
       await o.p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000}); assert.doesNotMatch(await o.p.locator('#ov2').innerText(), /No gas data available/); assert.equal(await o.p.locator('.en-lost').count(), 0); await o.end();
+    },
+    async seen(width) { // the Overview's script lost for good: the note is on the screen, not above it or under the top bar, also when the browser jumps to #overview, before or after the older overview appears
+      for (const w of width === 390 ? [390] : [1200, 1440]) for (const hash of ['', '#overview']) {
+        const o = await open(w, {'overview-v2.js': ever}, hash), label = `${w} ${hash}`; await o.notes.first().waitFor({timeout: 60000}); await o.settled(); await o.p.locator('#energyMap').waitFor({timeout: 60000}); await o.p.waitForTimeout(1500);
+        const look = () => o.p.evaluate(() => { const n = document.querySelector('.en-lost'), r = n.getBoundingClientRect(), at = y => n.contains(document.elementFromPoint(r.left + 30, y)); return {height: r.height, seen: r.top >= 0 && r.bottom <= innerHeight && at(r.top + 3) && at(r.bottom - 3)}; });
+        let l = await look(); assert.ok(l.seen, label + ': on the screen'); if (w > 760) assert.ok(l.height <= 44, `${label}: one low line, ${l.height}`);
+        if (hash) { await o.p.evaluate(() => document.getElementById('overview').scrollIntoView()); l = await look(); assert.ok(l.seen, label + ': on the screen after the jump itself'); } await o.end();
+      }
     },
     async stays(width) { // each script that others need, lost for good: the Overview has figures, and nothing on it says "Loading" for ever
       const first = (await (await fetch(base + 'index.html')).text()).match(/FIRST='([^']+)'/)[1].split(' '); assert.ok(first.length >= 9);
