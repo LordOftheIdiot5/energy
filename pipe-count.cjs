@@ -158,10 +158,13 @@ async function power(width, height) {
     await act('undo'); await act('redo'); assert.deepEqual([await items(p), await links(p)], [i, l]);
     // by hand: a gas pipe with a corner, first and last thing tapped on the map
     await menu(); await place(p, 'gas', 10.7158, 59.944); await look(p, { ...SPOT, center: [10.711, 59.944], pitch: 0, zoom: 14 });
-    await p.locator('[data-from="gas"]').click(); await p.waitForTimeout(500); const xy = c => p.evaluate(c => { const q = window.__wm.project(c); return [q.x, q.y]; }, c);
+    await p.locator('[data-from="gas"]').click(); await p.waitForTimeout(500);
+    // the details close, and the map takes the whole screen only a moment later, on a busy machine after more than half a second: points measured before that lie half a screen too high
+    await p.waitForFunction(() => { const m = window.__wm; return m.getCanvas().clientHeight === m.getContainer().clientHeight && !document.body.classList.contains('wm-detail'); }, null, { timeout: 20000 });
+    const xy = c => p.evaluate(c => { const q = window.__wm.project(c); return [q.x, q.y]; }, c);
     const at = [await xy([10.711, 59.9405]), await xy([10.7058, 59.944])], under = await p.evaluate(at => at.map(q => { const e = document.elementFromPoint(...q); return e && (e.className || e.id || e.tagName); }), at);
     await p.evaluate(() => { window.took = []; const m = window.__wm; m.on('click', e => window.took.push([+e.lngLat.lng.toFixed(5), +e.lngLat.lat.toFixed(5), m.isSourceLoaded('sim'), m.isMoving(), Math.round(performance.now()), NordlSim.links.length])); });
-    const box = () => p.evaluate(() => { const c = window.__wm.getCanvas(), q = window.__wm.getCenter(); return [c.clientWidth, c.clientHeight, +q.lng.toFixed(5), +q.lat.toFixed(5), +window.__wm.getZoom().toFixed(2)]; }), before = await box();
+    const box = () => p.evaluate(() => { const c = window.__wm.getCanvas(), q = window.__wm.getCenter(); return [c.clientWidth, c.clientHeight, +q.lng.toFixed(5), +q.lat.toFixed(5), +window.__wm.getZoom().toFixed(2), window.__wm.getContainer().clientHeight]; }), before = await box();
     await p.mouse.click(...at[0]); await p.mouse.click(...at[1]); l = await links(p);
     const out = { width, first: l.length, ms: 0, under, before, bar: await p.locator('#wmPlace').innerText().catch(String), status: await p.locator('#wmStatus').textContent(), shift: null }; const t0 = Date.now();
     while (l.length < 3 && Date.now() - t0 < 9000) { await p.waitForTimeout(50); l = await links(p); } out.ms = Date.now() - t0; out.end = l.length; out.via = l[2] && l[2].via.length; out.ends = l[2] && [l[2].a.item, l[2].b.item];
