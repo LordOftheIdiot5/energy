@@ -811,7 +811,7 @@
     try { map.setProjection({ type: p }); } catch { /* style not parsed yet: the style.load handler applies st.proj */ }
   }
   // The panel starts open on a desktop (wm-closed hides it) and closed on a phone (wm-open shows it).
-  const phone = matchMedia('(max-width: 760px)');
+  const phone = matchMedia('(max-width: 760px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse)');   // the same words as in world-map.css
   function panelState() {
     const b = document.body.classList, open = phone.matches ? b.contains('wm-open') : !b.contains('wm-closed');
     $('.wm-panel-toggle').setAttribute('aria-expanded', open); cutKey();
@@ -840,7 +840,7 @@
     if (q && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(q)) {
       const m = await get(q + 'manifest.json'); if (m) { Object.entries(m.files).forEach(([n, f]) => { f.url = q + n; }); st.tiles = m; }
     }
-    map = new maplibregl.Map({ container: 'wmMap', center: [14, 32], zoom: innerWidth > 760 ? 2.15 : innerHeight > 500 ? 1.15 : 0.75, hash: 'map', attributionControl: { compact: true }, maxPitch: 70, canvasContextAttributes: { antialias: !phone.matches } });
+    map = new maplibregl.Map({ container: 'wmMap', center: [14, 32], zoom: !phone.matches ? 2.15 : innerHeight > 500 ? 1.15 : 0.75, hash: 'map', attributionControl: { compact: true }, maxPitch: 70, canvasContextAttributes: { antialias: !phone.matches } });
     window.__wm = map;
     if (window.NordlMap3D) NordlMap3D.attach(map, { get, onChange: n => { $('#wm3dNote').hidden = !n; } });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
@@ -860,7 +860,7 @@
     map.setStyle(BASES.dark, { transformStyle: latin });
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
     // The browser may take the graphics away (little memory, a computer that slept) and give them back empty: build the map again, or it stays blank
-    NordlMapLost.watch(map, () => map.setStyle(BASES[st.base], { diff: false, transformStyle: latin }));
+    if (window.NordlMapLost) NordlMapLost.watch(map, () => map.setStyle(BASES[st.base], { diff: false, transformStyle: latin }));
     map.getContainer().append($('#wmSat')); $('#wmSat button').onclick = () => setBase('relief'); map.on('zoom', satNote);
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     map.on('moveend', () => { cutKey(); map.once('render', cutKey); });      // the key follows the country in view

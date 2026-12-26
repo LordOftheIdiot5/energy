@@ -22,7 +22,7 @@
 
   const files = {}, loading = {};
   let map, opts, chosen = [], timer = 0, spinning = false, last = null, sim = null, turn = 0;   // sim: the visitor's own things on the Simulated map, instead of real sites
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 760px)');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 760px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse)');
 
   // one flat normal and one colour per triangle, so points are not shared
   function vertices(part, colors) {
