@@ -32,6 +32,12 @@
   // How close the satellite picture can be used: from "soft" on it is coarse and the page says so, from "end" on there is none, instead of one flat colour
   const SAT = { soft: 8, end: 10.5, dot: 'about 500 m' };
   BASES.satellite.layers[1].maxzoom = SAT.end; BASES.satellite.layers[0].paint['background-color'] = ['step', ['zoom'], '#02060b', SAT.end, '#16232e'];
+  // Closer in: Sentinel-2 cloudless by EOX, about 10 m a dot. Only the pictures from 2016 are free for every use (CC BY 4.0); those of later years are not, so the address is fixed.
+  // Its public service promises nothing and may slow down or refuse: see watchS2
+  const S2 = { from: 6, soft: 14, end: 16.5, dot: 'about 10 m' };
+  BASES.satellite.sources.s2 = { type: 'raster', tileSize: 256, minzoom: 0, maxzoom: 14, tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg'],
+    attribution: '<a href="https://cloudless.eox.at">EOxCloudless https://cloudless.eox.at</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>' };
+  BASES.satellite.layers.push({ id: 's2', type: 'raster', source: 's2', minzoom: S2.from, maxzoom: S2.end });
   const DEM = { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 12,
     tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
     attribution: 'Elevation: Mapzen Terrain Tiles (AWS Open Data)' };
@@ -577,7 +583,7 @@
     keys.forEach(k => { k.style.visibility = asked && met.includes(k) ? 'hidden' : ''; }); };
   const simulated = () => !!(window.NordlSim && NordlSim.on);   // the Simulated map never shows real layers
   function applyVisibility() {
-    cutKey();
+    cutKey(); if (map.getLayer('s2')) map.setLayoutProperty('s2', 'visibility', simulated() ? 'none' : 'visible'); satNote();
     CAT.flatMap(g => g.items).forEach(it => (LAYER_IDS[it.id] || [it.id]).forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', st.on.has(it.id) && !simulated() ? 'visible' : 'none'); }));
     sayLost();
   }
@@ -794,13 +800,30 @@
     return { ...style, layers: style.layers.map(l => l.type === 'symbol' && /country|state|city|water_name/.test(l.id) && /name/.test(JSON.stringify(l.layout && l.layout['text-field'] || '')) ? { ...l, layout: { ...l.layout, 'text-field': name } } : l) };
   }
   function setBase(b) {
-    st.base = b;
+    st.base = b; s2Calm(); s2.seen = s2.slow = false; s2.miss = 0;
     document.querySelectorAll('[data-base]').forEach(x => { const on = x.dataset.base === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-    map.setStyle(BASES[b], { transformStyle: latin }); satNote();
+    map.setStyle(baseStyle(), { transformStyle: latin }); satNote();
+  }
+  // The sharper pictures: asked for only while Satellite is chosen, from zoom 6 on, and never on the Simulated map (its report carries the picture with another credit).
+  // When they do not answer, the coarse picture stays and they are left alone for ten minutes, until the visitor chooses Satellite again.
+  const s2 = { off: 0, seen: false, slow: false, miss: 0, wait: 0, quit: 0 }, s2On = () => st.base === 'satellite' && Date.now() > s2.off && !simulated();
+  const baseStyle = () => { const b = BASES[st.base]; if (st.base !== 'satellite' || Date.now() > s2.off) return b; const { s2: _, ...sources } = b.sources; return { ...b, sources, layers: b.layers.filter(l => l.id !== 's2') }; };
+  const s2Calm = () => { clearTimeout(s2.wait); clearTimeout(s2.quit); s2.wait = s2.quit = 0; };
+  function s2Stop() { s2Calm(); if (!map.getSource('s2')) return; s2.off = Date.now() + 600000; if (map.getLayer('s2')) map.removeLayer('s2'); map.removeSource('s2'); satNote(); }
+  function watchS2() {
+    map.on('dataloading', e => { if (e.sourceId !== 's2' || !e.tile) return; if (!s2.wait) s2.wait = setTimeout(() => { s2.slow = true; satNote(); }, 8000);
+      if (!s2.quit && !s2.seen) s2.quit = setTimeout(() => { if (map.getZoom() >= S2.from && s2On()) s2Stop(); else s2Calm(); }, 20000); });
+    map.on('data', e => { if (e.sourceId === 's2' && e.tile) { s2Calm(); s2.seen = true; s2.slow = false; s2.miss = 0; satNote(); } });
+    map.on('error', e => { if (e.sourceId === 's2' && ([429, 503].includes(e.error && e.error.status) || ++s2.miss >= 3)) s2Stop(); });
+    map.on('zoom', satNote);
   }
   function satNote() {
-    const n = $('#wmSat'), z = map.getZoom(), on = st.base === 'satellite' && z >= SAT.soft, none = z >= SAT.end;
-    const t = none ? 'No satellite picture this close.' : `The satellite picture is coarse here: one dot is ${SAT.dot}.`, s = n.querySelector('span'); if (on && s.textContent !== t) s.textContent = t; if (n.hidden === on) { n.hidden = !on; tidy(); }
+    const n = $('#wmSat'), z = map.getZoom(), sharp = s2On(), end = sharp ? S2.end : SAT.end, soft = sharp && s2.seen ? S2.soft : SAT.soft;
+    let t = '';
+    if (st.base === 'satellite' && z >= S2.from) t = z >= end ? 'No satellite picture this close.' + (sharp || simulated() ? '' : ' The sharper pictures do not answer now.')
+      : sharp && s2.seen ? 'Satellite pictures from 2016' + (z >= soft ? `, coarse this close: one dot is ${S2.dot}.` : '') : sharp && s2.slow ? 'The sharper pictures are slow to come. Until then this one is coarse.'
+      : !sharp && !simulated() ? `The sharper pictures do not answer now. This one is coarse: one dot is ${SAT.dot}.` : z >= soft ? `The satellite picture is coarse here: one dot is ${SAT.dot}.` : '';
+    const s = n.querySelector('span'); if (s.textContent !== t) s.textContent = t; n.querySelector('button').hidden = z < soft; n.querySelector('small').hidden = !(sharp && s2.seen && t && z < end); if (n.hidden !== !t) { n.hidden = !t; tidy(); }
   }
   function setProj(p) {
     st.proj = p;
@@ -858,8 +881,8 @@
     map.setStyle(BASES.dark, { transformStyle: latin });
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
     // The browser may take the graphics away (little memory, a computer that slept) and give them back empty: build the map again, or it stays blank
-    NordlMapLost.watch(map, () => map.setStyle(BASES[st.base], { diff: false, transformStyle: latin }));
-    map.getContainer().append($('#wmSat')); $('#wmSat button').onclick = () => setBase('relief'); map.on('zoom', satNote);
+    NordlMapLost.watch(map, () => map.setStyle(baseStyle(), { diff: false, transformStyle: latin }));
+    map.getContainer().append($('#wmSat')); $('#wmSat button').onclick = () => setBase('relief'); watchS2();
     map.on('error', e => { const id = { topo: 'topo', 'nve-published-grid': 'nvegrid', 'nve-grid-national-overview': 'nvegrid' }[e.sourceId]; if (id && st.on.has(id)) status(ITEMS[id].name + ' could not load completely.'); });
     map.on('moveend', () => { cutKey(); map.once('render', cutKey); });      // the key follows the country in view
     setInterval(refreshLive, 600000);

@@ -3,7 +3,7 @@
 <title>World energy infrastructure map | Nordl Energy</title>
 <meta name="description" content="Power lines, substations, every power plant, pipelines, refineries, water plants, dams and live prices on one worldwide map. Open data with sources on every feature.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="world-map.css?v=19">
+<link rel="stylesheet" href="world-map.css?v=20">
 </head>
 <body class="wm">
 <div id="wmMap" class="wm-map" role="application" aria-label="World energy infrastructure map"></div>
@@ -27,6 +27,7 @@
   <details class="wm-about"><summary>About this map</summary>
     <p>Every feature comes from open data, and its source is named in the details panel and in the credits at the bottom right. Positions and statuses are as the source reports them; they are not engineering drawings or confirmed operating status.</p>
     <p>Zoomed in close, power plants of every type, battery parks, dams, refineries, gas and LNG plants, water sites, data centres and high-voltage substations also stand up as 3D models. They are symbols for the type of site, drawn larger than life: one turbine stands for a whole wind farm, and shapes, sizes and directions are not those of the real site. See-through sites are not operating.</p>
+    <p>Satellite: NASA Blue Marble from afar and, closer in, Sentinel-2 cloudless pictures from 2016 by EOX, so anything built later is missing. Your browser asks tiles.maps.eox.at for them only when you choose Satellite.</p>
   </details>
 </aside>
 <div class="wm-base" role="group" aria-label="Map style">
@@ -52,7 +53,7 @@
   <select aria-label="Choose what to connect" hidden></select>
   <button type="button" class="wm-btn" data-middle>Place in the middle</button><button type="button" class="wm-btn" data-cancel>Cancel</button>
 </div>
-<div id="wmSat" class="wm-sat" role="status" hidden><span></span> <button type="button" class="wm-btn">Show the relief map</button></div>
+<div id="wmSat" class="wm-sat" role="status" hidden><span></span> <button type="button" class="wm-btn">Show the relief map</button><small hidden>EOxCloudless <a href="https://cloudless.eox.at">https://cloudless.eox.at</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small></div>
 <p id="wmStatus" class="wm-status" role="status"></p>
 <div id="wmLost" class="wm-lost"></div>
 <noscript><p class="wm-noscript">This map needs JavaScript. The <a href="index.html#energyMap">classic atlas</a> lists the same sources.</p></noscript>
@@ -71,5 +72,5 @@
 <script src="outages-large.js?v=2" defer></script>
 <script src="outage-history.js?v=2" defer></script>
 <script src="map-lost.js?v=1" defer></script>
-<script src="world-map.js?v=28" defer></script>
+<script src="world-map.js?v=29" defer></script>
 </body></html>
