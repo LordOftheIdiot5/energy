@@ -7,7 +7,11 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n, d = 0) => n == null || !isFinite(n) ? '–' : Number(n).toLocaleString('en-GB', { maximumFractionDigits: d, minimumFractionDigits: d });
-  const get = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  // null when it fails, or when no answer has begun after 20 seconds; a large file may take its time once it is on its way
+  const get = async (u, as = 'json', answered) => {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
+    try { const r = await fetch(u, { cache: 'no-cache', signal: stop.signal }); clearTimeout(timer); if (answered) answered(r.status); return r.ok ? await r[as]() : null; } catch { return null; } finally { clearTimeout(timer); }
+  };
   const status = t => { $('#wmStatus').textContent = t || ''; };
 
   // ------------------------------------------------------------------ base map styles
@@ -134,7 +138,7 @@
   // A layer it prepares is held here as { count, attribution, data: an address }, never as a list of sites: MapLibre copies such a
   // list each time any layer or source is added, and that made the page stand still.
   const reader = { worker: null, inMap: null, asked: 0, open: new Map() };
-  const DATA_JS = new URL('world-map-data.js?v=1', document.baseURI).href;
+  const DATA_JS = new URL('world-map-data.js?v=2', document.baseURI).href;
   function ask(what) {
     if (!reader.worker) {
       try { reader.worker = new Worker(DATA_JS); } catch { return Promise.resolve({ error: 'load' }); }
@@ -146,8 +150,9 @@
   // one layer's data: { data, count, attribution, ... } or { error: 'load' | 'read' }
   async function readLayer(id) {
     if (ADAPT[id]) {
-      const d = await get(ITEMS[id].url); if (!d && !OUT[id]) return { error: 'load' };   // no outage file: the layer itself says that we don't know
-      try { const j = await ADAPT[id](d); return { count: j.data.features.length, ...j }; } catch { return { error: 'read' }; }
+      let lost = false; const ask = (u, as) => get(u, as).then(x => { if (!x) lost = true; return x; });
+      const d = await ask(ITEMS[id].url); if (!d && !OUT[id]) return { error: 'load' };   // no outage file: the layer itself says that we don't know
+      try { const j = await ADAPT[id](d, ask); return { count: j.data.features.length, ...j, lost }; } catch { return { error: lost ? 'load' : 'read' }; }
     }
     if (!reader.inMap) reader.inMap = maplibregl.importScriptInWorkers(DATA_JS);
     try { await reader.inMap; } catch { reader.inMap = null; return { error: 'load' }; }
@@ -159,15 +164,15 @@
   const fc = fs => ({ type: 'FeatureCollection', features: fs.filter(Boolean) });
   const ADAPT = {
     // town or region references reviewed in atlas-manufacturing.js (one table, joined on id + place + country), not factory sites
-    mfg: async d => { let places = {};
-      try { const t = await fetch('atlas-manufacturing.js').then(r => r.text()); const a = t.indexOf('const PLACES={'), b = t.indexOf('\n};', a);
+    mfg: async (d, ask) => { let places = {}; const t = await ask('atlas-manufacturing.js', 'text'); if (!t) throw Error('places');
+      try { const a = t.indexOf('const PLACES={'), b = t.indexOf('\n};', a);
         if (a >= 0 && b > a) places = JSON.parse(t.slice(a + 13, b + 2)); } catch (e) { places = {}; }
       return { data: fc((d.rows || []).map(r => { const pl = places[r.id]; return pl && pl[0] === r.location && pl[1] === r.country
         ? pt(pl[2], { name: r.company + ' · ' + r.location, kind: r.equipment, status: r.status, target: r.target, place: pl[3] + ' reference, not the factory site' }) : null; })),
         attribution: 'Company announcements reviewed by Nordl; places from GeoNames (CC BY 4.0)' }; },
     // Statnett measures the Nordic and Baltic links zone by zone; every other European border comes from Energy-Charts.
     // A border that Statnett covers is not drawn a second time from Energy-Charts.
-    flows: async d => { const en = await get('data/energy.json'), g = en && en.grid, now = Date.now(), rows = [], covered = new Set(), seen = new Set();
+    flows: async (d, ask) => { const en = await ask('data/energy.json'), g = en && en.grid, now = Date.now(), rows = [], covered = new Set(), seen = new Set();
       const land = z => z === 'EN' ? 'GB' : /^(NO|SE|DK)[0-9]$/.test(z) ? z.slice(0, 2) : z, pair = (a, b) => [a, b].sort().join('-');
       if (g && g.flows && now - Date.parse(g.checkedAt) < FLOW_MAX_AGE) g.flows.forEach(f => {
         if (f.mw == null) return; const a = f.from === 'EN' ? 'GB' : f.from, b = f.to === 'EN' ? 'GB' : f.to;   // Statnett's 'EN' is England
@@ -192,8 +197,8 @@
       attribution: 'Weather: MET Norway (CC BY 4.0)' }),
     snow: async d => ({ data: fc((d.snow || []).filter(r => isFinite(r.value_mm) && r.value_mm >= 0 && r.date).map(r => pt(r.geometry, { name: r.id === 'Sjusjoen' ? 'Sjusjøen' : r.id, mm: r.value_mm, date: r.date, alt: r.altitude_m, stale: r.stale ? 1 : 0, label: Math.round(r.value_mm) + ' mm' }))),
       attribution: 'Snow model: NVE (NLOD)' }),
-    ...Object.fromEntries(Object.entries(OUT).map(([id, o]) => [id, async d => o.layer(await o.load(u => u === o.URL ? d : get(u)))])),
-    cuthistory: d => NordlOutageHistory.layer(d, get),
+    ...Object.fromEntries(Object.entries(OUT).map(([id, o]) => [id, async (d, ask) => o.layer(await o.load(u => u === o.URL ? d : ask(u)))])),
+    cuthistory: (d, ask) => NordlOutageHistory.layer(d, ask),
     price: async d => priceLayer(d)
   };
   // the latest rows as they are now: their age grows while the page is open, and past the limit they are not drawn
@@ -275,42 +280,48 @@
   function tileUrl(file) {
     const f = st.tiles && st.tiles.files && st.tiles.files[file]; return f && f.url ? 'pmtiles://' + f.url : null;
   }
-  function addOverlays() {
-    if (!map.getSource('dem')) map.addSource('dem', DEM);
-    if (st.base === 'relief' || st.base === 'satellite') {
-      if (!map.getLayer('hill')) map.addLayer({ id: 'hill', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': st.base === 'satellite' ? 0.25 : 0.45, 'hillshade-shadow-color': '#0b1620' } });
-    }
+  // power lines, plants, canals and water towers: the lowest of our own layers, also when their list comes after the others
+  let under = null;      // the top layer of the background map
+  function addTiles() {
+    const order = map.getStyle().layers.map(l => l.id), above = order[order.indexOf(under) + 1], add = l => { if (!map.getLayer(l.id)) map.addLayer(l, order.includes(under) ? above : undefined); };
     const grid = tileUrl('grid.pmtiles'), plants = tileUrl('plants.pmtiles'), water = tileUrl('water.pmtiles');
-    if (water) {
+    if (water && !map.getLayer('towers')) {
       if (!map.getSource('water')) map.addSource('water', { type: 'vector', url: water, attribution: st.tiles.water.attribution });
       const wide = ['match', ['get', 'use'], 'ship', 1.8, 'boat', 1.2, 0.8];
-      map.addLayer({ id: 'canals', type: 'line', source: 'water', 'source-layer': 'canals', layout: { 'line-cap': 'round', 'line-join': 'round' },
+      add({ id: 'canals', type: 'line', source: 'water', 'source-layer': 'canals', layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': ['match', ['get', 'use'], 'ship', CANALS[0][1], 'boat', CANALS[1][1], CANALS[2][1]], 'line-width': ['interpolate', ['linear'], ['zoom'], 1, ['*', wide, 0.6], 6, wide, 13, ['*', wide, 2.6]], 'line-opacity': 0.9 } });
-      map.addLayer({ id: 'towers', type: 'circle', source: 'water', 'source-layer': 'towers',
+      add({ id: 'towers', type: 'circle', source: 'water', 'source-layer': 'towers',
         paint: { 'circle-color': ITEMS.towers.color, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 0.8, 6, 1.5, 10, 3.2, 14, 6], 'circle-stroke-color': '#06101a', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 0, 9, 0.8] } });
     }
     if (grid && !map.getSource('grid')) map.addSource('grid', { type: 'vector', url: grid, attribution: st.tiles.grid.attribution });
     if (plants && !map.getSource('plants')) map.addSource('plants', { type: 'vector', url: plants, attribution: st.tiles.plants.attribution });
-    if (grid) {
-      map.addLayer({ id: 'grid-glow', type: 'line', source: 'grid', 'source-layer': 'lines', filter: gridFilter(),
+    if (grid && !map.getLayer('stations')) {
+      add({ id: 'grid-glow', type: 'line', source: 'grid', 'source-layer': 'lines', filter: gridFilter(),
         paint: { 'line-color': KVCOL, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, ['*', KVW, 2.2], 10, ['*', KVW, 5]], 'line-blur': 4, 'line-opacity': st.base === 'dark' ? 0.28 : 0.12 } });
       const lw = ['interpolate', ['linear'], ['zoom'], 2, ['*', KVW, 0.45], 8, KVW, 14, ['*', KVW, 2.2]];
-      map.addLayer({ id: 'grid', type: 'line', source: 'grid', 'source-layer': 'lines', filter: gridFilter('line'),
+      add({ id: 'grid', type: 'line', source: 'grid', 'source-layer': 'lines', filter: gridFilter('line'),
         layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': KVCOL, 'line-width': lw, 'line-opacity': 0.92 } });
       // underground and submarine cables: dashed (MapLibre cannot vary a dash pattern per feature, hence a layer of their own)
-      map.addLayer({ id: 'grid-cable', type: 'line', source: 'grid', 'source-layer': 'lines', filter: gridFilter('cable'),
+      add({ id: 'grid-cable', type: 'line', source: 'grid', 'source-layer': 'lines', filter: gridFilter('cable'),
         paint: { 'line-color': KVCOL, 'line-width': lw, 'line-dasharray': [2, 1.5], 'line-opacity': 0.92 } });
-      map.addLayer({ id: 'stations', type: 'circle', source: 'grid', 'source-layer': 'substations', minzoom: 4, filter: gridFilter(),
+      add({ id: 'stations', type: 'circle', source: 'grid', 'source-layer': 'substations', minzoom: 4, filter: gridFilter(),
         paint: { 'circle-color': KVCOL, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 1.4, 9, 3, 14, 6], 'circle-stroke-color': '#06101a', 'circle-stroke-width': 0.8 } });
     }
-    if (plants) {
+    if (plants && !map.getLayer('plants')) {
       const r = ['sqrt', ['max', ['coalesce', ['get', 'mw'], 1], 1]];
-      map.addLayer({ id: 'plants', type: 'circle', source: 'plants', 'source-layer': 'plants', filter: plantFilter(),
+      add({ id: 'plants', type: 'circle', source: 'plants', 'source-layer': 'plants', filter: plantFilter(),
         paint: { 'circle-color': TYPECOL,
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['min', 9, ['*', r, 0.08]], 5, ['min', 18, ['+', 1.5, ['*', r, 0.22]]], 10, ['min', 34, ['+', 3, ['*', r, 0.5]]]],
           'circle-opacity': ['match', ['get', 'status'], 'operating', 0.82, 'construction', 0.55, 0.3],
           'circle-stroke-color': TYPECOL, 'circle-stroke-width': ['match', ['get', 'status'], 'operating', 0, 1.2], 'circle-stroke-opacity': 0.9 } });
     }
+  }
+  function addOverlays() {
+    if (!map.getSource('dem')) map.addSource('dem', DEM);
+    if (st.base === 'relief' || st.base === 'satellite') {
+      if (!map.getLayer('hill')) map.addLayer({ id: 'hill', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': st.base === 'satellite' ? 0.25 : 0.45, 'hillshade-shadow-color': '#0b1620' } });
+    }
+    under = map.getStyle().layers.map(l => l.id).pop(); addTiles();
     Object.keys(st.json).forEach(addJsonLayer);
     RASTERS.forEach(id => { if (st.on.has(id)) addRaster(id); });
     if (window.NordlSim) NordlSim.add();
@@ -463,7 +474,8 @@
   async function refreshLive() {
     if (document.hidden) return;
     for (const id of Object.keys(st.json).filter(k => ITEMS[k].live)) {
-      let j = await readLayer(id); if (id === 'flows' && (j.error || !j.count || (j.partial && !st.json.flows.partial))) j = flowsNow(st.json.flows);   // the same figures, now older
+      let j = await readLayer(id); if (!j.error && !j.lost) missing(id, false); else if (OUT[id] && !gone.has(id)) missing(id, true);
+      if (id === 'flows' && (j.error || !j.count || (j.partial && !st.json.flows.partial))) j = flowsNow(st.json.flows);   // the same figures, now older
       if (id === 'price') { if (j.error) j = priceLayer(st.json.price.raw); }      // the hour moves on, also when the file cannot be read: never an old price as this hour's
       else
       if (OUT[id]) { if (!j.cuts) j = OUT[id].layer(st.json[id].cuts); if (!j.count && st.info === id) closeInfo(); if (!j.count) document.querySelectorAll(`#wmInfo [data-also=${id}]`).forEach(x => x.remove()); }   // an old file runs out, even when no new one can be read
@@ -541,23 +553,83 @@
     Object.entries(OUT).forEach(([id, o]) => o.mapKey(map, on.includes(id), (st.json[id] || {}).cuts)); tidy(); };
   // on a phone the keys and the open credits can meet, sooner with a wide font: the credits fold. When the visitor opens them, a key that they reach steps aside until they are closed
   let asked = false;
-  const tidy = () => { const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return;
+  // the line about files that did not come stands beside the outage keys on a wide screen, and above the open credits on a phone.
+  // With the list open a phone has only half a map: the line is then the first thing in the list. With details open it steps aside when there is no room for it and a key
+  const placeLost = () => {
+    const el = $('#wmLost'), box = map && map.getContainer(), list = phone.matches && document.body.classList.contains('wm-open'); el.removeAttribute('style');
+    if (list !== (el.parentElement === $('#wmPanel'))) { if (list) $('#wmPanel').prepend(el); else $('#wmStatus').after(el); }
+    if (!box || list || !el.firstElementChild) return;
+    const me = el.getBoundingClientRect(), rect = q => [...box.querySelectorAll(q)].map(k => k.getBoundingClientRect());
+    if (phone.matches) { const c = rect('.maplibregl-ctrl-attrib')[0]; if (c && c.left < me.right && c.top < me.bottom + 6 && c.top - 6 - me.height > 110) el.style.bottom = `${Math.ceil(innerHeight - c.top + 6)}px`;
+      const now = el.getBoundingClientRect(); if (rect('.cut-onmap, .large-onmap, .hist-onmap').some(k => k.width && k.bottom > now.top && k.top < now.bottom)) el.style.visibility = 'hidden'; return; }
+    const right = Math.max(0, ...rect('.cut-onmap, .large-onmap').filter(k => k.top < me.bottom + 60 && k.right > me.left).map(k => k.right));
+    const info = $('#wmInfo').getBoundingClientRect(), from = right ? Math.ceil(right + 8) : me.left, room = (info.width ? info.left - 8 : innerWidth - 12) - from;
+    if (right) el.style.left = `${from}px`; el.style.maxWidth = `${Math.min(440, Math.floor(room))}px`; if (room < 200) el.style.visibility = 'hidden';      // too narrow to read beside open details
+  };
+  const tidy = () => { placeLost(); const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return;
     const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
-    if (met.length && !asked) line.classList.remove('maplibregl-compact-show');
+    if (met.length && !asked) { line.classList.remove('maplibregl-compact-show'); placeLost(); }
     keys.forEach(k => { k.style.visibility = asked && met.includes(k) ? 'hidden' : ''; }); };
   const simulated = () => !!(window.NordlSim && NordlSim.on);   // the Simulated map never shows real layers
   function applyVisibility() {
     cutKey();
     CAT.flatMap(g => g.items).forEach(it => (LAYER_IDS[it.id] || [it.id]).forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', st.on.has(it.id) && !simulated() ? 'visible' : 'none'); }));
+    sayLost();
+  }
+  // ------------------------------------------------------------------ files that did not come
+  // The layer stays on and is asked for again a few times with growing waits, not while the tab is hidden. One line on the map says
+  // which layers are missing; at the end it offers "Try again". (data-cache.js does the same for the other pages. It keeps a file
+  // once read, while the live layers here are read again every ten minutes, and the large ones in the background.)
+  const WAITS = [3000, 10000, 30000, 90000], gone = new Map();      // layer: { tries, timer, over }
+  // The list of tile files belongs to no single layer: five layers and the search need it. Only an answer that there is no list (404) means "being published"
+  const TILES = 'tiles', TILE_NAMES = 'Power lines, power plants, canals and water towers', isOn = id => id === TILES || st.on.has(id);
+  const readTiles = async () => { let code = 0; const d = await get('data/world-map/tiles-v1.json', 'json', c => { code = c; }); return { d, none: code === 404 }; };
+  const tilesWait = () => gone.has(TILES) ? 'Not loaded' : st.tiles || st.noTiles ? 'Worldwide tiles are being published; back shortly' : 'Loading…';
+  function takeTiles({ d, none }) {
+    if (d && !st.tiles) st.tiles = d;
+    st.noTiles = none && !st.tiles; missing(TILES, !st.tiles && !none); if (!map) return;
+    try { addTiles(); orderLayers(); applyVisibility(); } catch { /* style not parsed yet: addOverlays adds them on style.load */ }
+    if (st.noTiles) status(NO_TILES); renderPanel(); if (st.tiles && $('#wmFind').value) $('#wmFind').oninput();      // a search that was made without the plants
+  }
+  const NO_TILES = 'Worldwide grid and plant tiles are being published; the other layers work now.';
+  function missing(id, lost) {
+    const x = gone.get(id) || { tries: 0 }; clearTimeout(x.timer);
+    if (!lost) gone.delete(id);
+    else { gone.set(id, x); x.over = x.tries >= WAITS.length; if (!x.over) x.timer = setTimeout(askAgain, WAITS[x.tries++] * (.8 + Math.random() * .4), id); }
+    sayLost();
+  }
+  async function askAgain(id) {
+    const x = gone.get(id); if (!x || x.busy) return;
+    if (!isOn(id)) { x.over = true; return; }
+    if (document.hidden) { document.addEventListener('visibilitychange', () => askAgain(id), { once: true }); return; }
+    clearTimeout(x.timer); x.busy = true; sayLost(); const j = await (id === TILES ? readTiles() : readLayer(id)); x.busy = false; if (gone.get(id) !== x) return;
+    if (id === TILES) { takeTiles(j); return; }
+    if (st.json[id] && (j.error || j.lost)) { missing(id, true); return; }      // what is drawn stays
+    const drawn = !!st.json[id]; take(id, j); if (!drawn || j.error) return;
+    try { if (st.at != null && !hours().includes(st.at)) setTime(null); showData(id); } catch { /* the map is changing its base: addOverlays draws it */ }
+  }
+  function tryAgain() { gone.forEach((x, id) => { x.tries = 0; x.over = false; askAgain(id); }); }
+  window.addEventListener('online', tryAgain);
+  function sayLost() {
+    const el = $('#wmLost'), ids = [...gone.keys()].filter(id => simulated() ? id === TILES : isOn(id)), over = ids.some(id => gone.get(id).over);
+    const html = !ids.length ? '' : `<div class="wm-lostnote" role="status" tabindex="-1"><span>Could not be loaded: ${ids.map(id => id === TILES ? (simulated() ? 'the power plants in the search' : TILE_NAMES) : esc((st.json[id] && !OUT[id] ? 'part of ' : '') + ITEMS[id].name)).join('; ')}. ${over ? 'The data exist, but did not reach this page.' : 'The page is trying again by itself.'}</span>${over ? '<button type="button" class="wm-btn" data-lost-again>Try again</button>' : ''}</div>`;
+    if (el.dataset.says === html) return;
+    const had = el.contains(document.activeElement); el.innerHTML = el.dataset.says = html; placeLost(); const b = el.querySelector('button'); if (b) b.onclick = tryAgain; if (had && el.firstElementChild) el.firstElementChild.focus({ preventScroll: true });
   }
   async function ensureJson(id) {
     if (ITEMS[id].kind === 'raster') { try { addRaster(id); } catch { /* style not parsed yet: addOverlays adds it on style.load */ } return; }
-    if (st.json[id] || ITEMS[id].kind !== 'json') return;
+    if (ITEMS[id].kind !== 'json') return;
+    if (gone.has(id)) { const x = gone.get(id); if (x.over) { x.tries = 0; x.over = false; await askAgain(id); } return; }      // switched on again: a new round
+    if (st.json[id]) return;
     status('Loading ' + ITEMS[id].name.toLowerCase() + '…');
     const j = await readLayer(id);
-    if (j.error) { status(ITEMS[id].name + (j.error === 'load' ? ' could not load.' : ' could not be read.')); st.on.delete(id); renderPanel(); return; }
+    status(''); take(id, j);
+  }
+  function take(id, j) {
+    if (j.error === 'load') { missing(id, true); renderPanel(); return; }
+    missing(id, j.lost);
+    if (j.error) { status(ITEMS[id].name + ' could not be read.'); st.on.delete(id); renderPanel(); return; }
     st.json[id] = j;
-    status('');
     // not isStyleLoaded(): it is false while tiles stream in, and the layer (live prices, for one) was then never added
     try { addJsonLayer(id); applyVisibility(); } catch { /* style not parsed yet: addOverlays adds it on style.load */ }
     renderPanel();
@@ -574,9 +646,9 @@
   function renderPanel() {
     if (pressed) { owed = true; return; }
     owed = false; cutKey();
-    const counts = id => OUT[id] && st.json[id] && !OUT[id].usable(st.json[id].cuts) ? '' : st.json[id] ? ` <span class="wm-n">${fmt(st.json[id].count)}</span>` : '';
+    const counts = id => OUT[id] && st.json[id] && !OUT[id].usable(st.json[id].cuts) ? '' : st.json[id] ? ` <span class="wm-n">${fmt(st.json[id].count)}</span>` : gone.has(id) && st.on.has(id) ? ' <span class="wm-n">not loaded</span>' : '';
     const tileOk = it => it.kind !== 'tiles' || tileUrl(it.file);
-    const wait = 'Worldwide tiles are being published; back shortly', sw = it => `<span class="wm-sw" style="--c:${esc(it.color || (it.id === 'plants' ? '#ffd166' : '#ff8a3d'))}"></span>`;
+    const wait = tilesWait(), can = it => tileOk(it) || gone.has(TILES), sw = it => `<span class="wm-sw" style="--c:${esc(it.color || (it.id === 'plants' ? '#ffd166' : '#ff8a3d'))}"></span>`;
     const chosen = CAT.flatMap(g => g.items).filter(it => st.on.has(it.id)), held = document.activeElement && document.activeElement.closest('#wmLayers') ? document.activeElement : null;
     const back = held && ['layer', 'view', 'remove', 'kv', 'mw', 'nve', 'type', 'status', 'hist', 'histgo'].filter(k => k in held.dataset).map(k => `[data-${k}${held.dataset[k] ? `="${held.dataset[k]}"` : ''}]`)[0];
     const extra = it => `
@@ -597,7 +669,7 @@
       <section class="wm-on"><div class="wm-head"><h2>On your map</h2>${chosen.length ? '<button type="button" class="wm-btn" data-clear>Clear all</button>' : ''}</div>${chosen.length ? chosen.map(it => `<div class="wm-row" data-on="${it.id}">${sw(it)}<span>${esc(it.name)}${counts(it.id)}${tileOk(it) ? '' : `<small>${wait}</small>`}${OUT[it.id] && st.json[it.id] ? `<small class="wm-cuts">${OUT[it.id].html(st.json[it.id].cuts)}</small>` : ''}${it.id === 'cuthistory' ? `<small>${NordlOutageHistory.words()}</small>` : ''}${it.id === 'flows' && st.json.flows ? `<small data-flow-age>${esc(oldFlows())}</small>` : ''}${it.id === 'price' && st.json.price ? `<small data-no-price>${esc(noPrice())}</small>` : ''}</span><button type="button" class="wm-rm" data-remove="${it.id}" aria-label="Remove ${esc(it.name)}" title="Remove">×</button></div>${more(it)}`).join('') : '<p class="wm-note">Nothing yet. Pick a view above or a layer below.</p>'}</section>
       <h2 class="wm-add">Add a layer</h2>`
       + CAT.map(g => { const n = g.items.filter(it => st.on.has(it.id)).length; return `<details class="wm-group" data-group="${esc(g.group)}"${st.open.has(g.group) ? ' open' : ''}><summary><h2>${esc(g.group)}</h2><span class="wm-n">${n ? n + ' of ' : ''}${g.items.length}</span></summary>${g.items.map(it => `
-      <label class="wm-layer${tileOk(it) ? '' : ' off'}"><input type="checkbox" data-layer="${it.id}"${st.on.has(it.id) && tileOk(it) ? ' checked' : ''}${tileOk(it) ? '' : ' disabled'}>
+      <label class="wm-layer${can(it) ? '' : ' off'}"><input type="checkbox" data-layer="${it.id}"${st.on.has(it.id) && can(it) ? ' checked' : ''}${can(it) ? '' : ' disabled'}>
         ${sw(it)}<span>${esc(it.name)}${counts(it.id)}${it.mb && !st.json[it.id] ? ` <span class="wm-mb">${it.mb} MB</span>` : ''}
         ${it.note || !tileOk(it) ? `<small>${esc(tileOk(it) ? it.note : wait)}</small>` : ''}</span></label>`).join('')}</details>`; }).join('')
       + `<div class="wm-acts"><button type="button" class="wm-btn" data-copy>Copy link to this view</button><button type="button" class="wm-btn" data-reset>Start over</button></div>`
@@ -692,8 +764,9 @@
     const f = st.tiles && st.tiles.files && st.tiles.files['plants-search-v1.json'], ids = Object.keys(st.json);
     const r = await ask({ ask: 'find', q, url: f && f.url, ids: ids.filter(id => !ADAPT[id]) });
     const here = id => st.json[id].data.features.filter(x => x.geometry.type === 'Point' && String(x.properties.name || '').toLowerCase().includes(q)).map(x => ({ name: x.properties.name, ll: x.geometry.coordinates }));
-    return (r.plants || []).map(p => ({ name: p[1], sub: `${p[3]} · ${fmt(p[5])} MW · ${p[2]}`, ll: [p[6], p[7]], z: 10 }))
+    const hits = (r.plants || []).map(p => ({ name: p[1], sub: `${p[3]} · ${fmt(p[5])} MW · ${p[2]}`, ll: [p[6], p[7]], z: 10 }))
       .concat(ids.flatMap(id => (ADAPT[id] ? here(id) : (r.sites || {})[id] || []).map(h => ({ ...h, sub: ITEMS[id].name, z: 10 }))).slice(0, 4));
+    hits.short = r.lost || (!st.tiles && !st.noTiles); return hits;
   }
   function bindSearch() {
     const box = $('#wmFind'), list = $('#wmHits'); let hits = [], t;
@@ -702,7 +775,7 @@
       const q = box.value.trim().toLowerCase(); if (q.length < 3) { list.hidden = true; return; }
       const found = await search(q); if (q !== box.value.trim().toLowerCase()) return;   // typed on meanwhile
       hits = found;
-      list.innerHTML = hits.length ? hits.map((h, i) => `<li role="option" data-i="${i}" tabindex="-1"><b>${esc(h.name)}</b><small>${esc(h.sub)}</small></li>`).join('') : '<li class="none">No match in the loaded layers</li>';
+      list.innerHTML = hits.length ? hits.map((h, i) => `<li role="option" data-i="${i}" tabindex="-1"><b>${esc(h.name)}</b><small>${esc(h.sub)}</small></li>`).join('') : `<li class="none">No match in the loaded layers${hits.short ? '. The list of power plants has not loaded' : ''}</li>`;
       list.hidden = false; list.querySelectorAll('[data-i]').forEach(li => li.onclick = () => go(hits[+li.dataset.i]));
     }, 180); };
     box.onkeydown = e => { if (e.key === 'Enter' && hits[0]) go(hits[0]); if (e.key === 'Escape') list.hidden = true; };
@@ -750,7 +823,8 @@
     bindPanel();
     if (!window.maplibregl) { status('The map library could not load.'); return; }
     if (window.pmtiles) { const proto = new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles', proto.tile); }
-    st.tiles = await get('data/world-map/tiles-v1.json');
+    // the map waits four seconds for the list at most: when it comes later, or not at all, everything else is there
+    { const list = readTiles(), soon = await Promise.race([list, new Promise(done => setTimeout(done, 4000))]); if (soon) takeTiles(soon); else list.then(takeTiles); }
     const q = new URLSearchParams(location.search).get('tiles');   // local review of a tile build: ?tiles=http://127.0.0.1:PORT/
     if (q && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(q)) {
       const m = await get(q + 'manifest.json'); if (m) { Object.entries(m.files).forEach(([n, f]) => { f.url = q + n; }); st.tiles = m; }
@@ -762,7 +836,8 @@
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     { const line = document.querySelector('.maplibregl-ctrl-attrib'), left = document.querySelector('.maplibregl-ctrl-bottom-left');
       if (line) line.addEventListener('click', () => { asked = line.classList.contains('maplibregl-compact-show'); tidy(); });
-      if (line && left && typeof ResizeObserver === 'function') { const watch = new ResizeObserver(tidy); [line, left, map.getContainer()].forEach(x => watch.observe(x)); } }
+      if (line && left && typeof ResizeObserver === 'function') { const watch = new ResizeObserver(tidy); [line, left, map.getContainer(), $('#wmInfo')].forEach(x => watch.observe(x));
+        new MutationObserver(placeLost).observe(left, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] }); } }      // a key that comes, goes or moves
     // MapLibre sizes itself again 50 ms after a change, with the room it finds at that moment. When the details close and the list opens just around it, that is the
     // full height, and the browser reports no change afterwards because the room is half again: look once more in the next frame
     map.on('resize', () => requestAnimationFrame(() => { const c = map.getCanvas(), b = map.getContainer(); if (b.clientWidth && b.clientHeight && (c.clientWidth !== b.clientWidth || c.clientHeight !== b.clientHeight)) { map.resize(); map.triggerRepaint(); } }));
@@ -810,7 +885,7 @@
     bindTime(); renderPanel(); bindSearch();
     if (window.NordlSim) NordlSim.attach(map, { get, esc, fmt, status, closeInfo, panelState, onMode: on => { if (on && timer) stopPlay(); applyVisibility(); } });
     for (const id of st.on) await ensureJson(id);
-    if (!st.tiles) status('Worldwide grid and plant tiles are being published; the other layers work now.');
+    if (st.noTiles) status(NO_TILES);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

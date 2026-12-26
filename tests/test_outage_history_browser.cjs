@@ -145,7 +145,7 @@ const KEYS = ['.hist-onmap', '.cut-onmap', '.large-onmap'];
     }
     // a file that does not come is said, and nothing is drawn
     {
-      const p = await open(browser, 1200, '?layers=cuthistory', p => p.route('**/outage-history-v1.json*', r => r.abort())); await p.waitForFunction(() => /could not load/.test(document.querySelector('#wmStatus').innerText), null, { timeout: 30000 });
+      const p = await open(browser, 1200, '?layers=cuthistory', p => p.route('**/outage-history-v1.json*', r => r.abort())); await p.waitForFunction(() => /Could not be loaded: How often the power goes out/.test(document.querySelector('#wmLost').innerText), null, { timeout: 30000 });
       assert.equal(await p.locator('.hist-onmap').count(), 0); await p.context().close();
     }
     // power flows: the sources do not agree on DK2-SE4, so a grey broken line, no arrow, and the words
