@@ -140,10 +140,12 @@
       const big = D.eu.flows.slice().sort((a, b) => b.mw - a.mw)[0];
       // one figure over two hours old is enough: the sum is then not from now
       const old = lv.filter(c => isOld(c.live.at)), first = oldest(lv.map(c => c.live.at)), now = lv.length > 0 && !old.length, part = old.length ? ', ' + (old.length < lv.length ? 'oldest ' : '') + ageNote(first) : '';
-      const cut = gone('rp', 'eg', 'en', 'gb');
-      badge.textContent = (now ? 'Live · ' : lv.length ? 'Latest figures · ' : cut ? 'Not loaded · ' : 'No recent generation figures · ') + R.name; badge.className = 'pm-eyebrow';
-      $('pmLede').textContent = cut ? 'Some of the figures have not loaded, so not all countries are counted.' : now ? `${lv.length} of ${cs.length} countries reporting live generation.`
+      // a missing file adds a note and never takes the count or the age away; without the countries or the main source there is nothing to count
+      const main = gone('rp', 'eg'), cut = main || gone('en', 'gb');
+      badge.textContent = (now ? 'Live · ' : lv.length ? 'Latest figures · ' : main ? 'Not loaded · ' : 'No recent generation figures · ') + R.name; badge.className = 'pm-eyebrow';
+      $('pmLede').textContent = main && !lv.length ? '' : now ? `${lv.length} of ${cs.length} countries reporting live generation.`
         : `${lv.length} of ${cs.length} countries have generation figures from the last 7 hours.` + (old.length ? ` ${old.length === lv.length ? 'All' : old.length} over 2 hours old (oldest: ${ageNote(first)}).` : '');
+      if (cut) $('pmLede').textContent = ($('pmLede').textContent + ' Some of the figures have not loaded, so not all countries are counted.').trim();
       if (firsts.length) $('pmLede').textContent += ` Not in the totals: ${firsts.join(', ')}. ${NordlGeneration.FIRST}`;
       kp.push(kpi(now ? 'Generation now' : 'Generation, latest', gen ? fmt(gen / 1000) + ' GW' : null, lv.length + ' countries' + part, 'rp', 'eg'));
       kp.push(kpi(now ? 'Renewable share now' : 'Renewable share, latest', gen ? fmt(100 * ren / gen) + ' %' : null, 'hydro, wind, solar, biomass' + part, 'rp', 'eg'));

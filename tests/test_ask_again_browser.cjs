@@ -12,7 +12,7 @@ async function run(width, height) {
   const visit = async (address, lost) => {      // lost: { part of a file's name: how many requests fail, or 'hangs': no answer at all }
     const c = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce' }), p = await c.newPage(), errors = [], asked = {}; p.setDefaultTimeout(+process.env.WAIT || 45000);
     p.on('pageerror', e => errors.push(String(e.message))); p.on('requestfailed', r => { if (!Object.keys(lost).some(k => r.url().includes(k))) net.push(`${r.url().slice(0, 120)} ${(r.failure() || {}).errorText}`); }); await p.addInitScript(hurry);
-    for (const k of Object.keys(lost)) { asked[k] = 0; await c.route(u => u.pathname.includes(k), r => { asked[k]++; if (lost[k] === 'hangs') return; if (lost[k] > 0) { lost[k]--; return r.abort(); } return r.continue(); }); }
+    for (const k of Object.keys(lost)) { asked[k] = 0; await c.route(u => u.pathname.includes(k), r => { asked[k]++; if (lost[k] === 'hangs') return; if (lost[k] === 'none') return r.fulfill({ status: 404, body: '' }); if (lost[k] > 0) { lost[k]--; return r.abort(); } return r.continue(); }); }
     await p.goto(base + address, { waitUntil: 'domcontentloaded' });
     const text = s => p.locator(s).first().innerText(), says = (s, re) => p.waitForFunction(([s, re]) => new RegExp(re).test((document.querySelector(s) || {}).textContent || ''), [s, re.source]);
     const shot = async n => { if (shots) { await p.waitForTimeout(500); await p.screenshot({ path: `${shots}/${n}_${width}.png` }); } };
@@ -20,6 +20,11 @@ async function run(width, height) {
     const end = async () => { assert.deepEqual(errors, []); await c.close(); };
     return { p, errors, asked, lost, text, says, shot, seen, end };
   };
+  // the search list has 15 MB: here a short one of the same shape
+  const plantList = v => v.p.context().route(u => u.pathname.includes('plants-search-v1'), r => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { rows: [['g1', 'Testberg wind farm', 'Norway', 'wind', 'operating', 120, 9.5, 60.5]] } }));
+  const find = async (v, re) => { if (phone && !await v.p.locator('#wmFind').isVisible()) await v.p.locator('.wm-panel-toggle').click(); await v.p.locator('#wmFind').fill('testberg'); await v.says('#wmHits', re); };
+  const tileLayers = v => v.p.waitForFunction(() => { const m = window.__wm; return m && m.getLayer && ['grid', 'stations', 'plants', 'canals', 'refineries'].every(l => m.getLayer(l)); });
+  const lowest = v => v.p.evaluate(() => { const o = window.__wm.getLayersOrder(), at = l => o.indexOf(l); return at('canals') < at('grid') && at('grid') < at('plants') && at('plants') < at('refineries'); });
   const NEVER = 1e9, cases = {
     'briefings: the list comes at the third try': async () => {
       const v = await visit('briefings.html', { 'briefings/index.json': 2 }); await v.p.waitForSelector('#days a'); await v.p.waitForSelector('#brief .story');
@@ -46,6 +51,8 @@ async function run(width, height) {
     'power map: prices, shares and US figures never come': async () => {
       let v = await visit('power-map.html?region=europe', { 'data/energy.json': NEVER }); await v.says('.pm-says', /day-ahead prices and Nordic generation.*Try again/); assert.match(await v.p.locator('#pmTop').textContent(), /not loaded/); // the United Kingdom's share comes from files that did load: when those are over 7 hours old, "no data" is true for it
       const rows = await v.p.locator('#pmTop tbody tr').evaluateAll(l => l.map(x => x.textContent)); assert.ok(rows.length > 5); for (const x of rows.filter(x => !x.startsWith('United Kingdom'))) assert.doesNotMatch(x, /no data/); await v.shot('power_prices'); await v.end();
+      v = await visit('power-map.html?region=europe', { 'gb-fuel-mix-v1.json': NEVER }); await v.says('.pm-says', /generation in Great Britain.*Try again/);
+      assert.match(await v.p.locator('#pmLede').textContent(), /[0-9]+ of [0-9]+ countries .*so not all countries are counted[.]/, 'the count stays'); assert.doesNotMatch(await v.p.locator('#pmBadge').textContent(), /Not loaded/); await v.end();
       v = await visit('power-map.html?region=north-america', { 'ember-renewables-v1.json': NEVER, 'us-grid-v1.json': NEVER }); await v.says('.pm-says', /yearly wind and solar shares; demand and generation in the United States.*Try again/); const k = await v.p.locator('#pmKpis').textContent(); assert.match(k, /Wind \+ solar shareNot loaded/); assert.match(k, /US demand, averageNot loaded/); await v.end();
     },
     'world map: a layer comes at the third try': async () => {
@@ -82,6 +89,30 @@ async function run(width, height) {
       await v.p.mouse.click(spot.x, spot.y); await v.p.locator('#wmInfo .wm-x').waitFor(); await v.p.waitForTimeout(600);
       const met = await v.p.evaluate(() => { const at = e => e.getBoundingClientRect(), l = document.querySelector('#wmLost'), a = at(l); if (getComputedStyle(l).visibility === 'hidden') return []; return [...document.querySelectorAll('.large-onmap, #wmInfo, .wm-top')].filter(e => { const b = at(e); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map(e => e.id || e.className); });
       await v.shot('line_details'); assert.deepEqual(met, []); await v.p.locator('#wmInfo .wm-x').click(); await v.p.waitForTimeout(600); assert.ok(await v.p.locator('#wmLost button').isVisible(), 'back when the details are closed'); await v.seen('#wmLost button'); await v.end();
+    },
+    'world map: the list of tile files comes at the third try': async () => {
+      const v = await visit('map.html?layers=grid,plants,refineries', { 'tiles-v1.json': 2 }); await plantList(v); await tileLayers(v); assert.equal(v.asked['tiles-v1.json'], 3); assert.equal(await v.p.locator('#wmLost').textContent(), '');
+      assert.ok(await lowest(v), 'under the layers that came first'); assert.equal(await v.p.evaluate(() => window.__wm.getLayoutProperty('plants', 'visibility')), 'visible'); assert.equal(await v.p.evaluate(() => window.__wm.getLayoutProperty('canals', 'visibility')), 'none');
+      assert.doesNotMatch(await v.p.locator('#wmLayers').textContent() + await v.p.locator('#wmStatus').textContent(), /being published|[Nn]ot loaded/); await find(v, /Testberg wind farm/); await v.end();
+    },
+    'world map: the list of tile files never comes': async () => {
+      const v = await visit('map.html?layers=grid,plants,refineries', { 'tiles-v1.json': NEVER }); await plantList(v); await v.says('#wmLost', /Could not be loaded: Power lines, power plants.*Try again/); await v.p.waitForFunction(() => window.__wm.getLayer('refineries'));
+      assert.equal(v.asked['tiles-v1.json'], 5); assert.doesNotMatch(await v.p.locator('#wmLayers').textContent() + await v.p.locator('#wmStatus').textContent(), /being published/); for (const id of ['grid', 'plants']) { assert.match(await v.p.locator(`[data-on="${id}"]`).textContent(), /Not loaded/); assert.ok(await v.p.locator(`[data-layer="${id}"]`).evaluate(e => e.checked), id + ' stays on'); }
+      await v.seen('#wmLost button'); await v.shot('tiles_never'); await find(v, /No match.*list of power plants has not loaded/);
+      v.lost['tiles-v1.json'] = 0; await v.p.locator('#wmLost button').click(); await tileLayers(v); await v.says('#wmHits', /Testberg wind farm/); assert.ok(await lowest(v)); assert.equal(await v.p.locator('#wmLost').textContent(), ''); await v.shot('tiles_came'); await v.end();
+    },
+    'world map: the list of tile files gets no answer': async () => {
+      const v = await visit('map.html?layers=grid,refineries', { 'tiles-v1.json': 'hangs' }); await v.p.waitForFunction(() => window.__wm && window.__wm.getLayer && window.__wm.getLayer('refineries')); assert.equal(v.asked['tiles-v1.json'], 1, 'the map does not wait for it'); await v.says('#wmLost', /Power lines, power plants/); await v.end();
+    },
+    'world map: there is no list of tile files': async () => {
+      const v = await visit('map.html?layers=grid,refineries', { 'tiles-v1.json': 'none' }); await v.says('#wmStatus', /being published/); await v.says('[data-on="grid"]', /being published/); await v.p.waitForTimeout(2000); assert.equal(v.asked['tiles-v1.json'], 1); assert.equal(await v.p.locator('#wmLost').textContent(), ''); assert.ok(await v.p.locator('[data-layer="grid"]').isDisabled()); await v.end();
+    },
+    'simulated map: the list of tile files comes at the third try, and never': async () => {
+      const ready = v => v.p.waitForFunction(() => window.NordlSim && NordlSim.on && window.__wm && window.__wm.getLayer && window.__wm.getLayer('sim-dot'));
+      let v = await visit('map.html?map=simulated&layers=grid,plants,refineries', { 'tiles-v1.json': 2 }); await plantList(v); await ready(v); await v.p.waitForFunction(() => window.__wm.getLayer('plants')); assert.equal(v.asked['tiles-v1.json'], 3);
+      assert.equal(await v.p.evaluate(() => window.__wm.getLayoutProperty('plants', 'visibility')), 'none', 'no real layers on the Simulated map'); assert.equal(await v.p.locator('#wmLost').textContent(), ''); await find(v, /Testberg wind farm/); await v.end();
+      v = await visit('map.html?map=simulated&layers=grid,plants,refineries', { 'tiles-v1.json': NEVER }); await plantList(v); await ready(v); await v.says('#wmLost', /Could not be loaded: the power plants in the search.*Try again/); await v.seen('#wmLost button'); await v.shot('tiles_sim');
+      await v.p.locator('[data-mode=real]').click(); await v.says('#wmLost', /Power lines, power plants/); v.lost['tiles-v1.json'] = 0; await v.p.locator('#wmLost button').evaluate(b => b.click()); await tileLayers(v); assert.equal(await v.p.evaluate(() => window.__wm.getLayoutProperty('plants', 'visibility')), 'visible'); await v.end();
     },
     'simulated map: a file that gets no answer': async () => {
       const v = await visit('map.html?map=simulated', { 'nordic-climate-v1.json': 'hangs' }); await v.p.waitForFunction(() => window.NordlSim && NordlSim.on && window.__wm && window.__wm.getLayer && window.__wm.getLayer('sim-dot'));

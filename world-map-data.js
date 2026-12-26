@@ -96,7 +96,7 @@
     async find({ q, url, ids }) {
       if (url && !plants) plants = get(url).then(d => { if (d && d.rows) return d.rows.map(r => [r, (r[1] + ' ' + r[2]).toLowerCase()]); plants = null; return []; });
       const some = (list, test, n) => { const out = []; for (const x of list || []) if (test(x)) { out.push(x); if (out.length === n) break; } return out; };
-      return { plants: some(await plants, x => x[1].includes(q), 8).map(x => x[0]),
+      const list = await plants; return { lost: !!url && !plants, plants: some(list, x => x[1].includes(q), 8).map(x => x[0]),
         sites: Object.fromEntries(ids.map(id => [id, some(names[id], x => x[1].includes(q), 4).map(x => ({ name: x[0], ll: x[2] }))])) };
     }
   };
