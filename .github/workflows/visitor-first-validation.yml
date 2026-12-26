@@ -287,7 +287,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_page_maps_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_global_overview_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_control_room_browser.cjs
-      - name: Infrastructure map: layers, outages and prices
+      - name: Infrastructure map, its layers, outages and prices
         if: matrix.part == 'map-layers'
         run: |
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
@@ -307,7 +307,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_maps_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outage_history_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_prices_age_browser.cjs
-      - name: Infrastructure map: lost files, phones, presses and labels
+      - name: Infrastructure map with lost files, on phones, presses and labels
         if: matrix.part == 'map-use'
         run: |
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
