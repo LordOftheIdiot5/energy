@@ -16,14 +16,16 @@ const top = Math.floor(Date.now() / HOUR) * HOUR, hour = n => new Date(top - n *
     for (const width of [1200, 390]) for (const [name, g] of Object.entries(cases)) {
       const p = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' }), errors = [], label = `${width} ${name}`, est = name === 'estimated'; p.on('pageerror', e => errors.push(String(e)));
       for (const [f, json] of [['energy', { ...en, grid: g }], ['europe-grid-v1', eg], ['gb-fuel-mix-v1', gb]]) await p.route(`**/data/${f}.json*`, r => r.fulfill({ json }));
-      await p.goto(base, { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.locator('#ov2 [data-layer=demand]').click();
+      await p.goto(base, { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 });
+      // the page draws itself again with each file that comes, and a press in that very moment is lost: all files first
+      await p.waitForLoadState('networkidle'); await p.locator('#ov2 [data-layer=demand]').click(); await p.waitForFunction(() => document.querySelector('#ov2 [data-layer=demand]').getAttribute('aria-pressed') === 'true', null, { timeout: 10000 }).catch(() => { throw Error(label + ': the press on Demand was lost'); });
       const flat = s => s.replace(/\s+/g, ' '), all = async () => flat(await p.locator('#ov2').innerText());
       const tip = async k => flat(await p.evaluate(k => { document.querySelector(`#ov2 .ov2-shape[data-sel=${k}]`).dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300 })); return document.querySelector('#ov2 .ov2-tip').innerText; }, k));
       await p.waitForFunction(() => /not known for/.test(document.querySelector('#ov2 .ov2-kpis').innerText), null, { timeout: 30000 });
       // 45 + 50 GW, and 14 GW for Sweden when it can be worked out; never Great Britain's 30 GW or Italy's 26 GW of generation
       const total = est ? '109.0' : '95.0', count = est ? 3 : 2, left = est ? /not known for (Great Britain and Italy|Italy and Great Britain)/ : /not known for [A-Z][^;]*Sweden|not known for Sweden/, k = flat(await p.locator('#ov2 .ov2-kpis').innerText());
       assert.match(k, new RegExp(`Demand ${total.replace('.', '\\.')} ?GW ${count} of \\d+ countries reporting; `), `${label}: ${k}`); assert.match(k, left, `${label}: ${k}`);
-      assert.match(await all(), new RegExp(`${total.replace('.', '\\.')} GW total of ${count} countries; not known for`), label);
+      assert.match(await all(), new RegExp(`${total.replace('.', '\\.')} GW total of ${count} countries; not known for`), `${label}: ${await all()}`);
       const list = flat(await p.locator('#ov2 .ov2-row').allInnerTexts().then(a => a.join(' | '))); assert.match(list, /France 50\.0 GW/, label); assert.doesNotMatch(list, /Great Britain|Italy/, label); if (est) assert.match(list, /Sweden \(est\.\) 14\.0 GW/, `${label}: ${list}`);
       if (shots) await p.screenshot({ path: `${shots}/use-overview-${name}-${width}.png`, fullPage: true });
       let t = await tip('GB'); assert.match(t, /What it uses is not known.*Demand not known.*Made 30\.0 GW/, `${label}: ${t}`); t = await tip('DE'); assert.match(t, /Demand 45\.0 GW/, label); assert.doesNotMatch(t, /Made|est\.\) 45/, label);
