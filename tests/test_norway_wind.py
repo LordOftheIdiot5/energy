@@ -86,7 +86,7 @@ class Files(unittest.TestCase):
         missing = [p["name"] for p in self.nve if p["mw"] >= 20 and w.key(p["name"]) not in shown and w.key(p["name"]).rstrip("0123456789") not in shown]
         self.assertEqual(missing, [])
         self.assertIn(HYWIND, [p[4] for p in ours])
-        self.assertEqual({x[0].split()[0]: x[1] for x in d["plantNotes"]}, {"Hywind": "note", "Mehuken": "size", "Nygardsfjellet": "size"})
+        self.assertEqual({x[0].split()[0]: x[1] for x in d["plantNotes"] if x[3] == "NVE" or x[0] == HYWIND}, {"Hywind": "note", "Mehuken": "size", "Nygardsfjellet": "size"})
         # one that is left out was looked at first: a name spelled differently must not take a real wind farm away
         self.assertEqual([x for x in d["plantsLeftOut"] if x[2] == w.NOT_LISTED], [])
         self.assertIn("Hordavind wind farm", [x[0] for x in d["plantsLeftOut"]])

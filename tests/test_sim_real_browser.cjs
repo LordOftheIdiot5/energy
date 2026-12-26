@@ -140,8 +140,8 @@ async function run(width, height) {
     if (phone) await p.evaluate(() => document.querySelector('[data-base="satellite"]').click()); else await p.locator('[data-base="satellite"]').click(); await p.waitForFunction(() => window.__wm.getLayer('sat') && window.__wm.getLayer('real-here-line') && window.__wm.getLayer('sim-dot'), null, { timeout: 30000 }); assert.ok(await drawn('real-here') > 0);
     await p.evaluate(() => document.querySelector('[data-mode="real"]').click()); for (const id of ['real-here', 'sim', 'sim-links', 'sim-real', 'sim-draft']) assert.equal(await drawn(id), 0, id + ' on the ordinary map'); assert.equal(await p.evaluate(() => NordlReal.on), false); assert.ok(!await p.locator('#wmInfo').isVisible());
     await p.evaluate(() => document.querySelector('[data-mode="sim"]').click()); assert.equal((await items()).length, 1); assert.equal(await drawn('real-here'), 0, 'off until asked for again');
-    // outside the Nordic countries it says so
-    await look({ center: [2.3, 48.8], zoom: 9, pitch: 0 }); await still(); await menu(); await click('[data-real="show"]'); await p.waitForFunction(() => /Norway, Sweden, Finland and Denmark so far/.test(document.querySelector('[data-here]').textContent), null, { timeout: 30000 });
+    // where we have nothing it says so (the countries outside the Nordics have a test of their own, test_europe_real_browser.cjs)
+    await look({ center: [2.3, 48.8], zoom: 9, pitch: 0 }); await still(); await menu(); await click('[data-real="show"]'); await p.waitForFunction(() => /This works in Norway, Sweden, Finland, .* so far/.test(document.querySelector('[data-here]').textContent), null, { timeout: 30000 });
     if (!phone) await lateAnswer(c);
     assert.deepEqual(errors, []); console.log('PASS real things in a build', width);
   } catch (e) { console.error(width, await tell()); throw e; } finally { await browser.close(); }
