@@ -799,8 +799,8 @@
     map.setStyle(BASES[b], { transformStyle: latin }); satNote();
   }
   function satNote() {
-    const n = $('#wmSat'), z = map.getZoom(), on = st.base === 'satellite' && z >= SAT.soft, none = z >= SAT.end; if (n.hidden === on) n.hidden = !on;
-    const t = none ? 'No satellite picture this close.' : `The satellite picture is coarse here: one dot is ${SAT.dot}.`, s = n.querySelector('span'); if (on && s.textContent !== t) s.textContent = t;
+    const n = $('#wmSat'), z = map.getZoom(), on = st.base === 'satellite' && z >= SAT.soft, none = z >= SAT.end;
+    const t = none ? 'No satellite picture this close.' : `The satellite picture is coarse here: one dot is ${SAT.dot}.`, s = n.querySelector('span'); if (on && s.textContent !== t) s.textContent = t; if (n.hidden === on) { n.hidden = !on; tidy(); }
   }
   function setProj(p) {
     st.proj = p;
