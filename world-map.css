@@ -80,7 +80,7 @@ button, input, select { font: inherit; color: inherit; }
 .wm-chip.on { background: rgba(242, 165, 65, .18); color: var(--ink); }
 .wm-sep { width: 1px; background: var(--line); margin: 4px 2px; }
 
-.wm-info { position: fixed; z-index: 3; top: 62px; right: 12px; width: 320px; max-height: calc(100% - 140px); overflow: auto; padding: 14px 16px;
+.wm-info { position: fixed; z-index: 3; top: 62px; right: 12px; width: 320px; max-height: calc(100% - 216px); overflow: auto; padding: 14px 16px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(10px); }
 .wm-info h2 { margin: 2px 0 10px; font-size: 17px; line-height: 1.25; padding-right: 22px; }
 .wm-kicker { margin: 0; color: var(--ink3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
@@ -95,6 +95,13 @@ button, input, select { font: inherit; color: inherit; }
 .wm-x { position: absolute; top: 8px; right: 10px; border: 0; background: transparent; font-size: 22px; line-height: 1; color: var(--ink2); cursor: pointer; }
 .wm-status { position: fixed; z-index: 2; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; padding: 0 12px; color: var(--ink2); font-size: 12px; text-shadow: 0 1px 3px #000; pointer-events: none; }
 .wm-timed .wm-status { bottom: 84px; }
+/* away from the colour keys: they are at the bottom left here, and at the top left on a phone */
+.wm-lost { position: fixed; z-index: 1; left: 384px; top: 66px; width: max-content; max-width: min(440px, calc(100% - 396px)); }
+.wm-closed .wm-lost { left: 12px; }
+.wm-lostnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 14px; border: 1px solid #6b5426; border-left: 3px solid #f2a541; border-radius: 8px; background: #1d1a12; color: #ffe3b0; font-size: 13px; line-height: 1.45; }
+.wm-lostnote > span { flex: 1 1 200px; min-width: 0; }
+.wm-lostnote:focus { outline: none; }
+.wm-lostnote .wm-btn { min-height: 44px; border-color: #f2a541; color: #ffe3b0; }
 .wm-3dnote { position: fixed; z-index: 2; right: 12px; top: 62px; margin: 0; padding: 3px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--ink2); font-size: 12px; pointer-events: none; }
 .wm-3dnote[hidden] { display: none; }
 /* time bar: over the map, clear of the panel on its left and the zoom buttons and credits on its right */
@@ -138,6 +145,9 @@ button, input, select { font: inherit; color: inherit; }
   .wm-status { bottom: auto; top: 140px; width: calc(100% - 24px); text-align: center; }
   .wm-time, .wm-closed .wm-time { position: sticky; bottom: 6px; left: auto; right: auto; flex: none; margin: auto 12px 6px; max-width: none; background: #16222f; backdrop-filter: none; }
   .wm-timed .wm-status { bottom: auto; }
+  .wm-lost, .wm-closed .wm-lost { left: 12px; top: auto; bottom: 48px; max-width: calc(100% - 76px); }
+  .wm-detail .wm-lost { bottom: calc(var(--sheet) + 8px); }
+  .wm-panel .wm-lost { position: static; flex: none; width: auto; max-width: none; margin: 10px 12px 0; }
   /* the whole sheet scrolls, so the list keeps its room on a short phone */
   .wm-panel { overflow-y: auto; }
   .wm-layers { flex: none; overflow: visible; }
@@ -175,6 +185,7 @@ button, input, select { font: inherit; color: inherit; }
   .wm-panel, .wm-info { top: 68px; right: auto; width: 48%; height: auto; border-radius: 0 14px 0 0; }
   body:not(.wm-open) .wm-panel { transform: translateX(-105%); }
   .wm-open .wm-map, .wm-detail .wm-map { bottom: 0; left: 48%; }
+  .wm-detail .wm-lost { left: calc(48% + 12px); bottom: 48px; max-width: calc(52% - 76px); }
 }
 @media (max-width: 760px) and (max-height: 760px) {   /* short phones: pinch to zoom while a sheet is open */
   .wm-open .maplibregl-ctrl-group, .wm-detail .maplibregl-ctrl-group { display: none; }
@@ -232,6 +243,7 @@ button, input, select { font: inherit; color: inherit; }
 .wm-find li small { display: block; color: var(--ink2); font-size: 12px; }
 .wm-find li .wm-acts { margin: 6px 0 0; }
 .wm-build { margin-top: 10px; padding: 8px 14px; border-color: var(--acc); }
+.wm-plan .wm-acts .wm-btn { margin-top: 0; padding: 8px 14px; }
 .wm-place select { max-width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #0c1a28; }
 .wm-place select[hidden], .wm-place button[hidden], .wm-warn[hidden] { display: none; }
 .wm-place { position: fixed; z-index: 3; bottom: 56px; left: 390px; right: 76px; width: fit-content; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 12px; background: var(--panel); border: 1px solid rgba(111, 227, 196, .5); border-radius: 12px; backdrop-filter: blur(10px); }
@@ -288,6 +300,16 @@ button, input, select { font: inherit; color: inherit; }
 .wm-compare::backdrop { background: rgba(2, 8, 14, .65); }
 .wm-compare h2 { margin: 0 0 10px; font-size: 19px; }
 .wm-compare h3 { margin: 12px 0 5px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink2); }
+/* two plans, the same rows for both */
+.wm-compare .ba { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; }
+.wm-compare .ba th, .wm-compare .ba td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.wm-compare .ba thead th { color: var(--ink2); font-weight: 500; }
+.wm-compare .ba tbody th { font-weight: 600; }
+.wm-compare .ba small { display: block; color: var(--ink2); font-size: 12px; font-weight: 400; }
+.wm-compare .ba em { display: inline-block; padding: 0 6px; border-radius: 6px; background: rgba(255, 255, 255, .09); color: var(--ink2); font-size: 11.5px; font-style: normal; white-space: nowrap; }
+.wm-compare .ba .wm-kind-estimated { background: rgba(255, 209, 102, .17); }
+.wm-compare .ba .wm-kind-source { background: rgba(111, 220, 140, .17); }
+@media (max-width: 480px) { .wm-compare .ba { font-size: 12.5px; } .wm-compare .ba th, .wm-compare .ba td { padding-right: 5px; } .wm-compare .ba em { padding: 0 4px; font-size: 10.5px; } }
 .wm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 13.5px; line-height: 1.4; }
 .wm-two > div { min-width: 0; overflow-wrap: anywhere; }
 .wm-two:not(.wm-two-top) > div { display: flex; gap: 8px; align-items: flex-start; }

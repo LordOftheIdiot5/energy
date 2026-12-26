@@ -77,7 +77,7 @@
 </div>
 <div class="ov2-grid2">
 <section class="ov2-card" id="ov2w-oil"><h2>Crude oil prices</h2><p class="ov2-sub">Brent and WTI spot, US dollars per barrel, last 12 months (EIA)</p>${oilPrices()}</section>
-<section class="ov2-card" id="ov2w-choke"><h2>Tankers through the chokepoints</h2><p class="ov2-sub">Tanker transits per day, 7-day average, last 12 months (IMF PortWatch, estimated from ship positions)</p>${chokepoints()}</section>
+<section class="ov2-card" id="ov2w-choke"><h2>Tankers counted in the chokepoints</h2><p class="ov2-sub">Tankers per day, 7-day average, last 12 months (IMF PortWatch, estimated from ship positions)</p>${chokepoints()}</section>
 </div>
 <div class="ov2-grid2">
 <section class="ov2-card"><h2>Largest crude oil producers</h2><p class="ov2-sub">Thousand barrels a day, latest month each country reported (JODI)</p>${producers()}</section>
@@ -136,13 +136,14 @@ ${legendRamp(RAMP_PRICE, '€' + fmt(lo), '€' + fmt(hi) + '/MWh')}`;
       const m = {}, src = {};
       // the same hours, sources and rule as the overview: no share for an hour without one of the country's main groups (m[h] = null)
       list.forEach(x => { let g = 0, r = 0; src[x.h] = x.src; Object.entries(x.mix).forEach(([t, v]) => { if (v < 0) return; g += v; if (REN.includes(t)) r += v; }); if (x.gap.length) m[x.h] = null; else if (g > 0) m[x.h] = r / g * 100; });
-      if (Object.keys(m).length) rows.push({ k, m, src });
+      if (Object.keys(m).length) rows.push({ k, m, src, first: window.NordlGeneration && NordlGeneration.marked(eg, k) && Object.values(src).includes('Energy-Charts') });
     });
     if (!rows.length) return empty('No hourly generation data available.', 'eg');
     const hours = [...new Set(rows.flatMap(r => Object.keys(r.m)))].sort().slice(-24), n = hours.length;
     rows.forEach(r => { const v = hours.map(h => r.m[h]).filter(x => x != null); r.avg = v.length >= n / 2 ? mean(v) : null; r.last = [...hours].reverse().map(h => r.m[h]).find(x => x != null); });
-    rows.sort((a, b) => (b.avg == null ? -1 : b.avg) - (a.avg == null ? -1 : a.avg));
-    const known = rows.filter(r => r.avg != null), ends = known.length ? `; highest average ${NAMES[known[0].k] || known[0].k} ${fmt(known[0].avg)} percent, lowest ${NAMES[known[known.length - 1].k] || known[known.length - 1].k} ${fmt(known[known.length - 1].avg)} percent` : '';
+    // first figures that are often corrected later stand below the others and are not the highest or lowest
+    rows.sort((a, b) => !!a.first - !!b.first || (b.avg == null ? -1 : b.avg) - (a.avg == null ? -1 : a.avg));
+    const known = rows.filter(r => r.avg != null && !r.first), first = rows.filter(r => r.first).map(r => NAMES[r.k] || r.k), ends = known.length ? `; highest average ${NAMES[known[0].k] || known[0].k} ${fmt(known[0].avg)} percent, lowest ${NAMES[known[known.length - 1].k] || known[known.length - 1].k} ${fmt(known[known.length - 1].avg)} percent` : '';
     const L = 130, R = 64, W = 1000, cw = (W - L - R) / n, rh = 18, H = rows.length * rh + 30;
     let cells = '';
     rows.forEach((r, j) => { const y = 6 + j * rh, name = NAMES[r.k] || r.k;
@@ -151,7 +152,7 @@ ${legendRamp(RAMP_PRICE, '€' + fmt(lo), '€' + fmt(hi) + '/MWh')}`;
       cells += `<text x="${L - 8}" y="${y + 12}" class="ov2-ax" text-anchor="end">${esc(name)}</text><text x="${W - R + 8}" y="${y + 12}" class="ov2-val ov2-val-l">${r.avg != null ? fmt(r.avg) + ' %' : '–'}</text>`; });
     return `<div class="ov2-scrollx"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Renewable share by country and hour over the last ${n} hours${esc(ends)}" class="ov2-chart ov2-heat">
 ${cells}${hours.map((h, i) => +h.slice(11, 13) % 3 === 0 ? `<text x="${f1(L + i * cw)}" y="${H - 2}" class="ov2-ax">${h.slice(11, 13)}:00</text>` : '').join('')}<text x="${W - R + 8}" y="${H - 2}" class="ov2-ax">average</text></svg></div>
-${legendRamp(RAMP_REN, '0 %', '100 %').replace('not published', 'not reported yet')}`;
+${legendRamp(RAMP_REN, '0 %', '100 %').replace('not published', 'not reported yet')}${first.length ? `<p class="ov2-note ov2-first">${esc(first.join(', '))}: ${NordlGeneration.FIRST.charAt(0).toLowerCase() + NordlGeneration.FIRST.slice(1)}</p>` : ''}`;
   }
 
   /* 3. gas: 30 gas days */
@@ -270,9 +271,9 @@ ${[lo, hi].map(v => `<line x1="${X0}" x2="${W - 150}" y1="${f1(Y(v))}" y2="${f1(
       return `<div class="ov2-sm"${tip(`<div class="ov2-tt">${esc(c.name)}</div>${tipRows([['Tankers/day, last 7 days', fmt(c.now, 1)], ['12-month average', fmt(c.yr, 1)], ['Data through', c.end]])}`)}><div class="ov2-sm-h"><span>${esc(c.name)}</span><b class="${low ? 'ov2-up' : ''}">${fmt(c.now, 1)}</b></div>
 <svg viewBox="0 0 180 46" class="ov2-chart" aria-hidden="true"><path d="${d} L180 44 L0 44 Z" fill="${low ? '#f2a541' : '#5aa9e6'}" fill-opacity=".18"/><path d="${d}" fill="none" stroke="${low ? '#f2a541' : '#5aa9e6'}" stroke-width="1.6"/></svg>
 <div class="ov2-s">${ch == null ? '' : (ch >= 0 ? '+' : '−') + fmt(Math.abs(ch)) + ' % vs 12-month average'}</div></div>`; };
-    const end = items.map(c => c.end).sort().pop();
+    const end = items.map(c => c.end).sort().pop(), note = window.ShipCount ? ShipCount.say(ShipCount.hormuz(D.oil)) : '';
     return `<div class="ov2-smgrid" role="img" aria-label="Tanker transits through ${items.length} chokepoints; ${items.map(c => c.name + ' ' + fmt(c.now, 1) + ' a day').join(', ')}">${items.map(cell).join('')}</div>
-<p class="ov2-note">Same scale in every panel. Amber = more than 25 % below its 12-month average. Through ${esc(end)}; the newest days are left out while they are still clearly incomplete. Estimates from AIS ship positions, not official counts.</p>`;
+<p class="ov2-note">Same scale in every panel. Amber = more than 25 % below its 12-month average. Through ${esc(end)}; the newest days are left out while they are still clearly incomplete. Estimates from AIS ship positions, not official counts.</p>${note ? `<p class="ov2-note"><b>${esc(note.split('. ')[0])}.</b> ${esc(note.slice(note.indexOf('. ') + 2))}</p>` : ''}`;
   }
 
   /* 7. crude producers */

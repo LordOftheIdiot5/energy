@@ -177,18 +177,58 @@
     if (wantReal) { const r = near(['sim-real'], 12); if (r && reals()[r.properties.n]) return { real: reals()[r.properties.n] }; const t = L.hit(point); return t && t.of === 'station' ? { real: t } : null; }
     const l = near(['sim-link-hit'], 2); return l ? l.properties.id : f ? f.properties.id : null;
   }
+  // while the map swaps its data for new data, MapLibre can throw "feature index out of bounds" for a moment. For the pointer's shape and a drag that is nothing found
+  const swapping = e => /feature index out of bounds/.test(e && e.message), quiet = fn => { try { return fn(); } catch (e) { if (swapping(e)) return null; throw e; } };
+  // L.hit keeps that to itself, so a press asks its layers first: then the press is asked again, not taken for the empty map
+  const steady = p => { const layers = map.getStyle().layers.filter(l => l.source === 'real-here').map(l => l.id); if (layers.length) map.queryRenderedFeatures([[p.x - 12, p.y - 12], [p.x + 12, p.y + 12]], { layers }); };
+  /* A press is not lost: the same place on the map is asked again on the next frames, for up to 300 ms. Then it is the empty map, except while connecting:
+     there that would add a corner nobody asked for, so the visitor is told to press again. Right after a drawing a real substation can also be missing without
+     an error. A press on one while connecting is then kept until the map finds it, as long as an ordinary press on a real thing is; no corner is left meanwhile.
+     The visitor's next press, Escape or anything else that stops the connection ends it. The same goes for the visitor's own things, which are missing in the same
+     way after a jump or when Undo brings one back: there an ordinary press is kept too, and nothing else at that place is opened first */
+  let presses = 0;
+  const due = q => L.due(q) || (!!map.getSource('sim-real') && !map.isSourceLoaded('sim-real') && reals().some(r => { const p = map.project([r.lon, r.lat]); return Math.abs(p.x - q.x) < 20 && Math.abs(p.y - q.y) < 20; }));
+  const ownDue = q => !!map.getSource('sim') && !map.isSourceLoaded('sim') && items.some(i => { const p = map.project([i.lon, i.lat]); return Math.abs(p.x - q.x) < 14 && Math.abs(p.y - q.y) < 14; });
+  function press(e) {
+    if (placing) { presses++; put(e.lngLat); return; }
+    const mine = ++presses, start = performance.now(), busy = joining, again = () => requestAnimationFrame(() => { if (mine === presses && on && !placing && joining === busy) ask(map.project(e.lngLat)); }), answer = (hit, t) => {
+      if (busy) reach(hit, e.lngLat); else if (t) L.card(t); else if (hit === null && window.NordlWhere && NordlWhere.shown) { select(null); NordlWhere.tap([e.lngLat.lng, e.lngLat.lat]); } else { if (window.NordlWhere) NordlWhere.forget(); select(hit); }
+    };
+    const ask = point => {
+      let hit, t = null; const ms = performance.now() - start, own = ownDue(point), wait = own || (!!busy && !!busy.from && due(point));
+      try { steady(point); hit = at(point, !!busy); if (own && typeof hit !== 'number') hit = null; if (!busy && !own && hit === null) t = L.hit(point); } catch (x) {
+        if (!swapping(x)) throw x;
+        if (ms < (wait ? L.PATIENCE : 300)) again();
+        else if (busy) api.status('The map was busy for a moment. Press once more.'); else answer(null, null);
+        return;
+      }
+      if (wait && hit === null && (busy || ms < L.PATIENCE)) { if (ms < L.PATIENCE) again(); else api.status('The map was busy for a moment. Press once more.'); return; }
+      answer(hit, t);
+    };
+    ask(e.point);
+  }
   // the details opening on a phone change the size of the map, and that stops any movement: move once the new size is in place
-  let soon = 0; const settled = fn => { clearTimeout(soon); soon = setTimeout(() => { if (on && !drag) fn(); }, 180); };
-  const goTo = i => settled(() => map.flyTo({ center: [i.lon, i.lat], zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 }));
+  // A visitor who moves the map in the meantime keeps it: on a busy page the wait can be much longer than 180 ms, and the late movement took the map away again.
+  // MINE marks this file's own movements; one that is still under way does not end the wait for the next
+  const MINE = { ours: true }, view = () => { const c = map.getCenter(); return [c.lng * 1e6, c.lat * 1e6, map.getZoom() * 1e3, map.getPitch() * 10, map.getBearing() * 10]; };
+  let soon = 0, was = null; const drop = () => { clearTimeout(soon); soon = 0; }, settled = fn => { drop(); was = view(); soon = setTimeout(() => { soon = 0; if (on && !drag) fn(); }, 180); };
+  function yields() {
+    const box = map.getCanvasContainer(); for (const k of ['wheel', 'pointerdown', 'touchstart']) box.addEventListener(k, drop, { capture: true, passive: true });
+    box.addEventListener('keydown', e => { if (/^(Arrow|[-+=_]$)/.test(e.key)) drop(); }, true);
+    // buttons, the search and the rest. A new size of the map also says 'movestart' and 'move', but the view stays and nothing is under way after it
+    map.on('movestart', e => { if (soon && !e.ours) queueMicrotask(() => { if (map.isMoving()) drop(); }); });
+    map.on('move', e => { if (!soon) return; const v = view(); if (e.ours) was = v; else if (v.some((x, i) => Math.abs(x - was[i]) > 1)) drop(); });
+  }
+  const goTo = i => settled(() => map.flyTo({ center: [i.lon, i.lat], zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 }, MINE));
   const wideScreen = () => map.getCanvas().clientWidth > 760;
   function fit(points) {      // all of these in view, clear of the panels
     settled(() => { const b = points.reduce((x, p) => x.extend(p), new maplibregl.LngLatBounds(points[0], points[0])), c = map.getCanvas().clientHeight;
-      map.fitBounds(b, { padding: wideScreen() ? { left: 420, right: 370, top: 90, bottom: 90 } : { left: 45, right: 60, top: Math.min(170, c * .42), bottom: Math.min(95, c * .25) }, maxZoom: CLOSE, pitch: 0, bearing: 0, duration: 1400 }); });
+      map.fitBounds(b, { padding: wideScreen() ? { left: 420, right: 370, top: 90, bottom: 90 } : { left: 45, right: 60, top: Math.min(170, c * .42), bottom: Math.min(95, c * .25) }, maxZoom: CLOSE, pitch: 0, bearing: 0, duration: 1400 }, MINE); });
   }
   // on a phone the details cover the lower half: slide the map if the thing would be hidden there or behind the panels
   const reveal = i => settled(() => {
     const q = map.project([i.lon, i.lat]), { clientWidth: w, clientHeight: h } = map.getCanvas(), side = w > 760 ? 390 : 60;
-    if (q.x < side || q.x > w - (w > 760 ? 350 : 60) || q.y < 170 || q.y > h - 100) map.easeTo({ center: [i.lon, i.lat], duration: 500 });
+    if (q.x < side || q.x > w - (w > 760 ? 350 : 60) || q.y < 170 || q.y > h - 100) map.easeTo({ center: [i.lon, i.lat], duration: 500 }, MINE);
   });
 
   // ------------------------------------------------------------------ placing, moving, removing
@@ -334,34 +374,42 @@
     const mark = (s, x) => (L.state(x) === 'closed' ? 'changed' : L.state(x)) === s, part = (s, title, cls) => { const a = items.filter(i => mark(s, i)), b = links.filter(l => mark(s, l)); return a.length + b.length ? `<h2 class="wm-part ${cls}"><i aria-hidden="true"></i>${title} <span class="wm-n">${a.length + b.length}</span></h2>${a.map(thing).join('')}${b.map(wireRow).join('')}` : ''; };
     const fresh = items.filter(i => !i.real), wires = links.filter(l => !l.real), mixed = copies().length > 0;
     box.innerHTML = `<p class="wm-note wm-lead">${items.length ? 'Pick something to add, then tap or click the map.' : 'An empty map to build on. Go to a place, pick something below, then tap or click the map where it should stand.'}</p><section class="wm-here" data-here></section>
-      ${items.length || links.length ? `<section class="wm-on"><h2>Your build</h2>
+      ${items.length || links.length ? `<section class="wm-on"><h2>Your build</h2>${missed && unseen() ? '<div class="wm-note" data-unchecked role="status">The map data did not load. We tried a few times. So we could not check whether the real things in your plan are still in our data, or have a corrected number. Your plan is not changed.<div class="wm-acts"><button type="button" class="wm-btn" data-act="check">Try again</button></div></div>' : ''}
         <dl class="wm-sum">${['make', 'store', 'use'].map(r => `<div><dt>${ROLE[r]}</dt><dd>${number(sum(r))} MW${sum(r, true) ? `<small>${number(sum(r, true))} from real plants</small>` : ''}</dd></div>`).join('')}</dl>
         <p class="wm-note">${mixed ? 'Sizes added up at full power, real and new. What you closed is not counted.' : 'The sizes you set, added up at full power. Click one of them to see what it leads to.'}${unsized ? ` ${unsized} without a known size ${unsized > 1 ? 'are' : 'is'} left out.` : ''}${items.some(i => i.kind === 'town') ? ' Towns are counted in people, so they are not in the sums.' : ''}</p>
         ${part('same', 'Real, as it is', 'same')}${part('changed', 'Real, changed by you', 'changed')}${mixed && fresh.length + wires.length ? `<h2 class="wm-part fresh"><i aria-hidden="true"></i>New, placed by you <span class="wm-n">${fresh.length + wires.length}</span></h2>` : ''}${fresh.map(thing).join('')}
-        ${wires.length ? `${mixed ? '' : '<h2>Connections</h2>'}${wires.map(wireRow).join('')}` : ''}</section>` : ''}
+        ${wires.length ? `${mixed ? '' : '<h2>Connections</h2>'}${wires.map(wireRow).join('')}` : ''}
+        ${altered() ? `<div class="wm-plan"><h2>What your changes lead to</h2><p class="wm-note" data-sum role="status">${e(summed)}</p><div class="wm-acts"><button type="button" class="wm-btn wm-build" data-act="report">Report on my changes</button><button type="button" class="wm-btn" data-act="csv">Table (CSV)</button></div></div>` : ''}</section>` : ''}
       <h2 class="wm-add">Connect things</h2>
       <div class="wm-chips wm-joins">${Object.entries(LINKS).map(([t, v]) => `<button type="button" class="wm-tchip${joining && joining.type === t ? ' on' : ''}" data-join="${t}">${swatch(t)}${v[0]}</button>`).join('')}</div>
       <h2 class="wm-add">Add something</h2>
       ${GROUPS.map(g => `<details class="wm-group" data-group="${g}"${open.has(g) ? ' open' : ''}><summary><h2>${g}</h2><span class="wm-n">${KINDS.filter(k => k.group === g).length}</span></summary>
         <div class="wm-kinds">${KINDS.filter(k => k.group === g).map(k => `<button type="button" class="wm-kind${placing === k.kind && !moving ? ' on' : ''}" data-pick="${k.kind}">${pic(k)}<span>${k.name}</span></button>`).join('')}</div></details>`).join('')}
       <div class="wm-acts"><button type="button" class="wm-btn" data-act="undo"${back.length ? '' : ' disabled'}>Undo</button><button type="button" class="wm-btn" data-act="redo"${forward.length ? '' : ' disabled'}>Redo</button>
-        <button type="button" class="wm-btn" data-act="save"${items.length || links.length ? '' : ' disabled'}>Save as file</button><button type="button" class="wm-btn" data-act="load">Open file</button><button type="button" class="wm-btn" data-act="clear"${items.length || links.length ? '' : ' disabled'}>Remove all</button></div>
+        <button type="button" class="wm-btn" data-act="save"${items.length || links.length ? '' : ' disabled'}>Save as file</button><button type="button" class="wm-btn" data-act="load">Open file</button><button type="button" class="wm-btn" data-act="versus"${items.length || links.length ? '' : ' disabled'}>Compare with a saved plan</button><button type="button" class="wm-btn" data-act="clear"${items.length || links.length ? '' : ' disabled'}>Remove all</button></div>
       <p class="wm-note">${kept ? 'Your build is kept in this browser, on this device only. Save it as a file to move it or keep a copy.' : 'This browser is not letting us keep your build. Save it as a file before you leave.'}</p>`;
     const id = v => v[0] === 'L' ? v : +v; L.panel();
     box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => startPlacing(b.dataset.pick));
     box.querySelectorAll('[data-join]').forEach(b => b.onclick = () => startJoining(b.dataset.join));
     box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { stop(); const v = id(b.dataset.go); select(v); const l = link(v); if (l) fit(path(l)); else goTo(item(v)); });
     box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { stop(); remove(id(b.dataset.rm)); });
-    box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => ACT[b.dataset.act]());
+    box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => ACT[b.dataset.act](b));
+    const told = box.querySelector('[data-sum]'); if (told) explained().then(r => { if (told.isConnected) told.textContent = summed = NordlChange.summary(r); });
     box.querySelectorAll('.wm-group').forEach(d => d.ontoggle = () => { d.open ? open.add(d.dataset.group) : open.delete(d.dataset.group); });
     if (held) { const b = box.querySelector(held); if (b) b.focus({ preventScroll: true }); }
   }
+  let summed = 'Working it out…';
   const ACT = {
+    report: b => busyWith(b, planReport), csv: b => busyWith(b, async () => offer([NordlChange.csv(await explained())], 'text/csv;charset=utf-8', `nordl-plan-changes-${today()}.csv`)), versus: () => pickFile(comparePlans),
     undo: () => step(back, forward), redo: () => step(forward, back),
     clear: () => { stop(); change(() => { items = []; links = []; chosen = null; }); info(); api.status('Removed. Undo brings it back.'); },
-    save: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pack()], { type: 'application/json' })); a.download = 'nordl-simulated-map.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
-    load: () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { if (f.files[0]) read(f.files[0].size < 3e6 ? await f.files[0].text() : ''); }; f.click(); },
+    save: () => { offer([pack()], 'application/json', 'nordl-simulated-map.json'); },
+    load: () => pickFile(t => read(t)), check: () => { api.status(''); known(); panel(); },
   };
+  const today = () => new Date().toISOString().slice(0, 10);
+  function offer(parts, type, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+  function pickFile(use) { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { const x = f.files[0]; if (x) use(x.size < 3e6 ? await x.text() : '', x.name); }; f.click(); }
+  async function busyWith(b, fn) { const t = b.textContent; b.disabled = true; b.textContent = 'Making it…'; try { await fn(); } finally { b.disabled = false; b.textContent = t; } }
   function read(t) {
     const d = unpack(t); stop();
     if (!d) { api.status('That file is not a build from this map.'); return; }
@@ -408,7 +456,7 @@
       ${done()}<div class="wm-acts">${s === 'same' ? '' : '<button type="button" class="wm-btn wm-build" data-r="back">Put back as it is</button>'}${closed ? '' : `<button type="button" class="wm-btn" data-r="close">${away}</button>`}<button type="button" class="wm-btn" data-r="out">Take out of my plan</button></div>
       ${s === 'same' ? '' : '<section class="wm-result" data-effect><p class="wm-src">Working out what this leads to…</p></section>'}
       <h3>As it really is</h3>${L.facts(L.original(of, w, kinds), e)}
-      ${line ? `<p class="wm-src">Ordinary wires at ${w.kv} kV carry about ${number(Math.round(R.cap(w.type, w.kv) * w.circuits))} MW (estimated). How much of that is free is not known. ${L.pieced(w.pieces)}</p>` : plant ? '<p class="wm-src">How it is connected to the grid today is not in our data.</p>' : ''}
+      ${line ? `<p class="wm-src">Ordinary wires at ${w.kv} kV carry about ${number(Math.round(R.cap(w.type, w.kv) * w.circuits))} MW (estimated). How much of that is free is not known. ${L.pieced(w.pieces)}</p>` : plant ? '<p class="wm-src">How it is connected to the grid today is not in our data.</p>' : ''}${(n => n ? `<p class="wm-note" data-said>${e(n.text)} <span class="wm-src">Source: ${e(n.source)}</span></p>` : '')(L.entry(x, pathOf(x)).note)}
       <p class="wm-src">Source: ${e(x.real.source)}${x.real.date ? `, data of ${e(x.real.date)}` : ''}. “From source” means we read it there. We did not measure it ourselves.${L.gone(x, pathOf(x)) ? ' <b>We can no longer find it for certain in our data.</b> These are the values saved in your plan.' : ''}</p>
       ${line || closed ? '' : `<h3>Connect to something</h3><div class="wm-chips wm-joins">${Object.entries(LINKS).map(([t, v]) => `<button type="button" class="wm-tchip" data-from="${t}">${swatch(t)}${v[0]}</button>`).join('')}</div>`}
       ${mine.length ? `<ul class="wm-mine">${mine.map(l => `<li><button type="button" class="wm-item" data-link="L${l.id}">${swatch(l.type)}<span>${e(called(l.a.item === x.id ? l.b : l.a))}<small>${l.real ? L.words(l) + ' · ' : ''}${e(linkText(l))}</small></span></button></li>`).join('')}</ul>` : ''}`;
@@ -424,15 +472,40 @@
   }
   // before and after a change to a real thing, worked out by world-map-change.js
   const changes = () => copies().map(x => plain(L.entry(x, pathOf(x))));
+  // the same for any plan, with its place, and a key that is the same for the same real thing in two plans
+  function planOf(its, ls) {
+    const at = e => { if (e.at) return e.at; const i = its.find(x => x.id === e.item); return i ? [i.lon, i.lat] : null; }, r = p => p.map(v => v.toFixed(3)).join();
+    return [...its, ...ls].filter(x => x.real).map(x => {
+      const p = x.a ? [at(x.a), ...x.via, at(x.b)].filter(Boolean) : [[x.lon, x.lat]], mid = p[p.length >> 1], w = x.real.was, v = plain(L.entry(x, x.a ? p : null));
+      return { ...v, at: mid, key: x.a ? ['line', w.type, w.kv, w.km, r((x.via.length ? x.via : p)[(x.via.length || p.length) >> 1])].join() : [x.real.of, w.name, r(mid)].join() };
+    });
+  }
+  async function given() {
+    const [ok, c] = await Promise.all([(copies().length ? L : NordlFind).load(api.get).catch(() => false), loadClimate().catch(() => null)]);
+    return { climate: c, country: v => { const a = ok && NordlFind.area(...v.at); return a ? a.country : null; }, fmt: api.fmt, energy: v => v.was.gwh ? { gwh: v.was.gwh, year: 'a normal year (1991–2020)', source: v.source } : null };
+  }
+  const explained = async (its = items, ls = links) => { const g = await given(); return NordlChange.explain(planOf(its, ls), g); }, altered = () => copies().some(x => L.state(x) !== 'same');
   async function effect(at, id) {
-    const [ok, c] = await Promise.all([NordlFind.load(api.get).catch(() => false), loadClimate().catch(() => null)]); if (!on || !at.isConnected) return;
-    const land = v => { const i = ok && item(v), a = i && NordlFind.area(i.lon, i.lat); return a ? a.country : null; };
-    const all = changes(), given = { climate: c, country: v => land(v.id), fmt: api.fmt, energy: v => v.was.gwh ? { gwh: v.was.gwh, year: 'a normal year (1991–2020)', source: v.source } : null }, X = window.NordlChange;
-    at.innerHTML = X.html(X.explain(all.filter(v => v.id === id), given), X.explain(all, given), api.esc, opened);
+    const g = await given(); if (!on || !at.isConnected) return;
+    const all = planOf(items, links), X = window.NordlChange;
+    at.innerHTML = `${X.html(X.explain(all.filter(v => v.id === id), g), X.explain(all, g), api.esc, opened)}<div class="wm-acts"><button type="button" class="wm-btn" data-plan="report">Report on my changes</button><button type="button" class="wm-btn" data-plan="csv">Table (CSV)</button></div>`;
+    at.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => ACT[b.dataset.plan](b));
     at.querySelectorAll('details').forEach(d => { d.ontoggle = () => { d.open ? opened.add(d.dataset.row) : opened.delete(d.dataset.row); }; });
   }
   // with copies of real things in the build: is each of them still in our data?
-  function known() { if (copies().length) L.load(api.get).then(() => { if (on && !drag) { panel(); const x = item(chosen) || link(chosen); if (x && x.real && !$('#wmInfo').contains(document.activeElement)) info(); } }).catch(() => {}); }
+  // The request can fail: then it is made again a few times with a longer pause each time, and after that the page says what it could not check
+  const PAUSES = [0, 2000, 5000, 10000], unseen = () => copies().some(x => L.gone(x, pathOf(x)) === null); let asked = 0, missed = false;
+  async function known() {
+    const mine = ++asked; missed = false;
+    for (const ms of PAUSES) {
+      if (ms) await new Promise(d => setTimeout(d, ms));
+      if (mine !== asked || !on || !copies().length) return;
+      const ok = await L.load(api.get).catch(() => false); if (mine !== asked || !on) return;
+      if (ok && !drag) { panel(); const x = item(chosen) || link(chosen); if (x && x.real && !$('#wmInfo').contains(document.activeElement)) info(); }
+      if (!unseen()) return;
+    }
+    missed = true; panel(); api.status('The map data did not load. The real things in your plan are not checked. See Build.');
+  }
   function itemInfo(box, i) {
     const k = BY[i.kind], e = api.esc, mine = joinedTo(i.id), yard = YARD.has(i.kind), linked = joinedTo(i.id, true).length > 0, volt = v => `<option value="">As connected</option>${[...new Set([22, 33, 66, 110, 132, 220, 300, 420, ...(v ? [v] : [])])].sort((a, b) => a - b).map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}`;
     const find_ = '<section class="wm-find" data-find></section>', result_ = '<section class="wm-result" data-result></section>';
@@ -465,7 +538,8 @@
       if (!p.isConnected || !item(i.id)) return;
       const ids = map.getStyle().layers.filter(l => l['source-layer'] === 'water' && l.type === 'fill').map(l => l.id), q = map.project([i.lon, i.lat]), c = map.getCanvas();
       if (!ids.length || map.getZoom() < 9 || q.x < 0 || q.y < 0 || q.x > c.clientWidth || q.y > c.clientHeight) return;
-      const wet = map.queryRenderedFeatures(q, { layers: ids }).length > 0, wrong = AT_SEA.has(i.kind) ? !wet : wet && i.kind !== 'dam' && i.kind !== 'hydro' && i.kind !== 'pylon' && i.kind !== 'gauge';
+      const found = quiet(() => map.queryRenderedFeatures(q, { layers: ids })); if (!found) { map.once('idle', look); map.triggerRepaint(); return; }      // not known just now is not the same as no water: look again
+      const wet = found.length > 0, wrong = AT_SEA.has(i.kind) ? !wet : wet && i.kind !== 'dam' && i.kind !== 'hydro' && i.kind !== 'pylon' && i.kind !== 'gauge';
       p.hidden = !wrong; p.textContent = AT_SEA.has(i.kind) ? 'This stands on land. It belongs in the sea.' : 'This stands in water. Move it to land.';
     };
     if (map.loaded() && !map.isMoving()) look(); else map.once('idle', look);
@@ -477,19 +551,23 @@
   let climate = null, asking = 0;
   const allowed = () => { try { return localStorage.getItem(NATURE) === '1'; } catch { return !!allowed.now; } };
   const allow = () => { allowed.now = true; try { localStorage.setItem(NATURE, '1'); } catch { /* only for this visit then */ } };
-  const loadClimate = () => climate || (climate = api.get('data/world-map/nordic-climate-v1.json').then(d => { if (!d || d.schemaVersion !== 1) { climate = null; return null; } return d; }));
+  // for the answers about a site: a file that does not come is asked for two times more before we say that it is missing
+  const keen = async u => { for (const ms of [0, 3000, 8000]) { if (ms) await new Promise(d => setTimeout(d, ms)); const d = await api.get(u); if (d) return d; } return null; };
+  const lostLine = names => names.length ? `<p class="wm-note" role="status" data-lost>Could not be loaded: ${names.join('; ')}. <button type="button" class="wm-btn" data-ask>Try again</button></p>` : '';
+  const loadClimate = () => climate || (climate = keen('data/world-map/nordic-climate-v1.json').then(d => { if (!d || d.schemaVersion !== 1) { climate = null; return null; } return d; }));
   async function facts() {
-    const F = NordlFind, room = F.loadRoom(api.get).catch(() => false);
-    const [ok, energy, c] = await Promise.all([F.load(api.get), F.energy ? F.energy : (F.energy = api.get('data/energy.json').then(d => { if (!d) F.energy = null; else setTimeout(() => { F.energy = null; }, 600000); return d; })),
+    const F = NordlFind, room = F.loadRoom(keen).catch(() => false);
+    const [ok, energy, c] = await Promise.all([F.load(keen), F.energy ? F.energy : (F.energy = keen('data/energy.json').then(d => { if (!d) F.energy = null; else setTimeout(() => { F.energy = null; }, 600000); return d; })),
       loadClimate()]);
-    await room; return { ok, energy, climate: c };
+    const spare = await room, lost = [[ok, 'the grid data'], [energy, 'power prices'], [c, 'climate figures'], [spare, 'room on the grid']].filter(x => !x[0]).map(x => x[1]);
+    return { ok, energy, climate: c, lost };
   }
   // the real grid near a site, without the substations the visitor took away
   function nearby(i) { const r = NordlFind.near(i.lon, i.lat, i.size), still = s => { const y = yardAt([s.lon, s.lat]); return !y || !y.closed; }; return r && { ...r, strong: r.strong.filter(still), weak: r.weak && still(r.weak) ? r.weak : null }; }
   // everything the answer for one site is made from, except nature, which is asked for apart
   async function basis(i) {
     const F = NordlFind, d = await facts(), area = d.ok ? F.area(i.lon, i.lat) : null;
-    return { item: i, role: BY[i.kind].role, ...checked, area, found: area && nearby(i), price: area && F.price(d.energy, area.zone), climate: d.climate, room: F.room, now: Date.now(), nature: allowed() ? undefined : 'ask', fmt: api.fmt, far };
+    return { ok: d.ok, lost: d.lost, item: i, role: BY[i.kind].role, ...checked, area, found: area && nearby(i), price: area && F.price(d.energy, area.zone), climate: d.climate, room: F.room, now: Date.now(), nature: allowed() ? undefined : 'ask', fmt: api.fmt, far };
   }
   function askNature(i) {
     const g = checked.flows.groups.find(x => x.nodes.includes(i.id));
@@ -499,6 +577,8 @@
     const at = box.querySelector('[data-result]'), mine = ++asking, here = () => mine === asking && on && chosen === i.id && at.isConnected;
     if (!at.innerHTML) at.innerHTML = '<h3>What it leads to</h3><p class="wm-src">Working it out…</p>';
     const c = await basis(i); if (!here()) return;
+    // without the grid data we do not know which country this is, so there is no answer to give
+    if (!c.ok && NordlFind.possible(i.lon, i.lat)) { at.innerHTML = `<h3>What it leads to</h3>${lostLine(c.lost)}`; at.querySelector('[data-ask]').onclick = () => { at.innerHTML = ''; results(box, i); find(box, i); }; return; }
     drawResult(at, i, c);
     if (!c.area || c.nature === 'ask') { if (nature) { nature = null; draw(); } return; }
     const w = await askNature(i); if (!here()) return;
@@ -506,6 +586,7 @@
   }
   const KIND = { source: 'From source', measured: 'Measured', calculated: 'Calculated', estimated: 'Estimated', yours: 'Yours' };
   function drawResult(at, i, c) {
+    const box = at.closest('#wmInfo');
     const a = last = R.answer(c), e = api.esc, others = items.filter(x => x.id !== i.id && BY[x.kind].role && !x.real), k = BY[i.kind];
     const held = document.activeElement && at.contains(document.activeElement) && document.activeElement.closest('[data-row]');
     at.innerHTML = `<h3>What it leads to</h3><p class="wm-verdict ${a.dot}" role="status">${dot(a.dot)}<b>${e(a.verdict)}</b></p>
@@ -517,9 +598,10 @@
         ${r.id === 'energy' ? `<label class="wm-share">Your own share of the year at full power, %<input data-load type="number" min="0.1" max="100" step="any" inputmode="decimal" value="${i.load || ''}" placeholder="${a.share}"></label>` : ''}
         ${r.facts.length ? `<dl>${r.facts.map(f => `<dt>${e(f[0])}</dt><dd>${e(f[1])} <em class="wm-kind-${f[2]}">${KIND[f[2]]}</em></dd>`).join('')}</dl>
           <details class="wm-proof" data-row="${r.id}-proof"${opened.has(r.id + '-proof') ? ' open' : ''}><summary>Where the numbers come from</summary><ul>${[...new Map(r.facts.map(f => [f[3], f])).values()].map(f => `<li>${e(f[3])}</li>`).join('')}</ul></details>` : ''}</details>`).join('')}
-      <p class="wm-src"><b>Not worked out here:</b> ${a.open.map(e).join('; ').toLowerCase()}.</p>
-      <div class="wm-acts"><button type="button" class="wm-btn" data-report>Download report</button>${others.length ? `<label class="wm-with"><span class="wm-sr">Compare with</span><select data-with><option value="">Compare with…</option>${others.map(o => `<option value="${o.id}">${e(o.name)}</option>`).join('')}</select></label>` : ''}</div>
+      ${lostLine(c.lost || [])}<p class="wm-src"><b>Not worked out here:</b> ${a.open.map(e).join('; ').toLowerCase()}.</p>
+      <div class="wm-acts"><button type="button" class="wm-btn" data-report>Download report</button><label class="wm-with"><span class="wm-sr">Compare with</span><select data-with><option value="">Compare with…</option>${others.map(o => `<option value="${o.id}">${e(o.name)}</option>`).join('')}<option value="file">Another plan, from a file…</option></select></label></div>
       ${others.length ? '' : `<p class="wm-src">To compare two places, press Copy, move the copy, and choose Compare.</p>`}`;
+    { const b = at.querySelector('[data-ask]'); if (b) b.onclick = () => { at.innerHTML = ''; results(box, i); find(box, i); }; }
     at.querySelectorAll('details').forEach(d => { d.ontoggle = () => { d.open ? opened.add(d.dataset.row) : opened.delete(d.dataset.row); }; });
     if (held) { const s = at.querySelector(`[data-row="${held.dataset.row}"] summary`); if (s) s.focus({ preventScroll: true }); }
     const mend = at.querySelector('[data-fix]'); if (mend) mend.onclick = () => fix(a.rows.find(r => r.fix).fix);
@@ -527,7 +609,7 @@
     const share = at.querySelector('[data-load]'); if (share) share.onchange = () => { const v = parseFloat(share.value); change(() => { const t = item(i.id); if (v > 0 && v <= 100) t.load = v; else delete t.load; }); info(); };
     const save = at.querySelector('[data-report]');
     save.onclick = async () => { save.disabled = true; save.textContent = 'Making the report…'; try { await report(i, c); } finally { save.disabled = false; save.textContent = 'Download report'; } };
-    const w = at.querySelector('[data-with]'); if (w) w.onchange = () => { const o = item(+w.value); w.value = ''; if (o) compare(i, o); };
+    const w = at.querySelector('[data-with]'); if (w) w.onchange = () => { const v = w.value, o = item(+v); w.value = ''; if (v === 'file') ACT.versus(); else if (o) compare(i, o); };
   }
   // two sites side by side, row by row
   async function compare(...pair) {
@@ -539,9 +621,18 @@
         <p class="wm-src">Same method and sources for both. Open each one for its numbers and where they come from.</p>`;
       box.querySelector('.wm-x').onclick = () => box.close();
     };
-    fill(); if (!box.open) box.showModal();
+    box.setAttribute('aria-label', 'Compare two places'); fill(); if (!box.open) box.showModal();
     if (!allowed()) return;
     await Promise.all(cs.map(async (c, n) => { if (c.area) { c.nature = await askNature(pair[n]); if (box.open) fill(); } }));
+  }
+  // this plan beside one saved before: what each changes on real things, in the same rows
+  async function comparePlans(t, file) {
+    const d = unpack(t), box = $('#wmCompare'), e = api.esc; if (!d) { api.status('That file is not a build from this map.'); return; } api.status('');
+    if ([...d.items, ...d.links].some(x => x.real)) await L.load(api.get).catch(() => null);
+    const [a, b] = await Promise.all([explained(), explained(d.items, d.links)]), fresh = [[items, links], [d.items, d.links]].map(l => l.flat().filter(x => !x.real).length), other = String(file || 'Saved plan').replace(/\.json$/i, '').slice(0, 40); if (!on) return;
+    box.setAttribute('aria-label', 'Compare two plans');
+    box.innerHTML = `<button type="button" class="wm-x" aria-label="Close">×</button><h2>Two plans side by side</h2>${NordlChange.versusHtml(a, b, ['This plan', other], e)}${fresh[0] + fresh[1] ? `<p class="wm-src">Only changes to real things are compared. New things you placed are not in these figures: ${fresh[0]} in this plan, ${fresh[1]} in the other.</p>` : ''}`;
+    box.querySelector('.wm-x').onclick = () => box.close(); if (!box.open) box.showModal(); box.scrollTop = 0;
   }
   const settledMap = () => new Promise(done => { const t = setTimeout(done, 4000); map.once('idle', () => { clearTimeout(t); done(); }); map.triggerRepaint(); });      // everything drawn, not a picture of a moment ago
   // the browser can take the graphics away (little memory, a computer that slept); then every picture is empty, so wait until they are back and the map is built again
@@ -557,23 +648,35 @@
     }
     return '';
   }
+  const SURE = 'From source: read from the source named, not measured by us. Calculated: worked out from sources by the method named. Estimated: a rule of thumb. Yours: a number you set. Not known: we do not hold it, and it is never counted as 0.';
   // one file that opens anywhere and prints: the answer, the numbers, how each was found and what was not checked
+  const STYLE = 'body{font:15px/1.5 system-ui,sans-serif;color:#14212e;max-width:900px;margin:24px auto;padding:0 18px}h1{margin:0}h2{margin:28px 0 6px;font-size:19px}img{width:100%;border-radius:8px}table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #d5dde5;overflow-wrap:anywhere}.s td:nth-child(3){white-space:nowrap}.v{font-size:19px;font-weight:700}.n{color:#51606f;font-size:13px}@media print{h2{break-after:avoid}tr{break-inside:avoid}}h3{margin:22px 0 4px;font-size:16px}.ba{table-layout:fixed;margin:6px 0}.ba th:first-child{width:34%}.ba small{display:block;color:#51606f;font-weight:400}.ba em{display:inline-block;padding:0 6px;border:1px solid #b9c4cf;border-radius:9px;color:#33414e;font-size:11.5px;font-style:normal;white-space:nowrap}@page{size:A4;margin:15mm}@media print{body{max-width:none;margin:0;padding:0;font-size:11pt}h3{break-after:avoid}.ba,li{break-inside:avoid}.thing p{break-after:avoid}.thing p:last-child{break-after:auto}img{max-height:95mm;object-fit:contain}}@media(max-width:480px){.ba{font-size:12.5px}.ba th,.ba td{padding:5px 4px}}';
+  // what the plan changes on real things. New things stay out of these figures, and are only counted
+  async function planReport() {
+    const e = api.esc, [r, pic] = await Promise.all([explained(), picture()]), fresh = [...items, ...links].filter(x => !x.real).length;
+    offer([`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>What this plan changes</title><style>${STYLE}</style></head><body>
+      <p class="n">A plan made on a simulated map, not a real project. Nordl Energy, ${today()}</p><h1>What this plan changes</h1>${NordlChange.report(r, e)}
+      ${fresh ? `<h3>New things in the plan</h3><p>${fresh === 1 ? 'One new thing or connection is in this plan too. It is simulated, so it is' : `${fresh} new things and connections are in this plan too. They are simulated, so they are`} not in any figure above. A new site has its own report: open it on the map.</p>` : ''}
+      ${pic ? `<h3>The map</h3><img src="${pic}" alt="The map as it stood when the report was made"><p class="n">Map © OpenStreetMap contributors. Teal is simulated, amber is real.</p>` : ''}
+      <p class="n">${SURE} A first look only. It does not replace a study by the grid company or the owner.</p></body></html>`], 'text/html', `nordl-plan-report-${today()}.html`);
+  }
   async function report(i, c) {
     const e = api.esc, now = new Date(), g = c.flows.groups.find(x => x.nodes.includes(i.id)), day = now.toISOString().slice(0, 10);
     const wires = g ? g.links.map(l => [`${called(l.a)} – ${called(l.b)}`, `${LINKS[l.type][0]}, ${l.circuits} × ${l.kv} kV`, far(long(path(l))), `${number(c.flows.link.get(l.id) || 0)} MW`, `about ${number(Math.round(R.cap(l.type, l.kv) * l.circuits))} MW`]) : [];
     // nature may still be on its way when the button is pressed: the report waits for the answer (or for none), and never says "Checking"
-    const [pic, w] = await Promise.all([picture(), c.nature === undefined && c.area ? askNature(i) : c.nature]), a = R.answer({ ...c, nature: w });
+    const [pic, w, real] = await Promise.all([picture(), c.nature === undefined && c.area ? askNature(i) : c.nature, explained()]), a = R.answer({ ...c, nature: w });
     const table = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${e(String(x))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(i.name)}: simulated site report</title><style>
-      body{font:15px/1.5 system-ui,sans-serif;color:#14212e;max-width:900px;margin:24px auto;padding:0 18px}h1{margin:0}h2{margin:28px 0 6px;font-size:19px}img{width:100%;border-radius:8px}table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #d5dde5;overflow-wrap:anywhere}.s td:nth-child(3){white-space:nowrap}.v{font-size:19px;font-weight:700}.n{color:#51606f;font-size:13px}@media print{h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body>
+      ${STYLE}</style></head><body>
       <p class="n">Simulated site, not a real one. Nordl Energy, ${day}</p><h1>${e(i.name)}</h1><p>${e(BY[i.kind].name)}, ${e(sizeText(i))}, at ${i.lat.toFixed(5)}, ${i.lon.toFixed(5)}${c.area ? `. Price area ${c.area.zone}, ${e(c.area.country)}` : ''}</p><p class="v">${e(a.verdict)}</p>
       ${pic ? `<img src="${pic}" alt="The site on the map"><p class="n">Map © OpenStreetMap contributors. Teal is simulated, amber is real.</p>` : '<p class="n">The map picture is missing: the browser could not draw it just then. Reload the map and download the report again to get it.</p>'}
       <h2>In short</h2>${table(['Subject', 'Mark', 'Result'], a.rows.map(r => [r.title, DOT[r.dot][1], r.line]))}
       <h2>The numbers</h2><div class="s">${table(['What', 'Value', 'How sure', 'Source or method'], a.rows.flatMap(r => r.facts.map(f => [f[0], f[1], KIND[f[2]], f[3]])))}</div>
       <h2>Good to know</h2><ul>${a.rows.flatMap(r => r.more).map(t => `<li>${e(t)}</li>`).join('')}${a.rows.flatMap(r => r.links || []).map(l => `<li><a href="${e(l[1])}">${e(l[0])}</a></li>`).join('')}</ul>
       ${g ? `<h2>Connections</h2>${table(['Connection', 'Type', 'Length', 'At most', 'Can carry'], wires)}` : ''}
-      <h2>Not worked out</h2><p>${a.open.map(e).join('. ')}.</p><p class="n">From source: read from the source named, not measured by us. Calculated: worked out from sources by the method named. Estimated: a rule of thumb. This is a first look and does not replace the grid company’s study, an environmental assessment or a permit.</p></body></html>`;
-    const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); x.download = `nordl-site-report-${day}.html`; x.click(); setTimeout(() => URL.revokeObjectURL(x.href), 1000);
+      ${real.changes.length ? `<h2>What your plan changes on real things</h2><p class="n">Worked out apart from the simulated site above. None of its figures are in here.</p>${NordlChange.report(real, e)}` : ''}
+      <h2>Not worked out${real.changes.length ? ' for the site' : ''}</h2><p>${a.open.map(e).join('. ')}.</p><p class="n">${SURE} This is a first look and does not replace the grid company’s study, an environmental assessment or a permit.</p></body></html>`;
+    offer([html], 'text/html', `nordl-site-report-${day}.html`);
   }
 
   // ------------------------------------------------------------------ real power near the chosen thing
@@ -587,7 +690,7 @@
     if (!found) at.innerHTML = `${head}<p class="wm-src">Looking…</p>`;
     const { ok, energy } = await facts();
     if (!here()) return;
-    if (!ok) { at.innerHTML = `${head}<p class="wm-src">The grid data could not load. Close this and open it again to retry.</p>`; return; }
+    if (!ok) { at.innerHTML = `${head}${lostLine(['the grid data'])}`; at.querySelector('[data-ask]').onclick = () => { at.innerHTML = ''; find(box, i); results(box, i); }; return; }
     const area = F.area(i.lon, i.lat), r = area && nearby(i);
     if (!r) { at.innerHTML = `${head}<p class="wm-src">This works in Norway, Sweden, Finland and Denmark so far.</p>`; found = null; draw(); return; }
     found = { r, lines: F.lines(i.lon, i.lat, 25) }; draw();
@@ -604,7 +707,7 @@
       <h4>Price area ${area.zone}, ${e(area.country)}</h4>
       ${area.border ? `<p class="wm-src">Close to ${area.border}. Our outlines are simplified, so check which area applies.</p>` : ''}${area.sea ? '<p class="wm-src">At sea: the nearest price area is used.</p>' : ''}
       ${p ? `<dl><dt>Price now</dt><dd>${eur(p.now)} per MWh</dd><dt>Today</dt><dd>${eur(p.mean)} on average, ${eur(p.min)} to ${eur(p.max)}</dd><dt>${makes ? 'Worth' : 'Cost'}</dt><dd>about ${eur(p.mean * i.size)} an hour at full power</dd></dl><p class="wm-src">Market price at today’s average, without grid fees and tax.</p>` : '<p class="wm-src">We hold no price for this hour.</p>'}
-      ${s ? `<p>${e(area.country)} now makes ${api.fmt(Math.round(s.makes))} MW, mostly ${s.top.map(([n, v]) => `${WORD[n] || n} (${Math.round(v * 100)}%)`).join(' and ')}, and uses ${api.fmt(Math.round(s.uses))} MW. ${mw} MW is ${(i.size / s.uses * 100).toFixed(i.size / s.uses < .01 ? 2 : 1)}% of that use.${s.hours > 2 ? ` These figures are ${Math.floor(s.hours)} hours old.` : ''}</p>` : ''}
+      ${s ? `<p>${e(area.country)} now makes ${api.fmt(Math.round(s.makes))} MW, mostly ${s.top.map(([n, v]) => `${WORD[n] || n} (${Math.round(v * 100)}%)`).join(' and ')}${s.usesKind === 'unknown' ? '. What it uses is not known now.' : `, and uses ${s.usesKind === 'estimated' ? `about ${api.fmt(Math.round(s.uses / 100) * 100)} MW <em>Estimated</em>` : `${api.fmt(Math.round(s.uses))} MW`}. ${mw} MW is ${s.usesKind === 'estimated' ? 'about ' : ''}${(i.size / s.uses * 100).toFixed(i.size / s.uses < (s.usesKind === 'estimated' ? .001 : .01) ? 2 : 1)}% of that use.${s.usesKind === 'estimated' ? ` We worked it out: made, plus taken in, minus sent out. Give or take ${api.fmt(s.usesGive)} MW. Statnett’s own figure does not fit what the grid operators report, so we do not show it.` : ''}`}${s.hours > 2 ? ` These figures are ${Math.floor(s.hours)} hours old.` : ''}</p>` : ''}
       ${w ? `<p>Reservoirs in ${area.zone} are ${api.fmt(w.fill, 1)}% full${w.normal ? `; normal for the week is ${api.fmt(w.normal, 1)}%` : ''}.</p>` : ''}
       ${r.plants.length ? `<p>Power plants within 50 km: ${r.plantCount}${r.plantCount > 1 ? `, together ${api.fmt(Math.round(r.plantMw))} MW` : ''}. Largest: ${r.plants.map(x => `${e(x.name)} (${api.fmt(Math.round(x.mw))} MW)`).join(', ')}.</p>` : ''}
       <p class="wm-src"><b>Room on the grid:</b> see “What it leads to”. Only the grid company can promise it, and there may be a queue. Distances are straight lines, and strong enough is a rule of thumb.</p>
@@ -624,23 +727,23 @@
     if (window.NordlWhere) { $('#wmWhere').hidden = $('#wmBuild').hidden = !on; NordlWhere.mode(on); } L.off(); if (on) known(); api.onMode(on); api.panelState(); show();
   }
   function attach(m, o) {
-    map = m; api = o; if (window.NordlWhere) NordlWhere.attach(m, o);
+    map = m; api = o; yields(); if (window.NordlWhere) NordlWhere.attach(m, o);
     L.attach(m, o, { on: () => on, note, add: include, clear: () => { stop(); select(null); }, kind: k => BY[k].name, added: () => L.taken(copies(), pathOf),
-      see: t => { if (t.of === 'line') fit(t.path); else settled(() => map.easeTo({ center: [t.lon, t.lat], zoom: Math.max(map.getZoom(), 9.5), duration: 900 })); } });
+      see: t => { if (t.of === 'line') fit(t.path); else settled(() => map.easeTo({ center: [t.lon, t.lat], zoom: Math.max(map.getZoom(), 9.5), duration: 900 }, MINE)); } });
     try { ({ items, links } = unpack(localStorage.getItem(KEEP)) || { items: [], links: [] }); } catch { kept = false; }
     document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => set(b.dataset.mode === 'sim'));
     $('#wmPlace [data-middle]').onclick = () => put(map.getCenter());
     const cancel = () => { stop(); draw(); panel(); info(); }; $('#wmPlace [data-cancel]').onclick = cancel;
-    map.on('click', e => { if (!on || Date.now() - dragged < 300) return; if (placing) put(e.lngLat); else if (joining) reach(at(e.point, true), e.lngLat); else { const hit = at(e.point), t = hit === null ? L.hit(e.point) : null; if (t) L.card(t); else if (hit === null && window.NordlWhere && NordlWhere.shown) { select(null); NordlWhere.tap([e.lngLat.lng, e.lngLat.lat]); } else { if (window.NordlWhere) NordlWhere.forget(); select(hit); } } });
+    map.on('click', e => { if (on && Date.now() - dragged >= 300) press(e); }); addEventListener('pointerdown', () => { presses++; }, { capture: true, passive: true });
     map.on('mousemove', e => {
       if (!on || drag) return;
-      map.getCanvas().style.cursor = placing || joining ? 'crosshair' : at(e.point) ? (item(at(e.point)) || { real: 1 }).real ? 'pointer' : 'grab' : L.hit(e.point) ? 'pointer' : '';
+      const id = placing || joining ? null : quiet(() => at(e.point)); map.getCanvas().style.cursor = placing || joining ? 'crosshair' : id ? (item(id) || { real: 1 }).real ? 'pointer' : 'grab' : L.hit(e.point) ? 'pointer' : '';
       if (joining && joining.from) { const s = map.getSource('sim-draft'); if (s) s.setData(draft([e.lngLat.lng, e.lngLat.lat])); }
     });
     // drag to move: with a mouse anything, with a finger only what is already chosen, so that the map can still be pushed around
     const down = (e, touch) => {
       if (!on || placing || joining || (touch ? e.points.length !== 1 : e.originalEvent.button !== 0)) { drag = null; return; }
-      const id = at(e.point), i = item(id); if (!i || i.real || (touch && id !== chosen)) return;      // a real thing stays where it is
+      const id = quiet(() => at(e.point)), i = item(id); if (!i || i.real || (touch && id !== chosen)) return;      // a real thing stays where it is
       e.preventDefault(); drag = { id, from: e.point, dlon: i.lon - e.lngLat.lng, dlat: i.lat - e.lngLat.lat, moved: false };
     };
     const to = e => {
@@ -654,7 +757,7 @@
     window.addEventListener('keydown', e => {
       if (!on || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
       const z = (e.ctrlKey || e.metaKey) && e.key.toLowerCase();
-      if (e.key === 'Escape') { if (placing || joining) cancel(); else if (chosen) select(null); }
+      if (e.key === 'Escape') { presses++; if (placing || joining) cancel(); else if (chosen) select(null); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && chosen && !placing && !joining) { e.preventDefault(); remove(chosen); }
       else if (z === 'z' && !e.shiftKey) { e.preventDefault(); ACT.undo(); } else if (z === 'y' || (z === 'z' && e.shiftKey)) { e.preventDefault(); ACT.redo(); }
     });
@@ -667,5 +770,5 @@
     if (new URLSearchParams(location.search).get('map') === 'simulated') set(true);
   }
   const plain = v => JSON.parse(JSON.stringify(v));
-  window.NordlSim = { attach, add() { add(); if (window.NordlWhere) NordlWhere.add(); }, set, place, read, get on() { return on; }, get items() { return plain(items); }, get links() { return plain(links); }, get found() { return found && plain(found.r); }, changes, /* the real things in the build: { id, of, state, gone, was, now, source, date } */ get faults() { check(); return plain(checked.faults); }, get result() { return last && plain(last); }, deselect() { L.forget(); chosen = null; found = nature = null; if (on) { draw(); panel(); } }, KINDS: KINDS.map(k => k.kind) };
+  window.NordlSim = { attach, add() { add(); if (window.NordlWhere) NordlWhere.add(); }, set, place, read, get on() { return on; }, /* a movement of the map is waiting or under way */ get moving() { return !!soon || !!map && map.isMoving(); }, get items() { return plain(items); }, get links() { return plain(links); }, get found() { return found && plain(found.r); }, changes, /* the real things in the build: { id, of, state, gone, was, now, source, date } */ get faults() { check(); return plain(checked.faults); }, get result() { return last && plain(last); }, deselect() { L.forget(); chosen = null; found = nature = null; if (on) { draw(); panel(); } }, KINDS: KINDS.map(k => k.kind) };
 })();

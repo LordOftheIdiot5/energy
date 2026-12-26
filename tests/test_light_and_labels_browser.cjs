@@ -41,8 +41,11 @@ const onPage = () => {
       const hour = new Date(Math.floor(Date.now() / 3600e3) * 3600e3).toISOString();
       await p.route('**/data/energy.json*', async r => { const res = await r.fetch(), d = await res.json(); await r.fulfill({ response: res, json: { ...d, europe: ['SE3', 'FI'].map(zone => ({ zone, name: zone, startsUtc: [hour], cents: [9.1], priceSource: 'first' })), zones: [{ zone: 'SE3', label: 'Stockholm', today: { hourStartsUtc: [hour], eur: [.092] }, displaySource: 'second' }] } }); });
       await p.goto(base + 'map.html?layers=price#map=4/60/15', { waitUntil: 'domcontentloaded' });
-      await p.waitForFunction(() => window.__wm && window.__wm.getLayer('price-label') && window.__wm.queryRenderedFeatures({ layers: ['price-label'] }).length > 0, null, { timeout: 60000 });
-      assert.deepEqual(await p.evaluate(() => window.__wm.querySourceFeatures('price').filter(f => 'eur' in f.properties).map(f => f.properties.zone + ' ' + f.properties.label + ' ' + f.properties.src).sort().filter((x, i, l) => x !== l[i - 1])), ['FI €91 first', 'SE3 €92 second'], 'one price a zone');
+      // the map draws tile by tile: the first labels can all be zones without a price. Wait until the whole source is there with both zones, and read it in that same moment;
+      // what the prices are is judged after the wait, so a wrong or a double price still fails, and a zone that never comes fails by time
+      const shown = await (await p.waitForFunction(() => { const m = window.__wm; if (!m || !m.getLayer('price-label') || !m.isSourceLoaded('price') || !m.queryRenderedFeatures({ layers: ['price-label'] }).length) return null;
+        const l = m.querySourceFeatures('price').filter(f => 'eur' in f.properties).map(f => f.properties), has = z => l.some(x => x.zone === z); return has('FI') && has('SE3') && l.map(x => x.zone + ' ' + x.label + ' ' + x.src).sort().filter((x, i, a) => x !== a[i - 1]); }, null, { timeout: 60000 })).jsonValue();
+      assert.deepEqual(shown, ['FI €91 first', 'SE3 €92 second'], 'one price a zone');
       assert.equal(await p.locator('.wm-row[data-on=price] .wm-n').textContent(), '2');
       for (const theme of ['dark', 'relief']) {
         if (theme !== 'dark') { await p.evaluate(() => { window.__styled = false; window.__wm.once('style.load', () => { window.__styled = true; }); }); await p.locator('[data-base=relief]').click(); await p.waitForFunction(() => window.__styled, null, { timeout: 60000 }); }      // a new style builds the layers again

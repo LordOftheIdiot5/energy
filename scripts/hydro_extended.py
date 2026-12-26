@@ -28,7 +28,7 @@ def hydro_backfill(path, raw, generated):
     for r in raw:
         y,w,area = r.get("iso_aar"),r.get("iso_uke"),r.get("omrnr")
         f = r.get("fyllingsgrad")
-        if r.get("omrType")!="EL" or area not in (1,2,3,4,5) or not isinstance(y,int) or not 1995<=y<=2100 or not isinstance(w,int) or not 1<=w<=53 or not num(f) or not 0<=f<=1:
+        if r.get("omrType")!="EL" or area not in (1,2,3,4,5) or not isinstance(y,int) or not 1995<=y<=2100 or not isinstance(w,int) or not 1<=w<=53 or not num(f) or not 0<=f<=1.05:
             continue
         try:
             datetime.fromisocalendar(y,w,1)
@@ -37,11 +37,13 @@ def hydro_backfill(path, raw, generated):
         groups.setdefault((area,w),{})[y]=r
     records={}
     for (area,w),years in groups.items():
-        earlier=[]
         for y,r in sorted(years.items()):
             f=r["fyllingsgrad"]; twh=r.get("fylling_TWh")
+            # The 20 calendar years before, as NVE does. A reading just over 100% counts here, but has no row of its own.
+            earlier=[years[k]["fyllingsgrad"] for k in range(y-20,y) if k in years]
+            if f>1:
+                continue
             records[(y,w,"NO"+str(area))]={"year":y,"week":w,"zone":"NO"+str(area),"fill_pct":round(f*100,2),"normal_pct":round(statistics.median(earlier)*100,2) if earlier else None,"stored_twh":twh if num(twh) and twh>=0 else None,"snapshot_generated":generated}
-            earlier.append(f)
     if len(records)<100 or len({k[2] for k in records})!=5:
         return 0
     old = {(r["year"],r["week"],r["zone"]):r for r in prior["rows"]}
@@ -55,7 +57,7 @@ def hydro_backfill(path, raw, generated):
     ordered=[records[k] for k in sorted(records)]
     if ordered!=prior["rows"]:
         prior["rows"]=ordered
-        prior["coverage"]="Historical NVE weekly records since 1995 as available; seasonal median uses earlier years only. Missing weeks are not interpolated. Historical observations may be revised by NVE."
+        prior["coverage"]="Historical NVE weekly records since 1995 as available; the seasonal median is the middle value of the 20 years before (fewer before 2015), the same method as NVE's normal. Missing weeks are not interpolated. Historical observations may be revised by NVE."
         prior["backfilled_at"]=generated
         write_json(path,prior)
     return len(records)
@@ -95,7 +97,9 @@ def plant_records(raw):
     return [result[k] for k in sorted(result)]
 
 def refresh_plants(path,get_json):
+    from public_owners import clean, clean_file
     path=Path(path)
+    clean_file(path)      # no private owners, also in a file that is still new enough
     if path.exists():
         try:
             old=json.loads(path.read_text(encoding="utf-8"))
@@ -105,7 +109,7 @@ def refresh_plants(path,get_json):
             pass
     records=plant_records(get_json(PLANTS,timeout=40))
     if len(records)<100: raise ValueError("Incomplete NVE plant register")
-    write_json(path,{"schema_version":1,"generated":datetime.now(timezone.utc).isoformat(),"source":PLANTS,"license":LICENSE,"attribution":"NVE; Nordl normalization","rows":records})
+    write_json(path,clean("hydro-plants-v1.json",{"schema_version":1,"generated":datetime.now(timezone.utc).isoformat(),"source":PLANTS,"license":LICENSE,"attribution":"NVE; Nordl normalization","rows":records}))
 
 # NVE public map layer N5000; explicit geographic coordinates requested.
 ZONE_LAYER = "https://gis3.nve.no/map/rest/services/Mapservices/Omradekonsesjoner/MapServer/0/query"

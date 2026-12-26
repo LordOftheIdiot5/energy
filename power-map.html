@@ -3,7 +3,7 @@
 <title>Power map | Nordl Energy</title>
 <meta name="description" content="Power map of one region: power plants, capacity by fuel, renewable share and, where we have it, live generation, prices and cross-border flows.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="power-map.css?v=3">
+<link rel="stylesheet" href="power-map.css?v=4">
 </head>
 <body class="pm">
 <div id="pmMap" class="pm-map" role="application" aria-label="Power map"></div>
@@ -30,9 +30,11 @@
   <section class="pm-sec pm-missing" aria-labelledby="pmMissH"><h2 id="pmMissH">Not available for this region yet</h2><ul id="pmMissing"></ul></section>
   <p class="pm-sources" id="pmSources"></p>
 </aside>
-<p id="pmStatus" class="pm-status" role="status"></p>
+<div class="pm-says"><div id="pmLost"></div><p id="pmStatus" class="pm-status" role="status"></p></div>
 <noscript><p class="pm-noscript">This map needs JavaScript. The <a href="index.html#overview">Overview</a> has the same data as text.</p></noscript>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
 <script src="map-lost.js?v=1" defer></script>
-<script src="power-map.js?v=4" defer></script>
+<script src="data-cache.js?v=9015" defer></script>
+<script src="generation-now.js?v=3" defer></script>
+<script src="power-map.js?v=10" defer></script>
 </body></html>
