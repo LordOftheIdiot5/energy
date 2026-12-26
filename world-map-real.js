@@ -275,13 +275,15 @@
   const middle = () => { const c = map.getCenter(); return where(c.lng, c.lat); };
   async function show(to) {
     on = to; failed = false; missed = ''; if (!to) { if (shown) api.closeInfo(); refresh(); return; }
-    busy = true; panel(); await list(api.get); const c = map.getCenter(), near = seen(), land = middle() !== null ? middle() : near.includes('') || F.possible(c.lng, c.lat) ? '' : near.length ? near[0] : null;      // with the whole world in view: the Nordic countries first
+    unhint(); busy = true; panel(); await list(api.get); const c = map.getCenter(), near = seen(), land = middle() !== null ? middle() : near.includes('') || F.possible(c.lng, c.lat) ? '' : near.length ? near[0] : null;      // with the whole world in view: the Nordic countries first
     if (land) { coming = land; panel(); } const ok = land === null ? !!index : await load(api.get, [land]).catch(() => false); busy = false; coming = ''; if (!ok) { on = false; failed = true; missed = land ? nameOf(land) : ''; }
     if (on && sim.on() && document.body.classList.contains('wm-open')) { document.body.classList.remove('wm-open'); api.panelState(); }      // on a phone the panel covers the map
     refresh();
   }
+  // the message that names the button goes away once the button has been pressed, unless another message has taken its place
+  let hint = ''; const unhint = () => { const s = document.querySelector('#wmStatus'); if (hint && s && s.textContent === hint) api.status(''); hint = ''; };
   // one more country, on its own button
-  async function more(land) { if (busy) return; busy = true; missed = ''; coming = land; panel(); const ok = await load(api.get, [land]); busy = false; coming = ''; if (!ok) missed = nameOf(land); refresh(); }
+  async function more(land) { if (busy) return; unhint(); busy = true; missed = ''; coming = land; panel(); const ok = await load(api.get, [land]); busy = false; coming = ''; if (!ok) missed = nameOf(land); refresh(); }
   const outside = () => middle() === null, and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0], works = () => and(index ? index.map(c => c.name) : ['Norway', 'Sweden', 'Finland', 'Denmark']);
   const weight = land => { const c = (index || []).find(x => x.land === land); return land && c && c.kb ? ` (${c.kb < 100 ? c.kb + ' kB' : (c.kb / 1000).toFixed(1) + ' MB'})` : ''; };
   const newer = new WeakMap(), circuitWord = n => `${n} circuit${n === 1 ? '' : 's'}`; let noted = '';      // newer: the memory of a copy -> the row with the corrected number, for the copy's card
@@ -339,7 +341,7 @@
   }
   function attach(m, o, s) { map = m; api = o; sim = s; map.on('moveend', () => {
     if (!on || !sim.on()) return; refresh(); const l = middle();      // over a country that is not loaded: said once, since the panel may be closed
-    if (l !== null && !busy && !sets.has(l) && !told.has(l)) { told.add(l); api.status(`To see what is in ${nameOf(l)}, press “Show ${nameOf(l)} too” under Build.`); }
+    if (l !== null && !busy && !sets.has(l) && !told.has(l)) { told.add(l); hint = `To see what is in ${nameOf(l)}, press “Show ${nameOf(l)} too” under Build.`; api.status(hint); }
   }); map.on('click', press); for (const k of ['sourcedata', 'sourcedataloading']) map.on(k, e => { if (e.sourceId === 'real-here') news(); }); if (root.addEventListener) for (const k of ['pointerdown', 'wheel', 'keydown']) root.addEventListener(k, () => { pressed++; }, { capture: true, passive: true }); }
 
   root.NordlReal = { read, load, list, where, share, get, title, copy, clean, state, words, fits, taken, corrections, correct, gone, entry, within, thin, attach, add, hit, due, PATIENCE, card, panel, refresh, facts, original, pieced,
