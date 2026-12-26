@@ -172,7 +172,7 @@
   let map, page, on = false, shown = false, open = false, wish = { kind: '' }, last = null, asked = 0, busy = false, failed = false, worker = null, spot = null, tuned = false; const waiting = new Map();
   canvas.width = canvas.height = 1;
   function ask(what, more) {
-    if (!worker) { worker = new Worker('world-map-where.js?v=6'); worker.onmessage = e => { const f = waiting.get(e.data.id); waiting.delete(e.data.id); if (f) f(e.data.answer); }; worker.onerror = () => { waiting.forEach(f => f(null)); waiting.clear(); worker = null; }; }
+    if (!worker) { worker = new Worker('world-map-where.js?v=7'); worker.onmessage = e => { const f = waiting.get(e.data.id); waiting.delete(e.data.id); if (f) f(e.data.answer); }; worker.onerror = () => { waiting.forEach(f => f(null)); waiting.clear(); worker = null; }; }
     const id = ++asked; return new Promise(done => { waiting.set(id, done); worker.postMessage({ id, what, ...more }); });
   }
   const dot = d => `<i class="wm-dot ${d}" role="img" aria-label="${DOT[d][1]}">${DOT[d][0]}</i>`, size = () => wish.mw > 0 ? wish.mw : KINDS[wish.kind].mw, asking = () => ({ ...wish, kv: NordlFind.need(size()).kv });
@@ -185,7 +185,7 @@
     map.addLayer({ id: 'sim-where-spot', type: 'circle', source: 'sim-where-spot', layout: { visibility: shown && on ? 'visible' : 'none' }, paint: { 'circle-radius': 9, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } }); mark();
   }
   const FRAME = { '': [[4.5, 54.6], [31.5, 71.2]], Norway: [[4.5, 57.9], [31.2, 71.2]], Sweden: [[10.9, 55.3], [24.2, 69.1]], Finland: [[19.4, 59.7], [31.6, 70.1]], Denmark: [[8, 54.5], [15.2, 57.8]] };
-  const frame = () => map.fitBounds(FRAME[wish.country || ''], { padding: map.getCanvas().clientWidth > 760 ? { left: 390, right: 40, top: 80, bottom: 40 } : 20, pitch: 0, bearing: 0, duration: 1200 });
+  const frame = () => map.fitBounds(FRAME[wish.country || ''], { padding: !matchMedia('(max-width: 760px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse)').matches ? { left: 390, right: 40, top: 80, bottom: 40 } : 20, pitch: 0, bearing: 0, duration: 1200 });
   // a ring at the place being explained
   function mark() { const s = map && map.getSource('sim-where-spot'); if (s) s.setData({ type: 'FeatureCollection', features: spot && shown && on ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: spot } }] : [] }); }
   function show(v) { shown = v; mark(); for (const l of ['sim-where', 'sim-where-spot']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', shown && on ? 'visible' : 'none'); }
