@@ -9,6 +9,8 @@ Terms: ENTSOG TP Privacy & T&C of Use (LAG0689-26, Rev. 3, 10 November 2026), Ar
 and good-faith re-use are allowed; any quote must give the source and the download date as
 "ENTSOG TP [DD-MM-YYYY] https://transparency.entsog.eu/", and must not suggest ENTSOG sponsors or endorses
 the use. The owner approved this source on 21 Dec 2026 after reading those terms.
+Art. 5.3: ENTSOG may ask, at least yearly, for statistics on how the data circulates; answer from the Pages and
+Nordl One request logs. Art. 6(b): the data is not to be used to advertise or for commercial solicitation.
 
 Flows are mostly provisional when first published and are revised; every run replaces the whole window.
 A missing value is null, never zero: if any reported point in a group has no value for a day, that group's
