@@ -16,12 +16,11 @@ const NAMED = { 'pmtiles.js': 'Power lines, power plants', 'outages-now.js': 'Po
     await p.route(u => file && (u.origin + u.pathname).endsWith('/' + file.split('/').pop()), r => { lost++; return r.abort(); }); await p.goto(base + url, { waitUntil: 'domcontentloaded' }); if (file) assert.equal(lost, 1, 'the script was asked for and lost'); return p;
   };
   const layer = (p, id) => p.waitForFunction(id => window.__wm && window.__wm.getLayer && !!window.__wm.getLayer(id), id, { timeout: 40000 }), line = p => p.locator('#wmLost').innerText(), pick = (p, sel) => p.evaluate(sel => document.querySelector(sel).click(), sel);
-  // world-map-sim.js itself stops when a script it leans on is lost: that error is its own, and the page goes on
-  const clean = (p, name) => assert.deepEqual(p.errors.filter(e => !(name === 'world-map-result.js' && e.includes('world-map-sim.js'))), []);
+  const clean = p => assert.deepEqual(p.errors, []);
   const tryOne = async (file, size) => {
     const name = file.split('/').pop(), at = `${name || 'nothing lost'} ${size[0]}`;
     try {
-      if (STOPS[name]) { const p = await open(file, 'map.html', size); await p.waitForFunction(() => /could not/.test(document.querySelector('#wmStatus').textContent), null, { timeout: 20000 }); assert.match(await p.locator('#wmStatus').innerText(), STOPS[name]); assert.match(await p.locator('#wmLayers').evaluate(e => e.textContent), /Load the page again/); clean(p, name); await p.context().close(); console.log('PASS', at); return; }
+      if (STOPS[name]) { const p = await open(file, 'map.html', size); await p.waitForFunction(() => /could not/.test(document.querySelector('#wmStatus').textContent), null, { timeout: 20000 }); assert.match(await p.locator('#wmStatus').innerText(), STOPS[name]); assert.match(await p.locator('#wmLayers').evaluate(e => e.textContent), /Load the page again/); clean(p); await p.context().close(); console.log('PASS', at); return; }
       const p = await open(file, 'map.html?layers=refineries,dams,outages,large,cuthistory#map=5/52/4', size);
       await layer(p, 'refineries'); await p.waitForFunction(() => document.querySelectorAll('#wmLayers [data-on]').length > 0 && !document.querySelector('#wmStatus').textContent, null, { timeout: 40000 }); await p.waitForTimeout(400);
       if (NAMED[name]) { assert.ok((await line(p)).includes(NAMED[name]), 'the line names it: ' + await line(p)); assert.equal(await p.locator('#wmLost button').innerText(), 'Load the page again'); } else assert.equal(await line(p), '');
@@ -30,10 +29,10 @@ const NAMED = { 'pmtiles.js': 'Power lines, power plants', 'outages-now.js': 'Po
       await pick(p, '[data-base=relief]'); await p.waitForFunction(() => window.__wm.getLayer('refineries') && document.querySelector('[data-base=relief]').getAttribute('aria-pressed') === 'true', null, { timeout: 30000 });
       const spot = await (await p.waitForFunction(() => { const m = window.__wm, b = m.getContainer().getBoundingClientRect(); if (!m.getLayer('refineries') || !m.areTilesLoaded() || m.isMoving()) return null; for (const f of m.queryRenderedFeatures({ layers: ['refineries'] })) { const q = m.project(f.geometry.coordinates), x = q.x + b.left, y = q.y + b.top; if (document.elementFromPoint(x, y) === m.getCanvas()) return { x, y }; } return null; }, null, { timeout: 40000 })).jsonValue();
       await p.evaluate(() => new Promise(done => { window.__wm.once('idle', done); window.__wm.triggerRepaint(); setTimeout(done, 15000); }));      // a press while the new base still comes in is test_map_press_browser's matter
-      await p.mouse.click(spot.x, spot.y); await p.locator('#wmInfo .wm-x').waitFor({ timeout: 15000 }); await pick(p, '#wmInfo .wm-x'); assert.ok(await p.locator('#wmInfo').isHidden()); await pick(p, '[data-view=oil]'); await layer(p, 'pipes'); clean(p, name); await p.context().close();
+      await p.mouse.click(spot.x, spot.y); await p.locator('#wmInfo .wm-x').waitFor({ timeout: 15000 }); await pick(p, '#wmInfo .wm-x'); assert.ok(await p.locator('#wmInfo').isHidden()); await pick(p, '[data-view=oil]'); await layer(p, 'pipes'); clean(p); await p.context().close();
       const s = await open(file, 'map.html?map=simulated', size), sim = NAMED[name] === 'the Simulated map';
       if (sim) { await s.waitForFunction(() => document.querySelector('#wmLost').textContent.includes('the Simulated map'), null, { timeout: 40000 }); assert.ok(await s.locator('[data-mode=sim]').isDisabled()); } else { await layer(s, 'sim-dot'); assert.ok(await s.evaluate(() => NordlSim.on)); }
-      clean(s, name); await s.context().close(); console.log('PASS', at);
+      clean(s); await s.context().close(); console.log('PASS', at);
     } catch (e) { failed.push(at); console.error('FAIL', at, String(e.message).slice(0, 500)); }
   };
   try {
