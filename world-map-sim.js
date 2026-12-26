@@ -208,17 +208,27 @@
     ask(e.point);
   }
   // the details opening on a phone change the size of the map, and that stops any movement: move once the new size is in place
-  let soon = 0; const settled = fn => { clearTimeout(soon); soon = setTimeout(() => { if (on && !drag) fn(); }, 180); };
-  const goTo = i => settled(() => map.flyTo({ center: [i.lon, i.lat], zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 }));
+  // A visitor who moves the map in the meantime keeps it: on a busy page the wait can be much longer than 180 ms, and the late movement took the map away again.
+  // MINE marks this file's own movements; one that is still under way does not end the wait for the next
+  const MINE = { ours: true }, view = () => { const c = map.getCenter(); return [c.lng * 1e6, c.lat * 1e6, map.getZoom() * 1e3, map.getPitch() * 10, map.getBearing() * 10]; };
+  let soon = 0, was = null; const drop = () => { clearTimeout(soon); soon = 0; }, settled = fn => { drop(); was = view(); soon = setTimeout(() => { soon = 0; if (on && !drag) fn(); }, 180); };
+  function yields() {
+    const box = map.getCanvasContainer(); for (const k of ['wheel', 'pointerdown', 'touchstart']) box.addEventListener(k, drop, { capture: true, passive: true });
+    box.addEventListener('keydown', e => { if (/^(Arrow|[-+=_]$)/.test(e.key)) drop(); }, true);
+    // buttons, the search and the rest. A new size of the map also says 'movestart' and 'move', but the view stays and nothing is under way after it
+    map.on('movestart', e => { if (soon && !e.ours) queueMicrotask(() => { if (map.isMoving()) drop(); }); });
+    map.on('move', e => { if (!soon) return; const v = view(); if (e.ours) was = v; else if (v.some((x, i) => Math.abs(x - was[i]) > 1)) drop(); });
+  }
+  const goTo = i => settled(() => map.flyTo({ center: [i.lon, i.lat], zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 }, MINE));
   const wideScreen = () => map.getCanvas().clientWidth > 760;
   function fit(points) {      // all of these in view, clear of the panels
     settled(() => { const b = points.reduce((x, p) => x.extend(p), new maplibregl.LngLatBounds(points[0], points[0])), c = map.getCanvas().clientHeight;
-      map.fitBounds(b, { padding: wideScreen() ? { left: 420, right: 370, top: 90, bottom: 90 } : { left: 45, right: 60, top: Math.min(170, c * .42), bottom: Math.min(95, c * .25) }, maxZoom: CLOSE, pitch: 0, bearing: 0, duration: 1400 }); });
+      map.fitBounds(b, { padding: wideScreen() ? { left: 420, right: 370, top: 90, bottom: 90 } : { left: 45, right: 60, top: Math.min(170, c * .42), bottom: Math.min(95, c * .25) }, maxZoom: CLOSE, pitch: 0, bearing: 0, duration: 1400 }, MINE); });
   }
   // on a phone the details cover the lower half: slide the map if the thing would be hidden there or behind the panels
   const reveal = i => settled(() => {
     const q = map.project([i.lon, i.lat]), { clientWidth: w, clientHeight: h } = map.getCanvas(), side = w > 760 ? 390 : 60;
-    if (q.x < side || q.x > w - (w > 760 ? 350 : 60) || q.y < 170 || q.y > h - 100) map.easeTo({ center: [i.lon, i.lat], duration: 500 });
+    if (q.x < side || q.x > w - (w > 760 ? 350 : 60) || q.y < 170 || q.y > h - 100) map.easeTo({ center: [i.lon, i.lat], duration: 500 }, MINE);
   });
 
   // ------------------------------------------------------------------ placing, moving, removing
@@ -709,9 +719,9 @@
     if (window.NordlWhere) { $('#wmWhere').hidden = $('#wmBuild').hidden = !on; NordlWhere.mode(on); } L.off(); if (on) known(); api.onMode(on); api.panelState(); show();
   }
   function attach(m, o) {
-    map = m; api = o; if (window.NordlWhere) NordlWhere.attach(m, o);
+    map = m; api = o; yields(); if (window.NordlWhere) NordlWhere.attach(m, o);
     L.attach(m, o, { on: () => on, note, add: include, clear: () => { stop(); select(null); }, kind: k => BY[k].name, added: () => L.taken(copies(), pathOf),
-      see: t => { if (t.of === 'line') fit(t.path); else settled(() => map.easeTo({ center: [t.lon, t.lat], zoom: Math.max(map.getZoom(), 9.5), duration: 900 })); } });
+      see: t => { if (t.of === 'line') fit(t.path); else settled(() => map.easeTo({ center: [t.lon, t.lat], zoom: Math.max(map.getZoom(), 9.5), duration: 900 }, MINE)); } });
     try { ({ items, links } = unpack(localStorage.getItem(KEEP)) || { items: [], links: [] }); } catch { kept = false; }
     document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => set(b.dataset.mode === 'sim'));
     $('#wmPlace [data-middle]').onclick = () => put(map.getCenter());
@@ -752,5 +762,5 @@
     if (new URLSearchParams(location.search).get('map') === 'simulated') set(true);
   }
   const plain = v => JSON.parse(JSON.stringify(v));
-  window.NordlSim = { attach, add() { add(); if (window.NordlWhere) NordlWhere.add(); }, set, place, read, get on() { return on; }, get items() { return plain(items); }, get links() { return plain(links); }, get found() { return found && plain(found.r); }, changes, /* the real things in the build: { id, of, state, gone, was, now, source, date } */ get faults() { check(); return plain(checked.faults); }, get result() { return last && plain(last); }, deselect() { L.forget(); chosen = null; found = nature = null; if (on) { draw(); panel(); } }, KINDS: KINDS.map(k => k.kind) };
+  window.NordlSim = { attach, add() { add(); if (window.NordlWhere) NordlWhere.add(); }, set, place, read, get on() { return on; }, /* a movement of the map is waiting or under way */ get moving() { return !!soon || !!map && map.isMoving(); }, get items() { return plain(items); }, get links() { return plain(links); }, get found() { return found && plain(found.r); }, changes, /* the real things in the build: { id, of, state, gone, was, now, source, date } */ get faults() { check(); return plain(checked.faults); }, get result() { return last && plain(last); }, deselect() { L.forget(); chosen = null; found = nature = null; if (on) { draw(); panel(); } }, KINDS: KINDS.map(k => k.kind) };
 })();
