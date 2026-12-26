@@ -22,7 +22,7 @@
 
   const files = {}, loading = {};
   let map, opts, chosen = [], timer = 0, spinning = false, last = null, sim = null, turn = 0;   // sim: the visitor's own things on the Simulated map, instead of real sites
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 760px)');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 760px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse)');
 
   // one flat normal and one colour per triangle, so points are not shared
   function vertices(part, colors) {
@@ -143,8 +143,9 @@
     const zoom = map.getZoom(), layers = LAYERS.filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none');
     if (sim) next = zoom >= MIN_ZOOM ? await own() : [];
     else if (zoom >= MIN_ZOOM && layers.length) {
-      const seen = new Set(chosen.map(s => s.key)), found = new Map();
-      for (const f of map.queryRenderedFeatures({ layers })) {
+      const seen = new Set(chosen.map(s => s.key)), found = new Map(); let shown;
+      try { shown = map.queryRenderedFeatures({ layers }); } catch (x) { if (!/feature index out of bounds/.test(String(x && x.message || x))) throw x; timer = setTimeout(choose, 150); return; }      // the map is taking in new figures: what stands stays, and it is asked again
+      for (const f of shown) {
         const kind = kindOf(f); if (!kind || f.geometry.type !== 'Point' || zoom < (MINOR[kind] || 0)) continue;
         const [lon, lat] = f.geometry.coordinates, key = kind + lon.toFixed(4) + ',' + lat.toFixed(4);
         if (!found.has(key)) found.set(key, { key, kind, lon, lat, feature: f, minor: kind in MINOR, faded: !standing(f), size: +(f.properties.mw || f.properties.bpd || f.properties.kv || 0) });
