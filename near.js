@@ -1,5 +1,5 @@
-/* What is being built near me (near.html). Projects come from data/planned-near-v1.json (scripts/planned_projects.py), read again every day on the
-   branch live-planned; places from data/norway-places-v1.json. The place a visitor chooses or shares stays in the browser. */
+/* What is being built near me (near.html). Projects come from data/planned-near-v1.json (scripts/planned_projects.py), read again on the
+   branch live-planned once its daily job runs; places from data/norway-places-v1.json. The place a visitor chooses or shares stays in the browser. */
 (() => {
   'use strict';
   const STEPS = [['building', 'Being built', 'The grid company says that it is being carried out or finished.'], ['granted', 'Permission given', 'NVE has said yes. We do not know if the work has started.'], ['decided', 'Decided after an appeal', 'The appeal is over. Open the case to see if the answer was yes.'],
@@ -36,33 +36,58 @@
     if (x.of !== 'water' && x.stands == null && !x.old && (x.step === 'granted' || x.step === 'decided')) out.push('We could not check if it is already built.');
     if (x.step === 'building' && x.stands >= 80) out.push('Our map already has a line or substation here. The work may be finished, or it changes what stands there.');
     if (x.of === 'grid' && (x.step === 'granted' || x.step === 'decided') && x.stands >= 20 && x.stands < 80) out.push(`On about ${x.stands}% of the way, a line with this voltage already stands.`);
+    if (old(x)) out.push(`This status is more than ${OLD_YEARS} years old. We do not know if it is still planned.`);
     return out;
   }
+  // an old entry says so: NVE keeps it, but that is no sign that somebody still means to build it
+  const OLD_YEARS = 5, old = (x, now = Date.now()) => x.of !== 'plan' && x.step !== 'building' && !!x.since && now - Date.parse(x.since) > OLD_YEARS * 365.25 * 864e5;
+  const many = (n, one, more) => `${n || 'no'} ${n === 1 ? one : more || one + 's'}`;
+  // the answer in one sentence; what we did not find is not mentioned as a zero, and the two kinds are never added together
+  function answer(rows, km, name) {
+    const grid = rows.filter(r => r.x.of !== 'water').length;
+    return `Within ${km} km of ${name} we found ${many(grid, 'grid project')} and ${many(rows.length - grid, 'planned water power station')}.`;
+  }
+  // how far the grid projects have come; together the parts are all of them
+  function steps(rows) {
+    const n = (...s) => rows.filter(r => r.x.of !== 'water' && s.includes(r.group)).length, be = k => k === 1 ? 'is' : 'are';
+    const parts = [[n('building'), k => be(k) + ' being built'], [n('granted'), k => (k === 1 ? 'has' : 'have') + ' permission'], [n('decided'), k => (k === 1 ? 'was' : 'were') + ' decided after an appeal'],
+      [n('stands'), () => 'may already be finished'], [n('applied', 'early'), k => be(k) + ' only applied for or planned']].filter(p => p[0]).map(([k, w]) => `${k} ${w(k)}`);
+    return parts.length ? `Grid projects: ${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]}.` : '';
+  }
   const years = x => x.ready ? `Work expected to end ${x.ready[0] === x.ready[1] ? 'in ' + x.ready[0] : `between ${x.ready[0]} and ${x.ready[1]}`}, says the grid company` : '';
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { near, far, toPath, inside, stands, facts, notes, years, inNorway, STEPS }; return; }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { near, far, toPath, inside, stands, facts, notes, years, old, answer, steps, inNorway, STEPS }; return; }
 
   const LIVE = 'https://raw.githubusercontent.com/LordOftheIdiot5/energy/live-planned/planned-near-v1.json', FIRST = 8;
   const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const date = s => new Date(s.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const read = async (u, ms) => { const r = await fetch(u, { cache: 'no-cache', signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
   const good = d => { if (!d || d.schemaVersion !== 1 || !Array.isArray(d.projects) || d.projects.length < 100) throw new Error('not whole'); return d; };
+  // Files come through data-cache.js, like on the other pages: asked for again when one gets lost, and the page says so. The daily list gets one try
+  // of 8 seconds; then the site's own copy. A daily list that has stood still for days is only used when it is newer than that copy.
+  const age = d => (Date.now() - Date.parse(d.generated)) / 864e5, late = ms => new Promise((_, no) => setTimeout(() => no(new Error('late')), ms));
+  const own = () => NordlData.json('data/planned-near-v1.json', { part: 'nrSay', what: 'the list of projects' }).then(good);
+  async function list() {
+    let live = null; try { live = good(await Promise.race([NordlData.json(LIVE, { tries: 1 }), late(8000)])); } catch { /* the site's copy */ }
+    if (live && age(live) < 3) return live;
+    if (!live) return own();
+    const mine = await Promise.race([own(), late(8000)]).catch(() => null); return mine && age(mine) < age(live) ? mine : live;
+  }
   let data = null, places = [], here = null, all = new Set();      // here: { at, name, own }: own when it is the visitor's own position
   const label = p => `${p[0]}, ${p[1]}`;
   const link = x => /^https:\/\/(www|plannett)\.nve\.no\//.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${x.of === 'plan' ? 'Find the plan at NVE' : 'See the case at NVE'} ↗</a> <small>${x.of === 'plan' ? 'Plan' : 'Case'} number ${esc((/id=(\d+)/.exec(x.link) || [, x.id.slice(1)])[1])}</small>` : '';
   const card = r => `<li class="nr-item"><h4 lang="no">${esc(r.x.name)}</h4><p class="nr-tags"><span class="nr-tag">${r.group === 'building' ? '' : 'Planned · '}${esc(r.x.status)}</span>${r.x.since ? ` <small>${r.x.of === 'plan' ? 'updated' : 'since'} ${date(r.x.since)}</small>` : ''}</p>
-    <p>${facts(r).map(esc).join(' · ')}</p>${r.x.owner ? `<p>Owner: ${esc(r.x.owner)}</p>` : '<p>Owner: not a company we can name</p>'}${years(r.x) ? `<p>${esc(years(r.x))}</p>` : ''}${notes(r.x).map(n => `<p class="nr-note">${esc(n)}</p>`).join('')}<p>${link(r.x)}</p></li>`;
+    <p>${facts(r).map(esc).join(' · ')}</p>${r.x.owner ? `<p>Owner: ${esc(r.x.owner)}</p>` : '<p>Owner: not shown, since it is not clearly a company</p>'}${years(r.x) ? `<p>${esc(years(r.x))}</p>` : ''}${notes(r.x).map(n => `<p class="nr-note">${esc(n)}</p>`).join('')}<p>${link(r.x)}</p></li>`;
   function groups(rows, id) {
     return STEPS.map(([step, title, why]) => { const mine = rows.filter(r => r.group === step); if (!mine.length) return ''; const key = id + step, open = all.has(key), list = `<p class="nr-why">${why}</p><ul class="nr-list">${(open ? mine : mine.slice(0, FIRST)).map(card).join('')}</ul>${mine.length > FIRST ? `<button type="button" class="en-button" data-all="${key}" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${mine.length}`}</button>` : ''}`;
       return step === 'stands' ? `<details class="nr-group" ${open ? 'open' : ''}><summary>${title} <span>${mine.length}</span></summary>${list}</details>` : `<div class="nr-group"><h3>${title} <span>${mine.length}</span></h3>${list}</div>`; }).join('');
   }
   function draw() {
-    const box = $('#nrOut'), km = +$('#nrFar').value; if (!data) return;
+    const box = $('#nrOut'), km = +$('#nrFar').value; if (!data) return; $('#nrMore').textContent = '';
     if (!here) { box.innerHTML = ''; $('#nrSay').textContent = 'Choose a place to see the list.'; return; }
     if (!inNorway(here.at)) { box.innerHTML = ''; $('#nrSay').textContent = 'This list covers Norway only. Choose a municipality in Norway.'; return; }
-    const rows = near(data.projects, here.at, km), grid = rows.filter(r => r.x.of !== 'water'), water = rows.filter(r => r.x.of === 'water'), n = s => grid.filter(r => r.group === s).length;
-    $('#nrSay').textContent = `Within ${km} km of ${here.own ? 'where you are' : 'the middle of ' + here.name}: ${grid.length || 'no'} grid project${grid.length === 1 ? '' : 's'}${grid.length ? ` (${n('building')} being built, ${n('granted')} with permission)` : ''} and ${water.length || 'no'} water power station${water.length === 1 ? '' : 's'} planned.`;
+    const rows = near(data.projects, here.at, km), grid = rows.filter(r => r.x.of !== 'water'), water = rows.filter(r => r.x.of === 'water');
+    $('#nrSay').textContent = answer(rows, km, here.own ? 'where you are' : 'the middle of ' + here.name); $('#nrMore').textContent = steps(rows);
     const none = (what, why) => `<p>We found no ${what} here. That does not prove that nothing is planned${why}. Try a longer distance.</p>`;
-    box.innerHTML = `<section class="panel" id="grid"><h2>Power lines and substations</h2>${grid.length ? groups(grid, 'g') : none('grid projects', ': small local lines do not need a case at NVE')}</section><section class="panel" id="water"><h2>Water power stations</h2><p>Planned, not built. Owners who are private people are not named.</p>${water.length ? groups(water, 'w') : none('water power plans', '')}</section>`;
+    box.innerHTML = `<section class="panel" id="grid"><h2>Power lines and substations</h2>${grid.length ? groups(grid, 'g') : none('grid projects', ': small local lines do not need a case at NVE')}</section><section class="panel" id="water"><h2>Water power stations</h2><p>Planned, not built. The same stations are counted on <a href="/#news">Planned projects</a>, so do not add the two numbers.</p>${water.length ? groups(water, 'w') : none('water power plans', '')}</section>`;
   }
   function choose(next) { here = next; all = new Set(); const u = new URL(location); u.searchParams.delete('place'); if (next && !next.own) u.searchParams.set('place', next.name); u.searchParams.set('km', $('#nrFar').value); history.replaceState(null, '', u); draw(); }
   function typed(loud) {
@@ -76,13 +101,15 @@
     navigator.geolocation.getCurrentPosition(g => { $('#nrPlace').value = ''; choose({ at: [g.coords.longitude, g.coords.latitude], name: '', own: true }); }, () => { $('#nrSay').textContent = 'The browser did not say where you are. Choose a municipality.'; }, { timeout: 15000, maximumAge: 600000 });
   }
   async function start() {
+    if (!window.NordlData) return;      // data-cache.js did not arrive; near.html has said so
     const q = new URLSearchParams(location.search), km = q.get('km'); if ([...$('#nrFar').options].some(o => o.value === km)) $('#nrFar').value = km;
     $('#nrSay').textContent = 'Loading the projects…'; $('#nrAgain').hidden = true;
     try {
-      const [d, p] = await Promise.all([read(LIVE, 8000).then(good).catch(() => read('data/planned-near-v1.json', 30000).then(good)), read('data/norway-places-v1.json', 30000)]);
+      const [d, p] = await Promise.all([list(), NordlData.json('data/norway-places-v1.json', { part: 'nrSay', what: 'the municipalities' })]);
       data = d; places = p.places; $('#nrPlaces').innerHTML = places.map(x => `<option value="${esc(label(x))}"></option>`).join('');
-      const days = Math.floor((Date.now() - Date.parse(d.generated)) / 864e5);
-      $('#nrSource').innerHTML = `Source: ${esc(d.source)}, <a href="https://data.norge.no/nlod/no/1.0" target="_blank" rel="noopener">${esc(d.license)} ↗</a>. ${esc(d.changed)} Municipalities: ${esc(p.source)}, ${esc(p.license)}.${days > 3 ? ` <b>This list is ${days} days old.</b>` : ''}`;
+      const days = Math.floor(age(d)), when = date(d.generated); $('#nrStamp').textContent = 'From NVE, ' + when;
+      $('#nrWhen').textContent = `From NVE's own lists, read on ${when}.${days > 3 ? ` That is ${days} days ago: newer projects are missing.` : ''}`; $('#nrWhen').hidden = false;
+      $('#nrSource').innerHTML = `Source: ${esc(d.source)}, <a href="https://data.norge.no/nlod/no/1.0" target="_blank" rel="noopener">${esc(d.license)} ↗</a>. ${esc(d.changed)} Municipalities: ${esc(p.source)}, ${esc(p.license)}.`;
       $('#nrLeft').innerHTML = Object.entries(d.leftOut).map(([k, n]) => `<li>${n.toLocaleString('en-GB')} ${esc(k)}</li>`).join('');
       if (q.get('place')) $('#nrPlace').value = q.get('place'); if ($('#nrPlace').value) typed(true); else draw();
     } catch { $('#nrSay').textContent = 'The list did not load.'; $('#nrAgain').hidden = false; }
