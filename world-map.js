@@ -572,6 +572,8 @@
   // the details end above the zoom and compass buttons, wherever the credits and the time bar have put those
   const spareButtons = box => { const b = box.querySelector('.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group'), i = $('#wmInfo'), high = phone.matches || !b ? '' : `${Math.max(120, Math.floor(b.getBoundingClientRect().top - 70))}px`; if (i.style.maxHeight !== high) i.style.maxHeight = high; };
   const tidy = () => { placeLost(); const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return; spareButtons(box);
+    // on a wide screen the satellite note stands above the credits, however many lines they have
+    { const n = $('#wmSat'), up = Math.ceil(box.getBoundingClientRect().bottom - line.getBoundingClientRect().top + 6), low = !phone.matches && up > (document.body.classList.contains('wm-timed') ? 100 : 44) ? `${up}px` : ''; if (n.style.bottom !== low) n.style.bottom = low; }
     const keys = [...box.querySelectorAll('.hist-onmap, .cut-onmap, .large-onmap, .wm-sat')], top = line.getBoundingClientRect().top, met = phone.matches && line.classList.contains('maplibregl-compact-show') ? keys.filter(k => k.getBoundingClientRect().bottom > top) : [];
     if (met.length && !asked) { line.classList.remove('maplibregl-compact-show'); placeLost(); }
     keys.forEach(k => { k.style.visibility = asked && met.includes(k) ? 'hidden' : ''; }); };
