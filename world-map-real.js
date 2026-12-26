@@ -91,10 +91,11 @@
   }
   // without lands: those that the copies in the plan came from
   const load = (get, lands = wanted.size ? [...wanted] : ['']) => Promise.all(lands.map(l => (l ? country(get, l) : north(get)).then(ok => { ok ? absent.delete(l) : absent.add(l); return ok; }, e => { absent.add(l); throw e; }))).then(ok => ok.every(Boolean));
-  const list = get => index ? Promise.resolve(true) : Promise.resolve().then(() => get(LANDS)).then(d => {
+  let listing = null;      // asked for once, also when several parts of the page want it at the same time
+  const list = get => index ? Promise.resolve(true) : listing || (listing = Promise.resolve().then(() => get(LANDS)).then(d => {
     if (!d || d.schemaVersion !== 1 || !Array.isArray(d.countries)) return false;
     index = d.countries.map(c => { const xs = c.rings.flatMap(r => r.map(q => q[0])), ys = c.rings.flatMap(r => r.map(q => q[1])); return { ...c, land: c.nordic ? '' : c.code, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; }); return true;
-  }).catch(() => false);
+  }).catch(() => false).then(ok => { listing = null; return ok; }));
   // the land of a place, at sea the nearest one within 60 km; null where we have nothing. Without the list only the Nordic countries are known
   function where(x, y) {
     if (!index) return F.possible(x, y) ? '' : null; let best = null;

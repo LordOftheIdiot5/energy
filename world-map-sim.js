@@ -500,7 +500,7 @@
     for (const ms of PAUSES) {
       if (ms) await new Promise(d => setTimeout(d, ms));
       if (mine !== asked || !on || !copies().length) return;
-      const ok = await L.load(keen).catch(() => false); if (mine !== asked || !on) return;
+      const ok = await L.load(api.get).catch(() => false); if (mine !== asked || !on) return;
       if (ok && !drag) { panel(); const x = item(chosen) || link(chosen); if (x && x.real && !$('#wmInfo').contains(document.activeElement)) info(); }
       if (!unseen()) return;
     }
