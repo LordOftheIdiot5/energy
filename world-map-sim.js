@@ -219,15 +219,18 @@
     map.on('movestart', e => { if (soon && !e.ours) queueMicrotask(() => { if (map.isMoving()) drop(); }); });
     map.on('move', e => { if (!soon) return; const v = view(); if (e.ours) was = v; else if (v.some((x, i) => Math.abs(x - was[i]) > 1)) drop(); });
   }
-  const goTo = i => settled(() => map.flyTo({ center: [i.lon, i.lat], zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 }, MINE));
+  const goTo = i => settled(() => map.flyTo({ center: [i.lon, i.lat], ...middle(), zoom: Math.max(map.getZoom(), CLOSE), pitch: Math.max(map.getPitch(), 55), duration: 1800 }, MINE));
   const wideScreen = () => !matchMedia('(max-width: 760px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse)').matches;      // the same words as in world-map.css: a phone on its side has no panels over the map
   // what the open panels take of the map from the left and from the right. A tablet held upright and a narrow window are asked for what is open now; a large screen keeps room for both
   const ROOMY = 1190, taken = () => { const w = map.getCanvas().clientWidth, panel = $('#wmPanel'), box = $('#wmInfo');
     return { left: document.body.classList.contains('wm-closed') ? 0 : panel.offsetLeft + panel.offsetWidth, right: box.hidden ? 0 : w - box.offsetLeft }; };
   function sides() {
     const w = map.getCanvas().clientWidth; if (w >= ROOMY) return { left: 420, right: 370 };
-    const t = taken(), left = t.left ? t.left + 48 : 60, right = t.right ? t.right + 38 : 60; return { left, right: w - left - right < 240 ? 60 : right };      // no room between the two: the details may cover a part
+    const t = taken(), left = t.left ? t.left + 48 : 60, right = t.right ? t.right + 38 : 60;
+    return w - left - right < 240 && t.left && t.right ? { left: t.left + 14, right: t.right + 14 } : { left, right };      // little room between the two: all of the strip. Small and whole is better than large and half under the details
   }
+  // the middle of what is free, where that is not the middle of the map
+  const middle = () => { if (!wideScreen() || map.getCanvas().clientWidth >= ROOMY) return {}; const t = taken(); return { offset: [(t.left - t.right) / 2, 0] }; };
   function fit(points) {      // all of these in view, clear of the panels
     settled(() => { const b = points.reduce((x, p) => x.extend(p), new maplibregl.LngLatBounds(points[0], points[0])), c = map.getCanvas().clientHeight;
       map.fitBounds(b, { padding: wideScreen() ? { ...sides(), top: 90, bottom: 90 } : { left: 45, right: 60, top: Math.min(170, c * .42), bottom: Math.min(95, c * .25) }, maxZoom: CLOSE, pitch: 0, bearing: 0, duration: 1400 }, MINE); });
@@ -236,7 +239,7 @@
   const reveal = i => settled(() => {
     const q = map.project([i.lon, i.lat]), { clientWidth: w, clientHeight: h } = map.getCanvas(), wide = wideScreen(), tight = wide && w < ROOMY, t = tight ? taken() : null;
     const left = tight ? Math.max(60, t.left + 20) : wide ? 390 : 60, right = tight ? Math.max(60, t.right + 20) : wide ? 350 : 60;
-    if (q.x < left || q.x > w - right || q.y < Math.min(170, h * .42) || q.y > h - Math.min(100, h * .25)) map.easeTo({ center: [i.lon, i.lat], ...(tight ? { offset: [(t.left - t.right) / 2, 0] } : {}), duration: 500 }, MINE);      // to the middle of what is free
+    if (q.x < left || q.x > w - right || q.y < Math.min(170, h * .42) || q.y > h - Math.min(100, h * .25)) map.easeTo({ center: [i.lon, i.lat], ...middle(), duration: 500 }, MINE);
   });
 
   // ------------------------------------------------------------------ placing, moving, removing
