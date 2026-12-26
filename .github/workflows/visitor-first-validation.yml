@@ -207,11 +207,11 @@ jobs:
   visitor-recovery:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    # three parts at the same time: one after the other they no longer fit in the time limit
+    # four parts at the same time: one after the other they no longer fit in the time limit. A new map test goes to the shorter of the two map parts
     strategy:
       fail-fast: false
       matrix:
-        part: [overview, maps, building]
+        part: [overview, map-layers, map-use, building]
     steps:
       - uses: actions/checkout@v7
       - name: GB control-room source helpers
@@ -288,13 +288,12 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_page_maps_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_global_overview_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_control_room_browser.cjs
-      - name: Infrastructure map, outages and prices on the map
-        if: matrix.part == 'maps'
+      - name: Infrastructure map, its layers, outages and prices
+        if: matrix.part == 'map-layers'
         run: |
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
           sleep 1
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_map_browser.cjs
-          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_ask_again_browser.cjs
           python3 -m unittest discover -s tests -p test_world_models.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_models_browser.cjs
           python3 -m unittest discover -s tests -p test_nordic_power.py
@@ -307,10 +306,16 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_large_browser.cjs
           node tests/test_outage_history_map.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outages_maps_browser.cjs
-          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_size_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_outage_history_browser.cjs
-          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_light_and_labels_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_prices_age_browser.cjs
+      - name: Infrastructure map with lost files, on phones, presses and labels
+        if: matrix.part == 'map-use'
+        run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
+          sleep 1
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_ask_again_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_size_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_light_and_labels_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_flow_ages_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_phone_maps_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_press_browser.cjs
