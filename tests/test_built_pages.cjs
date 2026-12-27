@@ -13,3 +13,19 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   assert.equal(find(D, '', '').length, D.sites); assert.ok(find(D, 'NO', '').every(r => r[4] === 'NO')); assert.match(String(find(D, '', 'EQUINIX')[0].slice(2, 4)), /equinix/i); assert.equal(find(D, '', 'no such name anywhere').length, 0);
   assert.equal(TWO.DE, 'DEU'); assert.equal(the('United States'), 'the United States'); assert.equal(the('Ireland'), 'Ireland'); console.log('ok - data centres');
 }
+
+{ // Manufacturing: every project and every piece of news has its words, its place and a step we know
+  const M = require('../manufacturing.js'), P = read('data/grid-manufacturing-projects-v1.json'), G = read('data/grid-supply-v1.json');
+  assert.deepEqual(P.rows.map(r => r.id).sort(), Object.keys(M.WORDS).sort(), 'a new project needs words and a place in manufacturing.js');
+  for (const r of P.rows) { assert.ok(M.STEPS[r.status], r.status); const [x, y] = M.WORDS[r.id][0]; assert.ok(r.country === 'US' ? x > -125 && x < -66 && y > 24 && y < 50 : x > 5 && x < 25 && y > 47 && y < 70, r.id); r.metrics.forEach(m => assert.ok(M.amount(m), m[2])); assert.doesNotMatch(M.ready(r.target), /undefined/); }
+  for (const e of G.events) { assert.ok(M.EVENTS[e.kind], e.kind); assert.ok(M.NEWS[e.company], e.company + ' needs words in manufacturing.js'); } assert.equal(G.watch.length, M.MAKERS.length);
+  assert.equal(M.ready('2027-Q2'), 'Spring 2027'); assert.equal(M.ready(null), 'Not said'); assert.equal(M.amount(['', 528, 'USDm']), '528 million dollars'); assert.equal(M.amount(['', 25, 'percent_upper_bound']), 'up to 25 % more'); assert.equal(M.pick(P.rows, 'cables', '').length, 2); console.log('ok - manufacturing');
+}
+
+{ // Grid supply chains: every figure of the file has its words, and no word is left with a hole
+  const C = require('../grid-supply-chains.js'), G = read('data/grid-supply-v1.json');
+  assert.deepEqual(G.indicators.map(r => r.id).sort(), Object.keys(C.WORDS).sort(), 'a new figure needs words in grid-supply-chains.js');
+  for (const r of G.indicators) { const w = C.words(r); assert.ok(C.PLACES[w.place], r.id); assert.doesNotMatch(w.value + w.note, /NaN|undefined|[{}]/, r.id); assert.ok(G.sources[r.source], r.id); }
+  for (const id of [...C.LINES, ...C.MONEY]) assert.ok(C.PLACES[C.WORDS[id][0]][1], id); assert.equal(C.times(119, 38), 'about 3 times as many as today'); assert.equal(C.times(2820, 5649), 'about 50 % of what stands there today');
+  console.log('ok - grid supply chains');
+}
