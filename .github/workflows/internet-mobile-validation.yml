@@ -1,0 +1,25 @@
+name: Internet and mobile data
+# Tests only. No schedule and no collection.
+on:
+  pull_request:
+    paths:
+      - 'scripts/outage_rules.py'
+      - 'scripts/telecom_map.py'
+      - 'scripts/broadband_coverage.py'
+      - 'tests/test_internet_mobile.py'
+      - 'data/internet/**'
+      - '.github/workflows/internet-mobile-validation.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_internet_mobile.py -v
