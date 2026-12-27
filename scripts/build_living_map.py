@@ -1,8 +1,9 @@
-"""Makes the three files the shared map area draws from, out of files that are already in data/.
+"""Makes the four files the shared map area draws from, out of files that are already in data/.
 
   data/living-map-v1.json         outlines and places of the countries: needed for the first drawing
   data/living-map-layers-v1.json  power plants, gas pipelines and data centres: asked for after the first drawing
   data/living-map-world-v1.json   the same for the globe, with the countries of the world: asked for when a page shows the world
+  data/living-map-shapes-v1.json  only the countries of the world, out of the file above: small, so that the globe is there at once
 
 Live figures (prices, flows, outages) are not in here; the page reads those from their own files.
 What is left out on purpose: pipelines that are not reported as operating, and names of data centres.
@@ -13,7 +14,7 @@ import json, math, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE, LAYERS, WORLD = "data/living-map-v1.json", "data/living-map-layers-v1.json", "data/living-map-world-v1.json"
+BASE, LAYERS, WORLD, SHAPES = "data/living-map-v1.json", "data/living-map-layers-v1.json", "data/living-map-world-v1.json", "data/living-map-shapes-v1.json"
 SMALLEST = 60   # MW: smaller plants are not drawn on the globe, but they count in the figures of their country
 # Lambert azimuthal equal area around 13 E, 53 N. living-map.js has the same sum for outages; the test compares the two.
 LON0, LAT0, SCALE, X0, Y0 = 13, 53, 1450, 480, 560
@@ -192,7 +193,9 @@ def text(doc):
 
 def build(root=ROOT):
     read = lambda name: json.loads((root / name).read_text(encoding="utf-8"))
-    return {BASE: text(base(read)), LAYERS: text(layers(read)), WORLD: text(world(read))}
+    whole = world(read)
+    shapes = {k: whole[k] for k in ("schemaVersion", "credit", "land", "at", "part")}
+    return {BASE: text(base(read)), LAYERS: text(layers(read)), WORLD: text(whole), SHAPES: text(shapes)}
 
 
 if __name__ == "__main__":
