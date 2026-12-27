@@ -24,8 +24,8 @@
   };
   // Countries we show no hourly price for, and why (looked up 27 Dec 2026). For the country cards; Great Britain has a price index of its own.
   const NONE = {
-    UA: 'Ukraine\u2019s market operator shows hourly prices in hryvnia, but we have found no terms that let us show them.',
-    MD: 'Moldova\u2019s market operator shows hourly prices in lei, but we have found no terms that let us show them.',
+    UA: 'The market operator shows prices, but reserves all rights.',
+    MD: 'The market operator shows prices, but does not allow others to publish them without written consent.',
     TR: 'Turkey\u2019s power exchange gives hourly prices only to registered users.',
     IS: 'Iceland\u2019s power exchange does not allow others to show its prices without written permission.',
     BA: 'We have found no hourly market price for Bosnia and Herzegovina.', BY: 'We have found no hourly market price for Belarus.', MT: 'We have found no hourly market price for Malta.'
