@@ -131,10 +131,10 @@
   const AREAS = { DE: ['Germany', 10.2, 51.15], DK: ['Denmark', 10, 56], NO: ['Norway', 9.5, 61.5], SE: ['Sweden', 16, 61.5], IT: ['Italy', 12.5, 42.8], PT: ['Portugal', -8, 39.6], IE: ['Ireland', -8, 53.2],
     LU: ['Luxembourg', 6.1, 49.75], CZ: ['Czechia', 15.4, 49.8], SK: ['Slovakia', 19.5, 48.7], HU: ['Hungary', 19.4, 47.2], SI: ['Slovenia', 14.8, 46.1], HR: ['Croatia', 16.4, 45.4], BA: ['Bosnia and Herzegovina', 17.8, 44.2],
     RS: ['Serbia', 20.8, 44.2], ME: ['Montenegro', 19.3, 42.8], XK: ['Kosovo', 20.9, 42.6], MK: ['North Macedonia', 21.7, 41.6], AL: ['Albania', 20.1, 41.1], GR: ['Greece', 22.5, 39.4], BG: ['Bulgaria', 25.3, 42.7], RO: ['Romania', 25, 45.9],
-    MD: ['Moldova', 28.5, 47.2], UA: ['Ukraine', 31.2, 48.8], TR: ['Türkiye', 35, 39.1], RU: ['Russia', 37.6, 55.7], BY: ['Belarus', 28, 53.5], MT: ['Malta', 14.4, 35.9] };
+    MD: ['Moldova', 28.5, 47.2], UA: ['Ukraine', 31.2, 48.8], TR: ['Türkiye', 35, 39.1], RU: ['Russia', 37.6, 55.7], BY: ['Belarus', 28, 53.5], MT: ['Malta', 14.4, 35.9], CY: ['Cyprus', 33.1, 35.1] };
   const AREA_NAMES = { GB: 'Great Britain', NL: 'Netherlands', BE: 'Belgium', FR: 'France', AT: 'Austria', CH: 'Switzerland', ES: 'Spain', PL: 'Poland', EE: 'Estonia', LT: 'Lithuania', LV: 'Latvia', FI: 'Finland' };
   const areaAt = k => AREAS[k] ? AREAS[k].slice(1) : ZONES[k], areaName = k => AREAS[k] ? AREAS[k][0] : AREA_NAMES[k] || k;
-  const ONE_ZONE = ['PT', 'IE-SEM', 'CZ', 'SK', 'HU', 'SI', 'HR', 'RS', 'ME', 'MK', 'AL', 'GR', 'BG', 'RO'], priceAt = k => ZONES[k] || areaAt(k === 'IE-SEM' ? 'IE' : k);
+  const ONE_ZONE = ['PT', 'IE-SEM', 'CZ', 'SK', 'HU', 'SI', 'HR', 'RS', 'ME', 'MK', 'AL', 'GR', 'BG', 'RO', 'XK', 'CY'], priceAt = k => ZONES[k] || areaAt(k === 'IE-SEM' ? 'IE' : k);
   // Reservoir circles sit in each zone's hydro country, clear of the price dots
   const HYDRO_AT = { NO1: [9.3, 61.2], NO2: [7.5, 59.2], NO3: [9.2, 62.5], NO4: [15.3, 66.8], NO5: [6.9, 60.8] };
   const FLOW_MAX_AGE = 72 * 3600e3;   // the same limit as the overview map: older measurements are not drawn

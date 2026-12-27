@@ -151,7 +151,7 @@
     const near = [...new Set(F.filter(f => f.from === k || f.to === k).map(f => c.nameOf(f.from === k ? f.to : f.from)))].sort(), when = h ? 'for this hour' : 'now', made = groups && Object.keys(groups).length;
     const no = [p == null && (k === 'GB' && britain(c) ? 'a day-ahead price' : 'the market price'), !made && 'what its power plants make', made && r == null && 'the renewable share', d == null && 'how much power it uses'].filter(Boolean); if (!no.length) return '';
     const yes = [p != null ? 'the market price' : k === 'GB' && britain(c) && 'an index of short-term trades', made && 'what its power plants make', d != null && 'how much power it uses', near.length && `the power across its border${near.length > 1 ? 's' : ''} with ${W.list(near)}`].filter(Boolean);
-    return `${yes.length ? `We know ${W.list(yes)}.` : ''} Missing ${when}: ${W.list(no)}. Our sources have no figure${no.length > 1 ? 's' : ''} for that, so we show none.`.trim();
+    return `${yes.length ? `We know ${W.list(yes)}.` : ''} Missing ${when}: ${W.list(no)}. Our sources have no figure${no.length > 1 ? 's' : ''} for that, so we show none.${p == null && M.noPrice(k) ? ` About the price: ${M.noPrice(k)}` : ''}`.trim();
   }
   function country(c, k) {
     const { st } = c, h = st.hour != null ? st.d.hours[st.hour] : null, F = links(c, st.hour).F, x = st.d.C[k], v = l => c.valueOf(k, l), gone = c.lostHere(k), p = v('price'), r = v('ren'), d = v('demand'), groups = h ? x && x.byHour[h] && x.byHour[h].groups : x && x.groups;

@@ -221,5 +221,7 @@
   const PLACES = { world: { name: 'World', area: 'world', at: [12, 30, 1] }, europe: { name: 'Europe', area: 'europe' }, 'north-america': { name: 'North America', area: 'world', at: [-97, 40, 1.9], part: 'North America' }, 'south-america': { name: 'South America', area: 'world', at: [-60, -18, 1.6], part: 'South America' },
     asia: { name: 'Asia', area: 'world', at: [95, 28, 1.6], part: 'Asia' }, china: { name: 'China', area: 'world', at: [104, 34, 2.6], codes: ['CN'] } };
   const places = (...k) => Object.fromEntries((k.length ? k : Object.keys(PLACES)).map(q => [q, { ...PLACES[q] }]));
-  g.NordlMapFrame = { create, clock, places, SCALES, LAYERS, AREAS, priceMeans, cents, money, power, watts, nameOf };
+  // why a country has no hourly price: the reasons stand in prices-answer.js, for the pages that load it. '' when there is none
+  const noPrice = k => (g.NordlPriceRules && g.NordlPriceRules.NONE && g.NordlPriceRules.NONE[k]) || '';
+  g.NordlMapFrame = { create, noPrice, clock, places, SCALES, LAYERS, AREAS, priceMeans, cents, money, power, watts, nameOf };
 })(window);
