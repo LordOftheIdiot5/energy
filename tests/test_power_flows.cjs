@@ -11,4 +11,7 @@ assert.equal(F.borderHours(eg, 'BG').rows[0].net, null); const H = F.byHour(eg);
 const L = F.borders(eg, now); assert.deepEqual(L.map(x => [x.from, x.to, x.mw, x.was]), [['DE', 'CH', 3000, 2500], ['CH', 'IT', 2000, -500], ['GR', 'BG', 200, null]], 'the newest of two countries counts; the day before in the same direction: minus is the other way'); assert.equal(F.borders(eg, now + 9 * 3600e3).length, 0, 'old figures are not now');
 assert.deepEqual(F.nets(eg, now).map(x => x.k), ['CH', 'DE'], 'no total for Bulgaria: the border with Turkey is missing'); assert.deepEqual(F.even([{ t: 0, v: 5 }, { t: 20, v: 0 }], 0, 40, 10), [5, null, 0, null]);
 const real = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../data/europe-grid-v1.json'), 'utf8')); Object.values(F.byHour(real)).forEach(h => Object.values(h).forEach(x => assert.ok(x.mw >= 0 && x.mw < 20000 && x.from !== x.to)));
+// prices: the hour that runs now, lowest and highest zone, null when there is none
+const R = require('../prices-answer.js'), hr = ['2026-12-27T02:00:00Z'], z = (zone, eur) => ({ zone, today: { hourStartsUtc: hr, eur: [eur] } }), d = { zones: [z('NO1', .06), z('NO4', -.002)] };
+const q = F.price(R, d, 'NO', now + 6e5); assert.deepEqual([q.lo, q.hi, q.n, q.of], [-2, 60, 2, 5]); assert.equal(F.price(R, d, 'NO', now + 36e5), null); assert.equal(F.price(R, d, 'SE', now), null); assert.equal(F.price(null, d, 'NO', now), null);
 console.log('PASS rules of the flow page');
