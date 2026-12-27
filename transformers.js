@@ -57,7 +57,7 @@
   function say() {
     const T = now(), title = 'Where large transformers come from'; if (!T) return { title, lead: S.file === null ? 'The trade figures could not be loaded.' : 'Loading the trade figures.' };
     const w = words(T, name), a = T.from[0], b = T.into[0], big = v => [`${T.cur}${v / 1e6 >= 100 ? num(v / 1e6) : num(v / 1e6, 1)}`, 'million'];
-    return { title, lead: w.lead, fresh: T.to === 'month' ? 'One month only, and the next can look different.' : T.to === 'us' ? 'One month only, and the next can look different. Turn the globe to see South America and Europe.' : 'The whole year. The EU view can also show the newest month.',
+    return { title, lead: w.lead, fresh: T.to === 'month' ? 'One month only, and the next can look different.' : T.to === 'us' ? 'One month only, and the next can look different. Turn the globe to see Asia and Europe.' : 'The whole year. The EU view can also show the newest month.',
       figs: !a ? [] : [[...big(T.total), `imported in ${when(T.period)}`], [String(T.from.length), '', 'countries they came from'], [part(a.share).replace(' %', ''), '%', `from ${the(a.k, name)}`], [part(b.share).replace(' %', ''), '%', T.to === 'us' ? `came in through ${port((S.file.ports[b.k] || { name: 'one port' }).name)}` : `was bought by ${the(b.k, name)}`]] };
   }
   function card(k) {
@@ -66,19 +66,29 @@
     return { now: false, figs, html: figs.length ? '' : '<p>No sales to the US or EU countries were reported for these periods.</p>', notes: [o.buys ? `It buys most from ${join(o.buys.from.slice(0, 3).map(r => the(r.k, name)))}.` : '', o.customers.length ? `In the EU, ${join(o.customers.slice(0, 3).map(r => the(r.k, name)))} bought most from it in ${f.eu.year}.` : ''], more: [['What this counts', '<p>Oil-filled transformers over 10,000 kVA. Import values, large units only.</p>']] };
   }
   const base = { layers: ['into'], area: 'world', scale, value: k => { const T = now(), r = T && T.from.find(q => q.k === k); return r ? r.v : null; }, say };
+  // The largest seller and the US are on two sides of the globe: open on the seller, then turn once, slowly, to the US. Any touch of the map stops it.
+  const HOME = [-88, 26, 1], asked = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches || asked.get('to') === 'eu' || asked.has('country');
+  const US = { ...base, name: 'To the United States', at: calm ? HOME : [128, 30, 1], note: 'Colour: how much the US bought from the country. A grey country has no reported sale in the period.' };
+  let turning = 0; const stop = () => { US.at = HOME; if (turning) { cancelAnimationFrame(turning); turning = 0; $('top').dataset.turn = 'stopped'; } };
+  function turn() {
+    if (calm || S.view !== 'us' || S.k || US.at === HOME) return; const T = now(), a = T && T.from[0] && S.file.countries[T.from[0].k]; if (!a || !a.at) { US.at = HOME; frame.map.home(HOME); return; }
+    US.at = HOME; const from = [a.at[0], Math.max(-30, Math.min(30, a.at[1]))], d = ((HOME[0] - from[0]) % 360 + 540) % 360 - 180, WAIT = 1600, LONG = 7000; let t0 = 0; frame.map.look([...from, 1]); $('top').dataset.turn = 'turning';
+    const step = t => { t0 = t0 || t; const u = Math.min(1, Math.max(0, (t - t0 - WAIT) / LONG)), e = u * u * (3 - 2 * u); if (u) frame.map.look([from[0] + d * e, from[1] + (HOME[1] - from[1]) * e, 1]); if (u < 1) { turning = requestAnimationFrame(step); return; } turning = 0; frame.map.home(HOME); $('top').dataset.turn = 'done'; };
+    turning = requestAnimationFrame(step); ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(n => $('top').addEventListener(n, stop, { once: true, passive: true }));
+  }
   const frame = F.create($('top'), { label: 'Where large transformers come from', detail: false, start: 'us', name, country: card,
     codes: () => S.file ? [...new Set(['us', 'year', 'month'].flatMap(t => { const T = trade(S.file, t); return [...T.from.map(r => r.k), ...(t === 'us' ? ['US'] : T.into.map(r => r.k))]; }))] : [],
-    views: { us: { ...base, name: 'To the United States', at: [-150, 42, 1], note: 'Colour: how much the US bought from the country. A grey country has no reported sale in the period.' },
+    views: { us: US,
       eu: { ...base, name: 'To EU countries', at: [14, 42, 1.1], note: () => `Colour: how much EU countries bought from the country in ${S.eu === 'year' ? 'the year' : 'the month'}. A grey country has no reported sale in the period.`, choices: { label: 'Period', now: () => S.eu, items: [['year', 'Whole year'], ['month', 'Newest month']], pick: k => { S.eu = k; all(); } } } },
     extra: { into: { name: 'Where they arrive', marks: dots, key: [[GOLD, 'Where they arrive: US ports, or the EU countries that bought them. Larger dot, more value']] } },
     lost: () => S.file === null ? '<p>The trade figures could not be loaded.</p>' : '',
-    on: { view: v => { S.view = v; sync(); }, country: k => { S.k = k; sync(); } } });
+    on: { view: v => { stop(); S.view = v; sync(); }, country: k => { stop(); S.k = k; sync(); } } });
 
   function sync() {   // the address, and the content under the map
     const u = new URL(location.href); u.searchParams.set('to', S.view); if (S.k) u.searchParams.set('country', S.k); else u.searchParams.delete('country'); history.replaceState(null, '', u); from();
   }
   function from() {
-    const T = now(); N.choose($('tfTo'), 'Who buys', [['us', 'To the United States'], ['eu', 'To EU countries']], S.view, v => { S.view = v; frame.view(v); if (S.k) frame.country(S.k); sync(); });
+    const T = now(); N.choose($('tfTo'), 'Who buys', [['us', 'To the United States'], ['eu', 'To EU countries']], S.view, v => { stop(); S.view = v; frame.view(v); if (S.k) frame.country(S.k); sync(); });
     $('tfPeriod').hidden = S.view === 'us'; N.choose($('tfPeriod'), 'Period', [['year', 'Whole year'], ['month', 'Newest month']], S.eu, v => { S.eu = v; all(); });
     if (!T) { put('tfFromSay', S.file === null ? '' : 'Loading the trade figures.'); put('tfFrom', S.file === null ? none('The trade figures') : ''); put('tfInto', ''); put('tfAll', ''); $('tfOne').hidden = true; return; }
     const w = words(T, name), us = T.to === 'us', row = (n, r, c) => [n, r.v, `${cash(r.v, T.cur)}, ${part(r.share)}`, c], rest = T.into.slice(8).reduce((a, r) => a + r.v, 0), at = r => port((S.file.ports[r.k] || { name: 'Port ' + r.k }).name), src = us ? S.file.us : S.file.eu;
@@ -131,7 +141,7 @@
   });
   // an address with #new and so on: the parts above grow while the files load, so go there once more, unless the visitor has moved on
   let moved = false; ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(t => addEventListener(t, () => { moved = true; }, { once: true, passive: true }));
-  const files = [get('grid-equipment-trade-v1.json').then(d => { trade(d, 'us'); S.file = d; }).catch(() => { S.file = null; }).then(() => { const c = S.ask; if (S.file && c && one(S.file, c) && S.file.countries[c]) { S.k = c; frame.update(); frame.country(c); } all(); }),
+  const files = [get('grid-equipment-trade-v1.json').then(d => { trade(d, 'us'); S.file = d; }).catch(() => { S.file = null; }).then(() => { const c = S.ask; if (S.file && c && one(S.file, c) && S.file.countries[c]) { S.k = c; frame.update(); frame.country(c); } all(); turn(); }),
     get('transformer-ppi-v1.json').then(prices).catch(() => { put('tfPriceSay', ''); put('tfChart', none('The price figures')); put('tfPriceRows', none('The price figures')); }), get('transformers-v1.json').then(facts).catch(() => { put('tfFacts', none('The facts')); put('tfTech', none('The list of new kinds')); ['tfPlaces', 'tfMakers', 'tfRules'].forEach(i => put(i, '')); })];
   Promise.all(files).then(() => { const e = location.hash.length > 1 && $(location.hash.slice(1)); if (e && !moved) e.scrollIntoView({ behavior: 'instant' }); document.body.dataset.ready = '1'; });
 })(typeof window === 'undefined' ? globalThis : window);

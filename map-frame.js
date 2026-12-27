@@ -24,6 +24,7 @@
  *                 noFlows: text, now: false for an earlier hour, more: [[title, html]], html }. Everything can be left out; plants, data centres and outages come by themselves
  *   intro()       [title, html] that opens in the card when no country is chosen, or html          name(code)   the page's own country names
  *   extra         { key: { name, marks: frame => [{ at: [lon, lat], kind: 'dot' | 'ring' | 'arrow', size, deg, colour, html }], key: [[colour, text]], note } }
+ *                 and { kind: 'line' | 'area', path: [[lon, lat], …], colour, width, html }; give the same objects each time, then the map need not work them out again
  *   time          { count, now(): hour number or null, text(), set(i or null), playing(), play(), note() } or NordlMapFrame.clock(…); left out: no playback
  *   lost()        html about files that could not be loaded           small: true   a lower map, for pages where the tool comes first
  *   codes()       the countries that can be chosen; left out: all of Europe
@@ -100,7 +101,7 @@
       about: k => { const L = scale(), v = L ? ask('value', k) : null; return `<b>${esc(called(k))}</b>${!L ? 'Click for all its figures' : v == null ? 'No figure' : (ask('least', k) ? 'At least ' : '') + esc(L.s(v))}`; },
       tip: (html, x, y) => { tip.hidden = !html; if (html) { tip.innerHTML = html; tip.style.left = Math.max(8, Math.min(g.innerWidth - 262, x + 14)) + 'px'; tip.style.top = Math.max(8, Math.min(g.innerHeight - tip.offsetHeight - 8, y + 14)) + 'px'; } } });
     // a row wider than its room ends in an arrow, until its last button is reached
-    const edges = () => [bar, row].forEach(r => r.classList.toggle('more', r.scrollWidth - r.clientWidth - r.scrollLeft > 8));
+    const edges = () => [bar, row].forEach(r => { const all = r.querySelectorAll('button:not(.nl-m-next):not([hidden])'), end = all[all.length - 1]; r.classList.toggle('more', !!end && end.getBoundingClientRect().right > r.getBoundingClientRect().right + 24); });
     [bar, row].forEach(r => { r.addEventListener('scroll', edges, { passive: true }); r.querySelector('.nl-m-next').addEventListener('click', () => r.scrollBy({ left: r.clientWidth * .7, behavior: still() ? 'auto' : 'smooth' })); }); new ResizeObserver(edges).observe(bar); new ResizeObserver(edges).observe(row);
     list.addEventListener('change', () => choose(list.value));
     bar.addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (!b) return; view(b.dataset.map); if (page.on && page.on.view) page.on.view(V); if (sel) map.focus(sel); });
