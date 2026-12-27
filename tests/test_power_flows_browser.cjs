@@ -48,6 +48,7 @@ const FL = require('../power-flows.js'), eg = read('data/europe-grid-v1.json'), 
     {
       const p = await open('?country=XX', { zone: 'America/New_York' }, q => q.route(/data\/(europe-grid|energy|gb-fuel)/, r => r.fulfill({ status: 404, body: '' }))); assert.match(await text(p, '#pfGuess'), /only an example/); assert.match(await text(p, '.nl-m-lost'), /could not be loaded/); assert.doesNotMatch(await text(p, 'main'), /NaN|undefined|null/); await done(p); n++; ok('lost files are said');
     }
+    { let no = true; const p = await open('?country=NO', {}, q => q.route('**/data/europe-grid-v1.json*', r => (no ? r.fulfill({ status: 404, body: '' }) : r.continue()))); await p.locator('.nl-m-lost [data-load-again]').waitFor(); no = false; await p.locator('.nl-m-lost [data-load-again]').click(); await p.locator('#pfTop li').first().waitFor({ timeout: 30000 }); await done(p); n++; ok('Try again brings a refused file'); }
     assert.deepEqual(errors, []); console.log(`PASS ${n} checks of the flow page`);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
