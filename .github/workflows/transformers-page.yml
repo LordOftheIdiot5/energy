@@ -6,6 +6,16 @@ on:
       - 'data/transformers-v1.json'
       - 'data/transformer-ppi-v1.json'
       - 'data/equipment-port-imports-v1.json'
+      - 'data/grid-equipment-trade-v1.json'
+      - 'data/living-map-world-v1.json'
+      - 'energy-look.css'
+      - 'energy-menu.js'
+      - 'living-map.js'
+      - 'map-frame.*'
+      - 'page-parts.*'
+      - 'scripts/build_public_site.py'
+      - 'scripts/grid_equipment_trade.py'
+      - 'tests/test_map_data_near_trade.py'
       - 'tests/test_transformers.cjs'
       - '.github/workflows/transformers-page.yml'
 permissions:
@@ -28,8 +38,10 @@ jobs:
       - run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
           npx playwright install --with-deps chromium
-      - name: Arithmetic, facts and the page at six sizes
+      - name: Arithmetic, facts, trade figures and the page at four sizes, light and dark
         run: |
           python -m http.server 8782 --bind 127.0.0.1 -d "$RUNNER_TEMP/public" >/dev/null 2>&1 &
           sleep 2
+          python -m unittest discover -s tests -p test_map_data_near_trade.py
+          node scripts/energy_menu_html.cjs --check
           ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_transformers.cjs
