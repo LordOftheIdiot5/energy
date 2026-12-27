@@ -36,7 +36,7 @@
   const n0 = v => Math.round(v).toLocaleString('en-GB'), minus = v => String(v).replace('-', '−'), eur = v => (Math.round(v) < 0 ? '−' : '') + '€' + Math.abs(Math.round(v)), n1 = v => minus((Math.round(v * 10) / 10 || 0).toFixed(1));
   const put = (id, raw) => { const e = $(id), html = String(raw).replace(/([0-9]) (?=(?:%|[GMTk]Wh?)(?![A-Za-z0-9]))/g, '$1\u00a0'); if (e.dataset.is !== html) { e.dataset.is = html; e.innerHTML = html; } }, words = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
   const tz = () => 'Europe/' + C[S.k][1], say = (t, o, z = tz()) => new Date(t).toLocaleString('en-GB', { timeZone: z, ...o }), clock = (t, z) => say(t, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, z), date = (t, z) => say(t, { day: 'numeric', month: 'short' }, z), stamp = x => `${date(x.t)}, ${clock(x.t)}${x.end > x.t ? '–' + clock(x.end) : ''}`, iso = t => new Date(t).toISOString();
-  const wait = () => [S.en, S.eg].includes(undefined), pictureOf = k => GRID.picture(S.en || null, S.eg || null, S.gb || null, k, Date.now());
+  const wait = () => [S.en, S.eg].includes(undefined), pictureOf = k => GRID.picture(S.en && S.en.grid ? S.en : { grid: {} }, S.eg || null, S.gb || null, k, Date.now());
 
   const MAP = { price: ['Price', 'price', 'The price this hour'], ren: ['Renewable', 'ren', 'Renewable share now'], use: ['Use', 'demand', 'Power used now'], co2: ['CO₂', 'co2', 'CO₂ from the power made now'] };
   const frame = F.create($('top'), {
