@@ -31,7 +31,8 @@ const FL = require('../power-flows.js'), eg = read('data/europe-grid-v1.json'), 
     {   // production missing, borders known: the flows are shown and the gap is said. Made from the real file by taking the production away
       const gone = JSON.parse(JSON.stringify(eg)), all = require('../generation-now.js').flows(eg), k = Object.keys(all).find(c => ['CH', 'NL', 'BG', 'GR', 'RS'].includes(c) && time - Date.parse(all[c].latest.timeUtc) < FL.LIMIT);
       if (k) { [gone.countries, gone.backup && gone.backup.countries].forEach(c => { if (c) delete c[k]; }); const p = await open('?country=' + k, {}, q => q.route('**/europe-grid-v1.json*', r => r.fulfill({ json: gone })));
-        assert.match(await text(p, '#pfSay'), /production figure is missing/i); assert.match(await text(p, '#pfFigs'), /Production is missing/); assert.ok(await p.locator('#pfLists li').count() > 1, 'its borders are shown'); assert.ok(await p.locator('#pfChart svg').count()); assert.doesNotMatch(await text(p, '#pfFigs'), /\b0 MW/); if (shots) await p.screenshot({ path: shots + '/flows-missing.png', fullPage: true }); await done(p); }
+        assert.match(await text(p, '#pfSay'), /production figure is missing/i); assert.match(await text(p, '#pfFigs'), /Production is missing/); assert.ok(await p.locator('#pfLists li').count() > 1, 'its borders are shown'); assert.ok(await p.locator('#pfChart svg').count()); assert.doesNotMatch(await text(p, '#pfFigs'), /\b0 MW/); assert.doesNotMatch(await text(p, '#pfSay'), /none/);
+        const big = (await text(p, '#pfLists .np-rank li:first-child b')).replace(/^(in|out) /, ''); assert.ok((await text(p, '.nl-m-card')).includes(big), 'the card on the map has the same figure as the list below'); if (shots) await p.screenshot({ path: shots + '/flows-missing.png', fullPage: true }); await done(p); }
       n++; ok('production missing' + (k ? ': ' + k : ', not tried: no such country in the file'));
     }
     {

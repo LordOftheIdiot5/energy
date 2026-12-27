@@ -13,14 +13,19 @@
       const all = codes.map(c => by[c]); return { h: r[0].slice(0, 13), by, net: !missing.length && all.length && all.every(num) ? all.reduce((a, b) => a + b, 0) : null }; }).sort((a, b) => (a.h < b.h ? -1 : 1));
     return { codes, missing, rows, src: f.source || 'Energy-Charts' };
   }
-  // hour -> every border once, as in RULE.links: from the first country that has it
+  // hour -> every border once, from the first country that has it
   function byHour(eg) {
     const out = {}; Object.keys(RULE.flows(eg)).forEach(k => { const B = borderHours(eg, k); B.rows.forEach(r => { const at = out[r.h] = out[r.h] || {}; Object.entries(r.by).forEach(([o, mw]) => { const p = pair(k, o); if (mw == null || at[p]) return; at[p] = { from: mw > 0 ? o : k, to: mw > 0 ? k : o, mw: Math.abs(mw), src: B.src }; }); }); });
     return out;
   }
+  // Every border once. Two countries can have sent different hours: the newest counts, so a line shows the figure that its newest country shows
+  function links(eg) {
+    const out = {}; Object.entries(RULE.flows(eg)).forEach(([k, f]) => { const code = Object.fromEntries((f.neighbours || []).map(n => [n.id, n.code])), at = f.latest.timeUtc; Object.entries(f.latest.byNeighbourMw || {}).forEach(([id, mw]) => { const o = code[id]; if (!o || !num(mw)) return; const p = pair(k, o); if (out[p] && Date.parse(out[p].at) >= Date.parse(at)) return; out[p] = { from: mw > 0 ? o : k, to: mw > 0 ? k : o, mw: Math.abs(mw), at, src: f.source || 'Energy-Charts' }; }); });
+    return out;
+  }
   // the borders now, largest first, each with the same hour the day before when that is known: { from, to, mw, at, src, was: MW in the same direction or null }
   function borders(eg, now) {
-    const H = byHour(eg); return Object.entries(RULE.links(eg)).filter(([, f]) => now - Date.parse(f.at) <= LIMIT).map(([p, f]) => { const y = (H[keyOf(Date.parse(f.at) - 24 * HOUR)] || {})[p]; return { ...f, was: y ? (y.to === f.to ? y.mw : -y.mw) : null }; }).sort((a, b) => b.mw - a.mw);
+    const H = byHour(eg); return Object.entries(links(eg)).filter(([, f]) => now - Date.parse(f.at) <= LIMIT).map(([p, f]) => { const y = (H[keyOf(Date.parse(f.at) - 24 * HOUR)] || {})[p]; return { ...f, was: y ? (y.to === f.to ? y.mw : -y.mw) : null }; }).sort((a, b) => b.mw - a.mw);
   }
   // countries where every border has a figure: [{ k, mw, at }], most taken in first
   const nets = (eg, now) => Object.entries(RULE.flows(eg)).filter(([, f]) => f.latest && num(f.latest.netImportMw) && !(f.missing || []).length && now - Date.parse(f.latest.timeUtc) <= LIMIT).map(([k, f]) => ({ k, mw: f.latest.netImportMw, at: f.latest.timeUtc })).sort((a, b) => b.mw - a.mw);
@@ -73,7 +78,8 @@
     },
     codes: () => Object.keys(C),
     country: k => {
-      const h = shown(), at = f => (f.to === k ? [name(f.from), f.mw] : [name(f.to), f.mw]), a = flowsNow().filter(f => f.from === k || f.to === k), P = h ? null : pictureOf(k), m = P && P.make;
+      const h = shown(), at = f => (f.to === k ? [name(f.from), f.mw] : [name(f.to), f.mw]), P = h ? null : pictureOf(k), m = P && P.make;
+      const a = P && P.b && P.b.nb.length ? P.b.nb.map(x => (x.mw > 0 ? { from: x.k, to: k, mw: x.mw } : { from: k, to: x.k, mw: -x.mw })) : flowsNow().filter(f => f.from === k || f.to === k);   // the same figures as below the map
       return { now: !h, in: a.filter(f => f.to === k).map(at).sort((x, y) => y[1] - x[1]), out: a.filter(f => f.from === k).map(at).sort((x, y) => y[1] - x[1]), noFlows: h ? 'No figure for this hour.' : 'We have no border figures now.',
         figs: m ? [[...F.power(m.made), 'made'], ...(m.used ? [[...F.power(m.used), m.usedKind === 'estimated' ? 'used, estimated' : 'used']] : [])] : [], mix: m ? m.mix.map(x => [FUEL[x.g][0], x.mw, FUEL[x.g][1]]) : [], notes: [P && !m ? 'Production is missing: we have no figure from the last 7 hours.' : ''] };
     },
@@ -88,7 +94,7 @@
     $('pfTitle').textContent = `${name(k)}: ${m ? 'made, used and sent' : 'power across its borders'}`;
     if (!any() && waiting()) { put('pfSay', 'Loading the newest figures.'); put('pfFigs', ''); put('pfLists', ''); put('pfNote', ''); return; }
     const made = m ? `${now - m.end <= 2 * HOUR ? 'Makes' : 'Made'} <b>${gw(m.made)}</b>, ${GRID.madeText(m)}. ` : `<b>The production figure is missing.</b> ${P.lastMake ? `The newest we have is from ${stamp(P.lastMake, tz, now)}.` : 'None has reached us.'} `;
-    const top = !b ? null : b.nb.find(x => x.mw > 0), low = !b ? null : b.nb.find(x => x.mw < 0), some = P.kind === 'part' && !b.part ? ` Of the borders we see, most comes ${top ? `from ${the(top.k)} (${gw(top.mw)})` : 'from none'} and most goes ${low ? `to ${the(low.k)} (${gw(low.mw)})` : 'to none'}.` : '';
+    const top = !b ? null : b.nb.find(x => x.mw > 0), low = !b ? null : b.nb.find(x => x.mw < 0), some = P.kind === 'part' && !b.part ? top && low ? ` Of the borders we see, most comes from ${the(top.k)} (${gw(top.mw)}) and most goes to ${the(low.k)} (${gw(low.mw)}).` : top ? ` Every border we see brings power in, most from ${the(top.k)} (${gw(top.mw)}).` : low ? ` Every border we see takes power out, most to ${the(low.k)} (${gw(low.mw)}).` : '' : '';
     put('pfSay', made + GRID.netText(P) + some + (m && m.first ? ` ${RULE.FIRST}` : ''));
     const net = P.net == null ? ['–', 'In or out in all', b && b.gone && b.gone.length ? `No figure for the border with ${b.gone.map(the).join(', ')}, so there is no total.` : b && b.part ? 'The source only shows cables that bring power in.' : P.kind === 'balance' ? `About even. Estimated, give or take ${gw(P.give)}.` : 'Not known.'] : [`${P.kind === 'estimated' ? 'About ' : ''}${gw(P.net)}`, P.net > 0 ? 'Taken in, all borders together' : 'Sent out, all borders together', P.kind === 'estimated' ? `Estimated: used minus made. Give or take ${gw(P.give)}.` : `Measured. ${stamp(b, tz, now)}.`];
     const ren = m && RULE.share(Object.fromEntries(m.mix.map(x => [x.g, x.mw])));
@@ -116,8 +122,8 @@
     const k = S.k, now = Date.now(), tz = 'Europe/' + C[k][1], rows = S.eg && g.OvInsights ? OvInsights.hourRows(S.eg)[k] : null, G = GRID.against(rows, now), L = [];
     if (G) [['wind', 'Wind'], ['solar', 'Sun'], ['load', 'Use']].forEach(([f, word]) => { const a = G.avg[f], v = G.last[f]; if (a == null || v == null || Math.max(a, v) < 50) return; const q = v / a; L.push([word, `${gw(v)}, ${q > 1.1 ? 'above' : q < .9 ? 'below' : 'close to'} the average of ${gw(a)} over ${G.n} hours.`]); });
     $('pfWhy').hidden = !L.length; put('pfWhyList', L.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')); put('pfWhySrc', G ? `${stamp({ t: G.last.t, end: G.last.t + HOUR }, tz, now)}, local time. These figures belong to the answer. They do not prove what caused it. Source: ${esc(G.last.src)}.` : '');
-    const mw = v => Math.round(v).toLocaleString('en-GB'); $('pfDayName').textContent = name(k);
-    put('pfDay', G ? N.table(`${name(k)}, whole hours, local time, MW`, ['Hour', 'Made', 'Used', 'Wind', 'Sun', 'Source'], G.past.slice().reverse().map(r => [`${day(r.t, tz)}, ${clock(r.t, tz)}`, mw(r.made), r.load == null ? 'not given' : mw(r.load), mw(r.wind), mw(r.solar), esc(r.src)])) + `<p class="nl-src">Hours with a source missing are left out.${RULE.marked(S.eg, k) && G.past.some(r => r.src === 'Energy-Charts') ? ' ' + RULE.FIRST : ''}</p><button type="button" class="np-btn" data-save="day">Download these hours (CSV)</button>` : '<p class="np-none">We have no complete hours from the last day for this country.</p>'); S.G = G;
+    const mw = v => Math.round(v).toLocaleString('en-GB'), told = (...f) => (rows || []).some(r => f.some(x => r.mix[x] != null)), wind = told('wind', 'windOnshore', 'windOffshore'), sun = told('solar'); $('pfDayName').textContent = name(k);
+    put('pfDay', G ? N.table(`${name(k)}, whole hours, local time, MW`, ['Hour', 'Made', 'Used', 'Wind', 'Sun', 'Source'], G.past.slice().reverse().map(r => [`${day(r.t, tz)}, ${clock(r.t, tz)}`, mw(r.made), r.load == null ? 'not given' : mw(r.load), wind ? mw(r.wind) : 'not given', sun ? mw(r.solar) : 'not given', esc(r.src)])) + `<p class="nl-src">Hours with a source missing are left out.${RULE.marked(S.eg, k) && G.past.some(r => r.src === 'Energy-Charts') ? ' ' + RULE.FIRST : ''}</p><button type="button" class="np-btn" data-save="day">Download these hours (CSV)</button>` : '<p class="np-none">We have no complete hours from the last day for this country.</p>'); S.G = G; S.told = [wind, sun];
   }
 
   /* ---------- Europe ---------- */
@@ -193,7 +199,7 @@
     if (b.dataset.share != null) { const u = new URL(location.href); u.searchParams.set('country', S.k); u.hash = ''; const done = t => { $('pfShared').textContent = t; }; return navigator.clipboard ? navigator.clipboard.writeText(u.href).then(() => done('The link is copied.'), () => done(u.href)) : done(u.href); }
     if (b.dataset.save === 'all') N.csv('nordl-power-flows.csv', ['from', 'to', 'mw', 'mw_same_hour_day_before', 'hour_utc', 'source'], S.list.map(f => [name(f.from), name(f.to), Math.round(f.mw), f.was == null ? null : Math.round(f.was), f.at, f.src]));
     if (b.dataset.save === 'hours') { const B = S.B && S.B[S.k]; if (B) N.csv(`nordl-borders-${S.k}.csv`, ['hour_utc', ...B.codes.map(name), 'all_borders_mw'], B.rows.map(r => [r.h + ':00:00Z', ...B.codes.map(c => r.by[c]), r.net])); }
-    if (b.dataset.save === 'day' && S.G) N.csv(`nordl-generation-${S.k}.csv`, ['hour_utc', 'made_mw', 'used_mw', 'wind_mw', 'solar_mw', 'source'], S.G.past.map(r => [iso(r.t), Math.round(r.made), r.load, r.wind, r.solar, r.src]));
+    if (b.dataset.save === 'day' && S.G) N.csv(`nordl-generation-${S.k}.csv`, ['hour_utc', 'made_mw', 'used_mw', 'wind_mw', 'solar_mw', 'source'], S.G.past.map(r => [iso(r.t), Math.round(r.made), r.load, S.told[0] ? r.wind : null, S.told[1] ? r.solar : null, r.src]));
     if (b.dataset.save === 'finland' && S.fi) N.csv(`fingrid-${FI.id}${FI.month ? '-' + FI.month : ''}.csv`, ['time_utc', 'value', 'unit', 'name', 'source', 'licence'], S.fi.rows.map(r => [r.time, r.value, r.unit, r.name, 'Fingrid / data.fingrid.fi', 'CC BY 4.0']));
     if (b.dataset.save === 'old' && S.es) N.csv(`entsoe-${S.es.id.split(':').join('-')}.csv`, ['start_utc', 'minutes', 'mw', 'kind', 'source', 'licence'], S.es.points.map(p => [p.startUtc, p.resolutionMinutes, p.mw, S.es.kind, 'ENTSO-E Transparency Platform', 'CC BY 4.0']));
   });

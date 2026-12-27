@@ -4,11 +4,11 @@ const f = (neighbours, latest, hourly, missing) => ({ source: 'ENTSO-E', interva
 const T = '2026-12-27T00:00:00Z', Y = '2026-12-26T00:00:00Z', now = Date.parse('2026-12-27T02:00:00Z');
 const eg = { flows: {}, backup: { flows: {
   CH: f(['DE', 'IT'], { timeUtc: T, netImportMw: 1000, byNeighbourMw: { DE: 3000, IT: -2000 } }, [[Y, 2500, 500], ['2026-12-26T23:00:00Z', null, -1500], [T, 3000, -2000]]),
-  DE: f(['CH'], { timeUtc: T, netImportMw: -3100, byNeighbourMw: { CH: -3100 } }, [[T, -3100]]),
+  DE: f(['CH'], { timeUtc: '2026-12-26T23:00:00Z', netImportMw: -3100, byNeighbourMw: { CH: -3100 } }, [[T, -3100]]),
   BG: f(['GR', 'TR'], { timeUtc: T, netImportMw: null, byNeighbourMw: { GR: 200 } }, [[T, 200, null]], ['TR']) } } };
 const B = F.borderHours(eg, 'CH'); assert.deepEqual(B.rows.map(r => r.net), [3000, null, 1000], 'an hour with a missing border has no total'); assert.equal(B.rows[1].by.DE, null); assert.equal(F.borderHours(eg, 'XX'), null);
 assert.equal(F.borderHours(eg, 'BG').rows[0].net, null); const H = F.byHour(eg); assert.deepEqual(Object.keys(H['2026-12-27T00']).sort(), ['BG-GR', 'CH-DE', 'CH-IT'], 'each border once'); assert.equal(H['2026-12-27T00']['CH-DE'].mw, 3000); assert.equal(H['2026-12-26T23']['CH-DE'], undefined);
-const L = F.borders(eg, now); assert.deepEqual(L.map(x => [x.from, x.to, x.mw, x.was]), [['DE', 'CH', 3000, 2500], ['CH', 'IT', 2000, -500], ['GR', 'BG', 200, null]], 'the day before in the same direction: minus is the other way'); assert.equal(F.borders(eg, now + 9 * 3600e3).length, 0, 'old figures are not now');
+const L = F.borders(eg, now); assert.deepEqual(L.map(x => [x.from, x.to, x.mw, x.was]), [['DE', 'CH', 3000, 2500], ['CH', 'IT', 2000, -500], ['GR', 'BG', 200, null]], 'the newest of two countries counts; the day before in the same direction: minus is the other way'); assert.equal(F.borders(eg, now + 9 * 3600e3).length, 0, 'old figures are not now');
 assert.deepEqual(F.nets(eg, now).map(x => x.k), ['CH', 'DE'], 'no total for Bulgaria: the border with Turkey is missing'); assert.deepEqual(F.even([{ t: 0, v: 5 }, { t: 20, v: 0 }], 0, 40, 10), [5, null, 0, null]);
 const real = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../data/europe-grid-v1.json'), 'utf8')); Object.values(F.byHour(real)).forEach(h => Object.values(h).forEach(x => assert.ok(x.mw >= 0 && x.mw < 20000 && x.from !== x.to)));
 console.log('PASS rules of the flow page');
