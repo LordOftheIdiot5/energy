@@ -7,6 +7,8 @@ on:
       - 'scripts/telecom_map.py'
       - 'scripts/broadband_coverage.py'
       - 'tests/test_internet_mobile.py'
+      - 'scripts/norway_coverage.py'
+      - 'tests/test_norway_coverage.py'
       - 'data/internet/**'
       - 'internet.html'
       - 'internet.js'
@@ -34,6 +36,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_internet_mobile.py -v
+      - run: python -m unittest discover -s tests -p test_norway_coverage.py -v
   page:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
