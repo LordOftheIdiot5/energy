@@ -11,7 +11,7 @@ const B = [
   ['outages in words', 'internet.html', 'We have no source for internet outages that we may use.', '0 outages now.'],
   ['no sideways scroll', 'internet.html', '<main>', '<main style="min-width:1460px">'],
   ['missing is not zero', 'internet.js', "v == null ? '–' : pct(v)}</b>", 'pct(v || 0)}</b>'],
-  ['try again', 'internet.js', "S[q + 'Gone'] = false; need(q); }", "S[q + 'Gone'] = false; }"],
+  ['try again', 'internet.js', "class=\"np-btn\" data-load-again>", "class=\"np-btn\">"],
   ['links to a part', 'internet.js', 'e.open = true; requestAnimationFrame', 'requestAnimationFrame'],
   ['small text', 'internet.html', '<h2 id="imGapTitle">', '<h2 id="imGapTitle" style="font-size:12px">'],
   ['nothing broken', 'internet.html', '<main>', '<main>']];

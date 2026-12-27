@@ -52,7 +52,7 @@ const I = require('../internet.js'), D = read('data/internet/broadband-coverage-
     {
       const p = await open('', { zone: 'America/New_York' }); assert.match(await text(p, '#imTitle'), /^EU/); await done(p); const q = await open('', { zone: 'Europe/Stockholm' }); assert.match(await text(q, '#imGuess'), /We guessed Sweden/); await done(q);
       const r = await open('?country=NO', {}, x => x.route('**/data/internet/broadband*', f => f.fulfill({ status: 404, body: '' }))); assert.match(await text(r, '#imSay'), /could not be loaded/); assert.match(await text(r, '.nl-m-lost'), /could not be loaded/); assert.doesNotMatch(await text(r, 'main'), /NaN|undefined|null/);
-      await r.unroute('**/data/internet/broadband*'); await r.locator('.nl-m-lost [data-again]').click(); await r.waitForFunction(() => /Fibre reaches/.test(document.querySelector('#imSay').textContent)); await done(r); n++; ok('first visit, a lost file, and trying again');
+      await r.unroute('**/data/internet/broadband*'); await r.locator('.nl-m-lost [data-load-again]').click(); await r.waitForFunction(() => /Fibre reaches/.test(document.querySelector('#imSay').textContent)); await done(r); n++; ok('first visit, a lost file, and trying again');
     }
     assert.deepEqual(errors, []); console.log(`PASS ${n} checks of the page Internet and mobile`);
   } finally { await browser.close(); }

@@ -71,8 +71,9 @@
   const S = { k: EU, what: 'fibre', chart: 'fibre', gap: 'fibre', a: '', b: '', doc: undefined, cables: undefined, masts: undefined, guess: '' }, drawn = {}, put = (id, html) => { const e = $(id); if (e.innerHTML !== html) e.innerHTML = html; };
   const named = k => (row(S.doc, k) || { name: k === EU ? 'European Union' : F.nameOf(k) }).name, short = k => k === EU ? 'EU' : named(k), codes = () => [...(S.doc ? S.doc.rows.map(r => r.code).filter(k => k !== EU) : []), ...OTHERS];
   const say = v => v == null ? 'No figure' : pct(v), WHAT = { fibre: ['fibre', 'total'], fibreRural: ['fibre', 'rural'], five: ['5g', 'total'], fiveRural: ['5g', 'rural'] };
-  const again = '<button type="button" class="np-btn" data-again>Try again</button>';
-  function need(q) { if (S[q] !== undefined) return S[q]; S[q] = null; S[q + 'Asked'] = true; const got = d => { if (d) { S[q] = d; S[q + 'Gone'] = false; } else if (!S[q]) S[q + 'Gone'] = true; all(); }; NordlData.load(FILES[q], got).then(got); return null; }
+  const again = '<button type="button" class="np-btn" data-load-again>Try again</button>';
+  // data-cache.js asks again when the button is pressed, and hands the file over when it comes
+  function need(q) { if (S[q] !== undefined) return S[q]; S[q] = null; const got = d => { if (d) { S[q] = d; S[q + 'Gone'] = false; } else if (!S[q]) S[q + 'Gone'] = true; all(); }; NordlData.load(FILES[q], got).then(got); return null; }
   const marks = (q, make) => frame => { const doc = need(q); if (!doc) return []; const e = frame.state().view === 'cover', id = q + e; return drawn[id] || (drawn[id] = make(doc, e)); };
   const lead = (q, words) => S[q] ? words(S[q]) : S[q + 'Gone'] ? 'The file could not be loaded.' : 'Loading the map.';
 
@@ -155,8 +156,7 @@
   $('imSort').innerHTML = Object.entries(SORTS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join(''); $('imSort').addEventListener('change', table); $('imFind').addEventListener('input', table);
   $('imCables').addEventListener('toggle', cables); $('imCableFind').addEventListener('input', cables); $('imSources').addEventListener('toggle', () => { if ($('imSources').open) need('cables'); });
   document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-save],[data-again],[data-share]'); if (!b) return; const D = S.doc;
-    if (b.dataset.again != null) { ['doc', 'cables', 'masts'].forEach(q => { if (S[q + 'Gone']) { S[q] = undefined; S[q + 'Gone'] = false; need(q); } }); return all(); }
+    const b = e.target.closest('[data-save],[data-share]'); if (!b) return; const D = S.doc;
     if (b.dataset.share != null) { const u = new URL(location.href); u.searchParams.set('country', S.k); u.hash = ''; const done = t => { $('imShared').textContent = t; }; return navigator.clipboard ? navigator.clipboard.writeText(u.href).then(() => done('The link is copied.'), () => done(u.href)) : done(u.href); }
     if (b.dataset.save === 'all' && D) N.csv('nordl-fibre-and-5g.csv', ['country', 'code', 'year', 'service', 'area', 'percent_of_homes', 'source'], D.rows.flatMap(r => Object.keys(D.technologies).flatMap(t => ['total', 'rural'].flatMap(a => D.years.map((y, i) => [r.name, r.code, y, D.technologies[t], a === 'total' ? 'whole country' : 'rural areas', series(D, r.code, t, a)[i], 'Eurostat (isoc_cbt)'])))));
     if (b.dataset.save === 'cables' || b.dataset.save === 'masts') { const q = b.dataset.save, told = $(q === 'cables' ? 'imCableTold' : 'imMastTold'); told.textContent = 'Loading the file.'; const doc = await NordlData.load(FILES[q]); if (!doc) { told.textContent = 'The file could not be loaded. Try again.'; return; } told.textContent = '';
