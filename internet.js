@@ -92,11 +92,11 @@
     },
     extra: {
       cables: { name: 'Sea cables', marks: marks('cables', cableMarks), key: [['#5fe3ff', 'Cable'], ['#93a3b5', 'No longer in use']], note: 'Incomplete. Simplified lines, not exact positions. © OpenStreetMap contributors (ODbL).' },
-      masts: { name: 'Masts', marks: marks('masts', mastMarks), key: SHADES.map((c, i) => [c, WORDS[i]]), note: 'Masts per 1,000 km². No colour: none mapped, which does not mean none there. © OpenStreetMap contributors (ODbL).' }
+      masts: { name: 'Masts', marks: marks('masts', mastMarks), key: [...SHADES.map((c, i) => [c, WORDS[i]]), ['#22303f', 'None mapped']], note: 'Masts per 1,000 km². No colour: none mapped, which does not mean none there. © OpenStreetMap contributors (ODbL).' }
     },
     country: k => { const D = S.doc, f = (t, a) => D ? figure(D, k, t, a) : null, cell = (v, text) => v == null ? ['–', '', text + ': no figure'] : [one(v), '%', text];
       return !D ? { now: false, notes: [lead('doc', () => '')] } : !row(D, k) ? { now: false, notes: [`Eurostat gives no figures for ${named(k)}.`] } : { now: false, figs: [cell(f('fibre', 'total'), 'Fibre'), cell(f('fibre', 'rural'), 'Fibre, rural'), cell(f('5g', 'total'), '5G')], notes: [`5G in rural areas: ${say(f('5g', 'rural')).replace('No', 'no')}. Share of homes that can get it, ${last(D)}.`] }; },
-    on: { country: k => { if (k) choose(k, true); }, view: v => { const u = new URL(location.href); if (v === 'cover') u.searchParams.delete('map'); else u.searchParams.set('map', v); history.replaceState(null, '', u); } },
+    on: { country: k => { if (k) choose(k, true); }, view: v => { const u = new URL(location.href); if (v === 'cover') u.searchParams.delete('map'); else u.searchParams.set('map', v); history.replaceState(null, '', u); if (v === 'cover' && S.k !== EU) frame.country(S.k); } },
     lost: () => ['doc', 'cables', 'masts'].some(q => S[q + 'Gone']) ? `<p>Some figures could not be loaded. ${again}</p>` : ''
   });
 
@@ -119,9 +119,9 @@
     const D = S.doc; N.choose($('imGapPick'), 'Fibre or 5G', TWO, S.gap, k => { S.gap = k; towns(); }); if (!D) return; const G = gaps(D, S.gap), R = G.rows; if (!R.length) { put('imGapSay', 'There are no figures to compare.'); put('imGapLists', ''); put('imGapSrc', ''); return; }
     const top = R[0], ahead = R.filter(r => r.gap < 0), item = r => [r.name, r.gap, r.gap < 0 ? `${one(-r.gap)} points ahead` : `${one(r.gap)} points`, r.gap < 0 ? '#1a9a7a' : '#d9822b', `${pct(r.all)} in the whole country, ${pct(r.rural)} in rural areas`];
     put('imGapSay', esc(top.gap > 0 ? `The gap is largest in ${THE[top.code] || ''}${top.name}: ${one(top.gap)} percentage points between the whole country and rural areas.` : 'Rural areas are not behind in any country.'));
-    const low = R.slice(8).slice(-8).reverse();
-    put('imGapLists', `<div><h3>Largest gap</h3>${N.rank(R.slice(0, 8).map(item))}</div>${low.length ? `<div><h3>Smallest gap</h3>${N.rank(low.map(item))}</div>` : ''}`);
-    put('imGapSrc', esc(`${KINDS[S.gap]}, ${last(D)}. ${ahead.length ? `Green: rural areas are ahead of the country as a whole (${ahead.map(r => r.name).join(', ')}). ` : ''}${G.without.length ? `No figure: ${G.without.join(', ')}. ` : ''}Each list has its own length of bars. All countries are in the table below. Source: Eurostat (isoc_cbt).`));
+    const low = R.slice(8).slice(-8).reverse(), bars = N.rank([...R.slice(0, 8), ...low].map(item)).match(/<li>.*?<[/]li>/g), list = a => `<ol class="np-rank">${a.join('')}</ol>`;   // one scale for both lists
+    put('imGapLists', `<div><h3>Largest gap</h3>${list(bars.slice(0, 8))}</div>${low.length ? `<div><h3>Smallest gap</h3>${list(bars.slice(8))}</div>` : ''}`);
+    put('imGapSrc', esc(`${KINDS[S.gap]}, ${last(D)}. ${ahead.length ? `Green: rural areas are ahead of the country as a whole (${ahead.map(r => r.name).join(', ')}). ` : ''}${G.without.length ? `No figure: ${G.without.join(', ')}. ` : ''}The bars have the same scale in both lists. All countries are in the table below. Source: Eurostat (isoc_cbt).`));
   }
   function compare() {
     const D = S.doc; if (!D) return; const cell = (k, t, a) => say(figure(D, k, t, a));
