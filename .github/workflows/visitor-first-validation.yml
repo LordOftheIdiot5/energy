@@ -195,6 +195,7 @@ on:
       - tests/front-page.html
       - tests/test_front_text.cjs
       - tests/test_front_page_browser.cjs
+      - tests/test_front_switch_browser.cjs
       - living-map.js
       - map-frame.js
       - map-frame.css
@@ -281,6 +282,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_flows.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_flows_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_front_page_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_front_switch_browser.cjs
           node tests/test_prices_answer.cjs
           node tests/test_weather_answer.cjs
           node tests/test_planned_answer.cjs

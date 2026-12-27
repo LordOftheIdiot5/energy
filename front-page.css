@@ -30,3 +30,12 @@
 @media(max-width:760px){.fp-vs div div{grid-template-columns:118px minmax(0,1fr) 62px;font-size:15px}.fp-bars div{grid-template-columns:104px minmax(0,1fr) 84px}.fp .ov2-plants li{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 body.reduced .fp *{animation:none!important;transition:none!important}
+/* The front page in index.html: the top menu and the full width belong to the front page only; the other parts keep the side menu until they are rebuilt */
+html:not(.nl-front) .nl-top,.nl-front body:not([data-workspace=overview])>.nl-top,html:not(.nl-front) .fp-places,.nl-front body:not([data-workspace=overview]) .fp-places{display:none}
+.nl-front body[data-workspace=overview] :is(.en-side,.en-tape,.en-top,.en-search-status,.v901-quick-links){display:none}
+.nl-front body[data-workspace=overview] .en-layout{display:block}
+.nl-front body[data-workspace=overview] .en-main>.page{max-width:none;margin:0;padding:0}
+.nl-front body[data-workspace=overview] main>:is(.ov2w,.en-platform-links,#enPortal,footer){margin:32px max(5vw,18px)}
+.fp-places{padding:clamp(40px,5.5vw,84px) max(5vw,18px);background:var(--nl-soft);color:var(--nl-ink);color-scheme:light dark;font:16px/1.55 var(--nl-text)}
+.fp-places>*{max-width:1296px;margin-inline:auto}.fp-places :is(h2,h3){font-family:var(--nl-head);line-height:1.15;margin-block:0 14px;font-weight:600;color:inherit}.fp-places h2{font-size:clamp(28px,3.2vw,42px)}.fp-places h3{font-size:21px;margin-top:26px}
+.fp-places ul{list-style:none;padding:0;margin-block:0;display:flex;flex-wrap:wrap;gap:0 28px}.fp-places a{display:inline-flex;align-items:center;min-height:44px;color:var(--nl-acc);font-weight:600;text-underline-offset:4px}.fp-places a:focus-visible{outline:3px solid #ffd36b;outline-offset:3px;border-radius:6px}

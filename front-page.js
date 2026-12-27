@@ -5,7 +5,7 @@
 (function (g) {
   'use strict';
   const X = g.OvInsights, W = g.NordlFrontText, M = g.NordlMapFrame;
-  if (!X || !W || !M) return;   // overview-v2.js then draws the page as before
+  if (!X || !W || !M || /[?&]old=1(&|$)/.test(g.location.search)) return;   // overview-v2.js then draws the page as before
   const WORLD = [['ws', 'Wind and sun'], ['wind', 'Wind'], ['solar', 'Sun'], ['crude', 'Crude oil'], ['refining', 'Refining']], OIL = ['crude', 'refining'], OF = { price: 'prices', ren: 'ren', demand: 'demand', co2: 'co2', gas: 'gas' };
   const MIX = { wind: ['Wind', '#159a86'], nuclear: ['Nuclear power', '#b8408a'], hydro: ['Hydropower', '#2b78d0'], solar: ['Solar power', '#d99a12'], biomass: ['Biomass', '#5d8f3a'], gas: ['Gas', '#d0572f'], coal: ['Coal', '#6b5a4a'], other: ['Other sources', '#8696a6'] };
   const REPORT_MS = X.REPORT_HOURS * 3600e3, r1 = v => Math.round(v * 10) / 10, n0 = v => Math.round(v).toLocaleString('en-GB'), $ = (c, q) => c.root.querySelector(q);

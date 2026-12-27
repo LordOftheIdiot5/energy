@@ -10,7 +10,7 @@
     ['Maps', [['Map', 'World, regions, plants and lines', 'power-map.html?region=world', [['Infrastructure atlas', 'Plants, lines, pipelines and dams', 'map.html'], ['Classic atlas', 'Flows and hydro on one map', '#energyMap'], ['World', 'Power map of the world', 'power-map.html?region=world'],
       ['Europe', 'Power map of Europe', 'power-map.html?region=europe'], ['North America', 'Plants and capacity', 'power-map.html?region=north-america'], ['South America', 'Plants and capacity', 'power-map.html?region=south-america'],
       ['Asia', 'Plants and capacity', 'power-map.html?region=asia'], ['China', 'Plants and capacity', 'power-map.html?region=china']]]]],
-    ['Power', [['Power prices', 'Every zone, hour by hour', '#prices'], ['Generation and flows', 'What runs and where it goes', '#grid'], ['US electricity grid', 'Demand and mix by region', 'us-grid.html'],
+    ['Power', [['Power prices', 'Every zone, hour by hour', '#prices'], ['Generation and flows', 'What runs and where it goes', 'power-flows.html'], ['US electricity grid', 'Demand and mix by region', 'us-grid.html'],
       ['Solar and wind', 'Growth, country by country', 'solar-wind.html'], ['Hydro reservoirs', 'How full they are', '#hydro'], ['Weather and demand', 'Wind, cold and use', '#weather'],
       ['Power plants', 'Look up a plant', '#plants'], ['Countries', 'One page of figures each', '#countries'], ['Demand scenarios', 'Try different assumptions', '#demand']]],
     ['Fuels', [['Oil', 'Flows and reserves', 'oil.html'], ['Gas storage', 'How full Europe is', '#gas'], 
