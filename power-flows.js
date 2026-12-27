@@ -45,7 +45,7 @@
   const say = (t, tz, o) => new Date(t).toLocaleString('en-GB', { timeZone: tz, ...o }), clock = (t, tz) => say(t, tz, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), day = (t, tz) => say(t, tz, { day: 'numeric', month: 'short' });
   const ago = ms => (ms < 48 * HOUR ? Math.floor(ms / HOUR) + ' hours ago' : Math.floor(ms / 24 / HOUR) + ' days ago'), span = (t, end, tz) => clock(t, tz) + (end > t ? '–' + clock(end, tz) : '');
   const stamp = (x, tz, now) => `${day(x.t, tz)}, ${span(x.t, x.end, tz)}${now - x.end > 2 * HOUR ? ` (${ago(now - x.end)})` : ''}`, utc = h => `${day(h + ':00:00Z', 'UTC')}, ${h.slice(11)}:00 UTC`, minus = v => String(v).replace('-', '−');
-  const put = (id, html) => { const e = $(id); if (e.dataset.is !== html) { e.dataset.is = html; e.innerHTML = html; } }, any = () => S.eg || S.en || S.gb, waiting = () => [S.eg, S.en, S.gb].includes(undefined);
+  const put = (id, raw) => { const e = $(id), html = String(raw).replace(/([0-9]) (?=(?:%|[GMTk]Wh?)(?![A-Za-z0-9]))/g, '$1\u00a0'); if (e.dataset.is !== html) { e.dataset.is = html; e.innerHTML = html; } }, any = () => S.eg || S.en || S.gb, waiting = () => [S.eg, S.en, S.gb].includes(undefined);
   const mix = h => { const R = g.OvInsights && S.eg ? OvInsights.hourRows(S.eg) : {}; return k => { const r = (R[k] || []).find(q => q.h === h); return r && !r.gap.length ? RULE.share(r.mix) : null; }; };
 
   /* the hour shown on the map: null is the newest hour of each border */
@@ -72,7 +72,7 @@
     label: 'Generation and flows in Europe', load: (p, late) => NordlData.load(p, late), time: T, flows: flowsNow,
     views: {
       flows: { name: 'Who sends and who takes', layers: ['flows'], say: flowSay, value: netAt, note: 'Colour: all borders of the country together. Only countries where every border has a figure.',
-        scale: { b: [-1e9, -3000, -1000, 0, 1000, 3000], c: ['#c0701f', '#8c5a2a', '#5a4a40', '#2b5359', '#25756c', '#23a083'], a: 'Sends out 3 GW or more', z: 'Takes in 3 GW or more', s: v => (v > 0 ? 'in ' : v < 0 ? 'out ' : '') + gw(v) } },
+        scale: { b: [-1e9, -3000, -1000, 0, 1000, 3000], c: ['#c0701f', '#8c5a2a', '#5a4a40', '#2b5359', '#25756c', '#23a083'], a: '3 GW or more out', z: '3 GW or more in', s: v => (v > 0 ? 'in ' : v < 0 ? 'out ' : '') + gw(v) } },
       made: { name: 'What runs', layers: ['flows'], say: makeSay, scale: 'ren', note: 'Colour: the renewable share of what the country makes.',
         value: k => { const h = shown(); if (h) { const s = mix(h)(k); return s ? s.ren : null; } const c = madeNow().find(q => q.k === k); return c ? c.ren : null; }, least: k => { const c = !shown() && madeNow().find(q => q.k === k); return !!(c && c.atLeast); } }
     },

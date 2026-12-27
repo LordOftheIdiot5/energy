@@ -130,11 +130,11 @@
       if (!mine) return; const a = along(f, .72), c = along(f, .76), q = (5 + f.mw / 700) * Math.max(.75, z); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.save(); x.translate(...screen(c)); x.rotate(Math.atan2(c[1] - a[1], c[0] - a[0]));
       x.beginPath(); x.moveTo(q, 0); x.lineTo(-q * .7, -q * .8); x.lineTo(-q * .7, q * .8); x.closePath(); x.fillStyle = '#f2fdff'; x.strokeStyle = '#04101c'; x.lineWidth = 1.4; x.fill(); x.stroke(); x.restore();
     }
-    function texts(flows) {
-      const taken = [], font = getComputedStyle(canvas).fontFamily, n = narrow(); put = 0; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    function texts(flows) {   // a whole continent on a phone: fewer texts, with air around them
+      const taken = [], font = getComputedStyle(canvas).fontFamily, n = narrow(), few = n && cam[2] <= 1.3; put = 0; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
       if (europe() && S.colours && S.base) { x.font = `600 ${n ? 14 : 15}px ${font}`; x.lineWidth = 4; x.strokeStyle = '#07121ee6'; x.fillStyle = '#fff';
-        for (const c of ORDER) { const s = S.labels[c], at = S.base.at[c]; if (s == null || !at) continue; const p = screen(at); if (flows) p[1] += 16; if (!room(taken, p[0], p[1], x.measureText(s).width, 18, W, H)) continue; x.strokeText(s, ...p); x.fillText(s, ...p); put++; } }
-      if (!flows) return; x.font = `600 14px ${font}`;
+        for (const c of ORDER) { const s = S.labels[c], at = S.base.at[c]; if (s == null || !at || (flows && S.selected && c !== S.selected)) continue; const p = screen(at); if (flows) p[1] += 16; if (!room(taken, p[0], p[1], x.measureText(s).width + (few ? 14 : 0), few ? 34 : 18, W, H)) continue; x.strokeText(s, ...p); x.fillText(s, ...p); put++; } }
+      if (!flows || (few && put && !S.selected)) return; x.font = `600 14px ${font}`;
       for (const f of lines) { if (!(S.selected ? bright(f) : f.mw >= (cam[2] > 1.15 && !n ? 900 : 1900))) continue; const w = x.measureText(f.text).width + 14;
         for (const u of [.5, .38, .62, .28]) { const p = screen(along(f, u)); if (!room(taken, p[0], p[1], w, 24, W, H)) continue; x.fillStyle = '#04101cf2'; x.beginPath(); x.roundRect(p[0] - w / 2, p[1] - 12, w, 24, 8); x.fill(); x.fillStyle = '#e8fbff'; x.fillText(f.text, p[0], p[1] + 1); put++; break; } }
     }

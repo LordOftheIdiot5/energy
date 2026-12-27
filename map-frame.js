@@ -44,6 +44,7 @@
   'use strict';
   const M = g.NordlLivingMap; if (!M) return;
   const n0 = v => Math.round(v).toLocaleString('en-GB'), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const tie = t => String(t).replace(/(\d) (?=(?:%|[GMTk]Wh?)(?![\w]))/g, '$1\u00a0');   // a number and its unit stay on one line
   const money = v => { const r = Math.round(v); return (r < 0 ? '−€' : '€') + n0(Math.abs(r)); }, pct = v => Math.round(v) + ' %';
   const power = mw => Math.abs(mw) < 999.5 ? [String(Math.round(mw)), 'MW'] : [Math.abs(mw) >= 9950 ? n0(mw / 1000) : (Math.round(mw / 100) / 10).toLocaleString('en-GB'), 'GW'], watts = mw => power(mw).join(' ');
   const GREEN = ['#1b3950', '#1f5768', '#23787a', '#2f9a86', '#46b890'];
@@ -83,20 +84,24 @@
     const spots = page.places ? page.places.items : {}, kinds = Object.keys(spots), spot = () => spots[P] || {}, has = n => spot()[n] !== undefined ? spot()[n] : views[V][n] !== undefined ? views[V][n] : page[n], ask = (n, ...a) => { const f = has(n); return typeof f === 'function' ? f(...a, F) : f; };
     const eu = () => has('area') !== 'world', scale = () => { const s = has('scale'); return !s ? null : typeof s === 'string' ? SCALES[s] : typeof s === 'function' ? s() : s; }, codes = () => { const c = ask('codes'); if (c) return c; if (eu()) return Object.keys(base ? base.at : {}); const all = Object.keys(world ? world.land : {}), part = has('part'); return part ? all.filter(k => world.part[k] === part) : all; };
     el.classList.add('nl-map'); if (page.small) el.classList.add('nl-m-small'); el.setAttribute('role', 'region'); el.setAttribute('aria-label', page.label || 'Energy map');
+    const NEXT = '<button type="button" class="nl-m-next" aria-label="Show more buttons"><svg viewBox="0 0 24 24" width="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 5l7 7-7 7"/></svg></button>';
     el.innerHTML = `<div class="nl-m-stage"><canvas class="nl-m-canvas" role="img"></canvas><div class="nl-m-shade"></div>
 <div class="nl-m-say"><h1 class="nl-m-h1"></h1><p class="nl-m-lead"></p><p class="nl-m-fresh"></p><div class="nl-m-figs"></div><div class="nl-m-lost"></div>
-<div class="nl-m-play"><button type="button"></button><input id="${id}-hour" type="range" min="0" step="1" aria-label="Hour shown on the map"><output for="${id}-hour"></output><p class="nl-m-mark" role="status"></p></div></div>
-<div class="nl-m-views" role="group" aria-label="${esc(page.places ? page.places.label || 'Choose a place' : '')}" data-row="places"${kinds.length < 2 ? ' hidden' : ''}>${kinds.map(k => `<button type="button" data-place="${esc(k)}">${esc(spots[k].name)}</button>`).join('')}</div>
-<div class="nl-m-views" role="group" data-row="views" aria-label="Choose a map"${keys.length < 2 ? ' hidden' : ''}>${keys.map(k => `<button type="button" data-map="${esc(k)}">${esc(views[k].name)}</button>`).join('')}</div>
-<div class="nl-m-ctl"><div class="nl-m-key"></div><details class="nl-m-ly"><summary>Layers</summary><div>${Object.entries(names).map(([k, t]) => `<label><input type="checkbox" value="${esc(k)}">${esc(t)}</label>`).join('')}</div></details>
+<div class="nl-m-play"><button type="button"></button><input id="${id}-hour" type="range" min="0" step="1" aria-label="Hour shown on the map"><output for="${id}-hour"></output><p class="nl-m-mark" role="status"></p></div><div class="nl-m-key"></div></div>
+<div class="nl-m-views" role="group" aria-label="${esc(page.places ? page.places.label || 'Choose a place' : '')}" data-row="places"${kinds.length < 2 ? ' hidden' : ''}>${kinds.map(k => `<button type="button" data-place="${esc(k)}">${esc(spots[k].name)}</button>`).join('')}${NEXT}</div>
+<div class="nl-m-views" role="group" data-row="views" aria-label="Choose a map"${keys.length < 2 ? ' hidden' : ''}>${keys.map(k => `<button type="button" data-map="${esc(k)}">${esc(views[k].name)}</button>`).join('')}${NEXT}</div>
+<div class="nl-m-ctl"><details class="nl-m-ly"><summary>Layers</summary><div>${Object.entries(names).map(([k, t]) => `<label><input type="checkbox" value="${esc(k)}">${esc(t)}</label>`).join('')}</div></details>
 <div class="nl-m-zoom"><button type="button" data-zoom="1.5" aria-label="Zoom in">+</button><button type="button" data-zoom=".6667" aria-label="Zoom out">−</button><button type="button" data-zoom="0" aria-label="Show the whole map"><svg viewBox="0 0 24 24" width="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div>
 <div class="nl-m-card"><select aria-label="Choose a country"></select><div class="nl-m-cardin" aria-live="polite"></div></div></div><div class="nl-m-tip" hidden></div>`;
-    const $ = q => el.querySelector(q), canvas = $('.nl-m-canvas'), tip = $('.nl-m-tip'), list = $('.nl-m-card select'), bar = $('[data-row=views]'), row = $('[data-row=places]'), slide = $('.nl-m-play input'), go = $('.nl-m-play button'), text = (q, t) => { const e = $(q); if (e.textContent !== t) e.textContent = t; };
-    const put = (e, html, after) => { if (e.dataset.is === html) return; e.dataset.is = html; e.innerHTML = html; if (after) after(); };
+    const $ = q => el.querySelector(q), canvas = $('.nl-m-canvas'), tip = $('.nl-m-tip'), list = $('.nl-m-card select'), bar = $('[data-row=views]'), row = $('[data-row=places]'), slide = $('.nl-m-play input'), go = $('.nl-m-play button'), text = (q, t0) => { const e = $(q), t = tie(t0); if (e.textContent !== t) e.textContent = t; };
+    const put = (e, html0, after) => { const html = tie(html0); if (e.dataset.is === html) return; e.dataset.is = html; e.innerHTML = html; if (after) after(); };
 
     const map = F.map = M.create(canvas, { still, pick: k => choose(k && k !== sel ? k : ''),
       about: k => { const L = scale(), v = L ? ask('value', k) : null; return `<b>${esc(called(k))}</b>${!L ? 'Click for all its figures' : v == null ? 'No figure' : (ask('least', k) ? 'At least ' : '') + esc(L.s(v))}`; },
       tip: (html, x, y) => { tip.hidden = !html; if (html) { tip.innerHTML = html; tip.style.left = Math.max(8, Math.min(g.innerWidth - 262, x + 14)) + 'px'; tip.style.top = Math.max(8, Math.min(g.innerHeight - tip.offsetHeight - 8, y + 14)) + 'px'; } } });
+    // a row wider than its room ends in an arrow, until its last button is reached
+    const edges = () => [bar, row].forEach(r => r.classList.toggle('more', r.scrollWidth - r.clientWidth - r.scrollLeft > 8));
+    [bar, row].forEach(r => { r.addEventListener('scroll', edges, { passive: true }); r.querySelector('.nl-m-next').addEventListener('click', () => r.scrollBy({ left: r.clientWidth * .7, behavior: still() ? 'auto' : 'smooth' })); }); new ResizeObserver(edges).observe(bar); new ResizeObserver(edges).observe(row);
     list.addEventListener('change', () => choose(list.value));
     bar.addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (!b) return; view(b.dataset.map); if (page.on && page.on.view) page.on.view(V); if (sel) map.focus(sel); });
     row.addEventListener('click', e => { const b = e.target.closest('[data-place]'); if (!b) return; place(b.dataset.place); address(true); if (page.on && page.on.place) page.on.place(P); if (page.on && page.on.country) page.on.country(sel); });
@@ -157,19 +162,19 @@
       if (go.dataset.on !== p) { go.dataset.on = p; go.innerHTML = p === 'true' ? PAUSE : PLAY; go.setAttribute('aria-label', p === 'true' ? 'Pause' : `Play ${T.count} hours`); }
     }
     function key(L, flows, past) {   // what the colours and marks mean, what is missing, and whose data it is
-      const K = [], E = eu(), dots = a => `<div>${a.map(([x, t]) => `<span><i style="--c:${x}"></i>${esc(t)}</span>`).join('')}</div>`, p = t => { if (t) K.push(`<p>${esc(t)}</p>`); }, Q = has('choices');
+      const K = [], notes = [], E = eu(), dots = a => `<div>${a.map(([x, t]) => `<span><i style="--c:${x}"></i>${esc(t)}</span>`).join('')}</div>`, p = t => { if (t) notes.push(`<p>${esc(t)}</p>`); }, now = t => { if (t) K.push(`<p>${esc(t)}</p>`); }, Q = has('choices');
       if (Q) K.push(`<div class="nl-m-seg" role="group" aria-label="${esc(Q.label || 'What the map shows')}">${Q.items.map(([k, t]) => `<button type="button" data-pick="${esc(k)}" aria-pressed="${k === Q.now()}">${esc(t)}</button>`).join('')}</div>`);
-      if (L) { K.push(`<div class="nl-m-ramp"><span>${esc(L.a)}</span><b>${L.c.map(x => `<i style="background:${x}"></i>`).join('')}</b><span>${esc(L.z)}</span></div>`); p('Grey: no figure. ' + (ask('note') || '')); } else p(ask('note'));
+      if (L) { K.push(`<div class="nl-m-ramp"><span>${esc(L.a)}</span><b>${L.c.map(x => `<i style="background:${x}"></i>`).join('')}</b><span>${esc(L.z)}</span><span><i style="--c:#5d6b7a"></i>Grey: no figure</span></div>`); p(ask('note')); } else p(ask('note'));
       if (!E && on.has('plants') && F.layers) p(`Plants of ${F.layers.sources.plants.smallest} MW or more, from the ${F.layers.sources.plants.year} list.`);
       {
         if (on.has('plants') && F.layers) K.push(dots(F.layers.fuels.map((f, i) => [M.FUEL[i], f]).filter((q, i) => !only || only.includes(i))));
-        if (E && on.has('flows')) p((flows.length ? 'Dots: power between countries, not the real route of a line. ' : '') + (has('flowNote') ? ask('flowNote', flows.length) || '' : flows.length ? '' : past ? 'No flow figures for this hour, so no lines are drawn.' : 'We have no flow figures now, so no lines are drawn.'));
+        if (E && on.has('flows')) { if (flows.length) p('Dots: power between countries, not the real route of a line.'); now(has('flowNote') ? ask('flowNote', flows.length) || '' : flows.length ? '' : past ? 'No flow figures for this hour, so no lines are drawn.' : 'We have no flow figures now, so no lines are drawn.'); }
         if (on.has('pipes')) p('Pipelines: Global Energy Monitor, simplified routes.'); if (on.has('centres')) p('Data centres: © OpenStreetMap contributors, not a full list.');
         if (E && on.has('outages') && OUT.api) K.push(dots(Object.entries(OUT.api.KINDS).map(([k, t]) => [OUT.api.COLORS[k] || OUT.api.COLORS.closed, t])));
-        if (E && F.failed && FROMFILE.some(k => on.has(k))) p('Plants, pipelines and data centres could not be loaded.');
+        if (E && F.failed && FROMFILE.some(k => on.has(k))) now('Plants, pipelines and data centres could not be loaded.');
         Object.entries(extra).forEach(([k, e]) => { if (!on.has(k)) return; if (e.key) K.push(dots(e.key)); p(e.note); });
       }
-      const box = $('.nl-m-key'), a = document.activeElement, had = a && box.contains(a) && a.dataset.pick; put(box, K.join(''), () => { const b = had && box.querySelector(`[data-pick="${had}"]`); if (b) b.focus(); });
+      const box = $('.nl-m-key'), a = document.activeElement, had = a && box.contains(a) && a.dataset.pick, open = !!box.querySelector('details[open]'); if (notes.length) K.push(`<details><summary>About this map</summary><div>${notes.join('')}</div></details>`); put(box, K.join(''), () => { const d = box.querySelector('details'); if (d) d.open = open; const b = had && box.querySelector(`[data-pick="${had}"]`); if (b) b.focus(); });
     }
 
     /* ---------- the card of one country: what the page knows, joined with plants, data centres and outages ---------- */
