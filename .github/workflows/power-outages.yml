@@ -1,5 +1,6 @@
 name: Power outages now
 # Reads the grid companies' outage feeds and puts the file on a branch of its own, live-outages, which always holds one commit with one file.
+# Four small requests go to Tensio in Norway, by municipality only; the rules stand in scripts/power_outages.py.
 # Main is not touched, so there is no deploy of the site and nothing waits in the queue of Fetch. The map reads
 #   https://raw.githubusercontent.com/LordOftheIdiot5/energy/live-outages/outages-live-v1.json
 # which any page may read and which is kept for 5 minutes on the way.
