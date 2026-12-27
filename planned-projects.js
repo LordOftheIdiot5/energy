@@ -50,7 +50,7 @@
   const drawn = k => { const l = L(k); return !l ? [] : k === 'gb' ? l.rows.filter(r => recent(r) && r[4] >= 1) : l.rows; };
   const made = {}; function marks() {
     const k = S.at, l = L(); if (!l) return []; const key = k + !!S.sum; if (made[key]) return made[key];
-    return made[key] = drawn(k).filter(r => COLOUR[r[5]]).map(r => ({ at: [r[0], r[1]], kind: 'dot', colour: COLOUR[r[5]], size: r[4] ? Math.min(9, 2 + Math.sqrt(r[4]) / 6) : 2.4, html: `<b>${esc(clean(r[2]) || 'No name given')}</b>${esc(STEP.find(s => s[0] === r[5])[1])}. ${esc(cap(r[3]))}${r[4] ? ', ' + mw(r[4]) : ''}` }));
+    return made[key] = drawn(k).filter(r => COLOUR[r[5]]).map(r => ({ at: [r[0], r[1]], kind: 'dot', colour: COLOUR[r[5]], size: r[4] ? Math.min(5, 1.1 + Math.sqrt(r[4]) / 14) : 1.2, html: `<b>${esc(clean(r[2]) || 'No name given')}</b>${esc(STEP.find(s => s[0] === r[5])[1])}. ${esc(cap(r[3]))}${r[4] ? ', ' + mw(r[4]) : ''}` }));
   }
   const plural = (n, t) => n0(n) + ' ' + t, both = q => [q.power.mw ? `${gw(q.power.mw)} that makes power` : '', q.storage.mw ? `${gw(q.storage.mw)} of storage` : ''].filter(Boolean).join(' and ') || 'no sizes given';
   // the answer for each area: { h, when, big, note, figs: [[number, words, small html]], small }

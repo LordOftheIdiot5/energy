@@ -14,7 +14,7 @@ async function look(p, name) {
       empty: [...document.querySelectorAll('select')].filter(s => seen(s) && (s.options.length < 1 || s.selectedIndex < 0)).map(id)
     };
   });
-  assert.deepEqual(bad, { small: [], out: [], finger: [], wide: false, words: [], empty: [] }, name);
+  assert.deepEqual(bad, { small: [], out: [], finger: [], wide: false, words: [], empty: [] }, name + ' ' + JSON.stringify(bad));
 }
 
 // fn(p, {width, theme, say, open, shot}) is the page's own part, after the common one
@@ -25,7 +25,7 @@ async function run(page, { ready = 'body[data-ready]', back = () => { } }, fn) {
       const c = await browser.newContext({ viewport: { width, height }, hasTouch: width < 700, reducedMotion: 'reduce', colorScheme: theme }), p = await c.newPage(), errors = [], tag = `${page} ${width} ${theme}`; p.on('pageerror', e => errors.push(String(e)));
       const open = async (q = '') => { await p.goto('about:blank'); await p.goto(base + page + q, { waitUntil: 'domcontentloaded' }); await p.locator(ready).waitFor({ state: 'attached', timeout: 45000 }); await p.waitForTimeout(300); };
       const shot = async n => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${page.replace('.html', '')}_${n}_${width}_${theme}.png`, fullPage: n !== 'top' }); };
-      await open(); await look(p, tag); assert.equal(await p.locator('h1').count(), 1, tag + ': one main heading'); assert.ok((await p.locator('.nl-m-lead').innerText()).length > 20, tag); await shot('top'); await shot('page');
+      await open(); await shot('top'); await shot('page'); await look(p, tag); assert.equal(await p.locator('h1').count(), 1, tag + ': one main heading'); assert.ok((await p.locator('.nl-m-lead').innerText()).length > 20, tag);
       if (page !== 'us-grid.html') assert.equal(await p.locator('meta[name=robots]').count(), 0, 'search engines may show it');
       await fn(p, { width, theme, open, shot, tag });
       // everything unfolded

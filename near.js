@@ -82,8 +82,8 @@
   const tip = x => `<b>${esc(x.name)}</b>${esc(title[group(x)])}${x.of === 'water' ? `. Water power${x.mw ? `, ${x.mw} MW` : ''}` : x.kv.length ? `. ${x.kv.join(' and ')} kV` : ''}`;
   const pairs = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i] / 1000, a[i + 1] / 1000]); return o; };
   function draws(x) {      // a plan's area is drawn as its outline: nobody has said where inside it something will stand
-    const colour = COLOUR[group(x)], html = tip(x), dot = at => ({ at, kind: 'dot', size: x.of === 'water' ? 3 : 3.6, colour, html });
-    return (x.area || x.at).flatMap(a => { const p = pairs(a); return p.length < 2 ? [dot(p[0])] : [{ kind: 'line', path: x.area ? [...p, p[0]] : p, colour, width: x.area ? 1 : 2, html }, ...(x.area ? [] : [dot(p[p.length >> 1])])]; });
+    const colour = COLOUR[group(x)], html = tip(x), dot = at => ({ at, kind: 'dot', size: x.of === 'water' ? 1.3 : 1.5, colour, html });
+    return (x.area || x.at).flatMap(a => { const p = pairs(a); return p.length < 2 ? [dot(p[0])] : [{ kind: 'line', path: x.area ? [...p, p[0]] : p, colour, width: x.area ? .8 : 1.4, html }, ...(x.area ? [] : [dot(p[p.length >> 1])])]; });
   }
   function circle(at, km) { const p = []; for (let i = 0; i <= 72; i++) { const a = i / 36 * Math.PI, lat = at[1] + km * Math.cos(a) / 110.57; p.push([at[0] + km * Math.sin(a) / (111.32 * Math.cos(lat * Math.PI / 180)), lat]); } return p; }
   const inReach = () => here && inNorway(here.at);
@@ -100,7 +100,7 @@
     extra: { projects: { name: 'Projects', marks: () => [...marks, ...ring], key: STEPS.map(s => [COLOUR[s[0]], s[1]]), note: 'A line is a power line or the outline of a plan. A dot is a station, or stands on a line so that it can be found. Several lines for one project can be routes to choose between.' } },
     country: () => { if (!data) return { now: false }; const w = data.projects.filter(x => x.of === 'water').length; return { now: false, figs: [[String(data.projects.length - w), '', 'grid projects and plans'], [String(w), '', 'planned water power stations']], notes: ['Two different lists: do not add them.'] }; },
     intro: () => '<p>This list covers Norway only.</p>', lost: () => lost ? '<p>The list of projects did not load.</p>' : '' });
-  function toMap() { ring = inReach() ? [{ kind: 'line', path: circle(here.at, reach()), colour: '#ffffff', width: 2, html: '' }, { at: here.at, kind: 'dot', size: 5, colour: '#ffffff', html: `<b>${here.own ? 'Where you are' : esc(here.name)}</b>` }] : []; frame.update(); if (frame.map) frame.map.look(spot()); }
+  function toMap() { ring = inReach() ? [{ kind: 'line', path: circle(here.at, reach()), colour: '#ffffff', width: 2, html: '' }, { at: here.at, kind: 'dot', size: 3, colour: '#ffffff', html: `<b>${here.own ? 'Where you are' : esc(here.name)}</b>` }] : []; frame.update(); if (frame.map) frame.map.look(spot()); }
 
   /* ---------- the lists ---------- */
   const link = x => x.page === false ? `<small>Case number ${esc(x.case)} at NVE, without a page of its own.</small>` : x.page === null ? `<a href="https://www.nve.no/konsesjon/konsesjonssaker/" target="_blank" rel="noopener">NVE's list of cases</a> <small>Case number ${esc(x.case)}</small>` : /^https:\/\/(www|plannett)\.nve\.no\//.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${x.of === 'plan' ? 'Find the plan at NVE' : 'See the case at NVE'}</a> <small>${x.of === 'plan' ? 'Plan' : 'Case'} number ${esc(x.case || x.id.slice(1))}</small>` : '';
