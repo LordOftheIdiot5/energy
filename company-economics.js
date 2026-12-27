@@ -78,6 +78,8 @@ function init(d){
  function note(){const m=MODELS[model.value];$("ceModelNote").textContent=m.note;$("ceMethod").textContent=m.note+" Source dates are kept with each loaded input. No model result is an issuer earnings forecast.";}
  function clearOutput(message){$("companyScenarioResults").replaceChildren();status.textContent=message;}
  function loadInputs(){
+  // going back or reloading, the browser can empty these menus before the price file arrives: an empty menu gets its first choice
+  for(const e of [company,model,scenario,$("cePowerZone")])if(e.selectedIndex<0)e.selectedIndex=0;
   modelFields(model.value);note();
   $("cePowerZoneWrap").hidden=!["aluminium","power"].includes(model.value)||scenario.value==="custom";
   $("ceDateWrap").hidden=scenario.value!=="historical";
