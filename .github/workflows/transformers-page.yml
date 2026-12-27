@@ -44,4 +44,12 @@ jobs:
           sleep 2
           python -m unittest discover -s tests -p test_map_data_near_trade.py
           node scripts/energy_menu_html.cjs --check
-          ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_transformers.cjs
+          mkdir -p "$RUNNER_TEMP/shots"
+          SHOTS="$RUNNER_TEMP/shots" ENERGY_TEST_URL=http://127.0.0.1:8782/ node tests/test_transformers.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: transformers-page-pictures
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
+          if-no-files-found: ignore
