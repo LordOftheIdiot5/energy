@@ -36,6 +36,16 @@ Object.values(G.ERR).forEach(v => assert.ok(v >= 5 && v < 40)); Object.keys(G.ER
 const flows = h => ({ intervalMinutes: 60, neighbours: [{ id: 'germany', code: 'DE' }], latest: { timeUtc: iso(h), netImportMw: -9000, byNeighbourMw: { germany: -9000 } } });
 P = see(null, { ...back({ FR: eg(2, 50000, { gas: 60000 }) }), flows: { FR: flows(3) } }, 'FR'); assert.deepEqual([P.kind, P.net, P.b.src], ['measured', -9000, 'Energy-Charts']);
 P = see(null, { ...back({ FR: eg(2, 50000, { gas: 60000 }) }), flows: { FR: flows(9) } }, 'FR'); assert.deepEqual([P.kind, P.b, P.old.net], ['estimated', null, -9000]);
+// borders from ENTSO-E while Energy-Charts is hours behind: named as the source, and with a border missing there is no measured net, only the estimate
+const est = (h, by, missing = [], more) => ({ source: 'ENTSO-E', intervalMinutes: 60, missing, neighbours: ['DE', 'ES', 'BE'].map(c => ({ id: c, code: c })), latest: { timeUtc: iso(h), netImportMw: missing.length ? null : Object.values(by).reduce((a, x) => a + x, 0), byNeighbourMw: by }, hourly: [], ...more });
+const both = (f, o) => { const e = { ...back({ FR: eg(2, 50000, { gas: 60000 }) }), flows: { FR: flows(30), PL: flows(30) } }; e.backup.flows = { FR: f, ...o }; return e; };
+P = see(null, both(est(2, { DE: -7000, ES: -3000 })), 'FR'); assert.deepEqual([P.kind, P.net, P.b.src], ['measured', -10000, 'ENTSO-E']);
+P = see(null, both(est(2, { DE: -7000 }, ['ES', 'GB'])), 'FR'); assert.deepEqual([P.kind, P.net, P.b.net, P.b.gone], ['estimated', -10000, null, ['ES', 'GB']]); assert.match(G.netText(P), /Not every border has a figure/);
+P = see(null, { ...both(est(2, { DE: -7000 }, ['GB'])), backup: { countries: {}, flows: { FR: est(2, { DE: -7000 }, ['GB']) } } }, 'FR'); assert.deepEqual([P.kind, P.net], ['part', null]);
+// every page: a border once, the newer side counts, and rows left a day behind are not shown next to today's
+let L = N.links(both(est(2, { DE: -7000 }), { DE: est(3, { ES: 5 }, [], { neighbours: [{ id: 'ES', code: 'ES' }, { id: 'FR', code: 'FR' }], latest: { timeUtc: iso(1), byNeighbourMw: { FR: 6500, ES: 5 } } }) }));
+assert.deepEqual(Object.keys(L).sort(), ['DE-ES', 'DE-FR']); assert.deepEqual([L['DE-FR'].from, L['DE-FR'].to, L['DE-FR'].mw, L['DE-FR'].src], ['FR', 'DE', 6500, 'ENTSO-E']);
+L = N.links({ flows: { FR: flows(30), PL: flows(30) } }); assert.deepEqual([Object.keys(L).sort(), L['DE-FR'].src], [['DE-FR', 'DE-PL'], 'Energy-Charts']); assert.deepEqual(N.links(null), {});
 P = see(null, back({ FR: eg(9, 50000, { gas: 60000 }) }), 'FR'); assert.deepEqual([P.make, P.kind], [null, 'none']); assert.ok(P.lastMake);
 const nothing = see(null, null, 'FR'); assert.deepEqual([nothing.make, nothing.kind, nothing.net], [null, 'none', null]);
 

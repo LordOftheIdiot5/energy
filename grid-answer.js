@@ -50,9 +50,9 @@
       const unsure = (s.flowsUnconfirmed || []).map(f => [(f.areas || []).map(land), f.mw]).filter(([a]) => a.includes(k) && a[0] !== a[1]).map(([a, mw]) => ({ k: a.find(x => x !== k), mw })), t = time(s.checkedAt), nb = list(by);
       if (isFinite(t) && (nb.length || unsure.length)) out.push({ t, end: t, net: unsure.length ? null : sum(nb.map(x => x.mw)), nb, unsure, src: 'Statnett', url: STATNETT });
     }
-    const f = eg && eg.flows && eg.flows[k], L = f && f.latest;
-    if (L && num(L.netImportMw)) { const code = Object.fromEntries((f.neighbours || []).map(n => [n.id, n.code])), by = {}; Object.entries(L.byNeighbourMw || {}).forEach(([n, mw]) => { if (num(mw)) by[code[n] || n] = mw; });
-      const t = time(L.timeUtc); out.push({ t, end: t + (f.intervalMinutes || 60) * 60e3, net: L.netImportMw, nb: list(by), unsure: [], src: 'Energy-Charts', url: CHARTS }); }
+    const f = RULE.flows(eg)[k], L = f && f.latest, gone = f && f.missing || [];   // gone: borders the source has no figure for; the net is then not known
+    if (L && (num(L.netImportMw) || gone.length)) { const code = Object.fromEntries((f.neighbours || []).map(n => [n.id, n.code])), by = {}; Object.entries(L.byNeighbourMw || {}).forEach(([n, mw]) => { if (num(mw)) by[code[n] || n] = mw; });
+      const t = time(L.timeUtc); out.push({ t, end: t + (f.intervalMinutes || 60) * 60e3, net: num(L.netImportMw) ? L.netImportMw : null, nb: list(by), unsure: [], gone, src: f.source ? f.source + (f.area ? ', ' + f.area : '') : 'Energy-Charts', url: f.source ? ENTSOE : CHARTS }); }
     const c = eg && eg.countries && eg.countries[k];
     if (c && c.latest && num(c.latest.netImportMw)) { const t = time(c.latest.timeUtc); out.push({ t, end: t + (c.intervalMinutes || 60) * 60e3, net: c.latest.netImportMw, nb: [], unsure: [], src: 'Energy-Charts', url: CHARTS }); }
     const row = k === 'GB' && gb && Array.isArray(gb.rows) ? gb.rows[gb.rows.length - 1] : null;   // only cables that bring power in are in the file: never a net figure
@@ -70,7 +70,7 @@
     P.make = R.find(ok) || null; P.lastMake = newest(R); if (!b) P.old = newest(B); if (P.make && !fits(P.make, b)) P.gap = off(P.make, b);
     const m = P.make;
     if (b && b.net != null) { P.net = b.net; P.kind = Math.abs(b.net) < Math.max(10, .01 * (m && m.used || m && m.made || 0)) ? 'even' : 'measured'; }
-    else if (b) P.kind = 'part';
+    else if (b && !(b.gone && b.gone.length && m && m.used != null && ERR[k])) P.kind = 'part';   // made and used still give an estimate when only a border is missing
     else if (m && m.used != null && ERR[k]) { const est = m.used - m.made, lim = Math.max(5, ERR[k]) / 100 * m.used; P.give = lim; if (Math.abs(est) > lim) { P.kind = 'estimated'; P.net = est; } else { P.kind = Math.abs(est) < .05 * m.used ? 'balance' : 'unsure'; P.net = null; P.est = est; } }
     return P;
   }
@@ -86,7 +86,7 @@
     const side = n => (n > 0 ? 'Takes in' : 'Sends out'), top = P.net == null || !P.b ? null : P.b.nb.find(x => (x.mw > 0) === (P.net > 0));
     return P.kind === 'measured' ? `${side(P.net)} ${gw(P.net)}${top ? `, most ${P.net > 0 ? 'from' : 'to'} ${the(top.k)} (${gw(top.mw)})` : ''}.`
       : P.kind === 'even' ? 'About as much power comes in as goes out.'
-      : P.kind === 'estimated' ? `Probably ${P.net > 0 ? 'takes in' : 'sends out'} power, about ${gw(P.net)}. We do not know ${P.net > 0 ? 'from' : 'to'} whom.`
+      : P.kind === 'estimated' ? `Probably ${P.net > 0 ? 'takes in' : 'sends out'} power, about ${gw(P.net)}. ${P.b ? 'Not every border has a figure.' : `We do not know ${P.net > 0 ? 'from' : 'to'} whom.`}`
       : P.kind === 'balance' ? 'About in balance. We cannot tell which way the power goes.'
       : P.kind === 'unsure' ? `Used ${gw(P.est)} ${P.est > 0 ? 'more' : 'less'} than it made. The figures are too rough here to tell if it takes in or sends out power.`
       : P.kind === 'part' ? 'We only see some of the borders, so we do not know if it takes in or sends out more.'
@@ -121,11 +121,11 @@
     o.push(`<p class="pa-when">${when}</p><p class="ga-say">${isNow ? 'Makes' : 'Made'} <b>${gw(m.made)}</b>, ${madeText(m)}.</p>${m.first ? `<p class="pa-small ga-first">${RULE.FIRST}</p>` : ''}<p class="ga-say">${netText(P).replace(/^(Takes in|Sends out) ([\d.]+ [GM]W)/, '$1 <b>$2</b>')}${b && P.net != null && Math.abs(b.end - m.end) > HOUR ? ` <small>Borders: ${stamp(b, P.tz, now)}.</small>` : ''}</p>`);
     const net = { measured: () => [`${P.net > 0 ? 'Takes in' : 'Sends out'}`, gw(P.net), MEASURED, stamp(b, P.tz, now)], even: () => ['In and out', 'About even', MEASURED, stamp(b, P.tz, now)],
       estimated: () => [`Probably ${P.net > 0 ? 'takes in' : 'sends out'}`, 'About ' + gw(P.net), ESTIMATED, `Used minus made. Give or take ${gw(P.give)}.`], balance: () => ['In or out', 'About even', ESTIMATED, `Used minus made. Give or take ${gw(P.give)}.`], unsure: () => ['In or out', 'Not known', UNKNOWN, `Used minus made is ${gw(P.est)}, but can be off by ${gw(P.give)}.`],
-      part: () => ['In or out', 'Not known', UNKNOWN, b.part ? 'The source only shows cables that bring power in.' : 'The direction on one border is not certain.'], none: () => ['In or out', 'Not known', UNKNOWN, 'We have no border figures from the last 7 hours.'] }[P.kind]();
+      part: () => ['In or out', 'Not known', UNKNOWN, b.part ? 'The source only shows cables that bring power in.' : b.gone && b.gone.length ? `No figure for the border with ${b.gone.map(x => the(nameOf(x))).join(', ')}.` : 'The direction on one border is not certain.'], none: () => ['In or out', 'Not known', UNKNOWN, 'We have no border figures from the last 7 hours.'] }[P.kind]();
     const card = (h, v, k, note) => `<div class="pa-card ga-num"><h3>${h}</h3><b>${v}</b>${k}<small>${note}</small></div>`;
     o.push(`<div class="pa-cards">${card('Made', gw(m.made), MEASURED, stamp(m, P.tz, now))}${m.used == null ? card('Used', 'Not known', UNKNOWN, 'The source gives no figure we can use.') : m.usedKind === 'estimated' ? card('Used', 'About ' + gw(m.used), ESTIMATED, 'Made, plus taken in, minus sent out. Statnett’s own figure does not fit.') : card('Used', gw(m.used), MEASURED, stamp(m, P.tz, now))}${card(...net)}</div>`);
     const nb = b ? [...b.nb.map(x => [esc(nameOf(x.k)), inOut(x.mw)]), ...b.unsure.map(x => [esc(nameOf(x.k)), gw(x.mw) + ', way not sure'])] : [];
-    o.push(`<div class="pa-cards ga-two"><div class="pa-card"><h3>Largest sources</h3>${list(m.mix.slice(0, 5).map(x => [cap(FUEL[x.g]), `${gw(x.mw)} · ${x.share < 1 ? 'under 1' : Math.round(x.share)} %`]))}</div><div class="pa-card"><h3>To and from the neighbours</h3>${nb.length ? list(nb.slice(0, 6)) + (nb.length > 6 ? `<p>${nb.length - 6} more in the full list below.</p>` : '') : `<p>Not known now.${P.old && P.old.nb.length ? ` The newest border figures are from ${stamp(P.old, P.tz, now)}; they are in the proof below.` : ''}</p>`}</div></div>`);
+    o.push(`<div class="pa-cards ga-two"><div class="pa-card"><h3>Largest sources</h3>${list(m.mix.slice(0, 5).map(x => [cap(FUEL[x.g]), `${gw(x.mw)} · ${x.share < 1 ? 'under 1' : Math.round(x.share)} %`]))}</div><div class="pa-card"><h3>To and from the neighbours</h3>${nb.length ? list(nb.slice(0, 6)) + (nb.length > 6 ? `<p>${nb.length - 6} more in the full list below.</p>` : '') : `<p>Not known now.${P.old && P.old.nb.length ? ` The newest border figures are from ${stamp(P.old, P.tz, now)}; they are in the proof below.` : ''}</p>`}${b && b.gone && b.gone.length ? `<p>No figure: ${esc(b.gone.map(nameOf).join(', '))}.</p>` : ''}</div></div>`);
     if (P.gap != null) o.push(`<p class="pa-level">These figures do not add up: made and the borders together are ${gw(P.gap)} ${P.gap > 0 ? 'less' : 'more'} than what is used. A figure can be from another time, or something is not counted, such as pumping water up into a reservoir. We do not know which.</p>`);
     const src = [...new Map([m, ...(b ? [b] : [])].map(x => [x.src, x])).values()].map(link).join(', ');
     o.push(`<p class="pa-small pa-src">Measured: reported by the grid companies. Estimated: worked out by us. Source: ${src}.${P.k === 'GB' ? ' Small solar and wind plants in Great Britain are not in the figure.' : ''}</p>`); return o.join('');

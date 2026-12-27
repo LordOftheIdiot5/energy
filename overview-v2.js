@@ -255,14 +255,8 @@
     const pcodes = new Set(Object.values(zinfo).map(z => z.country).concat(['LU']));
     pcodes.forEach(k => { const p = priceAt(k, nowKey); if (p != null) put(k, { price: p }); });
     const zones = Object.values(zinfo).filter(z => zh[z.zone][nowKey] != null).map(z => Object.assign({ eur: zh[z.zone][nowKey] }, z)).sort((a, b) => a.eur - b.eur);
-    // 5) Cross-border flows now (Energy-Charts per-neighbour; Statnett zone links netted per country)
-    const pairs = {}, codeOf = {};
-    if (eg && eg.flows) Object.entries(eg.flows).forEach(([k, f]) => {
-      (f.neighbours || []).forEach(n => { codeOf[n.id] = n.code; });
-      const L = f.latest; if (!L || !L.byNeighbourMw || now - Date.parse(L.timeUtc) > STALE_MS) return;
-      Object.entries(L.byNeighbourMw).forEach(([id, mw]) => { const o = codeOf[id]; if (!o || mw == null) return;
-        const from = mw > 0 ? o : k, to = mw > 0 ? k : o, key = [from, to].sort().join('-'); if (!pairs[key]) pairs[key] = { from, to, mw: Math.abs(mw) }; });
-    });
+    // 5) Cross-border flows now (Energy-Charts per neighbour, ENTSO-E while it is hours behind; Statnett zone links netted per country)
+    const pairs = Object.fromEntries(Object.entries(NordlGeneration.links(eg)).filter(([, f]) => now - Date.parse(f.at) <= STALE_MS)), EF = NordlGeneration.flows(eg);
     const net = {}, linkNet = {};
     if (g && g.flows && now - Date.parse(g.checkedAt) < STALE_MS) g.flows.forEach(fl => {
       // Statnett zone names: 'EN' is England (the North Sea Link), so it counts as GB
@@ -278,12 +272,12 @@
       if (c.src === 'Energinet') c.netImportMw = c.loadMw - c.genMw;
       else if (c.src === 'Statnett' && linkNet[c.code] != null && !doubt.has(c.code) && Date.parse(g.checkedAt) - Date.parse(c.time) <= AGE_NOTE_MS) c.netImportMw = linkNet[c.code];
     });
-    Object.entries(net).forEach(([key, v]) => { if (pairs[key]) return; const [p, q] = key.split('-'); pairs[key] = { from: v >= 0 ? p : q, to: v >= 0 ? q : p, mw: Math.abs(v) }; });
+    Object.entries(net).forEach(([key, v]) => { if (pairs[key]) return; const [p, q] = key.split('-'); pairs[key] = { from: v >= 0 ? p : q, to: v >= 0 ? q : p, mw: Math.abs(v), at: g.checkedAt, src: 'Statnett' }; });
     // every measured link is kept (small ones are drawn thin and faint, not hidden)
     const flows = Object.values(pairs).sort((a, b) => b.mw - a.mw);
-    // 5b) Flows per played-back hour from the Energy-Charts hourly rows (same direction rule; Statnett has no hourly links)
+    // 5b) Flows per played-back hour from the same rows' hours (same direction rule; Statnett has no hourly links)
     const flowsAt = {};
-    if (eg && eg.flows) Object.entries(eg.flows).forEach(([k, f]) => {
+    Object.entries(EF).forEach(([k, f]) => {
       const L = f.latest; if (!L || now - Date.parse(L.timeUtc) > STALE_MS) return;
       const nb = (f.neighbours || []).map(n => n.code);
       (f.hourly || []).forEach(row => { const h = hk(row[0]), P = flowsAt[h] = flowsAt[h] || {};
@@ -291,9 +285,9 @@
           const from = mw > 0 ? o : k, to = mw > 0 ? k : o, key = [from, to].sort().join('-'); if (!P[key]) P[key] = { from, to, mw: Math.abs(mw) }; }); });
     });
     Object.keys(flowsAt).forEach(h => { flowsAt[h] = Object.values(flowsAt[h]).sort((a, b) => b.mw - a.mw); });
-    // 6) Hourly flow volume (sum of |flows| reported by each country, halved for double counting)
+    // 6) Hourly flow volume: every border once. An hour with clearly fewer borders than the others is not a smaller flow: it stays open.
     const fvol = {};
-    if (eg && eg.flows) Object.values(eg.flows).forEach(f => (f.hourly || []).forEach(row => { const h = hk(row[0]); fvol[h] = (fvol[h] || 0) + sum(row.slice(1).filter(v => v != null).map(Math.abs)) / 2; }));
+    const most = Math.max(0, ...Object.values(flowsAt).map(a => a.length)); Object.keys(flowsAt).forEach(h => { if (flowsAt[h].length >= .9 * most) fvol[h] = sum(flowsAt[h].map(f => f.mw)); });
     // 7) The hour axis for charts and playback: up to 24 hours in a row, chosen by how much generation has every hour
     const hours = X ? X.lineHours(C, 24, Date.now()) : [];
     // The European line holds the same countries in every hour, so a country that comes or goes does not move it
@@ -499,7 +493,7 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
     const fr = X && isEU ? X.freshness(times, euCodes.length) : null, pic = X && isEU && X.picture(euCodes.map(k => st.d.C[k]).filter(c => c && c.mix && c.genMw).map(c => ({ t: c.time, mw: c.genMw })));
     const old = st.old = pic && pic.old ? pic : null, Q = st.d.same, part = isEU && Q && !Q.whole ? Q : null;
     const why = X && isEU && !noEU ? X.explain(T, S, old && 'around ' + old.at, part && Object.assign({ n: part.n, enough: part.enough }, (({ ren, groups }) => ({ ren, groups }))(europeNow(part.codes)))) : '';
-    st.marks = X && isEU && !noEU ? X.markers({ now: Date.now(), hours: st.d.hours, series: S, flows: st.eg && st.eg.flows, zh: st.d.zh, names: NAMES, scope: part ? ` in ${part.n} countries` : '', zoneName: z => (st.d.zinfo[z] || {}).name || z }) : [];
+    st.marks = X && isEU && !noEU ? X.markers({ now: Date.now(), hours: st.d.hours, series: S, flows: NordlGeneration.flows(st.eg), zh: st.d.zh, names: NAMES, scope: part ? ` in ${part.n} countries` : '', zoneName: z => (st.d.zinfo[z] || {}).name || z }) : [];
     // Prices are often in for some zones only; the cheapest and dearest are then said to be among those
     // "Reporting" = figures at most 7 hours old; the totals also hold older ones, and then the text says how many are recent
     const late = fr && X.freshness(Object.fromEntries(Object.entries(times).filter(([k]) => !st.d.C[k].first)), euCodes.length).upToDate < T.n;
@@ -709,7 +703,7 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
     });
     let arcs = '';
     // every measured link: thickness by GW, small links thin and faint; arrowhead mid-arc points exporter -> importer.
-    // Played-back hours use that hour's Energy-Charts rows. Neighbours outside the map's countries get an edge point (FLOW_ENDS).
+    // Played-back hours use that hour's rows. Neighbours outside the map's countries get an edge point (FLOW_ENDS).
     const shown = !isEU ? [] : st.hour == null ? st.d.flows : (st.d.flowsAt[st.d.hours[st.hour]] || []);
     const end = k => V.anchors[k] || FLOW_ENDS[k];
     shown.slice().sort((p, q) => p.mw - q.mw).forEach(fl => {
@@ -1016,10 +1010,12 @@ ${gauge}<p class="ov2-meaning ov2-lv-${F.level}">${esc(F.meaning)}</p>${line}
       return (t ? ` Countries in this hour by source: ${t}.` : '') + (none ? ' No cross-border flows are reported for this hour yet.' : ''); }
     const n = st.view === 'europe' && ['ren', 'demand', 'co2'].includes(st.layer) ? backupNames(st.hour != null).length : 0;
     return n ? ` ${n} ${n === 1 ? 'country is' : 'countries are'} from ENTSO-E now, because Energy-Charts is hours behind.` : ''; };
+  // Whose flows are on the page now
+  const flowNote = () => st.d.flows.some(f => f.src === 'ENTSO-E') ? ['Flows from ENTSO-E Transparency Platform now, because Energy-Charts is hours behind. Luxembourg is counted with Germany; most borders with Great Britain, Ukraine and Turkey are missing'] : [];
   function sources() {
     const bk = backupNames(), past = backupNames(true).filter(n => !bk.includes(n));
     const a = st.view === 'europe'
-      ? ['Generation, demand and flows: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0, largely based on ENTSO-E data', ...(bk.length ? ['Generation and demand from ENTSO-E Transparency Platform now, because Energy-Charts is hours behind: ' + bk.join(', ') + '. Earlier hours ENTSO-E does not have are from Energy-Charts where the two agree'] : []), ...(past.length ? ['Earlier hours from ENTSO-E Transparency Platform: ' + past.join(', ')] : []), 'Nordic and Baltic: Statnett driftsdata', 'Denmark: Energinet, Energi Data Service', 'Great Britain: Elexon BMRS',
+      ? ['Generation, demand and flows: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0, largely based on ENTSO-E data', ...(bk.length ? ['Generation and demand from ENTSO-E Transparency Platform now, because Energy-Charts is hours behind: ' + bk.join(', ') + '. Earlier hours ENTSO-E does not have are from Energy-Charts where the two agree'] : []), ...flowNote(), ...(past.length ? ['Earlier hours from ENTSO-E Transparency Platform: ' + past.join(', ')] : []), 'Nordic and Baltic: Statnett driftsdata', 'Denmark: Energinet, Energi Data Service', 'Great Britain: Elexon BMRS',
         'Prices: Energy-Charts / Bundesnetzagentur SMARD (CC BY 4.0) and Hva koster strømmen', 'Grid frequency and installed capacity: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0', 'Power plants: Global Energy Monitor, Global Integrated Power Tracker, CC BY 4.0', 'Gas: ' + (st.gas && st.gas.attribution || 'ENTSOG TP https://transparency.entsog.eu/') + ' (Nordl is not sponsored or endorsed by ENTSOG)', 'Reservoirs: NVE (NLOD)']
       : ['Ember, Monthly Electricity Data (CC BY 4.0), adapted by Nordl', 'US grid: EIA Form EIA-930 (public domain)', (st.oil && st.oil.attribution) || 'Source: JODI Oil World Database (jodidata.org), adapted by Nordl'];
     return a.map(esc).join(' · ') + (st.view === 'europe' ? ' · CO₂ is our estimate from the generation mix (IPCC lifecycle medians).' : '') + ' · Map: Natural Earth (public domain). Each country shows its own data time; countries without recent data are left grey.';

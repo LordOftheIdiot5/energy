@@ -90,20 +90,10 @@
       if (i >= 0 && t.eur[i] != null && now - Date.parse(t.hourStartsUtc[i]) <= 3600e3) (prices[z.country] = prices[z.country] || []).push(t.eur[i] * 1000);
     });
     Object.keys(prices).forEach(cc => { const a = prices[cc]; if (live[cc]) live[cc].price = a.reduce((x, y) => x + y, 0) / a.length; else live[cc] = { price: a.reduce((x, y) => x + y, 0) / a.length }; });
-    const flows = {};
-    Object.entries((eg && eg.flows) || {}).forEach(([cc, f]) => {
-      const l = f.latest; if (!l || !l.byNeighbourMw || now - Date.parse(l.timeUtc) > FRESH_MS) return;
-      const code = {}; (f.neighbours || []).forEach(n => { code[n.id] = n.code; });
-      Object.entries(l.byNeighbourMw).forEach(([id, mw]) => {
-        const nb = code[id]; if (!nb || mw == null) return;
-        const k = [cc, nb].sort().join('-'); if (flows[k]) return;
-        // positive = import into the reporting country
-        flows[k] = mw >= 0 ? { from: nb, to: cc, mw, at: l.timeUtc } : { from: cc, to: nb, mw: -mw, at: l.timeUtc };
-      });
-    });
+    const flows = Object.values(NordlGeneration.links(eg)).filter(f => now - Date.parse(f.at) <= FRESH_MS);
     let freq = null; const fq = eg && eg.frequency && eg.frequency.latest;
     if (fq && fq.hz && now - Date.parse(fq.timeUtc) <= 3600e3) freq = fq;
-    return { live, flows: Object.values(flows), freq };
+    return { live, flows, freq };
   }
   // Europe colours by the live share only (no yearly fallback, so one measure per map); grey = no live data
   const SHARE = c => !R.live ? ['ember'] : c && c.a2 === 'GB' ? ['eg', 'gb'] : ['eg', 'en'];      // the files that a country's share comes from
@@ -202,7 +192,7 @@
     $('pmMissing').innerHTML = miss.map(m => `<li>${esc(m)}</li>`).join('');
     const src = ['<a href="https://globalenergymonitor.org/projects/global-integrated-power-tracker/">Global Energy Monitor</a> (capacity' + (R.live ? ', plants' : '') + ', CC BY 4.0)',
       '<a href="https://ember-energy.org/">Ember</a> (wind and solar share, CC BY 4.0)'];
-    if (R.live) src.push(...madeBy(cs), '<a href="https://www.energy-charts.info/">Energy-Charts</a> (flows, frequency, CC BY 4.0)', 'day-ahead prices as on the Overview');
+    if (R.live) src.push(...madeBy(cs), ...(D.eu.flows.some(x => x.src === 'ENTSO-E') ? ['flows from <a href="https://transparency.entsoe.eu/">ENTSO-E</a> while Energy-Charts is hours behind (Luxembourg counted with Germany)'] : []), '<a href="https://www.energy-charts.info/">Energy-Charts</a> (flows, frequency, CC BY 4.0)', 'day-ahead prices as on the Overview');
     else src.push('<a href="https://datasets.wri.org/datasets/global-power-plant-database">WRI Global Power Plant Database</a> (plants, 2021 snapshot, CC BY 4.0)');
     if (R.us) src.push('<a href="https://www.eia.gov/electricity/gridmonitor/">EIA-930</a> (US demand and generation)');
     $('pmSources').innerHTML = 'Sources: ' + src.join(' · ') + '. Country markers sit at the middle of each country\'s plants; they are not facility locations.';
@@ -240,7 +230,7 @@
     const f = [];
     if (R.live) st.data.eu.flows.forEach(x => {
       const a = st.byCode2[x.from], b = st.byCode2[x.to]; if (!a || !b || !a.at || !b.at || x.mw < 50) return;
-      f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [a.at, b.at] }, properties: { mw: x.mw, at: x.at, label: a.name + ' → ' + b.name } });
+      f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [a.at, b.at] }, properties: { mw: x.mw, at: x.at, src: x.src, label: a.name + ' → ' + b.name } });
     });
     f.sort((p, q) => p.properties.mw - q.properties.mw);   // largest drawn last, on top
     return { type: 'FeatureCollection', features: f };
@@ -294,7 +284,7 @@
     const f = e.features && e.features[0]; if (!f) return; const p = f.properties; let html;
     if (id === 'countries') html = countryHtml(st.byCode[p.code]);
     else if (id === 'plants') html = `<div class="pm-pop"><h3>${esc(p.name)}</h3><p>${FUEL[p.fuel][0]} · ${fmt(+p.mw)} MW</p><p>Source: ${esc(p.src)}</p></div>`;
-    else html = `<div class="pm-pop"><h3>${esc(p.label)}</h3><p>${fmt(+p.mw)} MW ${isOld(p.at) ? ageNote(p.at) : 'now'} (Energy-Charts)</p></div>`;
+    else html = `<div class="pm-pop"><h3>${esc(p.label)}</h3><p>${fmt(+p.mw)} MW ${isOld(p.at) ? ageNote(p.at) : 'now'} (${esc(p.src)})</p></div>`;
     new maplibregl.Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(e.lngLat).setHTML(html).addTo(st.map);
   }
   function focusCountry(code) {
