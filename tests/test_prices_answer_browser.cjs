@@ -89,6 +89,12 @@ const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
       await p.locator('#paZone').selectOption('GB'); assert.match(await text('#paAnswer'), /no day-ahead price for Great Britain/);
       assert.deepEqual(errors, []); await ctx.close();
     }
+    { // Cyprus trades half-hours, and the page says so
+      const cy = {...cents(T.flatMap(t => [t, t + HOUR / 2]), (t, i) => i), intervalSeconds: 1800, zone: 'CY', name: 'Cyprus', country: 'CY', unit: 'eurocent/kWh', stale: false};
+      const {p, ctx, errors, text} = await open(1200, doc({europe: [cy]})); await p.locator('#paZone').selectOption('CY');
+      assert.match(await text('#paTitle'), /Cyprus/); assert.match(await text('#paAnswer'), /This half-hour, .*average of its 2 half-hours/s);
+      assert.deepEqual(errors, []); await ctx.close();
+    }
     { // old file: its age is said; the old address of the hour chart still leads to it
       const {p, ctx, errors, text} = await open(1200, doc({generated: new Date(NOW - 5 * HOUR).toISOString()}), {hash: '#day', tz: 'Europe/Stockholm'});
       await p.locator('#priceNow .pa-big').waitFor(); assert.equal(await p.locator('#paZone').inputValue(), 'SE3'); assert.match(await text('#paAnswer'), /data file is from 5 h ago/); assert.match(await text('.pa-level'), /^About the same all day/);

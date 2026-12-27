@@ -22,9 +22,9 @@ AFTERNOON = datetime(2026, 12, 24, 13, 0, tzinfo=UTC)
 AFTER_MIDNIGHT = datetime(2026, 12, 24, 23, 10, tzinfo=UTC)     # 00:10 on the 25th in Oslo
 
 
-def prices(day, step=900):
+def prices(day, step=900, zone=None):
     """A different price per day and interval, the same at every source, as the market has one result."""
-    a, b = bounds(day)
+    a, b = bounds(day, zone)
     return [50 + day.day + i / 100 for i in range(int((b - a).total_seconds() // step))]
 
 
@@ -52,8 +52,8 @@ class World:
             raise TimeoutError("timed out")
         if host == "stocks.nordl.dev":
             return {"schemaVersion": 1, "unit": "EUR/MWh", "zones": {z: {"days": {d.isoformat(): {
-                "startUtc": bounds(d)[0].strftime("%Y-%m-%dT%H:%M:%SZ"), "resolutionMinutes": self.step // 60,
-                "prices": prices(d, self.step), "fetchedAt": "2026-12-23T12:35:00Z"} for d in self.days}}
+                "startUtc": bounds(d, z)[0].strftime("%Y-%m-%dT%H:%M:%SZ"), "resolutionMinutes": (1800 if z == "CY" else self.step) // 60,
+                "prices": prices(d, 1800 if z == "CY" else self.step, z), "fetchedAt": "2026-12-23T12:35:00Z"} for d in self.days}}
                 for z in rights.ENTSOE_ZONES if z not in self.gone}}
         start = datetime.fromisoformat(q["start"][0].replace("Z", "+00:00"))
         start = start if start.tzinfo else start.replace(tzinfo=UTC)
@@ -117,7 +117,8 @@ class DayChange(unittest.TestCase):
                 for down in ((), (CHARTS,), (CHARTS, ENERGINET)):
                     rows = run(World([day], down, step=step), bounds(day)[0] + timedelta(hours=6))
                     self.assertEqual(len(rows), len(ep.ZONES))
-                    self.assertEqual({len(r["cents"]) for r in rows.values()}, {hours * 3600 // step})
+                    self.assertEqual({len(r["cents"]) * r["intervalSeconds"] for r in rows.values()}, {hours * 3600})
+                    self.assertEqual({r["intervalSeconds"] for z, r in rows.items() if z != "CY"}, {step})
 
 
 class Backups(unittest.TestCase):
@@ -155,6 +156,23 @@ class Backups(unittest.TestCase):
         w = World(charts_error=urllib.error.HTTPError("u", 429, "x", {}, None))
         run(w, MORNING)
         self.assertEqual(w.count(CHARTS), 2)
+
+    def test_kosovo_and_cyprus(self):
+        rows = run(World([D24, D25]), AFTERNOON)
+        cy, xk = rows["CY"], rows["XK"]
+        # Cyprus trades half-hours, and midnight in Nicosia is an hour before midnight in Oslo.
+        self.assertEqual((cy["startsUtc"][0], cy["intervalSeconds"], len(cy["cents"])), ("2026-12-23T22:00:00+00:00", 1800, 48))
+        self.assertEqual(cy["nextDay"]["startsUtc"][0], "2026-12-24T22:00:00+00:00")
+        self.assertEqual((xk["startsUtc"][0], xk["country"], xk["name"]), ("2026-12-23T23:00:00+00:00", "XK", "Kosovo"))
+        for r in (cy, xk):
+            self.assertEqual((r["priceSource"], r["rightsBasis"]), (rights.ENTSOE_SOURCE, rights.ENTSOE_BASIS))
+        self.assertFalse({"CY", "XK"} & (rights.OPEN_ZONES | rights.ENTSOE_ARCHIVE))
+        self.assertEqual([(b - a) for a, b in [bounds(date(2026, 3, 29), "CY")]], [timedelta(hours=23)])
+        # A Cyprus day that begins at midnight in Oslo is not a Cyprus day.
+        a, b = bounds(D24)
+        stamps = list(range(int(a.timestamp()), int(b.timestamp()), 1800))
+        with self.assertRaises(ValueError):
+            ep.european_day({"unix_seconds": stamps, "price": [50.0] * len(stamps)}, D24, "CY")
 
     def test_one_zone_missing_leaves_the_others(self):
         rows = run(World(down=(CHARTS,), gone=("ES",)), MORNING)
@@ -201,7 +219,7 @@ class Publication(unittest.TestCase):
             rows = run(World(days=(D24, D25), down=down), now, published).values()
             published = list(self.snapshot(rows).values())
             self.assertEqual({r["zone"] for r in published}, {r["zone"] for r in rows}, now)
-            self.assertGreaterEqual(len(published), 38)
+            self.assertGreaterEqual(len(published), 40)
         self.assertEqual({r["date"] for r in published}, {D25.isoformat()})
         self.assertTrue(all(r["marketType"] == "day_ahead" and r["points"] == len(r["cents"]) for r in published))
 
