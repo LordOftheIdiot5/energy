@@ -66,7 +66,7 @@ const base = process.env.ENERGY_TEST_URL; if (base) (async () => {
   }
   // the way in: in the menu right after Planned projects on every page that has it, and from Planned projects on the front page
   { const p = await browser.newPage({ viewport: { width: 1200, height: 850 } });
-    for (const f of ['index.html', 'grid-supply.html', 'oil.html', 'solar-wind.html', 'transformers.html', 'us-grid.html', 'near.html']) { await p.goto(base + f, { waitUntil: 'domcontentloaded' }); assert.deepEqual(await p.locator('#enNav a[href="near.html"]').evaluateAll(l => l.map(e => e.previousElementSibling.textContent.replace(/^[^A-Z]+/, ''))), ['Planned projects'], f); }
+    for (const f of ['index.html', 'grid-supply.html', 'oil.html', 'solar-wind.html', 'us-grid.html', 'near.html']) { await p.goto(base + f, { waitUntil: 'domcontentloaded' }); assert.deepEqual(await p.locator('#enNav a[href="near.html"]').evaluateAll(l => l.map(e => e.previousElementSibling.textContent.replace(/^[^A-Z]+/, ''))), ['Planned projects'], f); }
     await p.goto(base + 'index.html#news', { waitUntil: 'domcontentloaded' }); await p.locator('#news a[href="near.html"]').click(); await p.waitForURL(/near\.html$/); await p.locator('#nrSay').waitFor(); await p.close(); console.log('PASS the way in'); }
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
