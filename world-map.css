@@ -1,7 +1,7 @@
 /* World infrastructure map (map.html) */
-:root { --bg: #06101a; --panel: rgba(9, 20, 31, .9); --line: rgba(160, 190, 220, .16); --ink: #e8eef5; --ink2: #a9b8c8; --ink3: #74859a; --acc: #f2a541; }
+:root { --bg: #0a1826; --panel: rgba(10, 26, 43, .92); --line: rgba(160, 190, 220, .16); --ink: #e8eef5; --ink2: #a9b8c8; --ink3: #74859a; --acc: #f2a541; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--nl-text, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif); overflow: hidden; }
 .wm-map { position: fixed; inset: 0; }
 .wm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 button, input, select { font: inherit; color: inherit; }
@@ -9,8 +9,6 @@ button, input, select { font: inherit; color: inherit; }
 
 .wm-top { position: fixed; top: 12px; left: 12px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 8px 8px 12px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(10px); width: 360px; }
-.wm-brand { color: var(--ink); text-decoration: none; font-weight: 650; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.wm-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 10px var(--acc); }
 .wm-btn { background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
 .wm-btn:hover { background: rgba(255, 255, 255, .12); }
 
@@ -122,6 +120,7 @@ button, input, select { font: inherit; color: inherit; }
 .maplibregl-ctrl-group { background: var(--panel); border: 1px solid var(--line); }
 .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
 .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: invert(.85); }
+.maplibregl-ctrl-bottom-left > .cut-onmap, .maplibregl-ctrl-bottom-left > .large-onmap, .maplibregl-ctrl-bottom-left > .hist-onmap { font-family: var(--nl-text, system-ui, sans-serif); }
 .maplibregl-ctrl-scale { background: rgba(9, 20, 31, .7); color: var(--ink2); border-color: var(--ink3); }
 
 /* A phone is up to 760 px wide, or a low screen for fingers: phones on their side are 740 to 960 wide. A low window with a mouse, and a tablet that shows its
@@ -134,10 +133,9 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 760px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse) {
   /* Phone: header, then the style bar, then the map. The layer panel and the details are bottom sheets, and the map
      ends where the open sheet begins, so its own zoom buttons and attribution always stay clear of the sheet. */
-  :root { --sheet: 50vh; --sheet: 50dvh; }
-  .wm-top { right: 12px; width: auto; justify-content: space-between; }
-  .wm-word { display: none; }
-  .wm-base { top: 66px; left: 12px; right: 12px; justify-content: space-between; }
+  :root { --sheet: calc((100vh - var(--nl-bar, 56px)) / 2); --sheet: calc((100dvh - var(--nl-bar, 56px)) / 2); }
+  .wm-top { top: 6px; right: 12px; width: auto; justify-content: space-between; }
+  .wm-base { top: 62px; left: 12px; right: 12px; justify-content: space-between; }
   .wm-chip { flex: 1; padding: 6px 4px; }
   .wm-panel, .wm-info { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: var(--sheet); max-height: none; border-radius: 14px 14px 0 0; }
   /* closed until the Layers button opens it, also before the script has run */
@@ -155,7 +153,10 @@ button, input, select { font: inherit; color: inherit; }
   .wm-layers { flex: none; overflow: visible; }
   body:not(.wm-open) .wm-status[data-time]:not([data-time=""])::after { content: attr(data-time); display: inline-block; padding: 3px 9px; border-radius: 8px; background: var(--panel); color: var(--ink); }
   /* the scale sits under the style bar, so the attribution has the whole bottom edge */
-  .maplibregl-ctrl-bottom-left { top: 114px; bottom: auto; }
+  .maplibregl-ctrl-bottom-left { top: 108px; bottom: auto; }
+  /* room for all three keys under the menu: equally wide, and the scale beside them instead of between them */
+  .maplibregl-ctrl-bottom-left > .cut-onmap, .maplibregl-ctrl-bottom-left > .large-onmap, .maplibregl-ctrl-bottom-left > .hist-onmap { max-width: min(250px, calc(100vw - 120px)); }
+  .maplibregl-ctrl-bottom-left:has(> .large-onmap, > .hist-onmap, > .cut-onmap) > .maplibregl-ctrl-scale { position: absolute; left: 100%; top: 0; margin: 0 0 0 6px; }
   .maplibregl-ctrl-bottom-right { max-width: 100%; }
   /* every layer adds a credit: past five lines the credits scroll instead of growing over the map controls */
   .maplibregl-ctrl-attrib-inner { max-height: 100px; overflow-y: auto; scrollbar-width: thin; }
@@ -182,12 +183,12 @@ button, input, select { font: inherit; color: inherit; }
   .maplibregl-ctrl-attrib-button::after { content: ''; position: absolute; inset: -8px; }
 }
 @media (max-width: 760px) and (max-height: 500px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse) {   /* a phone on its side: one bar, the map under it, and the list or the details to the left of the map */
-  .wm-top { right: calc(52% + 4px); }
-  .wm-base { top: 12px; left: calc(48% + 4px); }
-  .wm-map { top: 68px; }
+  .wm-top { top: 2px; right: calc(52% + 4px); padding-block: 2px; }
+  .wm-base { top: 4px; left: calc(48% + 4px); }
+  .wm-map { top: 52px; }
   .maplibregl-ctrl-bottom-left { top: 6px; }
-  .wm-3dnote, .wm-status { top: 72px; }
-  .wm-panel, .wm-info { top: 68px; right: auto; width: 48%; height: auto; border-radius: 0 14px 0 0; }
+  .wm-3dnote, .wm-status { top: 56px; }
+  .wm-panel, .wm-info { top: 52px; right: auto; width: 48%; height: auto; border-radius: 0 14px 0 0; }
   body:not(.wm-open) .wm-panel { transform: translateX(-105%); }
   .wm-open .wm-map, .wm-detail .wm-map { bottom: 0; left: 48%; }
   .wm-detail .wm-lost { left: calc(48% + 12px); bottom: 48px; max-width: calc(52% - 76px); }
@@ -261,6 +262,9 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 760px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse) {
   .wm-place, .wm-closed .wm-place { top: 150px; bottom: auto; left: 12px; right: 12px; }
   .wm-form input, .wm-form select, .wm-place select { font-size: 16px; }   /* smaller text makes an iPhone zoom the page */
+}
+@media (max-width: 760px) and (max-height: 500px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse) {   /* a phone on its side: right under the bars and beside the note, so that the middle of the low map stays free to press */
+  .wm-place, .wm-closed .wm-place { top: 56px; right: 220px; }
 }
 @media (prefers-reduced-motion: reduce) { .wm-panel { transition: none; } }
 /* what a build leads to: a mark with a sign in it, so that it never depends on colour alone */

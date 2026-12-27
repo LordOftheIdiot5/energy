@@ -1,12 +1,10 @@
 /* Region power maps (power-map.html): full-screen MapLibre map with a figures panel on the left. */
-:root { --pm-bg: #070d14; --pm-panel: rgba(9, 16, 25, .94); --pm-line: rgba(160, 190, 220, .16); --pm-ink: #e8eef5; --pm-ink2: #a9b6c4; --pm-ink3: #75818f; --pm-acc: #3ddbb0; --pm-none: #5b6470; }
+:root { --pm-bg: #0a1826; --pm-panel: rgba(10, 26, 43, .94); --pm-line: rgba(160, 190, 220, .16); --pm-ink: #e8eef5; --pm-ink2: #a9b6c4; --pm-ink3: #75818f; --pm-acc: #3ddbb0; --pm-none: #5b6470; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--pm-bg); color: var(--pm-ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+html, body { margin: 0; height: 100%; background: var(--pm-bg); color: var(--pm-ink); font: 14px/1.45 var(--nl-text, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif); }
 .pm-map { position: fixed; inset: 0; }
-.pm-top { position: fixed; top: 0; left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: linear-gradient(rgba(7, 13, 20, .92), rgba(7, 13, 20, 0)); pointer-events: none; }
+.pm-top { position: fixed; top: 0; left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: linear-gradient(rgba(10, 24, 38, .92), rgba(10, 24, 38, 0)); pointer-events: none; }
 .pm-top > * { pointer-events: auto; }
-.pm-brand { display: flex; align-items: center; gap: 8px; color: var(--pm-ink); text-decoration: none; font-weight: 650; white-space: nowrap; }
-.pm-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pm-acc); }
 .pm-regions { display: flex; gap: 4px; flex-wrap: wrap; }
 .pm-regions a { white-space: nowrap; color: var(--pm-ink2); text-decoration: none; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--pm-line); background: rgba(9, 16, 25, .8); font-size: 13px; }
 .pm-regions a:hover { color: var(--pm-ink); }
@@ -67,12 +65,11 @@ html, body { margin: 0; height: 100%; background: var(--pm-bg); color: var(--pm-
    sizes these parts have. */
 @media (max-width: 760px), (max-height: 500px) {
   .pm-map { top: var(--pm-head, 90px); bottom: var(--pm-foot, 130px); left: var(--pm-side, 0); }
-  .pm-top { flex-wrap: wrap; gap: 4px 8px; padding: 6px 12px; background: var(--pm-bg); }
-  .pm-brand { min-height: 40px; }
-  .pm-regions { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .pm-top { gap: 4px 8px; padding: 6px 12px; background: var(--pm-bg); }
+  .pm-regions { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .pm-regions a { display: inline-flex; align-items: center; min-height: 40px; padding: 5px 12px; }
   .pm-btn { display: inline-block; min-height: 40px; min-width: 76px; }
-  .pm-panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 52vh; max-height: 52dvh; border-width: 1px 0 0; border-radius: 12px 12px 0 0; background: #091019; }
+  .pm-panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 52vh; max-height: 52dvh; border-width: 1px 0 0; border-radius: 12px 12px 0 0; background: #0a1a2b; }
   .pm-layer { min-height: 36px; margin: 0; }
   .pm-table td { padding: 8px 4px; }
   .pm-panel.pm-closed { padding: 10px 12px; overflow: hidden; cursor: pointer; }
@@ -87,8 +84,6 @@ html, body { margin: 0; height: 100%; background: var(--pm-bg); color: var(--pm-
   .maplibregl-ctrl-attrib-button::after { content: ''; position: absolute; inset: -9px; }
 }
 @media (max-height: 500px) {
-  .pm-top { flex-wrap: nowrap; }
-  .pm-regions { order: 0; width: auto; flex: 1; min-width: 0; }
   .pm-panel:not(.pm-closed) { top: var(--pm-head, 52px); right: auto; width: min(360px, 48vw); max-height: none; border-width: 0 1px 0 0; border-radius: 0; }
   .pm-panel.pm-closed { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; padding: 6px 12px; }
   .pm-closed .pm-eyebrow { align-self: end; }
