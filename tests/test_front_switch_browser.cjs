@@ -17,22 +17,22 @@ const TEN = ['map.html', '#energyMap', 'energy-map.html?region=europe', 'energy-
       const box = await p.locator('#ov2 .nl-map').boundingBox(); assert.ok(box.x === 0 && box.width === width, 'the map has the full width'); ok(`front page ${width}`);
 
       await p.evaluate(() => { location.hash = '#grid'; }); await p.waitForURL('**/power-flows.html');
-      for (const [from, to] of [['index.html#grid', 'power-flows.html'], ['index.html?country=NO#grid', 'power-flows.html?country=NO'], ['index.html#gridFinland', 'power-flows.html#gridFinland'], ['#gridNordic', 'power-flows.html#gridNordic'], ['#prices', 'power-prices.html'], ['index.html?zone=NO3#day', 'power-prices.html?zone=NO3#day'], ['#priceZones', 'power-prices.html#priceZones'], ['#calculators', 'calculators.html'], ['#plants', 'power-plants.html'],
+      for (const [from, to] of [['index.html#grid', 'power-flows.html'], ['index.html?country=NO#grid', 'power-flows.html?country=NO'], ['index.html#gridFinland', 'power-flows.html#gridFinland'], ['#gridNordic', 'power-flows.html#gridNordic'], ['#prices', 'power-prices.html'], ['index.html?zone=NO3#day', 'power-prices.html?zone=NO3#day'], ['#priceZones', 'power-prices.html#priceZones'], ['#calculators', 'calculators.html'], ['#plants', 'power-plants.html'], ['#countries', 'countries.html'], ['index.html?area=NO2#hydro', 'hydro.html?area=NO2'], ['#hydroLab', 'hydro.html#hydroLab'], ['#weather', 'weather.html'],
         ['#asset/nve/53', 'power-plants.html#asset/nve/53'], ['power-map.html?region=china', 'energy-map.html?region=china'], ['power-map.html?region=europe&country=NO', 'energy-map.html?region=europe&country=NO']]) {
         await at(from); await p.waitForURL('**/' + to); await p.locator('main').waitFor(); const id = to.split('#')[1]; if (id && !id.includes('/')) await p.locator('#' + id).waitFor(); }
       ok(`old addresses lead to the pages that took over ${width}`);
 
-      await at('index.html#hydro'); await p.locator('#hydroNow').waitFor({ timeout: 45000 });
+      await at('index.html#gas'); await p.locator('#gas').waitFor({ timeout: 45000 });
       assert.deepEqual([await seen('.nl-top'), await seen('.en-top'), await seen('.fp-places'), await seen('#ov2')], [false, true, false, false]); ok(`the other parts are as before ${width}`);
 
       await at('index.html?old=1'); await p.locator('#ov2 .ov2-kpis').waitFor({ timeout: 45000 });
       assert.deepEqual([await seen('.nl-top'), await seen('.en-top'), await seen('.fp-places'), await p.locator('#ov2 .nl-map').count()], [false, true, false, 0]);
-      await at('index.html?old=1#grid'); await p.locator('#grid').waitFor({ timeout: 45000 }); assert.match(p.url(), /index\.html\?old=1#grid$/); for (const [a, id] of [['index.html?old=1#prices', '#priceNow'], ['index.html?old=1#calculators', '#calculators'], ['index.html?old=1#plants', '#plants'], ['power-map.html?old=1&region=china', 'body.pm h1']]) { await at(a); await p.locator(id).first().waitFor({ timeout: 45000 }); assert.ok(p.url().endsWith(a), p.url()); }
+      await at('index.html?old=1#grid'); await p.locator('#grid').waitFor({ timeout: 45000 }); assert.match(p.url(), /index\.html\?old=1#grid$/); for (const [a, id] of [['index.html?old=1#prices', '#priceNow'], ['index.html?old=1#calculators', '#calculators'], ['index.html?old=1#plants', '#plants'], ['index.html?old=1#countries', '#countries'], ['index.html?old=1#hydro', '#hydroNow'], ['index.html?old=1#weather', '#waAnswer'], ['power-map.html?old=1&region=china', 'body.pm h1']]) { await at(a); await p.locator(id).first().waitFor({ timeout: 45000 }); assert.ok(p.url().endsWith(a), p.url()); }
       ok(`everything as it was with ?old=1 ${width}`);
       assert.deepEqual(errors, []); await p.close();
     }
     // the map's script is lost the first time: every new page asks for it again and has its map, without an error
-    for (const page of ['power-prices.html', 'calculators.html', 'power-plants.html', 'internet.html', 'transformers.html']) {
+    for (const page of ['power-prices.html', 'calculators.html', 'power-plants.html', 'internet.html', 'transformers.html', 'countries.html', 'hydro.html', 'weather.html', 'wind-solar.html']) {
       const p = await browser.newPage({ reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(e.message)); let i = 0; await p.route('**/map-frame.js*', r => (i++ ? r.continue() : r.abort()));
       await p.goto(new URL(page, base).href, { waitUntil: 'domcontentloaded' }); await p.locator('.nl-m-canvas').first().waitFor({ timeout: 45000 }); assert.equal(i, 2, page); assert.equal(await p.locator('#npLost').count(), 0); assert.deepEqual(errors, [], page); await p.close();
     } ok('a lost script is asked for again on the new pages');

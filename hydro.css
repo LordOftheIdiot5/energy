@@ -1,0 +1,6 @@
+/* Hydro reservoirs (hydro.html): the tanks and the forms. Everything else is energy-look.css, map-frame.css and page-parts.css */
+.hy-tanks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:26px}.hy-tanks button{display:grid;gap:8px;justify-items:center;align-content:start;min-height:44px;padding:10px 4px;border:0;border-radius:var(--nl-r1);background:none;color:inherit;font:inherit;text-align:center;cursor:pointer}
+.hy-tanks button:hover,.hy-tanks button[aria-pressed=true]{background:var(--nl-bg)}.hy-tanks b{font:600 24px/1.2 var(--nl-head);font-variant-numeric:tabular-nums}.hy-tanks small{color:var(--nl-mute);font-size:14px}
+.hy-tank{position:relative;display:block;width:min(100%,120px);height:150px;border-radius:12px;background:var(--nl-line);overflow:hidden}.hy-tank i{position:absolute;left:0;right:0;bottom:0;background:var(--nl-hydro)}.hy-tank u{position:absolute;left:0;right:0;border-top:3px dashed var(--nl-ink)}
+.hy-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:16px;align-items:end}
+@media(max-width:560px){.hy-tanks{gap:4px}.hy-tanks b{font-size:18px}.hy-tank{height:110px}.hy-tanks span:not(.hy-tank){font-size:14px;line-height:1.25;overflow-wrap:anywhere}}

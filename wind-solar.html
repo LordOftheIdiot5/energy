@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar and wind | Nordl Energy</title>
+<meta name="description" content="How much power wind and sun make in every country, by month and year, through the seasons, in Norway’s areas and the US states, and in Great Britain half hour by half hour.">
+<link rel="stylesheet" href="energy-look.css?v=2">
+<link rel="stylesheet" href="map-frame.css?v=2">
+<link rel="stylesheet" href="page-parts.css?v=1">
+<link rel="preload" as="script" href="data-cache.js?v=9015r">
+<link rel="preload" as="script" href="generation-now.js?v=6">
+<link rel="preload" as="script" href="solar-wind-answer.js?v=2">
+<link rel="preload" as="script" href="living-map.js?v=2">
+<link rel="preload" as="script" href="map-frame.js?v=2">
+<link rel="preload" as="script" href="page-parts.js?v=1">
+<link rel="preload" as="script" href="wind-solar.js?v=1">
+</head>
+<body class="nl-page">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="energy-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+<li><a href="map.html"><b>Infrastructure atlas</b><span>Build your own map: lines, plants, pipelines, dams</span></a><a class="nl-sub" href="map.html?map=simulated"><b>Simulated map</b><span>Plan your own grid on an empty map. Not real figures</span></a></li>
+<li><a href="internet.html"><b>Internet and mobile</b><span>Fibre, 5G, sea cables and masts</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="power-prices.html"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="power-flows.html"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="wind-solar.html"><b>Solar and wind</b><span>Every country, month by month</span></a></li>
+<li><a href="hydro.html"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="weather.html"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="power-plants.html"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="countries.html"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="index.html#gas"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="index.html#fuels"><b>Fuel and pump prices</b><span>Gas, coal, carbon, petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="grid-supply.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="index.html#news"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="grid-supply.html#data-centres"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="grid-supply.html#companies"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply.html#demand"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="grid-supply.html#materials-trade"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#market"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="calculators.html"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="index.html#history"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
+<li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="index.html#datasets"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
+<div id="top" class="nl-map"><div class="nl-m-stage"><div class="nl-m-say"><h1 class="nl-m-h1">Solar and wind</h1><p class="nl-m-lead">Loading the map.</p></div></div></div>
+<nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>Power</span><span aria-hidden="true">/</span><span aria-current="page">Solar and wind</span></div></nav>
+<main>
+<section class="nl-band" id="wsPlace" aria-labelledby="wsTitle"><div class="nl-in">
+  <div class="np-head"><div><h2 id="wsTitle">Wind and sun, place by place</h2><p class="np-big" id="wsSay">Loading the figures.</p></div>
+    <div><label class="np-field">Place<select id="wsPick"></select></label></div></div>
+  <div class="np-figs" id="wsFigs"></div>
+  <div class="np-sub" id="wsPer"></div><div id="wsUnit"></div>
+  <div class="np-key"><span><i style="--c:#1a9a7a"></i>Wind</span><span><i style="--c:#d99a12"></i>Sun</span></div>
+  <div id="wsChart"></div><p class="nl-src" id="wsSrc"></p><button type="button" class="np-btn" data-save="place">Download these figures (CSV)</button>
+  <details class="np-fold" id="wsTableFold" style="margin-top:20px"><summary>All figures in the chart as a table</summary><div id="wsTable"></div></details>
+  <noscript><p class="np-note">This page needs JavaScript to read the figures. <a href="https://ember-energy.org/data/yearly-electricity-data/">Ember</a> has the same figures.</p></noscript>
+</div></section>
+
+<section class="nl-band nl-soft" id="wsSeason" aria-labelledby="wsSeasonTitle"><div class="nl-in">
+  <h2 id="wsSeasonTitle">Through the year</h2><p class="np-big" id="wsSeasonSay"></p><div class="np-key"><span><i style="--c:#1a9a7a"></i>Wind</span><span><i style="--c:#d99a12"></i>Sun</span></div><div id="wsSeasonChart"></div><p class="nl-src">TWh a month. The averages are worked out by us from the same source.</p>
+</div></section>
+
+<section class="nl-band" id="wsNow" aria-labelledby="wsNowTitle"><div class="nl-in">
+  <h2 id="wsNowTitle">Most wind power now</h2><p class="np-big" id="wsNowSay">Loading the newest figures.</p><div class="np-sub" id="wsNowList"></div><p class="nl-src">Newest figure from the last 7 hours. Energy-Charts, ENTSO-E, Statnett, Energinet and Elexon. Some countries mix sun with biomass, so sun is not ranked here.</p>
+</div></section>
+
+<section class="nl-band nl-soft" id="gb-generation" aria-labelledby="wsGbTitle"><div class="nl-in">
+  <h2 id="wsGbTitle">Great Britain, half hour by half hour</h2><p class="np-big" id="wsGbSay">Loading the figures.</p><div class="np-key"><span><i style="--c:#1a9a7a"></i>Wind</span><span><i style="--c:#d99a12"></i>Sun</span></div><div id="wsGb"></div><p class="nl-src">GW, British time. Supported by National Energy SO Open Data. Small wind parks are the source’s own estimate.</p>
+</div></section>
+
+<section class="nl-band" id="wsTwo" aria-labelledby="wsNoTitle"><div class="nl-in np-two">
+  <div><h2 id="wsNoTitle">Norway, area by area</h2><div id="wsNo"><p>Loading.</p></div><p class="nl-src">Statistics Norway (SSB), table 14093, CC BY 4.0. Added up by us. Sun counts only what is sent to the grid.</p></div>
+  <div><h2>The United States, top ten states</h2><div id="wsUs"><p>Loading.</p></div><p class="nl-src">US Energy Information Administration (EIA). The newest months are not final.</p></div>
+</div></section>
+
+<section class="nl-band nl-soft" id="wsAll" aria-labelledby="wsAllTitle"><div class="nl-in">
+  <div class="np-head"><div><h2 id="wsAllTitle">All countries, highest share first</h2><p class="np-big" id="wsAllSay">Loading the figures.</p></div><div><label class="np-field">Find a country<input id="wsFind" type="search" autocomplete="off"></label></div></div>
+  <div id="wsAllTable"></div><button type="button" class="np-btn" id="wsMore" hidden>Show all countries</button> <button type="button" class="np-btn" data-save="all">Download all countries (CSV)</button><p class="nl-src">Share of the power each country made in its newest whole year. Ember, CC BY 4.0.</p>
+</div></section>
+
+<section class="nl-band" aria-labelledby="wsMoreTitle"><div class="nl-in">
+  <h2 id="wsMoreTitle" style="margin-bottom:26px">Plants, hourly figures and sources</h2>
+  <p><a class="nl-more" href="solar-wind.html#renew-inventory">Lists of wind and solar plants</a></p><p><a class="nl-more" href="solar-wind.html#renew-generation">Hour by hour in Denmark, Finland and US grid areas</a></p>
+  <details class="np-fold" id="wsSources"><summary>Sources and method</summary><div><dl class="np-facts">
+    <div><dt>Countries and regions</dt><dd>Ember, <a href="https://ember-energy.org/data/yearly-electricity-data/">yearly</a> and <a href="https://ember-energy.org/data/monthly-electricity-data/">monthly</a> figures, CC BY 4.0. They can be estimates and can be changed later. A region is never added to its countries.</dd></div>
+    <div><dt>Norway’s areas</dt><dd><a href="https://www.ssb.no/en/statbank1/table/14093">Statistics Norway, table 14093</a>. It counts sun only when the power reaches the grid, so it is lower than Ember’s figure. We never compare the two.</dd></div>
+    <div><dt>US states</dt><dd><a href="https://www.eia.gov/electricity/data/state/">EIA</a>, all power producers. It may not count all solar panels on roofs. We have no total for a state here, so no share.</dd></div>
+    <div><dt>Installed</dt><dd>What the plants can make at full power, at the end of the year. Not what they made.</dd></div>
+    <div><dt>Missing</dt><dd>An empty place in a chart. A year or twelve months with a missing month gets no sum. Never counted as zero.</dd></div>
+  </dl></div></details>
+  <p class="nl-src">See also: <a href="weather.html#weWindPrice">wind and price</a>, <a href="power-plants.html">power plants</a>, <a href="energy-mix.html">energy mix</a>.</p>
+</div></section>
+</main>
+<script src="energy-menu.js?v=5" defer></script>
+<script>
+/* The scripts named in the head (rel="preload") run one after the other, each only when the one before it is here: the map before the page that uses it.
+   One that gets lost on the way is asked for again after 1, 4 and 10 seconds; if that does not help, the page says so. */
+(async () => {
+  const again = [1000, 4000, 10000], get = src => new Promise(done => { const s = document.createElement('script'); s.src = src; s.onload = () => done(true); s.onerror = () => done(false); document.body.append(s); });
+  for (const link of document.querySelectorAll('link[rel=preload][as=script]')) {
+    const src = link.getAttribute('href'); let ok = await get(src);
+    for (let i = 0; !ok && i < again.length; i++) { await new Promise(r => setTimeout(r, again[i])); ok = await get(src + '&again=' + (i + 1)); }
+    if (ok) continue;
+    const p = document.createElement('p'), b = document.createElement('button'); p.id = 'npLost'; p.className = 'nl-in'; p.setAttribute('role', 'status'); p.append('A part of this page could not be loaded. ', b);
+    b.type = 'button'; b.className = 'np-btn'; b.textContent = 'Load the page again'; b.onclick = () => location.reload(); document.querySelector('main').prepend(p); return;
+  }
+})();
+</script>
+</body></html>

@@ -5,6 +5,9 @@ change   how the 48-hour lowest and highest temperature, as given about 06 UTC, 
          changed and nothing about how good it was.
 recent   the newest value for each of the last 72 hours at each point.
 use      electricity use by consumer group in Norway and its five price areas (Statistics Norway, table 14092), GWh a month.
+days     the average temperature and wind of each day (UTC) at each point, from the value for the hour each forecast began. A day needs 8 hours.
+wind_price  the average day-ahead price of the hours with little and with much wind at the area's own point. It shows that they
+         move together or not, never why.
 finland  daily averages from Fingrid's archive. A day needs readings in every one of its 24 hours (UTC).
 Nothing is filled in: what is missing is left out or null."""
 import json, math
@@ -14,6 +17,7 @@ from pathlib import Path
 
 HOUR = timedelta(hours=1)
 WINDOW, NEEDED, NEAR = 48, 44, 2.0
+DAY_NEEDS, WIND_BINS = 8, [0, 3, 5, 7]
 FINLAND = {"193": "use", "192": "production", "191": "hydro", "181": "wind"}
 GROUPS = ["0", "4", "4.1", "4.2", "2.2", "3", "2.3", "2.1", "2.4", "1"]
 MET = "https://api.met.no/weatherapi/locationforecast/2.0/"
@@ -65,6 +69,57 @@ def forecasts(rows):
     return change, recent
 
 
+def readings(rows):
+    """zone -> {hour: (temperature or None, wind or None)}: the newest version of the value for the hour each forecast began."""
+    seen, out = {}, defaultdict(dict)
+    for r in rows:
+        if r.get("source") != MET or not r.get("zone") or not r.get("forecastStart"):
+            continue
+        t, when = at(r["forecastStart"]), r.get("first_retrieved_at") or ""
+        if t is None or t.minute or when < seen.get((r["zone"], t), ""):
+            continue
+        seen[r["zone"], t] = when
+        out[r["zone"]][t] = tuple(r.get(k) if num(r.get(k)) else None for k in ("tempNow", "windNow"))
+    return out
+
+
+def daily(read):
+    out = {}
+    for z, hours in sorted(read.items()):
+        by = defaultdict(list)
+        for t, v in hours.items():
+            by[t.date().isoformat()].append(v)
+        mean = lambda a: round(sum(a) / len(a), 1) if len(a) >= DAY_NEEDS else None
+        rows = [[d, mean([v[0] for v in a if v[0] is not None]), mean([v[1] for v in a if v[1] is not None])] for d, a in sorted(by.items())]
+        out[z] = [r for r in rows if r[1] is not None or r[2] is not None]
+    return out
+
+
+def wind_price(read, prices):
+    """zone -> {from, to, hours, bins: [[lowest wind, hours, average EUR/MWh or null]]}"""
+    price = defaultdict(dict)
+    for r in prices:
+        step = r.get("interval_seconds")
+        if r.get("zone") not in read or r.get("unit") != "EUR/MWh" or not step or 3600 % step:
+            continue
+        parts, start = defaultdict(list), at(r["start_utc"])
+        for i, v in enumerate(r.get("prices") or []):
+            if num(v):
+                parts[(start + timedelta(seconds=i * step)).replace(minute=0, second=0)].append(v)
+        price[r["zone"]].update({t: sum(v) / len(v) for t, v in parts.items() if len(v) == 3600 // step})
+    out = {}
+    for z in sorted(price):
+        both = sorted((t, v[1], price[z][t]) for t, v in read[z].items() if v[1] is not None and t in price[z])
+        if len(both) < 200:
+            continue
+        bins = []
+        for low, high in zip(WIND_BINS, WIND_BINS[1:] + [math.inf]):
+            v = [p for _, w, p in both if low <= w < high]
+            bins.append([low, len(v), round(sum(v) / len(v), 1) if len(v) >= 20 else None])
+        out[z] = {"from": both[0][0].date().isoformat(), "to": both[-1][0].date().isoformat(), "hours": len(both), "bins": bins}
+    return out
+
+
 def use(doc):
     """{months, areas: {area: {group: [GWh or null per month]}}, names}"""
     months = sorted({r["period"] for r in doc["rows"]}); index = {m: i for i, m in enumerate(months)}
@@ -105,7 +160,9 @@ def finland(rows):
 def build(data):
     data = Path(data)
     change, recent = forecasts(rows_of(data / "archive/weather-forecast"))
-    return {"schema_version": 1, "change": change, "recent": recent,
+    read = readings(rows_of(data / "archive/weather-forecast"))
+    return {"schema_version": 1, "change": change, "recent": recent, "days": daily(read),
+            "wind_price": wind_price(read, rows_of(data / "archive/day-ahead")),
             "change_note": "Compared with MET Norway's newest value for each hour, from the same forecast service. Not a measurement.",
             "change_attribution": "MET Norway", "change_license": "https://creativecommons.org/licenses/by/4.0/",
             "use": use(json.loads((data / "ssb-14092-v1.json").read_text(encoding="utf-8"))),

@@ -37,10 +37,11 @@
     const day = v.filter(r => r.t > last.t - 24 * HOUR); return day.length < 12 ? null : { t: last.t, mw: last.mw, avg: day.reduce((a, r) => a + r.mw, 0) / day.length, n: day.length };
   }
   const api = { AREA, shift, year, finding, load };
+  g.NordlWeatherRules = api;   // weather.html has its own page and uses only what is above
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
 
   /* ---------- the page ---------- */
-  const $ = id => document.getElementById(id), box = $('weather'), sel = $('waArea'); if (!box || !sel) return;
+  const $ = id => document.getElementById(id), box = $('weather'), sel = $('waArea'); if (!box || !sel || !$('waAnswer')) return;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const SUM = 'data/weather-demand-v1.json', EG = 'data/europe-grid-v1.json', KEY = 'energy-weather-area', S = { d: null, gone: false, sum: undefined, eg: undefined, area: 'NO1' };
   try { const k = localStorage.getItem(KEY); if (AREA[k]) S.area = k; } catch { /* private window: not remembered */ }
