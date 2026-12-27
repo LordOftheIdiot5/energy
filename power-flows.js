@@ -33,7 +33,12 @@
   function even(points, from, to, step) {
     const n = Math.round((to - from) / step), v = Array(Math.max(0, n)).fill(null); points.forEach(p => { const i = Math.round((p.t - from) / step); if (i >= 0 && i < n && num(p.v)) v[i] = p.v; }); return v;
   }
-  const api = { borderHours, byHour, borders, nets, even, LIMIT };
+  // The day-ahead price of the hour that runs now, lowest and highest of a country's price zones; by the rules of the Prices page (R). null: no price for this hour
+  function price(R, d, k, now) {
+    if (!R || !d) return null; const all = Object.keys(R.Z).filter(z => R.Z[z][1] === k), got = all.map(z => R.view(d, z, now).hour).filter(Boolean); if (!got.length) return null;
+    const v = got.map(h => h.eur); return { lo: Math.min(...v), hi: Math.max(...v), n: got.length, of: all.length, src: [...new Set(got.map(h => h.src))] };
+  }
+  const api = { price, borderHours, byHour, borders, nets, even, LIMIT };
   if (node) { module.exports = api; return; }
   g.NordlFlows = api;
 
@@ -45,7 +50,7 @@
   const say = (t, tz, o) => new Date(t).toLocaleString('en-GB', { timeZone: tz, ...o }), clock = (t, tz) => say(t, tz, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), day = (t, tz) => say(t, tz, { day: 'numeric', month: 'short' });
   const ago = ms => (ms < 48 * HOUR ? Math.floor(ms / HOUR) + ' hours ago' : Math.floor(ms / 24 / HOUR) + ' days ago'), span = (t, end, tz) => clock(t, tz) + (end > t ? '–' + clock(end, tz) : '');
   const stamp = (x, tz, now) => `${day(x.t, tz)}, ${span(x.t, x.end, tz)}${now - x.end > 2 * HOUR ? ` (${ago(now - x.end)})` : ''}`, utc = h => `${day(h + ':00:00Z', 'UTC')}, ${h.slice(11)}:00 UTC`, minus = v => String(v).replace('-', '−');
-  const put = (id, html) => { const e = $(id); if (e.dataset.is !== html) { e.dataset.is = html; e.innerHTML = html; } }, any = () => S.eg || S.en || S.gb, waiting = () => [S.eg, S.en, S.gb].includes(undefined);
+  const put = (id, raw) => { const e = $(id), html = String(raw).replace(/([0-9]) (?=(?:%|[GMTk]Wh?)(?![A-Za-z0-9]))/g, '$1\u00a0'); if (e.dataset.is !== html) { e.dataset.is = html; e.innerHTML = html; } }, any = () => S.eg || S.en || S.gb, waiting = () => [S.eg, S.en, S.gb].includes(undefined);
   const mix = h => { const R = g.OvInsights && S.eg ? OvInsights.hourRows(S.eg) : {}; return k => { const r = (R[k] || []).find(q => q.h === h); return r && !r.gap.length ? RULE.share(r.mix) : null; }; };
 
   /* the hour shown on the map: null is the newest hour of each border */
@@ -72,7 +77,7 @@
     label: 'Generation and flows in Europe', load: (p, late) => NordlData.load(p, late), time: T, flows: flowsNow,
     views: {
       flows: { name: 'Who sends and who takes', layers: ['flows'], say: flowSay, value: netAt, note: 'Colour: all borders of the country together. Only countries where every border has a figure.',
-        scale: { b: [-1e9, -3000, -1000, 0, 1000, 3000], c: ['#c0701f', '#8c5a2a', '#5a4a40', '#2b5359', '#25756c', '#23a083'], a: 'Sends out 3 GW or more', z: 'Takes in 3 GW or more', s: v => (v > 0 ? 'in ' : v < 0 ? 'out ' : '') + gw(v) } },
+        scale: { b: [-1e9, -3000, -1000, 0, 1000, 3000], c: ['#c0701f', '#8c5a2a', '#5a4a40', '#2b5359', '#25756c', '#23a083'], a: '3 GW or more out', z: '3 GW or more in', s: v => (v > 0 ? 'in ' : v < 0 ? 'out ' : '') + gw(v) } },
       made: { name: 'What runs', layers: ['flows'], say: makeSay, scale: 'ren', note: 'Colour: the renewable share of what the country makes.',
         value: k => { const h = shown(); if (h) { const s = mix(h)(k); return s ? s.ren : null; } const c = madeNow().find(q => q.k === k); return c ? c.ren : null; }, least: k => { const c = !shown() && madeNow().find(q => q.k === k); return !!(c && c.atLeast); } }
     },
@@ -118,10 +123,17 @@
       say: i => `<b>${day(t(rows[i]), tz)}, ${span(t(rows[i]), t(rows[i]) + HOUR, tz)}</b>: ${v[i] == null ? 'no figure' : v[i] === 0 ? 'nothing either way' : `${gw(v[i] * 1000)} ${v[i] > 0 ? 'in from' : 'out to'} ${esc(who)}`}.` });
     put('pfHoursSrc', `GW by hour, local time. An empty place means that the source has no figure for that hour.${B.missing.length ? ` No figure for the border with ${B.missing.map(the).map(esc).join(', ')}, so there is no total.` : ''} Source: ${esc(B.src)}.`);
   }
+  function prices(k, now, tz) {   // here and at the neighbours, in the same hour
+    const R = g.NordlPriceRules, P = pictureOf(k), next = [...new Set([...((P && P.b && P.b.nb) || []).map(x => x.k), ...((P && P.b && P.b.gone) || [])])];
+    if (!R || !S.en) return ''; const at = Math.floor(now / HOUR) * HOUR, txt = p => { const f = v => minus(v.toFixed(1)); return f(p.lo) === f(p.hi) ? f(p.lo) : `${f(p.lo)} to ${f(p.hi)}`; };
+    const rows = [k, ...next].map(c => [c, price(R, S.en, c, now)]), have = rows.filter(r => r[1]), none = rows.filter(r => !r[1]).map(r => the(r[0]));
+    if (!have.length) return `<h3 class="np-sub">Power price this hour</h3><p class="np-none">We have no price for this hour here or at the neighbours.</p>`;
+    return `<h3 class="np-sub">Power price this hour, ${span(at, at + HOUR, tz)}</h3>${N.table('EUR/MWh, set the day before', ['Country', 'Price'], have.map(([c, p]) => [esc(name(c)) + (c === k ? ' (chosen)' : ''), txt(p) + (p.n < p.of ? ` (${p.n} of ${p.of} price areas)` : '')]))}<p class="nl-src">Two figures are the lowest and highest price area.${none.length ? ` No price for ${esc(none.join(', '))}.` : ''} Power often goes towards the higher price, but these figures do not prove why it moved. Source: ${esc([...new Set(have.flatMap(r => r[1].src))].join(', '))}.</p>`;
+  }
   function behind() {
     const k = S.k, now = Date.now(), tz = 'Europe/' + C[k][1], rows = S.eg && g.OvInsights ? OvInsights.hourRows(S.eg)[k] : null, G = GRID.against(rows, now), L = [];
     if (G) [['wind', 'Wind'], ['solar', 'Sun'], ['load', 'Use']].forEach(([f, word]) => { const a = G.avg[f], v = G.last[f]; if (a == null || v == null || Math.max(a, v) < 50) return; const q = v / a; L.push([word, `${gw(v)}, ${q > 1.1 ? 'above' : q < .9 ? 'below' : 'close to'} the average of ${gw(a)} over ${G.n} hours.`]); });
-    $('pfWhy').hidden = !L.length; put('pfWhyList', L.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')); put('pfWhySrc', G ? `${stamp({ t: G.last.t, end: G.last.t + HOUR }, tz, now)}, local time. These figures belong to the answer. They do not prove what caused it. Source: ${esc(G.last.src)}.` : '');
+    const Q = prices(k, now, tz); put('pfPrice', Q); $('pfWhyTitle').hidden = $('pfWhySrc').hidden = !L.length; $('pfWhy').hidden = !L.length && !Q; put('pfWhyList', L.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')); put('pfWhySrc', G ? `${stamp({ t: G.last.t, end: G.last.t + HOUR }, tz, now)}, local time. These figures belong to the answer. They do not prove what caused it. Source: ${esc(G.last.src)}.` : '');
     const mw = v => Math.round(v).toLocaleString('en-GB'), told = (...f) => (rows || []).some(r => f.some(x => r.mix[x] != null)), wind = told('wind', 'windOnshore', 'windOffshore'), sun = told('solar'); $('pfDayName').textContent = name(k);
     put('pfDay', G ? N.table(`${name(k)}, whole hours, local time, MW`, ['Hour', 'Made', 'Used', 'Wind', 'Sun', 'Source'], G.past.slice().reverse().map(r => [`${day(r.t, tz)}, ${clock(r.t, tz)}`, mw(r.made), r.load == null ? 'not given' : mw(r.load), wind ? mw(r.wind) : 'not given', sun ? mw(r.solar) : 'not given', esc(r.src)])) + `<p class="nl-src">Hours with a source missing are left out.${RULE.marked(S.eg, k) && G.past.some(r => r.src === 'Energy-Charts') ? ' ' + RULE.FIRST : ''}</p><button type="button" class="np-btn" data-save="day">Download these hours (CSV)</button>` : '<p class="np-none">We have no complete hours from the last day for this country.</p>'); S.G = G; S.told = [wind, sun];
   }

@@ -34,10 +34,10 @@ let n = 0; const ok = name => { n++; console.log('ok -', name); };
     }
     const bad = [];
     // the left column has room above the buttons in every view, also on a low screen, and does not reach the middle of the map
-    for (const [w, h] of [[1440, 900], [1280, 720]]) { const { p } = await open(w, h, 'light'); await p.waitForTimeout(900);
+    for (const [w, h, font] of [[1440, 900], [1280, 720], [1440, 900, 'Verdana,"DejaVu Sans"'], [1280, 720, 'Verdana,"DejaVu Sans"']]) { const { p } = await open(w, h, 'light'); if (font) await p.addStyleTag({ content: `.nl-map{--nl-text:${font};--nl-head:${font}}` }); await p.waitForTimeout(900);   // once more with wide letters
       for (const k of await p.locator('[data-map]').evaluateAll(a => a.map(b => b.dataset.map))) { await p.locator(`[data-map=${k}]`).click(); await p.waitForTimeout(250);
         const r = await p.evaluate(() => { const b = q => document.querySelector(q).getBoundingClientRect(), s = b('.nl-m-stage'), say = b('.nl-m-say'), key = b('.nl-m-key'), v = b('[data-row=views]'); return { top: Math.round(say.top - s.top), gap: Math.round(v.top - Math.max(say.bottom, key.bottom)), right: +(key.right / innerWidth).toFixed(2) }; });
-        if (!(r.top >= 0 && r.gap >= 0 && r.right < .36)) bad.push(`${w}x${h} ${k}: ${JSON.stringify(r)}`); } await p.close(); }
+        if (!(r.top >= 0 && r.gap >= 0 && r.right < .36)) bad.push(`${w}x${h} ${font ? 'wide letters ' : ''}${k}: ${JSON.stringify(r)}`); } await p.close(); }
     assert.deepEqual(bad, []); ok('the left column fits in every view');
     {
       const { p, errors } = await open(1440, 900, 'dark'), text = async q => flat(await p.locator(q).first().innerText());
