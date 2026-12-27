@@ -5,7 +5,7 @@ assert.deepEqual(MENU.map(m => m[0]), ['Maps', 'Power', 'Fuels', 'What’s being
 const shown = MENU.flatMap(m => m[1]), joined = shown.flatMap(x => x[3] || []), all = [...shown, ...joined]; assert.equal(shown.length, 29); assert.equal(new Set(shown.map(x => x[2])).size, 29, 'no address twice');
 assert.equal(joined.length, 14); assert.equal(new Set(all.map(x => x[2])).size, 41, 'none of the 37 places from before is lost; Internet and mobile, the Simulated map and the whole pages of fuel prices and of data are new');
 for (const x of shown) if (x[3] && x[2] !== 'map.html') assert.ok(x[3].some(j => j[2] === x[2] || j[2].startsWith(x[2] + '#')), x[0] + ' leads to one of the pages it joins, or to a page of its own that holds them');
-const site = /SITE="([^"]*)"/.exec(read('scripts/build_public_site.py'))[1].split(' ');
+const site = [...read('scripts/build_public_site.py').matchAll(/^SITE.?=[^"]*"([^"]*)"/gm)].flatMap(m => m[1].split(' '));
 for (const f of ['energy-look.css', 'energy-menu.js']) assert.ok(site.includes(f), f + ' is on the public site');
 // the fonts come from our own site, with their licences beside them
 const faces = [...read('energy-look.css').matchAll(/url[(]([^)]+)[)]/g)].map(m => m[1]); assert.equal(faces.length, 4);
@@ -16,7 +16,9 @@ for (const [title, says, to] of all) {
   if (hash) assert.ok(read(page).includes(`id="${hash}"`) || (page === 'index.html' && groups.includes(`${hash}:[`)), `${title}: ${page} has #${hash}`);
   if (query === 'map=simulated') assert.match(read('world-map-sim.js'), /get[(]'map'[)] === 'simulated'/); else if (query) { const r = query.replace('region=', ''); assert.ok(regions.includes(`${r}: {`) || regions.includes(`'${r}': {`), `${title}: the map knows ${r}`); }
 }
-assert.ok(html('map.html').includes('href="index.html#news"')); assert.ok(html('index.html').includes('href="#news"')); assert.ok(html('map.html').includes('href="hydro.html"')); assert.ok(!html('index.html').includes('index.html#'));
+for (const p of ['map.html', 'index.html']) assert.ok(!html(p).includes('index.html#'), 'no part of the old front page in the menu of ' + p); assert.ok(html('map.html').includes('href="planned-projects.html"'));
+// every entry has a page of its own; only the classic atlas, which Map joins, is still a part of the old front page
+assert.deepEqual([...new Set(all.map(e => e[2]))].filter(to => to[0] === '#' || /^(grid-supply|solar-wind|power-map)[.]html/.test(to)), ['#energyMap']); assert.ok(html('map.html').includes('href="hydro.html"'));
 console.log(execFileSync(process.execPath, [path.join(root, 'scripts/energy_menu_html.cjs'), '--check'], { encoding: 'utf8' }).trim());
 for (const page of fs.readdirSync(root).filter(f => f.endsWith('.html') && read(f).includes('<!-- energy-menu -->'))) for (const f of ['energy-look.css?v=', 'energy-menu.js?v=']) assert.ok(read(page).includes(f), `${page} loads ${f}`);
 console.log('PASS the menu: 29 entries and the 14 pages they join, all lead somewhere');

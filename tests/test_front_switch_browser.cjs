@@ -3,7 +3,7 @@
 // Run: python -m http.server 8765, then ENERGY_TEST_URL=http://127.0.0.1:8765/ node tests/test_front_switch_browser.cjs
 'use strict';
 const assert = require('node:assert/strict'), { chromium } = require('playwright'), base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8765/';
-const TEN = ['map.html', '#energyMap', 'energy-map.html?region=europe', 'energy-map.html?region=north-america', 'energy-map.html?region=south-america', 'energy-map.html?region=asia', 'energy-map.html?region=china', 'fuel-prices.html#pump', '#chartLab', 'data.html#sources', 'data.html#datasets'];
+const TEN = ['map.html', '#energyMap', 'energy-map.html?region=europe', 'energy-map.html?region=north-america', 'energy-map.html?region=south-america', 'energy-map.html?region=asia', 'energy-map.html?region=china', 'fuel-prices.html#pump', 'history.html#chartLab', 'data.html#sources', 'data.html#datasets'];
 (async () => {
   const browser = await chromium.launch(); let n = 0; const ok = s => { n++; console.log('ok -', s); };
   try {
@@ -19,11 +19,13 @@ const TEN = ['map.html', '#energyMap', 'energy-map.html?region=europe', 'energy-
       await p.evaluate(() => { location.hash = '#grid'; }); await p.waitForURL('**/power-flows.html');
       for (const [from, to] of [['index.html#grid', 'power-flows.html'], ['index.html?country=NO#grid', 'power-flows.html?country=NO'], ['index.html#gridFinland', 'power-flows.html#gridFinland'], ['#gridNordic', 'power-flows.html#gridNordic'], ['#prices', 'power-prices.html'], ['index.html?zone=NO3#day', 'power-prices.html?zone=NO3#day'], ['#priceZones', 'power-prices.html#priceZones'], ['#calculators', 'calculators.html'], ['#plants', 'power-plants.html'], ['#countries', 'countries.html'], ['index.html?area=NO2#hydro', 'hydro.html?area=NO2'], ['#hydroLab', 'hydro.html#hydroLab'], ['#weather', 'weather.html'],
         ['#gas', 'gas.html'], ['#gasWeeks', 'gas.html#gasWeeks'], ['#fuels', 'fuel-prices.html#fuels'], ['index.html#pump', 'fuel-prices.html#pump'], ['index.html?economics_company=equinor#market', 'company-economics.html?economics_company=equinor'], ['#datasets', 'data.html#datasets'], ['#sources', 'data.html#sources'],
+        ['index.html#news', 'planned-projects.html'], ['index.html?area=gb#news', 'planned-projects.html?area=gb'], ['#projectTracker', 'planned-projects.html#projectTracker'], ['#history', 'history.html'], ['#chartLab', 'history.html#chartLab'], ['#demand', 'demand-scenarios.html'], ['#analyst', 'research-assistant.html'],
+        ['grid-supply.html#summary', 'outlook.html'], ['grid-supply.html#global-requirements', 'outlook.html#global-requirements'], ['grid-supply.html#materials-trade', 'materials-trade.html'], ['grid-supply.html#producer-prices', 'materials-trade.html#producer-prices'], ['grid-supply.html#demand', 'grid-supply-chains.html'], ['grid-supply.html#companies', 'manufacturing.html'],
         ['#asset/nve/53', 'power-plants.html#asset/nve/53'], ['power-map.html?region=china', 'energy-map.html?region=china'], ['power-map.html?region=europe&country=NO', 'energy-map.html?region=europe&country=NO']]) {
         await at(from); await p.waitForURL('**/' + to); await p.locator('main').waitFor(); const id = to.split('#')[1]; if (id && !id.includes('/')) await p.locator('#' + id).waitFor(); }
       ok(`old addresses lead to the pages that took over ${width}`);
 
-      await at('index.html#news'); await p.locator('#news').waitFor({ timeout: 45000 });
+      await at('index.html#energyMap'); await p.locator('#energyMap').waitFor({ timeout: 45000 });
       assert.deepEqual([await seen('.nl-top'), await seen('.en-top'), await seen('.fp-places'), await seen('#ov2')], [false, true, false, false]); ok(`the other parts are as before ${width}`);
 
       await at('index.html?old=1'); await p.locator('#ov2 .ov2-kpis').waitFor({ timeout: 45000 });
@@ -33,7 +35,7 @@ const TEN = ['map.html', '#energyMap', 'energy-map.html?region=europe', 'energy-
       assert.deepEqual(errors, []); await p.close();
     }
     // the map's script is lost the first time: every new page asks for it again and has its map, without an error
-    for (const page of ['power-prices.html', 'calculators.html', 'power-plants.html', 'internet.html', 'transformers.html', 'countries.html', 'hydro.html', 'weather.html', 'wind-solar.html', 'data-centres.html', 'materials-trade.html', 'grid-supply-chains.html', 'manufacturing.html', 'gas.html', 'oil.html', 'fuel-prices.html', 'company-economics.html']) {
+    for (const page of ['power-prices.html', 'calculators.html', 'power-plants.html', 'internet.html', 'transformers.html', 'countries.html', 'hydro.html', 'weather.html', 'wind-solar.html', 'data-centres.html', 'materials-trade.html', 'grid-supply-chains.html', 'manufacturing.html', 'near.html', 'planned-projects.html', 'outlook.html', 'us-grid.html', 'gas.html', 'oil.html', 'fuel-prices.html', 'company-economics.html']) {
       const p = await browser.newPage({ reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(e.message)); let i = 0; await p.route('**/map-frame.js*', r => (i++ ? r.continue() : r.abort()));
       await p.goto(new URL(page, base).href, { waitUntil: 'domcontentloaded' }); await p.locator('.nl-m-canvas').first().waitFor({ timeout: 45000 }); assert.equal(i, 2, page); assert.equal(await p.locator('#npLost').count(), 0); assert.deepEqual(errors, [], page); await p.close();
     } ok('a lost script is asked for again on the new pages');

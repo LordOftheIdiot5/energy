@@ -48,12 +48,12 @@
   const L = k => S.list[k || S.at], recent = r => !S.sum || r[6] >= S.sum.britain.cut;
   // Great Britain: an entry nobody has changed for two years is not on the map and is listed as old
   const drawn = k => { const l = L(k); return !l ? [] : k === 'gb' ? l.rows.filter(r => recent(r) && r[4] >= 1) : l.rows; };
-  // Plain dots that keep their colour where many lie close; what is being built lies on top. On the map of Europe a dot is a very short line with round ends.
+  // Plain dots of the shared map: they keep their colour where many lie close; what is being built lies on top.
   const UP = ['early', 'applied', 'granted', 'built', 'building'], wide = v => (v >= 600 ? 11 : v >= 150 ? 8 : v >= 30 ? 6 : 4.4);
-  const plain2 = (rows, globe, html) => { if (globe) return rows.map(r => ({ at: [r[0], r[1]], kind: 'spot', colour: COLOUR[r[5]], size: wide(r[4]) / 2, html: html(r) })); const path = r => [[r[0], r[1]], [r[0] + 4e-4, r[1]]]; return [...rows.map(r => ({ kind: 'line', path: path(r), colour: '#04101c', width: wide(r[4]) + 1.8 })), ...rows.map(r => ({ kind: 'line', path: path(r), colour: COLOUR[r[5]], width: wide(r[4]), html: html(r) }))]; };
+  const plain2 = (rows, html) => rows.map(r => ({ at: [r[0], r[1]], kind: 'spot', colour: COLOUR[r[5]], size: wide(r[4]) / 2, html: html(r) }));
   const made = {}; function marks() {
     const k = S.at, l = L(); if (!l) return []; const key = k + !!S.sum; if (made[key]) return made[key];
-    return made[key] = plain2(drawn(k).filter(r => COLOUR[r[5]]).sort((a, b) => UP.indexOf(a[5]) - UP.indexOf(b[5])), k === 'us' || k === 'sea', r => `<b>${esc(clean(r[2]) || 'No name given')}</b>${esc(STEP.find(s => s[0] === r[5])[1])}. ${esc(cap(r[3]))}${r[4] ? ', ' + mw(r[4]) : ''}`);
+    return made[key] = plain2(drawn(k).filter(r => COLOUR[r[5]]).sort((a, b) => UP.indexOf(a[5]) - UP.indexOf(b[5])), r => `<b>${esc(clean(r[2]) || 'No name given')}</b>${esc(STEP.find(s => s[0] === r[5])[1])}. ${esc(cap(r[3]))}${r[4] ? ', ' + mw(r[4]) : ''}`);
   }
   const plural = (n, t) => n0(n) + ' ' + t, both = q => [q.power.mw ? `${gw(q.power.mw)} that makes power` : '', q.storage.mw ? `${gw(q.storage.mw)} of storage` : ''].filter(Boolean).join(' and ') || 'no sizes given';
   // the answer for each area: { h, when, big, note, figs: [[number, words, small html]], small }
