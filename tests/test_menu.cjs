@@ -5,6 +5,9 @@ assert.deepEqual(MENU.map(m => m[0]), ['Maps', 'Power', 'Fuels', 'What’s being
 const all = MENU.flatMap(m => m[1]); assert.equal(all.length, 37); assert.equal(new Set(all.map(x => x[2])).size, 37, 'no address twice');
 const site = /SITE="([^"]*)"/.exec(read('scripts/build_public_site.py'))[1].split(' ');
 for (const f of ['energy-look.css', 'energy-menu.js']) assert.ok(site.includes(f), f + ' is on the public site');
+// the fonts come from our own site, with their licences beside them
+const faces = [...read('energy-look.css').matchAll(/url[(]([^)]+)[)]/g)].map(m => m[1]); assert.equal(faces.length, 4);
+for (const f of [...faces, 'fonts/SORA-LICENSE.txt', 'fonts/INTER-LICENSE.txt']) { assert.match(f, /^fonts[/]/); assert.ok(site.includes(f), f + ' is on the public site'); assert.ok(fs.existsSync(path.join(root, f)), f); if (f.endsWith('woff2')) assert.equal(fs.readFileSync(path.join(root, f)).toString('latin1', 0, 4), 'wOF2'); }
 const regions = read('power-map.js'), front = read('index.html'), groups = front.slice(front.indexOf('const groups={'), front.indexOf('function key()'));      // the front page's own addresses
 for (const [title, says, to] of all) {
   const [address, hash] = to.split('#'), [file, query] = address.split('?'), page = file || 'index.html'; assert.ok(title && says, to); assert.ok(site.includes(page), `${title}: ${page} is on the public site`);
