@@ -34,7 +34,8 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
       ok(`price areas ${w}`);
       await p.locator('.nl-m-views [data-map=flows]').click();
       for (const k of ['GB', 'UA', 'TR']) { await list.selectOption(k); assert.match(await card(), /Missing now: .*Our sources have no figures? for that/, k); }
-      await p.evaluate(() => TEXTS.clear()); await list.selectOption('GB'); await p.waitForTimeout(500); const rows = await p.locator('.nl-m-card dl dd').allInnerTexts(), all = await p.evaluate(() => [...TEXTS]);
+      await p.evaluate(() => TEXTS.clear()); await list.selectOption('GB'); await p.waitForTimeout(500); const rows = await p.locator('.nl-m-card dl dd').allInnerTexts();
+      if (rows.length) await p.waitForFunction(r => r.some(x => TEXTS.has(x.replace(String.fromCharCode(160), ' '))), rows, { timeout: 15000 }).catch(() => {}); const all = await p.evaluate(() => [...TEXTS]);
       if (rows.length) assert.ok(rows.some(r => all.includes(r.replace(String.fromCharCode(160), ' '))), `the numbers of Great Britain stand on the map: ${rows} / ${all}`);
       ok(`Great Britain, Ukraine and Turkey ${w}`); assert.deepEqual(errors, []); await p.close();
     }
@@ -46,7 +47,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
       await p.route('**/data/energy.json*', async r => { const d = data('energy'); d.marketIndex = on ? index : null; await r.fulfill({ json: d }); }); const seen = [];
       for (on of [false, true]) {
         await p.goto('about:blank'); await p.goto(base + page, { waitUntil: 'domcontentloaded' }); await p.locator(`.nl-m-views [data-map=${view}]`).waitFor({ timeout: 60000 }); await p.locator(`.nl-m-views [data-map=${view}]`).click(); await p.waitForFunction(() => /MWh/.test(document.querySelector('.nl-m-say').innerText), null, { timeout: 60000 }); await p.waitForTimeout(1500);
-        seen.push(await p.locator('.nl-m-lead').innerText() + await p.locator('.nl-m-figs').innerText()); await p.evaluate(() => TEXTS.clear()); await p.locator('.nl-m-card select').selectOption('GB'); await p.waitForTimeout(600);
+        seen.push(await p.locator('.nl-m-lead').innerText() + await p.locator('.nl-m-figs').innerText()); await p.evaluate(() => TEXTS.clear()); await p.locator('.nl-m-card select').selectOption('GB'); await p.waitForTimeout(600); if (on) await p.waitForFunction(() => TEXTS.has('£40 (€50) index'), null, { timeout: 15000 }).catch(() => {});
         const card = await p.locator('.nl-m-card').innerText(), drawn = await p.evaluate(() => [...TEXTS]);
         if (on) { assert.ok(card.indexOf('£40') >= 0 && card.indexOf('£40') < card.indexOf('€50'), page + ': pounds first'); assert.match(card, /converted with the ECB rate of/); assert.match(card, /Index of short-term trades, not a day-ahead price/); assert.ok(drawn.includes('£40 (€50) index'), page + ': ' + drawn.join(' | ')); }
         else assert.doesNotMatch(card, /£/, page);

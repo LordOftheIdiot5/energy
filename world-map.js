@@ -818,7 +818,7 @@
   }
   function blue(l) {
     const p = l.paint || {}, set = more => ({ ...l, paint: { ...p, ...more } });
-    if (l.type === 'background') return set({ 'background-color': LAND }); if (l.type === 'symbol') return /^(place|water)/.test(l.id) ? set({ 'text-color': /country|city_large/.test(l.id) ? '#dbe8f4' : '#a9bfd4', 'text-halo-color': SEA, 'text-halo-width': 1.4 }) : l;
+    if (l.type === 'background') return set({ 'background-color': LAND }); if (l.type === 'symbol') return l.layout && l.layout['text-field'] ? set({ 'text-color': /country|city_large/.test(l.id) ? '#dbe8f4' : '#a9bfd4', 'text-halo-color': SEA, 'text-halo-width': 1.4 }) : l;
     if (l.type === 'fill') return /water/.test(l.id) ? set({ 'fill-color': SEA }) : set({ 'fill-color': /building/.test(l.id) ? '#2a5478' : '#1f4a6e' });
     if (l.type === 'line') return /water/.test(l.id) ? set({ 'line-color': '#0c2136' }) : /boundary/.test(l.id) ? set({ 'line-color': /country|_2/.test(l.id) ? '#5b7fa3' : '#2c4f70' }) : set({ 'line-color': /casing/.test(l.id) ? '#102a42' : '#23476a' });
     return l;
