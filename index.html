@@ -12,6 +12,7 @@ const PAGES=[   // which addresses, the page, and the address that is the whole 
  [/^(prices|day|priceZones)$/,'power-prices.html','prices'],
  [/^(history|chartLab)$/,'history.html','history'],
  [/^demand$/,'demand-scenarios.html','demand'],
+ [/^analyst$/,'research-assistant.html','analyst'],
  [/^calculators$/,'calculators.html','calculators'],
  [/^(plants$|asset\/)/,'power-plants.html','plants']];
 const go=()=>{const h=location.hash.slice(1),p=PAGES.find(q=>q[0].test(h));if(p)location.replace(p[1]+location.search+(h===p[2]?'':'#'+h));};go();addEventListener('hashchange',go);})();
