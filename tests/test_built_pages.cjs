@@ -23,7 +23,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 }
 
 { // Grid supply chains: every figure of the file has its words, and no word is left with a hole
-  const C = require('../grid-supply-chains.js'), G = read('data/grid-supply-v1.json');
+  const C = require('../grid-supply-chains.js'), G = C.withNewer(read('data/grid-supply-v1.json')); assert.equal(G.indicators.length, read('data/grid-supply-v1.json').indicators.length + 1, 'Statnett’s newer plan');
   assert.deepEqual(G.indicators.map(r => r.id).sort(), Object.keys(C.WORDS).sort(), 'a new figure needs words in grid-supply-chains.js');
   for (const r of G.indicators) { const w = C.words(r); assert.ok(C.PLACES[w.place], r.id); assert.doesNotMatch(w.value + w.note, /NaN|undefined|[{}]/, r.id); assert.ok(G.sources[r.source], r.id); }
   for (const id of [...C.LINES, ...C.MONEY]) assert.ok(C.PLACES[C.WORDS[id][0]][1], id); assert.equal(C.times(119, 38), 'about 3 times as many as today'); assert.equal(C.times(2820, 5649), 'about 50 % of what stands there today');

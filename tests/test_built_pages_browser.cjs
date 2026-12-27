@@ -47,7 +47,7 @@ const look = () => {   // text under 14 px, targets under 44 px, sideways scroll
       const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=projects]').click()]); assert.equal(f.suggestedFilename(), 'nordl-grid-factories.csv'); await p.locator('#mfMake button', { hasText: 'Cables' }).click(); assert.match(await text(p, '#mfWho'), /Prysmian/); assert.equal(await p.locator('#mfNews dt').count(), 7); await done(p);
     });
     await part('grid-supply-chains.html: places and download', async () => {
-      const p = await open('grid-supply-chains.html'); await ready(p); assert.match(await text(p, '#gsEuSay'), /2,820 new transformers/); assert.equal(await p.locator('#gsSteps li').count(), 4); await p.locator('#gsPlace button', { hasText: 'India' }).click(); assert.match(await text(p, '#gsPlaces'), /139,000 km are to be added/);
+      const p = await open('grid-supply-chains.html'); await ready(p); assert.match(await text(p, '#gsEuSay'), /2,820 new transformers/); assert.equal(await p.locator('#gsSteps li').count(), 4); await p.locator('#gsPlace button', { hasText: 'India' }).click(); assert.match(await text(p, '#gsPlaces'), /139,000 km are to be added/); await p.locator('#gsPlace button', { hasText: 'Norway' }).click(); assert.match(await text(p, '#gsPlaces'), /rising to about 20–30 billion kroner a year[^]*150 to 200 billion kroner over ten years/);
       const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=needs]').click()]); assert.equal(f.suggestedFilename(), 'nordl-grid-needs.csv'); await done(p);
     });
     await part('materials-trade.html: groups, buyers, notices and downloads', async () => {
