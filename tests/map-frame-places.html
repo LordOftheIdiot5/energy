@@ -17,7 +17,7 @@
       gas: { name: 'Gas', layers: ['pipes', 'plants'], only: [4], say: () => ({ title: 'Gas pipelines and gas power', lead: 'Lines are pipelines in operation.' }) },
       centres: { name: 'Data centres', layers: ['centres'], say: () => ({ title: 'Data centres', lead: 'Mapped by OpenStreetMap volunteers.' }) }
     },
-    extra: { places: { name: 'Example points', marks: () => [{ at: [104, 34], kind: 'ring', colour: '#ffe08a', html: '<b>In China</b>' }, { at: [-60, -18], kind: 'dot', size: 9, colour: '#ffe08a', html: '<b>In South America</b>' }] } },
+    extra: { places: { name: 'Example points', marks: () => [{ at: [104, 34], kind: 'ring', colour: '#ffe08a', html: '<b>In China</b>' }, { at: [-60, -18], kind: 'dot', size: 9, colour: '#ffe08a', html: '<b>In South America</b>' }, { kind: 'line', path: [[170, 40], [-170, 40], [-60, -18]], colour: 'rgb(255, 0, 255)', width: 3, html: '<b>A cable</b>' }, { kind: 'area', path: [[100, 30], [108, 30], [108, 38], [100, 38]], colour: '#00ff00', html: '<b>A square</b>' }] } },
     on: { place: k => { document.getElementById('below').textContent = spots[k].name; } }
   });
   document.getElementById('below').textContent = spots[frame.state().place].name;

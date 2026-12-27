@@ -124,7 +124,7 @@
       for (const o of areas) { const a = points(o); if (a.some(q => q[2] < .04) || !box(a)) continue; const p = path(o.colour); a.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); p.closePath(); }
       b.globalAlpha = .8; sums.forEach((p, c) => { b.fillStyle = c; b.fill(p); }); sums.clear(); b.globalAlpha = 1; b.lineJoin = b.lineCap = 'round';
       for (const o of ways) { const a = points(o); if (!box(a)) continue; const p = path(o.colour + ' ' + (o.width || 1.5)); let pen = false; a.forEach(q => { if (q[2] < .02) { pen = false; return; } if (pen) p.lineTo(q[0], q[1]); else p.moveTo(q[0], q[1]); pen = true; }); }
-      sums.forEach((p, c) => { const [colour, w] = c.split(' '); b.strokeStyle = colour; b.lineWidth = w * Math.max(.7, size()); b.stroke(p); });
+      sums.forEach((p, c) => { const i = c.lastIndexOf(' '); b.strokeStyle = c.slice(0, i); b.lineWidth = c.slice(i + 1) * Math.max(.7, size()); b.stroke(p); });
     }
     function placed() {   // dots and arrows a page has put on the map
       laid(); b.setTransform(ratio, 0, 0, ratio, 0, 0); const z = Math.sqrt(cam[2]) * size();

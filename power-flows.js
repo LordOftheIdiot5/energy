@@ -89,7 +89,7 @@
         figs: m ? [[...F.power(m.made), 'made'], ...(m.used ? [[...F.power(m.used), m.usedKind === 'estimated' ? 'used, estimated' : 'used']] : [])] : [], mix: m ? m.mix.map(x => [FUEL[x.g][0], x.mw, FUEL[x.g][1]]) : [], notes: [P && !m ? 'Production is missing: we have no figure from the last 7 hours.' : ''] };
     },
     on: { country: k => { if (k) choose(k, true); } },
-    lost: () => (S.eg === null || S.en === null ? '<p>Some figures could not be loaded. <button type="button" class="np-btn" data-again>Try again</button></p>' : '')
+    lost: () => (S.eg === null || S.en === null ? '<p>Some figures could not be loaded. <button type="button" class="np-btn" data-load-again>Try again</button></p>' : '')
   });
 
   /* ---------- one country ---------- */
@@ -206,8 +206,7 @@
   sel.addEventListener('change', () => choose(sel.value)); $('pfFind').addEventListener('input', find); $('pfOldPick').addEventListener('change', entsoe); $('pfFinlandMonth').addEventListener('change', e => { FI.month = e.target.value; finland(); });
   $('gridNordic').addEventListener('toggle', nordic); $('gridFinland').addEventListener('toggle', finland); $('gridHistory').addEventListener('toggle', entsoe);
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-save],[data-again],[data-share]'); if (!b) return; const iso = t => new Date(t).toISOString();
-    if (b.dataset.again != null) return ask(true);
+    const b = e.target.closest('[data-save],[data-share]'); if (!b) return; const iso = t => new Date(t).toISOString();
     if (b.dataset.share != null) { const u = new URL(location.href); u.searchParams.set('country', S.k); u.hash = ''; const done = t => { $('pfShared').textContent = t; }; return navigator.clipboard ? navigator.clipboard.writeText(u.href).then(() => done('The link is copied.'), () => done(u.href)) : done(u.href); }
     if (b.dataset.save === 'all') N.csv('nordl-power-flows.csv', ['from', 'to', 'mw', 'mw_same_hour_day_before', 'hour_utc', 'source'], S.list.map(f => [name(f.from), name(f.to), Math.round(f.mw), f.was == null ? null : Math.round(f.was), f.at, f.src]));
     if (b.dataset.save === 'hours') { const B = S.B && S.B[S.k]; if (B) N.csv(`nordl-borders-${S.k}.csv`, ['hour_utc', ...B.codes.map(name), 'all_borders_mw'], B.rows.map(r => [r.h + ':00:00Z', ...B.codes.map(c => r.by[c]), r.net])); }
@@ -217,6 +216,6 @@
   });
   // #gridFinland and the other old names of parts open that part
   function unfold() { const e = location.hash.length > 1 && $(location.hash.slice(1)); if (e && e.matches('details')) { e.open = true; requestAnimationFrame(() => e.scrollIntoView({ behavior: 'instant' })); } }
-  function ask(again) { [['eg', EG], ['en', EN], ['gb', GB]].forEach(([q, path]) => { if (again && S[q]) return; S[q] = undefined; const got = d => { if (d || !S[q]) S[q] = d || null; data(); }; NordlData.load(path, got).then(got); }); if (again) all(); }
+  function ask() { [['eg', EG], ['en', EN], ['gb', GB]].forEach(([q, path]) => { const got = d => { if (d || !S[q]) S[q] = d || null; data(); }; NordlData.load(path, got).then(got); }); }
   addEventListener('hashchange', unfold); setInterval(() => { if (!document.hidden && !T.playing()) data(); }, 60000); all(); ask(); unfold();
 })(typeof window === 'undefined' ? globalThis : window);

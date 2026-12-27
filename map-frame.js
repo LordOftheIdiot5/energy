@@ -24,6 +24,7 @@
  *                 noFlows: text, now: false for an earlier hour, more: [[title, html]], html }. Everything can be left out; plants, data centres and outages come by themselves
  *   intro()       [title, html] that opens in the card when no country is chosen, or html          name(code)   the page's own country names
  *   extra         { key: { name, marks: frame => [{ at: [lon, lat], kind: 'dot' | 'ring' | 'arrow', size, deg, colour, html }], key: [[colour, text]], note } }
+ *                 and { kind: 'line' | 'area', path: [[lon, lat], …], colour, width, html }; give the same objects each time, then the map need not work them out again
  *   time          { count, now(): hour number or null, text(), set(i or null), playing(), play(), note() } or NordlMapFrame.clock(…); left out: no playback
  *   lost()        html about files that could not be loaded           small: true   a lower map, for pages where the tool comes first
  *   codes()       the countries that can be chosen; left out: all of Europe
@@ -57,7 +58,7 @@
     barrels: { b: [0, 100, 500, 1000, 5000], c: ['#33305e', '#4c3f86', '#6a52ad', '#8a6bcb', '#a98be0'], a: '0', z: '5,000 or more thousand barrels a day', s: v => n0(v) + ' kb/d' }
   };
   const LAYERS = { plants: 'Power plants', flows: 'Power flows', pipes: 'Gas pipelines', centres: 'Data centres', outages: 'Outages now' }, FROMFILE = ['plants', 'pipes', 'centres'];
-  const BASE = 'data/living-map-v1.json', DETAIL = 'data/living-map-layers-v1.json', WORLD = 'data/living-map-world-v1.json';
+  const BASE = 'data/living-map-v1.json', DETAIL = 'data/living-map-layers-v1.json', WORLD = 'data/living-map-world-v1.json', SHAPES = 'data/living-map-shapes-v1.json';
   const PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5 2l13 8-13 8z"/></svg>', PAUSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg>';
   const REGION = (() => { try { const d = new Intl.DisplayNames(['en'], { type: 'region' }); return k => d.of(k); } catch (_) { return k => k; } })(), nameOf = k => ({ GB: 'Great Britain', XK: 'Kosovo', TR: 'Turkey', BA: 'Bosnia and Herzegovina' })[k] || REGION(k);
   let made = 0;
@@ -100,7 +101,7 @@
       about: k => { const L = scale(), v = L ? ask('value', k) : null; return `<b>${esc(called(k))}</b>${!L ? 'Click for all its figures' : v == null ? 'No figure' : (ask('least', k) ? 'At least ' : '') + esc(L.s(v))}`; },
       tip: (html, x, y) => { tip.hidden = !html; if (html) { tip.innerHTML = html; tip.style.left = Math.max(8, Math.min(g.innerWidth - 262, x + 14)) + 'px'; tip.style.top = Math.max(8, Math.min(g.innerHeight - tip.offsetHeight - 8, y + 14)) + 'px'; } } });
     // a row wider than its room ends in an arrow, until its last button is reached
-    const edges = () => [bar, row].forEach(r => r.classList.toggle('more', r.scrollWidth - r.clientWidth - r.scrollLeft > 8));
+    const edges = () => [bar, row].forEach(r => { const all = r.querySelectorAll('button:not(.nl-m-next):not([hidden])'), end = all[all.length - 1]; r.classList.toggle('more', !!end && end.getBoundingClientRect().right > r.getBoundingClientRect().right + 24); });
     [bar, row].forEach(r => { r.addEventListener('scroll', edges, { passive: true }); r.querySelector('.nl-m-next').addEventListener('click', () => r.scrollBy({ left: r.clientWidth * .7, behavior: still() ? 'auto' : 'smooth' })); }); new ResizeObserver(edges).observe(bar); new ResizeObserver(edges).observe(row);
     list.addEventListener('change', () => choose(list.value));
     bar.addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (!b) return; view(b.dataset.map); if (page.on && page.on.view) page.on.view(V); if (sel) map.focus(sel); });
@@ -145,7 +146,8 @@
     /* ---------- drawing it all again ---------- */
     function update(part) {
       if (!V) return; const E = eu(), T = has('time'), hour = T ? T.now() : null;
-      if (!E && !worldAsked) { worldAsked = true; const got = d => { if (d) world = d; else if (!world) F.lost = true; update(); }; load(WORLD, got).then(got); }
+      if (!E && !worldAsked) { worldAsked = true; const got = d => { if (d) { world = d; F.lost = false; } else if (!world || world.bare) F.lost = true; update(); }; load(WORLD, got).then(got);
+        const first = d => { if (d && !world) { world = { ...d, bare: true, plants: [], pipes: [], centres: [] }; update(); } }; load(SHAPES, first).then(first); }   // the small file: the countries stand there while the large one is on its way
       if (E && base && FROMFILE.some(k => on.has(k))) detail(); if (E && on.has('outages')) askOutages();
       if (part !== 'hour') { const s = ask('say') || {}; text('.nl-m-h1', s.title || ''); text('.nl-m-lead', s.lead || ''); text('.nl-m-fresh', s.fresh || ''); put($('.nl-m-figs'), (s.figs || []).slice(0, 4).map(figure).join('')); put($('.nl-m-lost'), (page.lost ? page.lost() : '') + (F.lost ? '<p>The map could not be loaded.</p>' : '')); }
       const C = codes(), known = C.join(); if (known !== listed) { listed = known; list.innerHTML = `<option value="">Choose a country</option>` + C.map(k => [k, called(k)]).sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''); }
@@ -201,7 +203,7 @@
       const say = [n ? `${n} large power plant${n === 1 ? '' : 's'} with a unit out.` : '', rest ? `${rest} more report${rest === 1 ? '' : 's'} about units we cannot place.` : '', B ? `A line or transformer out on ${B} border${B === 1 ? '' : 's'}.` : ''].filter(Boolean).join(' ');
       return `<p>${say || (unknown ? 'We have no source that could be read for this country.' : 'No outages reported' + (a.state === 'part' ? ' in the part that was read' : '') + '.')} Source: ENTSO-E.</p>`;
     }
-    Object.defineProperty(F, 'layers', { get: () => eu() ? detailed : world }); Object.defineProperty(F, 'wait', { get: () => (eu() ? F.failed : F.lost && !world) ? '–' : '…' });
+    Object.defineProperty(F, 'layers', { get: () => eu() ? detailed : world && !world.bare ? world : null }); Object.defineProperty(F, 'wait', { get: () => (eu() ? F.failed : F.lost) ? '–' : '…' });
     Object.assign(F, { update, view, country, place: k => { place(k); address(true); }, element: el, state: () => ({ view: V, place: P, on: [...on], only, country: sel }) });
     P = address() || page.place || kinds[0] || ''; if (page.address) g.addEventListener('popstate', () => { const k = address() || kinds[0]; if (k !== P) { place(k); if (page.on && page.on.place) page.on.place(P); } }); view(page.start || keys[0]); return F;
   }
