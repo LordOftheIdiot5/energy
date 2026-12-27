@@ -7,7 +7,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
   const page = async width => { const p = await browser.newPage({ viewport: { width, height: 900 } }); p.errs = []; p.urls = []; p.on('pageerror', e => p.errs.push(String(e))); p.on('request', r => p.urls.push(r.url())); return p; };
   const centres = async width => {
     const p = await page(width);
-    await p.goto(base + 'grid-supply.html#data-centres', { waitUntil: 'domcontentloaded' });
+    await p.goto(base + 'grid-supply.html?old=1#data-centres', { waitUntil: 'domcontentloaded' });
     await p.locator('#dcLive .dc-dots').waitFor({ state: 'attached', timeout: 30000 });
     const sites = Number((await p.locator('#dcLive .exp-kpis strong').first().innerText()).replace(/,/g, ''));
     assert.ok(sites > 3000, 'sites ' + sites);

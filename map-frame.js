@@ -198,7 +198,7 @@
       if (x.figs && x.figs.length) H.push(`<div class="nl-m-trio">${x.figs.slice(0, 3).map(figure).join('')}</div>`);
       const mix = (x.mix || []).filter(q => q[1] > 0).sort((a, b) => b[1] - a[1]), all = mix.reduce((a, q) => a + q[1], 0), say = q => esc(q[0]) + ' ' + pct(q[1] / all * 100);
       if (all) H.push(`<h2>${esc(x.mixTitle || 'Produced')}</h2><div class="nl-m-mix" role="img" aria-label="${mix.map(say).join(', ')}">${mix.map(q => `<i style="flex:${Math.round(q[1] / all * 1000)};background:${q[2]}"></i>`).join('')}</div><p>${mix.slice(0, 3).map(say).join(', ')}.${x.mixNote ? ' ' + esc(x.mixNote) : ''}</p>`);
-      (x.lists || []).forEach(([t, a]) => { if (a.length) H.push(`<h2>${esc(t)}</h2><dl>${a.map(([n, v]) => `<dt>${esc(n)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`); }); (x.notes || []).forEach(t => { if (t) H.push(`<p>${esc(t)}</p>`); }); H.push(part('Power coming in from', x.in) + part('Power going out to', x.out) || (x.noFlows ? `<h2>Across its borders</h2><p>${esc(x.noFlows)}</p>` : ''));
+      (x.lists || []).forEach(([t, a]) => { if (a.length) H.push(`<h2>${esc(t)}</h2><dl>${a.map(([n, v]) => `<dt>${esc(n)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`); }); (x.notes || []).forEach(t => { if (t) H.push(`<p>${esc(t)}</p>`); }); H.push(part('Power coming in from', x.in) + part('Power going out to', x.out) || (String(x.noFlows || '').trim() ? `<h2>Across its borders</h2><p>${esc(x.noFlows)}</p>` : ''));
       if (now) H.push(stands(sel)); (x.more || []).forEach(a => H.push(fold(a))); if (x.foot) H.push(x.foot); show(H.join(''));
     }
     function stands(k) {

@@ -1,0 +1,36 @@
+// The pages about what is being built, in a browser: they fit and can be read on every size, their tools work, a lost file is said, and old addresses lead to them.
+// Run with ENERGY_TEST_URL; ONLY=<part of a name> runs some of it.
+const assert = require('node:assert/strict'), { chromium } = require('playwright'), base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', only = process.env.ONLY, errors = [];
+const PAGES = {
+  'data-centres.html': { files: /data-centres-v1|data-centre-power|region-power/, old: ['grid-supply.html#data-centres'], views: 3 }
+};
+const look = () => {   // text under 14 px, targets under 44 px, sideways scroll
+  const bad = [], shown = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+  document.querySelectorAll('main *, .np-path *').forEach(e => { if (shown(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13.9) bad.push('small text: ' + e.outerHTML.slice(0, 90)); });
+  document.querySelectorAll('main button, main select, main input, main summary').forEach(e => { if (shown(e) && e.getBoundingClientRect().height < 43.5) bad.push('small target: ' + e.outerHTML.slice(0, 90)); });
+  if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways scroll'); return bad.slice(0, 5);
+};
+(async () => {
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const open = async (q, o = {}, before) => { const c = await browser.newContext({ viewport: { width: o.width || 1280, height: o.height || 800 }, reducedMotion: 'reduce', colorScheme: o.dark ? 'dark' : 'light', acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => errors.push(q + ' ' + e.message)); if (before) await before(p);
+    await p.goto(base + q, { waitUntil: 'domcontentloaded' }); return p; };
+  const ready = p => p.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 45000 }), done = p => p.context().close(), text = async (p, q) => (await p.locator(q).innerText()).split('\u00a0').join(' ');
+  const part = async (name, f) => { if (only && !name.includes(only)) return; await f(); console.log('ok - ' + name); };
+  try {
+    for (const [page, x] of Object.entries(PAGES)) {
+      for (const [width, height, dark] of [[1440, 900, false], [768, 1024, true], [390, 844, false], [360, 740, true]]) await part(`${page} ${width}${dark ? ' dark' : ''}: fits and can be read`, async () => {
+        const p = await open(page, { width, height, dark }); await ready(p); assert.equal(await p.locator('.nl-m-views:not([data-row=places]) [data-map]').count(), x.views); for (const s of await p.locator('main details > summary').all()) await s.click(); await p.waitForTimeout(300);
+        assert.deepEqual(await p.evaluate(look), []); assert.doesNotMatch(await text(p, 'main'), /undefined|NaN|\bnull\b|Loading/); await done(p); });
+      await part(`${page}: lost files are said, and nothing becomes zero`, async () => { const p = await open(page, {}, p => p.route(x.files, r => r.fulfill({ status: 404, body: '' }))); await ready(p); const t = await text(p, 'main'); assert.match(t, /could not be loaded/); assert.match(t, /Try again/); assert.doesNotMatch(t, /undefined|NaN|Loading/); await done(p); });
+      await part(`${page}: old addresses`, async () => { for (const a of x.old) { const p = await open(a); await p.waitForURL('**/' + page + '*', { timeout: 30000 }); await done(p); const q = await open(a.replace('.html', '.html?old=1')); assert.match(q.url(), /old=1/); await done(q); } });
+    }
+    await part('data-centres.html: country, search and downloads', async () => {
+      const p = await open('data-centres.html?country=no'); await ready(p); assert.equal(await text(p, '#dcPlaceTitle'), 'The power in Norway'); assert.match(await text(p, '#dcPlaceSay'), /no published figure/);
+      await p.locator('#dcPick').selectOption('IE'); assert.match(await text(p, '#dcPlaceSay'), /use 23 % of the power in Ireland/); assert.match(p.url(), /country=IE/);
+      await p.locator('#dcCountry').selectOption('NO'); assert.ok(await p.locator('#dcList tbody tr').count() > 3); await p.locator('#dcCountry').selectOption(''); await p.locator('#dcFind').fill('equinix'); assert.match(await p.locator('#dcList tbody tr').first().innerText(), /equinix/i);
+      const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=sites]').click()]); assert.equal(f.suggestedFilename(), 'nordl-data-centres.csv');
+      await p.locator('[data-map=power]').click(); assert.match(await text(p, '.nl-m-h1'), /23 % of the power in Ireland/); await done(p);
+    });
+    assert.deepEqual(errors, []); console.log('PASS the pages about what is being built');
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });
