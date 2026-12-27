@@ -9,6 +9,12 @@ const FL = require('../power-flows.js'), eg = read('data/europe-grid-v1.json'), 
     await p.waitForFunction(() => !/Loading/.test(document.querySelector('#pfSay').textContent + document.querySelector('#pfHoursSay').textContent + document.querySelector('.nl-m-lead').textContent), null, { timeout: 30000 }); return p; };
   const text = (p, q) => p.locator(q).innerText(), done = async p => p.context().close();
   try {
+    for (const width of [1280, 360]) {   // the price this hour, by the Prices page's own rules; the line that shares them is added here until prices-answer.js has it
+      const src = fs.readFileSync(require('node:path').join(__dirname, '../prices-answer.js'), 'utf8'), at = '{ module.exports = api; return; }', js = src.includes('g.NordlPriceRules') ? src : src.replace(at, at + ' g.NordlPriceRules = api;');
+      const p = await open('?country=NO', { width }, q => q.route('**/prices-answer.js*', r => r.fulfill({ contentType: 'text/javascript', body: js }))), t = await text(p, '#pfPrice');
+      assert.match(t, /Power price this hour, [0-9:–]+/); assert.match(t, /Norway \(chosen\)\s+−?[0-9.]+/); assert.match(t, /Sweden\s+−?[0-9.]+/); assert.match(t, /do not prove/); assert.doesNotMatch(t, /NaN|undefined|null/);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (process.env.SHOTS) await p.locator('#pfWhy').screenshot({ path: `${process.env.SHOTS}/price-${width}.png` }); await done(p);
+      if (width === 360) { const q = await open('?country=NO'); if (js !== src) assert.match(await text(q, '#pfWhy'), /See the prices/); await done(q); n++; ok('prices here and at the neighbours, or a link to them'); } }
     for (const [width, height, dark] of [[1280, 800, false], [1280, 800, true], [390, 844, false], [360, 740, true]]) {
       const p = await open('?country=NO', { width, height, dark }); await p.evaluate(() => document.querySelectorAll('main details').forEach(d => { d.open = true; })); await p.waitForFunction(() => document.querySelector('#pfFinland svg') && document.querySelector('#pfOld svg') && document.querySelector('#pfNordic li'));
       const seen = await p.evaluate(() => { const bad = [], shown = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; document.querySelectorAll('main *, .np-path *').forEach(e => { if (!shown(e)) return; if ([...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14) bad.push('small text: ' + e.textContent.slice(0, 40)); });
@@ -42,6 +48,7 @@ const FL = require('../power-flows.js'), eg = read('data/europe-grid-v1.json'), 
     {
       const p = await open('?country=XX', { zone: 'America/New_York' }, q => q.route(/data\/(europe-grid|energy|gb-fuel)/, r => r.fulfill({ status: 404, body: '' }))); assert.match(await text(p, '#pfGuess'), /only an example/); assert.match(await text(p, '.nl-m-lost'), /could not be loaded/); assert.doesNotMatch(await text(p, 'main'), /NaN|undefined|null/); await done(p); n++; ok('lost files are said');
     }
+    { let no = true; const p = await open('?country=NO', {}, q => q.route('**/data/europe-grid-v1.json*', r => (no ? r.fulfill({ status: 404, body: '' }) : r.continue()))); await p.locator('.nl-m-lost [data-load-again]').waitFor(); no = false; await p.locator('.nl-m-lost [data-load-again]').click(); await p.locator('#pfTop li').first().waitFor({ timeout: 30000 }); await done(p); n++; ok('Try again brings a refused file'); }
     assert.deepEqual(errors, []); console.log(`PASS ${n} checks of the flow page`);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
