@@ -61,7 +61,7 @@
       figs: !a ? [] : [[...big(T.total), `imported in ${when(T.period)}`], [String(T.from.length), '', 'countries they came from'], [part(a.share).replace(' %', ''), '%', `from ${the(a.k, name)}`], [part(b.share).replace(' %', ''), '%', T.to === 'us' ? `came in through ${port((S.file.ports[b.k] || { name: 'one port' }).name)}` : `was bought by ${the(b.k, name)}`]] };
   }
   function card(k) {
-    if (!S.file) return { now: false }; const o = one(S.file, k), f = S.file, figs = [], add = (v, cur, t) => { if (v != null) { const m = v / 1e6; figs.push([m < .1 ? `under ${cur}0.1` : cur + num(m, m < 100 ? 1 : 0), 'million', t]); } };
+    if (!S.file) return { now: false }; const o = one(S.file, k), f = S.file, figs = [], add = (v, cur, t) => { if (v != null) { const m = v / 1e6; figs.push([m < .1 ? `under ${cur}0.1` : cur + num(m, m < 100 ? 1 : 0), 'm', t]); } };
     add(o.us, '$', `sold to the US, ${when(f.us.period)}`); add(o.year, '€', `sold to EU countries, ${f.eu.year}`); if (o.buys) add(o.buys.total, o.buys.cur, `bought from abroad, ${when(o.buys.period)}`);
     return { now: false, figs, html: figs.length ? '' : '<p>No sales to the US or EU countries were reported for these periods.</p>', notes: [o.buys ? `It buys most from ${join(o.buys.from.slice(0, 3).map(r => the(r.k, name)))}.` : '', o.customers.length ? `In the EU, ${join(o.customers.slice(0, 3).map(r => the(r.k, name)))} bought most from it in ${f.eu.year}.` : ''], more: [['What this counts', '<p>Oil-filled transformers over 10,000 kVA. Import values, large units only.</p>']] };
   }
