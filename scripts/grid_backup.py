@@ -314,8 +314,14 @@ def readable(doc) -> dict:
 
 
 def same_borders(rows: dict | None) -> dict:
-    """Last run's flows, without a country whose list of borders has changed since: its columns are other borders now."""
-    return {c: r for c, r in (rows or {}).items() if [n["code"] for n in r["neighbours"]] == [o for o, _ in BORDERS.get(c, [])]}
+    """Last run's flows, without a country whose list of borders has changed since: its columns are other borders now. The others get
+    the source of each border, which files from before 27 Dec 2026 do not have."""
+    return {c: {**r, "neighbours": [{**n, "source": source_of(n["code"])} for n in r["neighbours"]]} for c, r in (rows or {}).items()
+            if [n["code"] for n in r["neighbours"]] == [o for o, _ in BORDERS.get(c, [])]}
+
+
+def source_of(other: str) -> str:
+    return "Elexon" if other == "GB" else "ENTSO-E"
 
 
 def section(main, flows, previous, groups, fields, now, get=fetch, cables=None) -> dict:
@@ -359,8 +365,15 @@ def validate(b: dict, groups: list, fields: list, now: datetime) -> bool:
         _rows(row["hourly"], len(fields))
     for code, row in (b.get("flows") or {}).items():
         names = [n["code"] for n in row["neighbours"]]
-        if code not in BORDERS or row.get("source") != ("Elexon" if code in ONLY_ELEXON else "ENTSO-E") or names != [other for other, _ in BORDERS[code]] or any(
-                n["source"] != ("Elexon" if n["code"] == "GB" else "ENTSO-E") for n in row["neighbours"]):
+        if code not in BORDERS or row.get("source") != ("Elexon" if code in ONLY_ELEXON else "ENTSO-E"):
+            raise ValueError("grid backup flows")
+        all_names = [other for other, _ in BORDERS[code]]
+        if "otherSources" in b:
+            good = names == all_names and all(n.get("source") == source_of(n["code"]) for n in row["neighbours"])
+        else:   # a file from before 27 Dec 2026, on the site until the next run: fewer borders, all ENTSO-E's, the others named as missing
+            good = names == [n for n in all_names if n in names] and "GB" not in names and set(all_names) <= {*names, *row["missing"]} \
+                and not any("source" in n for n in row["neighbours"])
+        if not good:
             raise ValueError("grid backup flows")
         latest = row["latest"]
         if not latest["byNeighbourMw"] or not set(latest["byNeighbourMw"]) <= set(names) or _t(latest["timeUtc"]) > now \

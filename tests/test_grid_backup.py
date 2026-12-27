@@ -235,6 +235,41 @@ class MoreBorderTests(unittest.TestCase):
         self.assertIn("AL", b.project_flows(d, "GR", NOW)["missing"])
         self.assertEqual(b.project_flows(d, "AT", NOW)["latest"]["byNeighbourMw"]["CH"], 0)
 
+    def before(self):   # a file as it was before the new borders: no sources on the links, the new borders named as missing
+        new = ("GB", "UA", "TR", "MD", "XK", "MT")
+        s = json.loads(json.dumps(b.section({}, {}, None, GROUPS, g.HOURLY_FIELDS, NOW, lambda: with_flows(document()), british)))
+        del s["otherSources"], s["flows"]["IE"]
+        for r in s["flows"].values():
+            keep = [i for i, n in enumerate(r["neighbours"]) if n["code"] not in new]
+            r["missing"] = sorted({*r["missing"], *(n["code"] for n in r["neighbours"] if n["code"] in new)})
+            r["hourly"] = [[h[0], *(h[1 + i] for i in keep)] for h in r["hourly"]]
+            r["neighbours"] = [{"id": r["neighbours"][i]["id"], "code": r["neighbours"][i]["code"]} for i in keep]
+            r["latest"]["byNeighbourMw"] = {k: v for k, v in r["latest"]["byNeighbourMw"].items() if k not in new}
+            if r["missing"]:
+                r["latest"]["netImportMw"] = None
+        return s
+
+    def test_the_file_on_the_site_stays_valid_until_the_next_run(self):
+        old = self.before()
+        self.assertTrue(b.validate(old, GROUPS, g.HOURLY_FIELDS, NOW))
+        old["flows"]["FR"]["missing"] = []          # a border that is neither there nor named
+        with self.assertRaises(ValueError):
+            b.validate(old, GROUPS, g.HOURLY_FIELDS, NOW)
+        d = json.loads((Path(__file__).resolve().parents[1] / "data/europe-grid-v1.json").read_text(encoding="utf-8"))
+        self.assertTrue(b.validate(d["backup"], list(d["groups"]) if "groups" in d else GROUPS, g.HOURLY_FIELDS, datetime.now(timezone.utc)))
+
+    def test_the_first_run_after_an_old_file_is_valid_and_keeps_what_it_can(self):
+        old = self.before()
+        for r in old["flows"].values():
+            r["latest"]["timeUtc"] = hour(1)
+        def down():
+            raise OSError("no answer")
+        for get in (lambda: with_flows(document()), down):
+            new = b.section({}, {}, old, GROUPS, g.HOURLY_FIELDS, NOW, get, british)
+            self.assertTrue(b.validate(new, GROUPS, g.HOURLY_FIELDS, NOW))
+            self.assertIn("AT", new["flows"])
+            self.assertEqual({n["source"] for n in new["flows"]["AT"]["neighbours"]}, {"ENTSO-E"})
+
     def test_rows_from_before_a_border_was_added_are_not_read_as_the_new_columns(self):
         s = b.section({}, {}, None, GROUPS, g.HOURLY_FIELDS, NOW, lambda: with_flows(document()), british)
         old = json.loads(json.dumps(s))
