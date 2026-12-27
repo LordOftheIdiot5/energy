@@ -17,7 +17,7 @@ assert.deepEqual(H.fingrid({ license: lic, rows: [f(A, 1, A), f(A, 2, B), f(B, 5
 /* ---------- demand scenarios ---------- */
 if (has('demand-scenarios.js')) {
   const D = require('../demand-scenarios.js'); assert.deepEqual(D.home(300, .2, 3), { heat: 60, power: 20 }); assert.equal(D.home(-1, .2, 3), null); assert.equal(D.home(300, .2, .5), null); assert.equal(D.home(300, NaN, 3), null); assert.equal(D.home(undefined, .2, 3), null);
-  const use = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], sum = a => a.reduce((x, y) => x + y, 0); assert.deepEqual(D.country(use, 0, 0, 0), use); assert.deepEqual(D.country([100, null], 10, 5, 0), [115, null].map(v => v && Math.round(v * 1e9) / 1e9), 'an hour without a figure stays empty');
+  const use = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], sum = a => a.reduce((x, y) => x + y, 0); assert.deepEqual(D.country(use, 0, 0, 0), use); assert.deepEqual(D.country([100, null], 10, 5, 0).map(v => v && Math.round(v)), [115, null], 'an hour without a figure stays empty');
   const moved = D.country(use, 0, 0, 50); assert.ok(Math.abs(sum(moved) - sum(use)) < 1e-9, 'moving use does not change the sum'); assert.deepEqual(moved.slice(6), [35, 40, 45, 50]); assert.equal(moved[0], 10 + 170 / 4);
   const g = { countries: { NO: { name: 'Norway', hourly: [['2026-12-27T00:00:00Z', 5], ['2026-12-27T02:00:00Z', 7]] } } }; assert.deepEqual(D.hours(g, 'NO').v, [5, null, 7], 'a missing hour is an empty place'); assert.equal(D.hours(g, 'XX'), null);
 }

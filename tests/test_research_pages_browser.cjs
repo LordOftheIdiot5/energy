@@ -1,7 +1,7 @@
 /* History and charts, Demand scenarios and Research assistant in a browser: wide and phone, light and dark, no empty menus after going back, lost files, old addresses.
    ONLY=history (or another page) tests one page; ONLY=old the old addresses */
 const assert = require('node:assert/strict'), { chromium } = require('playwright'); const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8848/', shots = process.env.SHOTS, only = process.env.ONLY, has = f => require('node:fs').existsSync(require('node:path').join(__dirname, '..', f + '.html')); let n = 0; const ok = t => { n++; console.log('ok - ' + t); };
-const READY = { history: '#hiChart svg, #hcChart svg', 'demand-scenarios': '#dsCalc svg, #demandResult b', 'research-assistant': '#raRows li' }, COUNT = { history: 2, 'demand-scenarios': 2, 'research-assistant': 1 };
+const READY = { history: '#hiChart svg, #hcChart svg', 'demand-scenarios': '#dsCalc svg, #demandResult div:first-child b', 'research-assistant': '#raRows li' }, COUNT = { history: 2, 'demand-scenarios': 2, 'research-assistant': 1 };
 (async () => {
   const browser = await chromium.launch(), errors = [];
   const open = async (page, o = {}) => { const c = await browser.newContext({ viewport: { width: o.width || 1280, height: o.height || 800 }, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo', acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => errors.push(page + ': ' + (e.stack || e))); if (o.before) await o.before(p); await p.goto(base + page + '.html' + (o.at || '')); if (!o.raw) await ready(p, page); return p; };
