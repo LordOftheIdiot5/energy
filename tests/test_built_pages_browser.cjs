@@ -19,7 +19,7 @@ const look = () => {   // text under 14 px, targets under 44 px, sideways scroll
 };
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const open = async (q, o = {}, before) => { const c = await browser.newContext({ viewport: { width: o.width || 1280, height: o.height || 800 }, reducedMotion: 'reduce', colorScheme: o.dark ? 'dark' : 'light', acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => errors.push(q + ' ' + e.message)); if (before) await before(p);
+  const open = async (q, o = {}, before) => { const c = await browser.newContext({ viewport: { width: o.width || 1280, height: o.height || 800 }, reducedMotion: o.motion ? 'no-preference' : 'reduce', colorScheme: o.dark ? 'dark' : 'light', acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => errors.push(q + ' ' + e.message)); if (before) await before(p);
     await p.goto(base + q, { waitUntil: 'domcontentloaded' }); return p; };
   const ready = p => p.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 45000 }), done = p => p.context().close(), text = async (p, q) => (await p.locator(q).innerText()).split('\u00a0').join(' ');
   const part = async (name, f) => { if (only && !name.includes(only)) return; await f(); console.log('ok - ' + name); };
@@ -37,6 +37,10 @@ const look = () => {   // text under 14 px, targets under 44 px, sideways scroll
       await p.locator('#dcCountry').selectOption('NO'); assert.ok(await p.locator('#dcList tbody tr').count() > 3); await p.locator('#dcCountry').selectOption(''); await p.locator('#dcFind').fill('equinix'); assert.match(await p.locator('#dcList tbody tr').first().innerText(), /equinix/i);
       const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=sites]').click()]); assert.equal(f.suggestedFilename(), 'nordl-data-centres.csv');
       await p.locator('[data-map=power]').click(); assert.match(await text(p, '.nl-m-h1'), /23 % of the power in Ireland/); await done(p);
+    });
+    for (const q of Object.keys(PAGES)) await part(q + ': the map moves, with no error in any view', async () => {
+      for (const [width, height] of [[1440, 900], [390, 844]]) { const p = await open(q, { width, height, motion: true }); await ready(p); const n = await p.locator('.nl-m-views [data-map]').count();
+        for (let i = 0; i < n; i++) { await p.locator('.nl-m-views [data-map]').nth(i).click(); await p.waitForTimeout(700); assert.deepEqual(errors, [], `${width} view ${i}`); } await done(p); }
     });
     await part('manufacturing.html: filters, makers and download', async () => {
       const p = await open('manufacturing.html'); await ready(p); assert.equal(await p.locator('#mfList article').count(), 8); await p.locator('#mfKind button', { hasText: 'Cables' }).click(); assert.equal(await p.locator('#mfList article').count(), 2); await p.locator('#mfLand button', { hasText: 'Sweden' }).click(); assert.match(await text(p, '#mfList'), /Karlskrona/);
