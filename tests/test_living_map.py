@@ -15,6 +15,7 @@ class LivingMap(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.made, cls.base, cls.layers = B.build(), read(B.BASE), read(B.LAYERS)
+        cls.world = read(B.WORLD)
 
     def test_files_are_current(self):
         for name, body in self.made.items():
@@ -48,7 +49,24 @@ class LivingMap(unittest.TestCase):
         self.assertEqual(need - set(self.base["at"]), set())
         self.assertEqual(need - {l[0] for l in self.base["land"]}, set())
 
+    def test_world_stands_where_it_should(self):
+        for code, lon, lat in (("NO", 9.5, 61.5), ("US", -98, 39), ("BR", -52, -10), ("AU", 134, -25), ("CN", 104, 35)):   # the points in scripts/build_geo_views.py
+            self.assertAlmostEqual(self.world["at"][code][0], lon, delta=.1)
+            self.assertAlmostEqual(self.world["at"][code][1], lat, delta=.1)
+        points = [v for rings in self.world["land"].values() for r in rings for v in r]
+        self.assertTrue(all(-180 <= v <= 180 for v in points[::2]) and all(-60 <= v <= 90 for v in points[1::2]))
+        self.assertGreater(len(self.world["land"]), 170)
+
+    def test_world_counts_all_plants_but_draws_the_larger(self):
+        rows = read("data/global-plants-wri-v130.json")["rows"]
+        self.assertEqual(sum(t[0] for t in self.world["totals"].values()), len(rows))
+        self.assertEqual(len(self.world["plants"]), sum(r["capacity_mw"] >= B.SMALLEST for r in rows))
+        self.assertTrue(all(len(k) == 2 for k in self.world["totals"]), [k for k in self.world["totals"] if len(k) != 2])
+        self.assertTrue(all(len(p) == 3 for p in self.world["centres"]), "no names of data centres")
+        self.assertEqual({self.world["part"][k] for k in ("CN", "BR", "US", "NO")}, {"Asia", "South America", "North America", "Europe"})
+
     def test_size(self):
+        self.assertLess(len(self.made[B.WORLD]), 800_000)
         self.assertLess(len(self.made[B.BASE]), 100_000)
         self.assertLess(len(self.made[B.LAYERS]), 650_000)
 

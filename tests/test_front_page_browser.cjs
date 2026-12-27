@@ -14,7 +14,7 @@ let n = 0; const ok = name => { n++; console.log('ok -', name); };
     const p = await browser.newPage({ viewport: { width, height }, colorScheme: scheme, reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(String(e)));
     await p.route('**/front-page-test', r => r.fulfill({ contentType: 'text/html', body: PAGE }));
     // not in the public build before index.html uses them, so they come from the repository
-    for (const f of ['front-text.js', 'living-map.js', 'map-frame.js', 'map-frame.css', 'front-page.js', 'front-page.css', 'data/living-map-v1.json', 'data/living-map-layers-v1.json']) await p.route('**/' + f, r => r.fulfill({ path: path.join(__dirname, '..', f) }));
+    for (const f of ['front-text.js', 'living-map.js', 'map-frame.js', 'map-frame.css', 'front-page.js', 'front-page.css', 'data/living-map-v1.json', 'data/living-map-layers-v1.json', 'data/living-map-world-v1.json']) await p.route('**/' + f, r => r.fulfill({ path: path.join(__dirname, '..', f) }));
     if (more) await more(p); await p.goto(new URL('front-page-test', base).href, { waitUntil: 'domcontentloaded' }); const lost = []; p.on('requestfailed', r => lost.push(r.url() + ' ' + r.failure().errorText));
     await p.locator('.fp-cards h2').first().waitFor({ timeout: 30000 }).catch(async e => { throw new Error(`The page did not draw at ${width} ${scheme}. It says: ${flat(await p.locator('#ov2').innerText()).slice(0, 200)}. Errors: ${errors}. Lost: ${lost}. ${e.message.split('\n')[0]}`); }); return { p, errors };
   };
@@ -68,6 +68,7 @@ let n = 0; const ok = name => { n++; console.log('ok -', name); };
       const still = await report(); await p.waitForTimeout(400); assert.equal((await report()).frames, still.frames, 'nothing is drawn while nothing changes and motion is off');
       await press('world'); await p.waitForFunction(() => !/Loading/.test(document.querySelector('.nl-m-lead').textContent), null, { timeout: 15000 }); assert.ok(await p.locator('.nl-m-play').isHidden());
       for (const l of ['wind', 'solar', 'crude', 'refining', 'ws']) { await p.locator(`.nl-m-key [data-pick=${l}]`).click(); await p.waitForTimeout(80); assert.equal(await p.locator('.nl-m-key [aria-pressed=true]').getAttribute('data-pick'), l); const m = await report(); assert.ok(m.colours > 1 && m.shapes > 150, l); }
+      assert.ok(await p.locator('.nl-m-card select option').count() > 150, 'the whole world, not only Europe'); await p.locator('.nl-m-card select').selectOption('CN'); assert.match(await text('.nl-m-cardin'), /China|%/); await p.locator('.nl-m-card select').selectOption('');
       if (shots) await p.screenshot({ path: `${shots}/view-world.png` }); assert.deepEqual(errors, []); await p.close(); ok('the world, five maps');
     }
     {

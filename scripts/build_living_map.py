@@ -1,7 +1,8 @@
-"""Makes the two files the front page's living map draws from, out of files that are already in data/.
+"""Makes the three files the shared map area draws from, out of files that are already in data/.
 
   data/living-map-v1.json         outlines and places of the countries: needed for the first drawing
   data/living-map-layers-v1.json  power plants, gas pipelines and data centres: asked for after the first drawing
+  data/living-map-world-v1.json   the same for the globe, with the countries of the world: asked for when a page shows the world
 
 Live figures (prices, flows, outages) are not in here; the page reads those from their own files.
 What is left out on purpose: pipelines that are not reported as operating, and names of data centres.
@@ -12,7 +13,8 @@ import json, math, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE, LAYERS = "data/living-map-v1.json", "data/living-map-layers-v1.json"
+BASE, LAYERS, WORLD = "data/living-map-v1.json", "data/living-map-layers-v1.json", "data/living-map-world-v1.json"
+SMALLEST = 60   # MW: smaller plants are not drawn on the globe, but they count in the figures of their country
 # Lambert azimuthal equal area around 13 E, 53 N. living-map.js has the same sum for outages; the test compares the two.
 LON0, LAT0, SCALE, X0, Y0 = 13, 53, 1450, 480, 560
 FUELS = ["Wind", "Solar", "Hydro", "Nuclear", "Gas", "Coal", "Oil", "Biomass", "Other"]
@@ -105,13 +107,92 @@ def layers(read):
             "plants": plants, "pipes": pipes, "centres": centres}
 
 
+# Equal Earth, turned back into degrees: the shapes of the world are in data/geo-views-v1.json as scripts/build_geo_views.py projected them
+A1, A2, A3, A4, M = 1.340264, -0.081106, 0.000893, 0.003796, math.sqrt(3) / 2
+
+
+def equal_earth(lon, lat):
+    t = math.asin(M * math.sin(math.radians(lat)))
+    q = t * t
+    c = q ** 3
+    return math.radians(lon) * math.cos(t) / (M * (A1 + 3 * A2 * q + c * (7 * A3 + 9 * A4 * q))), t * (A1 + A2 * q + c * (A3 + A4 * q))
+
+
+def turned_back(read):
+    seen = [equal_earth(*c) for poly in read("data/atlas-world-land-v512.json")["polygons"] for ring in poly for c in ring if c[1] > -58]
+    left, right, top = min(p[0] for p in seen), max(p[0] for p in seen), max(p[1] for p in seen)
+    size = 1000 / (right - left)
+
+    def back(x, y):
+        x, y = x / size + left, top - y / (size * .78)
+        t = y / 1.3
+        for _ in range(12):
+            q = t * t
+            c = q ** 3
+            t -= (t * (A1 + A2 * q + c * (A3 + A4 * q)) - y) / (A1 + 3 * A2 * q + c * (7 * A3 + 9 * A4 * q))
+        q = t * t
+        lon = math.degrees(x * M * (A1 + 3 * A2 * q + q ** 3 * (7 * A3 + 9 * A4 * q)) / math.cos(t))
+        return number(max(-180, min(180, lon))), number(math.degrees(math.asin(max(-1, min(1, math.sin(t) / M)))))
+    return back
+
+
+def world(read):
+    geo, back = read("data/geo-views-v1.json")["world"], turned_back(read)
+    land = {}
+    for code, shape in geo["countries"].items():
+        rings = [[v for q in part.strip("Z").split("L") for v in back(*map(float, q.split()))] for part in shape.split("M")[1:]]
+        if code != "AQ":
+            land[code] = [q for q in rings if len(q) >= 6]
+    iso2 = {v: k for k, v in geo["iso3"].items()}
+    iso2.update(XKX="XK", MLT="MT", KOS="XK", BHR="BH", CPV="CV", GUF="GF", MUS="MU", SGP="SG", LCA="LC")
+    part = {iso2.get(k, k): v["continent"] for k, v in read("data/region-power-v1.json")["countries"].items()}
+    source = read("data/global-plants-wri-v130.json")
+    plants, totals, largest = [], {}, {}
+    for r in source["rows"]:
+        fuel, code, mw = SAME.get(r["fuel"], r["fuel"]), iso2.get(r["country"], r["country"]), r["capacity_mw"]
+        t = totals.setdefault(code, [0, 0])
+        t[0] += 1
+        t[1] += mw
+        row = [number(r["geometry"][0], 2), number(r["geometry"][1], 2), round(mw), FUELS.index(fuel if fuel in FUELS else "Other"), r["name"][:40], code]
+        largest.setdefault(code, []).append(row)
+        if mw >= SMALLEST:
+            plants.append(row)
+    order = lambda p: (p[2], p[4], p[0], p[1])
+    named = {id(p) for rows in largest.values() for p in sorted(rows, key=order)[-3:]}
+    plants = [p if p[2] >= 1000 or id(p) in named else p[:4] + ["", p[5]] for p in sorted(plants, key=order)]   # names only of the large ones: the file must stay small
+    table = read("data/gem-gas-202511/gem-gas-pipelines-202511-v1.json")
+    works = {r["id"] for r in table["rows"] if r["status"] == "operating"}
+    pipes, drawn = [], set()
+    for f in read("data/gem-gas-202511/gem-gas-pipeline-routes-202511-v1.geojson")["features"]:
+        if f["properties"]["pipeline_id"] not in works:
+            continue
+        g = f["geometry"]
+        for line in g["coordinates"] if g["type"] == "MultiLineString" else [g["coordinates"]]:
+            out = []
+            for c in line:
+                q = (number(c[0]), number(c[1]))
+                if not out or abs(q[0] - out[-1][0]) + abs(q[1] - out[-1][1]) > .7:
+                    out.append(q)
+            if len(out) > 1:
+                pipes.append([v for q in out for v in q])
+                drawn.add(f["properties"]["pipeline_id"])
+    c = read("data/world-map/data-centres-v1.json")
+    field = {k: i for i, k in enumerate(c["rowFields"])}
+    centres = [[number(r[field["lon"]]), number(r[field["lat"]]), r[field["country"]]] for r in c["rows"]]
+    return {"schemaVersion": 1, "credit": "Natural Earth (public domain)", "fuels": FUELS, "land": land, "at": {k: list(back(*v)) for k, v in geo["anchors"].items() if k in land}, "part": {k: part[k] for k in sorted(land) if k in part},
+            "sources": {"plants": {"credit": source["attribution"], "licence": source["license"], "year": int(source["release_year"]), "smallest": SMALLEST, "note": source["notice"]},
+                        "pipes": {"credit": table["attribution"], "licence": table["license"], "note": table["caveat"], "pipelines": len(drawn)},
+                        "centres": {"credit": c["attribution"], "retrieved": c["retrieved"][:10], "note": c["note"]}},
+            "totals": {k: [n, round(mw)] for k, (n, mw) in sorted(totals.items())}, "plants": plants, "pipes": pipes, "centres": centres}
+
+
 def text(doc):
     return json.dumps(doc, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
 
 
 def build(root=ROOT):
     read = lambda name: json.loads((root / name).read_text(encoding="utf-8"))
-    return {BASE: text(base(read)), LAYERS: text(layers(read))}
+    return {BASE: text(base(read)), LAYERS: text(layers(read)), WORLD: text(world(read))}
 
 
 if __name__ == "__main__":
