@@ -32,7 +32,7 @@ const TEN = ['map.html', '#energyMap', 'energy-map.html?region=europe', 'energy-
       assert.deepEqual(errors, []); await p.close();
     }
     // the map's script is lost the first time: every new page asks for it again and has its map, without an error
-    for (const page of ['power-prices.html', 'calculators.html', 'power-plants.html', 'internet.html', 'transformers.html', 'countries.html', 'hydro.html', 'weather.html', 'wind-solar.html', 'data-centres.html']) {
+    for (const page of ['power-prices.html', 'calculators.html', 'power-plants.html', 'internet.html', 'transformers.html', 'countries.html', 'hydro.html', 'weather.html', 'wind-solar.html', 'data-centres.html', 'manufacturing.html']) {
       const p = await browser.newPage({ reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(e.message)); let i = 0; await p.route('**/map-frame.js*', r => (i++ ? r.continue() : r.abort()));
       await p.goto(new URL(page, base).href, { waitUntil: 'domcontentloaded' }); await p.locator('.nl-m-canvas').first().waitFor({ timeout: 45000 }); assert.equal(i, 2, page); assert.equal(await p.locator('#npLost').count(), 0); assert.deepEqual(errors, [], page); await p.close();
     } ok('a lost script is asked for again on the new pages');

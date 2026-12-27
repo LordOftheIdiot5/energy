@@ -2,12 +2,17 @@
 // Run with ENERGY_TEST_URL; ONLY=<part of a name> runs some of it.
 const assert = require('node:assert/strict'), { chromium } = require('playwright'), base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', only = process.env.ONLY, errors = [];
 const PAGES = {
-  'data-centres.html': { files: /data-centres-v1|data-centre-power|region-power/, old: ['grid-supply.html#data-centres'], views: 3 }
+  'data-centres.html': { files: /data-centres-v1|data-centre-power|region-power/, old: ['grid-supply.html#data-centres'], views: 3 },
+  'manufacturing.html': { files: /grid-manufacturing-projects|grid-supply-v1/, old: ['grid-supply.html#companies', 'grid-supply.html#supply-chain'], views: 2 }
 };
 const look = () => {   // text under 14 px, targets under 44 px, sideways scroll
   const bad = [], shown = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
   document.querySelectorAll('main *, .np-path *').forEach(e => { if (shown(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13.9) bad.push('small text: ' + e.outerHTML.slice(0, 90)); });
   document.querySelectorAll('main button, main select, main input, main summary').forEach(e => { if (shown(e) && e.getBoundingClientRect().height < 43.5) bad.push('small target: ' + e.outerHTML.slice(0, 90)); });
+  // text against the colour behind it, 4.5 to 1
+  const rgb = c => (c.match(/[0-9.]+/g) || []).map(Number), lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  document.querySelectorAll('main *, .np-path *').forEach(e => { if (!shown(e) || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return; let a = e, back = null; while (a && !back) { const c = rgb(getComputedStyle(a).backgroundColor); if (c.length === 3 || c[3] === 1) back = c.slice(0, 3); a = a.parentElement; }
+    const x = lum(rgb(getComputedStyle(e).color).slice(0, 3)), y = lum(back || [255, 255, 255]), k = (Math.max(x, y) + .05) / (Math.min(x, y) + .05); if (k < 4.5) bad.push(`weak text ${k.toFixed(1)}: ` + e.outerHTML.slice(0, 90)); });
   if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways scroll'); return bad.slice(0, 5);
 };
 (async () => {
@@ -20,7 +25,7 @@ const look = () => {   // text under 14 px, targets under 44 px, sideways scroll
     for (const [page, x] of Object.entries(PAGES)) {
       for (const [width, height, dark] of [[1440, 900, false], [768, 1024, true], [390, 844, false], [360, 740, true]]) await part(`${page} ${width}${dark ? ' dark' : ''}: fits and can be read`, async () => {
         const p = await open(page, { width, height, dark }); await ready(p); assert.equal(await p.locator('.nl-m-views:not([data-row=places]) [data-map]').count(), x.views); for (const s of await p.locator('main details > summary').all()) await s.click(); await p.waitForTimeout(300);
-        assert.deepEqual(await p.evaluate(look), []); assert.doesNotMatch(await text(p, 'main'), /undefined|NaN|\bnull\b|Loading/); await done(p); });
+        assert.deepEqual(await p.evaluate(look), []); await p.evaluate(t => { document.documentElement.dataset.theme = t; }, dark ? 'light' : 'dark'); await p.waitForTimeout(350); assert.deepEqual(await p.evaluate(look), [], 'the other colours, chosen by the visitor'); assert.doesNotMatch(await text(p, 'main'), /undefined|NaN|\bnull\b|Loading/); await done(p); });
       await part(`${page}: lost files are said, and nothing becomes zero`, async () => { const p = await open(page, {}, p => p.route(x.files, r => r.fulfill({ status: 404, body: '' }))); await ready(p); const t = await text(p, 'main'); assert.match(t, /could not be loaded/); assert.match(t, /Try again/); assert.doesNotMatch(t, /undefined|NaN|Loading/); await done(p); });
       await part(`${page}: old addresses`, async () => { for (const a of x.old) { const p = await open(a); await p.waitForURL('**/' + page + '*', { timeout: 30000 }); await done(p); const q = await open(a.replace('.html', '.html?old=1')); assert.match(q.url(), /old=1/); await done(q); } });
     }
@@ -30,6 +35,10 @@ const look = () => {   // text under 14 px, targets under 44 px, sideways scroll
       await p.locator('#dcCountry').selectOption('NO'); assert.ok(await p.locator('#dcList tbody tr').count() > 3); await p.locator('#dcCountry').selectOption(''); await p.locator('#dcFind').fill('equinix'); assert.match(await p.locator('#dcList tbody tr').first().innerText(), /equinix/i);
       const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=sites]').click()]); assert.equal(f.suggestedFilename(), 'nordl-data-centres.csv');
       await p.locator('[data-map=power]').click(); assert.match(await text(p, '.nl-m-h1'), /23 % of the power in Ireland/); await done(p);
+    });
+    await part('manufacturing.html: filters, makers and download', async () => {
+      const p = await open('manufacturing.html'); await ready(p); assert.equal(await p.locator('#mfList article').count(), 8); await p.locator('#mfKind button', { hasText: 'Cables' }).click(); assert.equal(await p.locator('#mfList article').count(), 2); await p.locator('#mfLand button', { hasText: 'Sweden' }).click(); assert.match(await text(p, '#mfList'), /Karlskrona/);
+      const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=projects]').click()]); assert.equal(f.suggestedFilename(), 'nordl-grid-factories.csv'); await p.locator('#mfMake button', { hasText: 'Cables' }).click(); assert.match(await text(p, '#mfWho'), /Prysmian/); assert.equal(await p.locator('#mfNews dt').count(), 7); await done(p);
     });
     assert.deepEqual(errors, []); console.log('PASS the pages about what is being built');
   } finally { await browser.close(); }
