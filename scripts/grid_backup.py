@@ -54,7 +54,8 @@ LINKS = {
     "NO-SE": ["SE3>NO1", "NO3>SE2", "NO4>SE1", "NO4>SE2"], "PL-SE": ["PL>SE4"], "PL-SK": ["PL>SK"], "RO-RS": ["RS>RO"],
 }
 # Borders that exist but are not in LINKS: with one of these the country's net import is not known. Finland-Russia is closed.
-UNSEEN = {"BA": ["ME"], "BE": ["GB"], "BG": ["TR"], "DK": ["GB"], "FR": ["GB"], "GR": ["TR"], "HU": ["UA"], "IT": ["MT"],
+# Spain-Morocco is in neither source: Energy-Charts does not list it either.
+UNSEEN = {"BA": ["ME"], "BE": ["GB"], "BG": ["TR"], "DK": ["GB"], "ES": ["MA"], "FR": ["GB"], "GR": ["TR"], "HU": ["UA"], "IT": ["MT"],
           "ME": ["AL", "BA", "XK"], "MK": ["XK"], "NL": ["GB"], "NO": ["GB"], "PL": ["UA"], "RO": ["MD", "UA"],
           "RS": ["XK"], "SK": ["UA"]}
 BORDERS = {c: [(x.replace(c, "").strip("-"), x) for x in LINKS if c in x.split("-")]

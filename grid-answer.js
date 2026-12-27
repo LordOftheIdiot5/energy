@@ -12,7 +12,7 @@
     IT: ['Italy', 'Rome'], LV: ['Latvia', 'Riga'], LT: ['Lithuania', 'Vilnius'], LU: ['Luxembourg', 'Luxembourg'], ME: ['Montenegro', 'Podgorica'], NL: ['Netherlands', 'Amsterdam'], MK: ['North Macedonia', 'Skopje'],
     NO: ['Norway', 'Oslo'], PL: ['Poland', 'Warsaw'], PT: ['Portugal', 'Lisbon'], RO: ['Romania', 'Bucharest'], RS: ['Serbia', 'Belgrade'], SK: ['Slovakia', 'Bratislava'], SI: ['Slovenia', 'Ljubljana'], ES: ['Spain', 'Madrid'],
     SE: ['Sweden', 'Stockholm'], CH: ['Switzerland', 'Zurich'] };
-  const MORE = { AL: 'Albania', MD: 'Moldova', MT: 'Malta', RU: 'Russia', TR: 'Turkey', UA: 'Ukraine', XK: 'Kosovo' };   // neighbours we have no page for
+  const MORE = { AL: 'Albania', MA: 'Morocco', MD: 'Moldova', MT: 'Malta', RU: 'Russia', TR: 'Turkey', UA: 'Ukraine', XK: 'Kosovo' };   // neighbours we have no page for
   const nameOf = k => (C[k] || [MORE[k] || k])[0], the = k => (k === 'NL' ? 'the ' : '') + nameOf(k), tzOf = k => 'Europe/' + C[k][1];
   const FUEL = { hydro: 'water', wind: 'wind', solar: 'sun', nuclear: 'nuclear', gas: 'gas', coal: 'coal', oil: 'oil', biomass: 'biomass and waste', thermal: 'heat plants of unknown fuel', other: 'other sources' };
   /* How far "used minus made" lies from the net import Energy-Charts reports, in % of use: nine of ten hours are within this. Worked out from

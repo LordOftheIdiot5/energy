@@ -100,6 +100,25 @@ class FlowTests(unittest.TestCase):
         for code in b.UNSEEN:
             self.assertIsNone(b.project_flows(d, code, NOW)["latest"]["netImportMw"], code)
 
+    def test_every_border_energy_charts_lists_is_known_or_named_as_missing(self):
+        # the neighbours in Energy-Charts' files, 20-24 Dec 2026
+        listed = """DE AT BE CZ DK FR LU NL NO PL SE CH|FR BE DE IT ES CH GB|ES FR PT|IT AT FR GR MT ME SI CH|PL CZ DE LT SK SE UA
+            |NL BE DK DE NO GB|BE FR DE LU NL GB|AT CZ DE HU IT SI CH|CH AT FR DE IT|CZ AT DE PL SK|DK DE NL NO SE GB|SE DK FI DE LT NO PL
+            |NO DK FI DE NL SE GB|FI EE NO RU SE|PT ES|GR AL BG IT MK TR|RO BG HU MD RS UA|HU AT HR RO RS SK SI UA|BG GR MK RO RS TR
+            |SK CZ HU PL UA|SI AT HR HU IT|HR BA HU RS SI|EE FI LV|LV EE LT|LT LV PL SE|RS BA BG HR HU XK ME MK RO|BA HR ME RS
+            |ME AL BA IT XK RS|MK BG GR XK RS"""
+        accepted = {("DE", "LU"), ("BE", "LU"), ("FI", "RU")}   # Luxembourg is counted with Germany; Finland-Russia is closed
+        rows = [r.split() for r in listed.split("|")]
+        self.assertEqual({r[0] for r in rows}, set(b.BORDERS))
+        for code, *others in rows:
+            ours = {o for o, _ in b.BORDERS[code]} | set(b.UNSEEN.get(code, []))
+            self.assertEqual({(code, o) for o in set(others) - ours} - accepted, set())
+
+    def test_spain_names_morocco_which_neither_source_has(self):
+        es = b.project_flows(with_flows(document()), "ES", NOW)
+        self.assertEqual((es["missing"], es["latest"]["netImportMw"]), (["MA"], None))
+        self.assertEqual(set(es["latest"]["byNeighbourMw"]), {"FR", "PT"})
+
     def test_taken_over_country_by_country_and_given_back(self):
         d = with_flows(document())
         s = lambda flows, before=None: b.section({}, flows, before, GROUPS, g.HOURLY_FIELDS, NOW, lambda: d)

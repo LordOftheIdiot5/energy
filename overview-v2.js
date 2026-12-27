@@ -1011,7 +1011,7 @@ ${gauge}<p class="ov2-meaning ov2-lv-${F.level}">${esc(F.meaning)}</p>${line}
     const n = st.view === 'europe' && ['ren', 'demand', 'co2'].includes(st.layer) ? backupNames(st.hour != null).length : 0;
     return n ? ` ${n} ${n === 1 ? 'country is' : 'countries are'} from ENTSO-E now, because Energy-Charts is hours behind.` : ''; };
   // Whose flows are on the page now
-  const flowNote = () => st.d.flows.some(f => f.src === 'ENTSO-E') ? ['Flows from ENTSO-E Transparency Platform now, because Energy-Charts is hours behind. Luxembourg is counted with Germany; most borders with Great Britain, Ukraine and Turkey are missing'] : [];
+  const flowNote = () => st.d.flows.some(f => f.src === 'ENTSO-E') ? ['Flows from ENTSO-E Transparency Platform now, because Energy-Charts is hours behind. Luxembourg is counted with Germany; most borders with Great Britain, Ukraine, Turkey and Morocco are missing'] : [];
   function sources() {
     const bk = backupNames(), past = backupNames(true).filter(n => !bk.includes(n));
     const a = st.view === 'europe'
