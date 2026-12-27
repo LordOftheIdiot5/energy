@@ -1,7 +1,7 @@
 // temporary: breaks one thing at a time in a copy of the public site and expects the browser test to notice
 const fs = require('fs'), path = require('path'), http = require('http'), { spawn } = require('child_process'), site = process.argv[2];
 const B = [
-  ["label on the map", "gas.js", "const own = () => ''", "const own = () => undefined || 'Map of gas'"],
+  ["label on the map", "gas.js", "label: 'Map of gas in Europe',", "label: 'x', written: () => 'Map of gas',"],
   ["fullest first in the table", "gas.js", "rows($('gpSort').value || 'name')", "rows('name')"],
   ["missing store level as zero", "gas.js", "fig(r && one(r.pct) + '%'", "fig(one(r ? r.pct : 0) + '%'"],
   ["page follows the map", "gas.js", "if (k) choose(k, true);", ""],
