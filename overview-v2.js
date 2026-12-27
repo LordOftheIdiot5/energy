@@ -1034,7 +1034,8 @@ ${gauge}<p class="ov2-meaning ov2-lv-${F.level}">${esc(F.meaning)}</p>${line}
   }
   // what front-page.js uses of this file: figures, rules and small helpers, so that there is one of each
   const ctx = { root, st, europeNow, NAMES, FLOW_ENDS, esc, fmt, hl, wl, valueOf, least, isFirst, firstNames, lineNote, lost, lostHere, nameOf, madeOf, gasText, gasMonth, gasLittle, gasDay, gasNames, noUse, ageNote, reduceMotion, leftText,
-    mapItems, sidePanel, overviewPanel, priceGap, priceNote, sources, srcAt, backupNote, briefSpark, briefLink, briefSrc, briefFix, cutZoom, cutLine, lostFiles: () => NordlData.lostNote((st.view === 'europe' ? EU_FILES : WORLD_FILES).map(k => FILES[k])), render: () => render() };
+    mapItems, sidePanel, overviewPanel, priceGap, priceNote, sources, srcAt, backupNote, briefSpark, briefLink, briefSrc, briefFix, cutZoom, cutLine, lostFiles: () => NordlData.lostNote((st.view === 'europe' ? EU_FILES : WORLD_FILES).map(k => FILES[k])), load: NordlData.load,
+    show: (view, layer) => { stopPlay(); choose(null); Object.assign(st, { view, layer, sel: view === st.view ? st.sel : null, label: view === 'europe' ? 'Europe' : 'World' }); if (view === 'world') loadWorld(); else render(); } };
   let rw = 0, rt = 0;
   addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const w = root.clientWidth; if (st.d && Math.abs(w - rw) > 60) { rw = w; render(); } }, 150); });
 })();

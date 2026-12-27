@@ -41,17 +41,21 @@
     const L = f.line; if (!L || L.hours.length < HOURS || !num((L.groups || {}).wind)) return null;
     const avg = mean(L.hours.map(h => (h.groups || {}).wind)); return avg > 1000 ? { now: L.groups.wind, avg, q: L.groups.wind / avg } : null;
   }
-  const same = L => L.whole ? '' : ` in the ${L.n} countries with figures for every hour`;
+  // the zones that share the lowest or the highest price (as it is written): by name when they are few, else by number
+  const tied = (Z, z) => { const a = Z.filter(q => eur(q.eur) === eur(z.eur)).map(q => q.name); return a.length > 3 ? `${a.length} price zones` : list(a); };
+  function ends(Z, all) {
+    const a = Z[0], b = Z[Z.length - 1]; if (!a || eur(a.eur) === eur(b.eur)) return '';
+    return `${Z.length < all ? `Among the ${Z.length} of ${all} price zones with a price this hour, power` : 'This hour, power'} is cheapest in ${tied(Z, a)} (${eur(a.eur)} per MWh) and dearest in ${tied(Z, b)} (${eur(b.eur)}).`;
+  }
   function lead(f) {
-    const out = [], Z = f.zones || [], w = wind(f);
-    if (num(f.ren)) out.push(f.old ? `Renewables made ${n0(f.ren)} % of the power in ${f.n} countries. Most of these figures are from ${f.old.at} or earlier (${f.old.ago}).` : `Renewables make ${n0(f.ren)} % of the power in ${f.n} ${f.late ? '' : 'reporting '}countries.`);
+    const out = [], Z = f.zones || [];
+    if (num(f.ren)) out.push(f.old ? `Renewables made ${n0(f.ren)} % of the power in ${f.n} countries. Most of these figures are from ${f.old.at} or earlier, ${f.old.ago}.` : `Renewables make ${n0(f.ren)} % of the power in ${f.n} ${f.late ? '' : 'reporting '}countries.`);
     else out.push(f.lost ? 'Figures for most of Europe could not be loaded, so there is no European total now.' : 'Figures on what Europe makes are still on their way.');
-    if (num(f.ren) && w && Math.abs(w.q - 1) > NOTABLE) out.push(`Wind ${f.old ? 'was' : 'is'} at ${gw(w.now)}${same(f.line)}, against ${gw(w.avg)} on average over ${f.line.hours.length} hours.`);
-    const below = Z.filter(z => z.eur < 0), cheap = Z[0], dear = Z[Z.length - 1];
+    const below = Z.filter(z => z.eur < 0), cheap = Z[0];
     if (below.length >= MANY) out.push(`The lowest price is ${eur(cheap.eur)} per MWh, in ${cheap.name}.`);
     else if (below.length) out.push(`In ${list(below.map(z => z.name))}, power costs less than nothing this hour.`);
-    else if (cheap && dear !== cheap) out.push(`${Z.length < f.allZones ? `Among the ${Z.length} of ${f.allZones} price zones with a price this hour, power` : 'This hour, power'} is cheapest in ${cheap.name} (${eur(cheap.eur)} per MWh) and dearest in ${dear.name} (${eur(dear.eur)}).`);
-    return out.join(' ');
+    else if (cheap) out.push(ends(Z, f.allZones));
+    return out.filter(Boolean).join(' ');
   }
   // explain() gives one sentence that compares, and a second one only when the figures give a reason
   const reason = text => /\. (Wind|Solar) is /.test(text || '');
@@ -83,5 +87,41 @@
     if (!count) return hour ? 'No flow figures for this hour, so no lines are drawn.' : 'We have no flow figures from the last 7 hours, so no lines are drawn.';
     return count < 0.9 * most ? `Lines: power between countries. Only ${count} of ${most} borders have a figure ${hour ? 'for this hour' : 'now'}.` : 'Lines: power between countries, thicker for more.';
   }
-  return { headline, lead, leaders, wind, whyTitle, whyText, reason, bars, world, flows, month, eur, gw, list };
+
+  /* ---------- the other map buttons: { title, lead } each ----------
+   * rows: [{ name, v, least }], one per country with a figure; least: the real share may be higher (small solar is not counted) */
+  const THE = ['Netherlands', 'United Kingdom', 'United States', 'Czech Republic'], the = (n, start) => THE.includes(n) ? (start ? 'The ' : 'the ') + n : n;
+  const pct = v => n0(v) + ' %', some = r => (r.least ? 'at least ' : '') + pct(r.v), byMost = rows => rows.filter(r => num(r.v)).sort((a, b) => b.v - a.v);
+  function renewables(rows) {
+    const R = byMost(rows), neutral = 'How much of the power is renewable?'; if (R.length < 3) return { title: neutral, lead: 'There are too few figures now to compare countries.' };
+    // first for certain: no tie as written, and no other country whose real share could be higher
+    const sure = pct(R[0].v) !== pct(R[1].v) && !R.slice(1).some(r => r.least);
+    return { title: sure ? `${the(R[0].name, true)} has the highest renewable share` : neutral, lead: `Share of each country’s own production, in the latest figures. ${sure ? '' : 'Among the highest: '}${sure ? list(R.slice(0, 3).map(r => `${the(r.name, r === R[0])} ${some(r)}`)) : list(R.slice(0, 3).map(r => `${the(r.name)} with ${some(r)}`))}.` };
+  }
+  function demand(rows, of) {
+    const R = byMost(rows); if (R.length < 3) return { title: 'How much power is used?', lead: 'There are too few figures now to compare countries.' };
+    const tie = gw(R[0].v) === gw(R[1].v);
+    return { title: tie ? 'How much power is used?' : `${the(R[0].name, true)} uses the most power`, lead: `Power used in each country, in the latest figures. ${R.length < of ? `We have figures for ${R.length} of ${of} countries.` : ''}`.trim() };
+  }
+  function co2(rows) {
+    const R = byMost(rows), title = 'How clean is the power?', what = 'CO₂ for each kWh made, our estimate from the fuels in use.'; if (R.length < 3) return { title, lead: what };
+    const a = R[R.length - 1], b = R[0]; return { title, lead: `${what} Lowest in ${the(a.name)} (${n0(a.v)} g), highest in ${the(b.name)} (${n0(b.v)} g).` };
+  }
+  function prices(Z, all) {
+    if (!Z.length) return { title: 'What does power cost?', lead: 'We have no prices for this hour.' };
+    const a = tied(Z, Z[0]), one = Z.filter(z => eur(z.eur) === eur(Z[0].eur)).length === 1;
+    return { title: one && Z.length > 1 ? `Power is cheapest in ${a}` : 'What does power cost?', lead: ends(Z, all) || `The price is ${eur(Z[0].eur)} per MWh in ${tied(Z, Z[0])}.` };
+  }
+  // F: the lines drawn, [{ from, to, mw }] with names; most: how many borders there could be
+  function moving(F, most) {
+    const S = F.slice().sort((a, b) => b.mw - a.mw), f = S[0]; if (!f) return { title: 'Power between countries', lead: flows(0, most, false) };
+    const tie = S[1] && gw(S[1].mw) === gw(f.mw);
+    return { title: tie ? 'Power between countries' : `The largest flow goes from ${the(f.from)} to ${the(f.to)}`, lead: `More dots mean more power, and the arrows show the direction.${F.length < .9 * most ? ` Only ${F.length} of ${most} borders have a figure from the last 7 hours.` : ''}` };
+  }
+  const plants = year => ({ title: 'Every light is a power plant', lead: `The larger the light, the more the plant can produce. The colour shows the fuel. The list is from ${year}: newer plants are missing, and some that have closed are still in it.` });
+  const gas = year => ({ title: 'Gas moves across borders and seas', lead: `The lines are gas pipelines reported as in operation. The orange lights are power plants that run on gas, from a list from ${year}.` });
+  const centres = () => ({ title: 'Where the internet uses power', lead: 'Data centres mapped by volunteers. The list is not complete, and some countries are mapped better than others. How much power each one uses is not known.' });
+  // line and more: the words of outages-large.js, which knows what could be read
+  const outages = s => ({ title: s && s.known ? 'What is reported out of service now' : 'Outages: we don’t know right now', lead: !s ? 'Loading the outages…' : s.line + (s.known ? ' One plant can have several units out, so nothing is added up.' : '') });
+  return { renewables, demand, co2, prices, moving, plants, gas, centres, outages, ends, the, headline, lead, leaders, wind, whyTitle, whyText, reason, bars, world, flows, month, eur, gw, list };
 });

@@ -27,7 +27,7 @@ test('headline and lead: old figures are never "now"', () => {
   const f = { ...base, old: { at: '26 Dec, 21:00 UTC', ago: '5 h ago' } };
   assert.equal(T.headline(f), 'Wind led Europe’s power in the latest figures');
   assert.equal(T.headline({ ...f, n: 3 }), 'Europe’s power in the latest figures');
-  const l = T.lead(f); assert.match(l, /^Renewables made 57 % of the power in 28 countries\. Most of these figures are from 26 Dec, 21:00 UTC or earlier \(5 h ago\)\. Wind was at 115 GW/); assert.doesNotMatch(l, /right now|Wind is/);
+  const l = T.lead(f); assert.match(l, /^Renewables made 57 % of the power in 28 countries\. Most of these figures are from 26 Dec, 21:00 UTC or earlier, 5 h ago\./); assert.doesNotMatch(l, /right now|Wind is/);
 });
 test('headline: below zero in many zones goes first, and counts only prices under zero', () => {
   assert.equal(T.headline({ ...base, zones: zones(-1, -2, -3, -4, -0.4, 0, 90) }), 'Power costs less than nothing in 5 price zones this hour');
@@ -41,11 +41,13 @@ test('lead: prices', () => {
   assert.match(T.lead({ ...base, zones: zones(-5, 40) }), /In Zone 0, power costs/);
   assert.doesNotMatch(T.lead({ ...base, zones: [] }), /cheapest|costs/);
 });
-test('lead: wind is named only when it is far from its own average, for the same countries', () => {
-  assert.match(T.lead(base), /Wind is at 115 GW in the 20 countries with figures for every hour, against 76 GW on average over 24 hours\./);
-  assert.match(T.lead({ ...base, line: line(115000, 76000, 57, 51, { whole: true }) }), /Wind is at 115 GW, against 76 GW/);
-  assert.match(T.lead({ ...base, line: line(40000, 76000) }), /Wind is at 40 GW .* against 76 GW/);
-  for (const l of [line(80000, 76000), null, { ...line(115000, 76000), hours: line(1, 1).hours.slice(0, 5) }, line(900, 500)]) assert.doesNotMatch(T.lead({ ...base, line: l }), /Wind is/);
+test('wind against its average: only with enough hours, and only when wind counts', () => {
+  assert.deepEqual(T.wind(base), { now: 115000, avg: 76000, q: 115000 / 76000 });
+  for (const l of [null, { ...line(115000, 76000), hours: line(1, 1).hours.slice(0, 5) }, line(900, 500)]) assert.equal(T.wind({ ...base, line: l }), null);
+});
+test('lead: zones with the same price are not picked out one by one', () => {
+  assert.match(T.lead({ ...base, zones: zones(3, 151.2, 151, 150.8, 151.4), allZones: 5 }), /cheapest in Zone 0 \(€3 per MWh\) and dearest in 4 price zones \(€151\)\.$/);
+  assert.match(T.lead({ ...base, zones: zones(3, 151.2, 151), allZones: 3 }), /dearest in Zone 2 and Zone 1 \(€151\)/); assert.doesNotMatch(T.lead({ ...base, zones: zones(50, 50.2) }), /cheapest/);
 });
 test('lead: how many countries, and what is missing', () => {
   assert.match(T.lead(base), /^Renewables make 57 % of the power in 28 reporting countries\./); assert.match(T.lead({ ...base, late: true }), /^Renewables make 57 % of the power in 28 countries\./);
@@ -76,5 +78,25 @@ test('world: only countries with the same month are compared', () => {
 test('flows: missing borders are said, never drawn as nothing', () => {
   assert.match(T.flows(0, 50, true), /^No flow figures for this hour/); assert.match(T.flows(0, 0, false), /no flow figures from the last 7 hours/);
   assert.match(T.flows(20, 50, true), /Only 20 of 50 borders have a figure for this hour/); assert.doesNotMatch(T.flows(48, 50, true), /Only/);
+});
+const R = (...a) => a.map(([name, v, least]) => ({ name, v, least: !!least }));
+test('renewables: a first place only when it is certain', () => {
+  const w = T.renewables(R(['Austria', 95], ['Norway', 97, true], ['Spain', 60])); assert.equal(w.title, 'Norway has the highest renewable share'); assert.match(w.lead, /Norway at least 97 %, Austria 95 % and Spain 60 %\.$/);
+  const maybe = T.renewables(R(['Austria', 95], ['Norway', 90, true], ['Spain', 60])); assert.equal(maybe.title, 'How much of the power is renewable?'); assert.match(maybe.lead, /Among the highest: Austria with 95 %, Norway with at least 90 %/);
+  assert.equal(T.renewables(R(['Austria', 95.2], ['Norway', 95.4], ['Spain', 60])).title, 'How much of the power is renewable?', 'the same as written'); assert.match(T.renewables(R(['Austria', null], ['Spain', 60])).lead, /too few/);
+});
+test('demand, CO₂ and prices', () => {
+  assert.deepEqual(T.demand(R(['Germany', 60000], ['France', 50000], ['Netherlands', 12000]), 32), { title: 'Germany uses the most power', lead: 'Power used in each country, in the latest figures. We have figures for 3 of 32 countries.' });
+  assert.match(T.demand(R(['Netherlands', 60000], ['France', 50000], ['Spain', 12000]), 3).title, /^The Netherlands uses/); assert.equal(T.demand(R(['Germany', 60010], ['France', 60000], ['Spain', 1]), 3).title, 'How much power is used?');
+  assert.match(T.co2(R(['Poland', 600], ['Norway', 20], ['Spain', 100])).lead, /our estimate .* Lowest in Norway \(20 g\), highest in Poland \(600 g\)\.$/);
+  assert.equal(T.prices(zones(-5, 40), 2).title, 'Power is cheapest in Zone 0'); assert.equal(T.prices(zones(1, 1, 40), 3).title, 'What does power cost?'); assert.match(T.prices([], 44).lead, /no prices for this hour/); assert.match(T.prices(zones(50), 44).lead, /^The price is €50 per MWh in Zone 0/);
+});
+test('flows between countries, and none', () => {
+  const F = [{ from: 'France', to: 'Spain', mw: 3000 }, { from: 'Germany', to: 'Netherlands', mw: 3800 }]; assert.equal(T.moving(F, 2).title, 'The largest flow goes from Germany to the Netherlands'); assert.match(T.moving(F, 50).lead, /Only 2 of 50 borders/);
+  assert.match(T.moving([], 50).lead, /no flow figures from the last 7 hours/); assert.equal(T.moving([{ ...F[0], mw: 3001 }, F[0]], 2).title, 'Power between countries');
+});
+test('fixed layers: the age and the limits of the lists are said', () => {
+  assert.match(T.plants(2021).lead, /list is from 2021: newer plants are missing/); assert.match(T.gas(2021).lead, /reported as in operation/); assert.match(T.centres().lead, /not complete/);
+  assert.equal(T.outages({ known: false, line: 'Large outages: we don’t know right now.' }).title, 'Outages: we don’t know right now'); assert.match(T.outages({ known: true, line: '3 large power plants on the map with a unit out.' }).lead, /nothing is added up/); assert.match(T.outages(null).lead, /Loading/);
 });
 console.log(`PASS ${n} tests of the front page's sentences`);

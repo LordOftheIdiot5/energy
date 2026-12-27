@@ -14,19 +14,19 @@ let n = 0; const ok = name => { n++; console.log('ok -', name); };
     const p = await browser.newPage({ viewport: { width, height }, colorScheme: scheme, reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(String(e)));
     await p.route('**/front-page-test', r => r.fulfill({ contentType: 'text/html', body: PAGE }));
     // not in the public build before index.html uses them, so they come from the repository
-    for (const f of ['front-text.js', 'front-page.js', 'front-page.css']) await p.route('**/' + f, r => r.fulfill({ path: path.join(__dirname, '..', f) }));
+    for (const f of ['front-text.js', 'living-map.js', 'front-page.js', 'front-page.css', 'data/living-map-v1.json', 'data/living-map-layers-v1.json']) await p.route('**/' + f, r => r.fulfill({ path: path.join(__dirname, '..', f) }));
     if (more) await more(p); await p.goto(new URL('front-page-test', base).href, { waitUntil: 'domcontentloaded' }); const lost = []; p.on('requestfailed', r => lost.push(r.url() + ' ' + r.failure().errorText));
     await p.locator('.fp-cards h2').first().waitFor({ timeout: 30000 }).catch(async e => { throw new Error(`The page did not draw at ${width} ${scheme}. It says: ${flat(await p.locator('#ov2').innerText()).slice(0, 200)}. Errors: ${errors}. Lost: ${lost}. ${e.message.split('\n')[0]}`); }); return { p, errors };
   };
   try {
     for (const [w, h] of SIZES) for (const scheme of ['light', 'dark']) {
-      const { p, errors } = await open(w, h, scheme), label = `${w} ${scheme}`; await p.waitForTimeout(600);
+      const { p, errors } = await open(w, h, scheme), label = `${w} ${scheme}`; await p.waitForFunction(() => NordlFront.map.report().shapes > 40, null, { timeout: 15000 }); await p.waitForTimeout(700);
       const r = await p.evaluate(() => {
         const shown = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, name = e => e.className.baseVal ?? e.className;
         const small = [], low = [], walk = document.createTreeWalker(document.querySelector('#ov2'), NodeFilter.SHOW_TEXT);
         while (walk.nextNode()) { const e = walk.currentNode.parentElement; if (!walk.currentNode.data.trim() || !shown(e) || e.closest('svg,.ov2-sr,style')) continue; if (parseFloat(getComputedStyle(e).fontSize) < 14) small.push(name(e) + ':' + walk.currentNode.data.trim().slice(0, 30)); }
-        document.querySelectorAll('#ov2 :is(button,select,summary,input)').forEach(e => { if (shown(e) && e.getBoundingClientRect().height < 43.5) low.push(e.textContent.trim().slice(0, 30) || e.id); });
-        return { wide: document.documentElement.scrollWidth - innerWidth, small: [...new Set(small)].slice(0, 12), low: [...new Set(low)].slice(0, 12), shapes: document.querySelectorAll('.fp-c').length, h1: document.querySelectorAll('h1').length, title: document.querySelector('.fp-h1').textContent };
+        document.querySelectorAll('#ov2 :is(button,select,summary,label,input:not([type=checkbox]))').forEach(e => { if (shown(e) && e.getBoundingClientRect().height < 43.5) low.push(e.textContent.trim().slice(0, 30) || e.id); });
+        return { wide: document.documentElement.scrollWidth - innerWidth, small: [...new Set(small)].slice(0, 12), low: [...new Set(low)].slice(0, 12), shapes: NordlFront.map.report().shapes, texts: NordlFront.map.report().texts, h1: document.querySelectorAll('h1').length, title: document.querySelector('.fp-h1').textContent };
       });
       if (shots) await p.screenshot({ path: `${shots}/front-${w}-${scheme}.png`, fullPage: true });
       assert.deepEqual(errors, [], label); assert.ok(r.wide <= 0, `${label}: ${r.wide} px too wide`); assert.deepEqual(r.small, [], `${label}: text under 14 px`); assert.deepEqual(r.low, [], `${label}: buttons under 44 px`);
@@ -38,24 +38,34 @@ let n = 0; const ok = name => { n++; console.log('ok -', name); };
       await p.locator('.fp-cuts').scrollIntoViewIfNeeded(); await p.waitForFunction(() => !/Loading/.test(document.querySelector('.fp-cuts').textContent), null, { timeout: 20000 });   // the live file, or that it is not known
       for (const q of ['.fp-gasuse', '.fp-cuts', '.fp-cards']) assert.ok((await text(q)).length > 60, q);
       const all = await text('.fp-cards'); for (const t of [/frequency/i, /running/i, /import/i, /reservoir|water/i]) assert.match(all, t, 'the detail keeps ' + t);
-      const seen = new Set(), look = () => p.evaluate(() => [...document.querySelectorAll('.fp-c')].map(e => e.style.fill).join());
-      for (const l of ['price', 'flows', 'demand', 'co2', 'ren']) { await p.locator(`[data-layer=${l}]`).click(); assert.equal(await p.locator(`[data-layer=${l}]`).getAttribute('aria-pressed'), 'true', l); assert.equal(await p.locator('.fp-layers [aria-pressed=true]').count(), 1); seen.add(await look()); }
-      assert.equal(seen.size, 5, 'each layer colours the map in its own way');
-      ok('layers and the parts that must not be lost');
-      await p.locator('#fp-land').selectOption('NO'); assert.match(await text('.fp-cardin'), /renewable|No figure/); assert.equal(await p.locator('.fp-c.on').getAttribute('data-k'), 'NO');
-      await p.locator('[data-layer=price]').click(); assert.equal(await p.locator('#fp-land').inputValue(), 'NO', 'another layer keeps the country'); assert.match(await text('.fp-cardin'), /€/);
-      await p.locator('.fp-c[data-k=FI]').click(); assert.equal(await p.locator('#fp-land').inputValue(), 'FI', 'a click on the map'); await p.locator('[data-layer=ren]').click(); await p.locator('#fp-land').selectOption(''); ok('a country from the list');
-      // each hour: lines only where that hour has flow figures; else it is said
-      const hours = +(await p.locator('#ov2-hour').getAttribute('max')); assert.ok(hours > 6); let none = 0;
+      const report = () => p.evaluate(() => { const { at, ...r } = NordlFront.map.report(); return r; }), press = async k => { await p.locator(`[data-map=${k}]`).click(); await p.waitForTimeout(120); assert.equal(await p.locator('[data-map][aria-pressed=true]').getAttribute('data-map'), k); };
+      await p.waitForFunction(() => !/…/.test(document.querySelector('.fp-figs').textContent) && document.querySelectorAll('.fp-key span i').length > 5, null, { timeout: 20000 });
+      const heads = new Set(), figs = async () => (await p.locator('.fp-figs .fp-num').allInnerTexts()).map(flat);
+      for (const [k, coloured] of Object.entries({ plants: 0, flows: 1, prices: 1, ren: 1, demand: 1, co2: 1, gas: 0, centres: 0, outages: 0, overview: 0 })) {
+        await press(k); if (k === 'outages') await p.waitForFunction(() => !/Loading/.test(document.querySelector('.fp-lead').textContent), null, { timeout: 15000 });
+        const m = await report(), f = await figs(); if (k === 'outages' && f.length && f[0] !== '0') assert.ok(m.rings > 0, 'rings on the map'); heads.add(await text('.fp-h1')); assert.equal(m.colours > 0, !!coloured, k + ' colours'); if (shots) await p.screenshot({ path: `${shots}/view-${k}.png` });
+        if (coloured && k !== 'flows') assert.ok(m.texts > 8, `${k}: ${m.texts} figures on the map`); if (!['flows', 'outages'].includes(k)) assert.equal(f.length, 4, k + ' figures'); assert.ok(!f.some(t => /NaN|undefined|…|null/.test(t)), `${k}: ${f}`); assert.doesNotMatch(await text('.fp-say'), /NaN|undefined/);
+      }
+      assert.ok(heads.size > 7, [...heads].join(' | ')); ok('ten map buttons, and the parts that must not be lost');
+      await press('gas'); await p.locator('.fp-ly summary').click(); await p.locator('.fp-ly input[value=centres]').check(); assert.deepEqual((await p.evaluate(() => NordlFront.state().on)).sort(), ['centres', 'pipes', 'plants']); assert.match(await text('.fp-key'), /OpenStreetMap/);
+      await p.keyboard.press('Escape'); assert.equal(await p.locator('.fp-ly').getAttribute('open'), null); ok('layers can be combined');
+      await press('ren'); await p.locator('#fp-land').selectOption('NO'); await p.waitForFunction(() => !/Loading/.test(document.querySelector('.fp-cardin').textContent), null, { timeout: 15000 });
+      const joined = await text('.fp-cardin'); for (const t of [/renewable/, /used|use not known/, /capacity in the 2021 list/, /Data centres/, /Out of service now/, /All its figures and sources/]) assert.match(joined, t); if (shots) await p.screenshot({ path: `${shots}/card.png` });
+      await press('prices'); assert.equal(await p.locator('#fp-land').inputValue(), 'NO', 'another map keeps the country'); await p.locator('#fp-land').selectOption(''); await p.waitForTimeout(100);
+      const at = await p.evaluate(() => { const r = document.querySelector('.fp-map').getBoundingClientRect(), q = NordlFront.map.report().at('FR'); return [r.x + q[0], r.y + q[1]]; }); await p.mouse.move(...at); assert.match(await text('.fp-tip'), /France/); await p.mouse.click(...at); assert.equal(await p.locator('#fp-land').inputValue(), 'FR', 'a click on the map');
+      const zoom = (await report()).zoom; await p.mouse.wheel(0, 300); await p.waitForTimeout(150); assert.equal((await report()).zoom, zoom, 'the wheel scrolls the page, not the map'); assert.ok(await p.evaluate(() => scrollY) > 100); await p.evaluate(() => scrollTo(0, 0));
+      await p.locator('[data-zoom="1.5"]').click(); await p.waitForTimeout(100); assert.ok((await report()).zoom > zoom); await p.locator('[data-zoom="0"]').click(); assert.equal(await p.locator('#fp-land').inputValue(), ''); ok('a country from the list and the map, zoom, and the page scrolls');
+      // each hour: lines only where that hour has flow figures; else it is said. An hour has colours, so Overview gives way to Renewables
+      await press('overview'); const hours = +(await p.locator('#ov2-hour').getAttribute('max')); assert.ok(hours > 6); let none = 0;
       for (const i of [0, Math.floor(hours / 2), hours - 1]) {
-        await p.locator('#ov2-hour').evaluate((e, i) => { e.value = i; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, i);
-        const lines = await p.locator('.fp-fl g').count(), said = await text('.fp-key'); if (!lines) { none++; assert.match(said, /No flow figures for this hour/); } else assert.doesNotMatch(said, /No flow figures/);
-        assert.match(await text('.fp-play output'), /UTC$/); }
-      ok(`playback hours (${none} of 3 without flows)`);
+        await p.locator('#ov2-hour').evaluate((e, i) => { e.value = i; e.dispatchEvent(new Event('input', { bubbles: true })); }, i); await p.waitForTimeout(80);
+        const m = await report(), key = await text('.fp-key'); assert.ok(m.colours > 1); if (!m.lines) { none++; assert.match(key, /No flow figures for this hour/); } else assert.doesNotMatch(key, /No flow figures/); assert.match(await text('.fp-play output'), /UTC$/); }
+      assert.equal(await p.locator('[data-map][aria-pressed=true]').getAttribute('data-map'), 'ren'); ok(`playback hours (${none} of 3 without flows)`);
       const before = await text('.fp-play output'); await p.locator('#fp-go').click(); await p.waitForTimeout(2600); assert.notEqual(await text('.fp-play output'), before); await p.locator('#fp-go').click(); ok('play and pause');
-      await p.locator('.fp-area [data-view=world]').click(); await p.locator('.fp-hero[data-area=world] .fp-c').first().waitFor(); await p.waitForFunction(() => !/Loading/.test(document.querySelector('.fp-lead').textContent), null, { timeout: 15000 });
-      assert.ok(await p.locator('.fp-play').isHidden()); assert.equal(await p.locator('.fp-layers button').count(), 5); if (shots) await p.screenshot({ path: `${shots}/front-world.png` });
-      assert.deepEqual(errors, []); await p.close(); ok('the world');
+      const still = await report(); await p.waitForTimeout(400); assert.equal((await report()).frames, still.frames, 'nothing is drawn while nothing changes and motion is off');
+      await press('world'); await p.waitForFunction(() => !/Loading/.test(document.querySelector('.fp-lead').textContent), null, { timeout: 15000 }); assert.ok(await p.locator('.fp-play').isHidden());
+      for (const l of ['wind', 'solar', 'crude', 'refining', 'ws']) { await p.locator(`.fp-key [data-layer=${l}]`).click(); await p.waitForTimeout(80); assert.equal(await p.locator('.fp-key [aria-pressed=true]').getAttribute('data-layer'), l); const m = await report(); assert.ok(m.colours > 1 && m.shapes > 150, l); }
+      if (shots) await p.screenshot({ path: `${shots}/view-world.png` }); assert.deepEqual(errors, []); await p.close(); ok('the world, five maps');
     }
     {
       // The flows in the file may be days old, and then no line may be drawn. Here the same file is moved in time, so that its newest flows are from the last hour.
@@ -63,10 +73,14 @@ let n = 0; const ok = name => { n++; console.log('ok -', name); };
       Object.values(doc.flows).forEach(f => { if (f.latest) f.latest.timeUtc = newest; });
       const moved = JSON.stringify(doc).replace(/"(20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?)Z?"/g, (m, t) => { const d = new Date(Date.parse(t + 'Z') + by); return isNaN(d) ? m : `"${d.toISOString().slice(0, 19)}Z"`; });
       const { p, errors } = await open(1440, 900, 'dark', p => p.route('**/data/europe-grid-v1.json*', r => r.fulfill({ contentType: 'application/json', body: moved }))), card = async () => flat(await p.locator('.fp-cardin').innerText());
-      await p.locator('[data-layer=flows]').click(); await p.locator('.fp-fl g').first().waitFor({ state: 'attached' }); const all = await p.locator('.fp-fl g').count(); assert.ok(all > 20, `${all} lines`); assert.ok(await p.locator('.fp-gw').count() > 5);
-      assert.match(await card(), /Largest flows now .* measured links carry [0-9.]+ GW/); if (shots) await p.screenshot({ path: `${shots}/front-flows.png` });
-      await p.locator('#fp-land').selectOption('DE'); const own = await p.locator('.fp-fl g:not(.dim)').count(); assert.ok(own > 2 && own < all, 'only the lines of the chosen country stay bright'); assert.match(await card(), /Power (coming in from|going out to)/);
-      if (shots) await p.screenshot({ path: `${shots}/front-flows-de.png` }); assert.deepEqual(errors, []); await p.close(); ok(`flows: ${all} lines, ${own} of Germany`);
+      const report = () => p.evaluate(() => { const { at, ...r } = NordlFront.map.report(); return r; });
+      await p.locator('[data-map=flows]').click(); await p.waitForFunction(() => NordlFront.map.report().lines > 0, null, { timeout: 15000 }); await p.waitForTimeout(150); const { lines: all, texts } = await report(); assert.ok(all > 40, `${all} lines`); assert.ok(texts > 8);
+      assert.match(await p.locator('.fp-h1').innerText(), /largest flow goes from|Power between countries/); if (shots) await p.screenshot({ path: `${shots}/front-flows.png` });
+      await p.locator('#fp-land').selectOption('DE'); await p.waitForTimeout(200); const own = (await report()).bright; assert.ok(own > 2 && own < all, 'only the lines of the chosen country stay bright'); assert.match(await card(), /Power (coming in from|going out to)/);
+      if (shots) await p.screenshot({ path: `${shots}/front-flows-de.png` });
+      // with motion the dots move, but only while the map can be seen
+      await p.emulateMedia({ reducedMotion: 'no-preference' }); await p.locator('#fp-land').selectOption(''); const f1 = (await report()).frames; await p.waitForTimeout(700); const f2 = (await report()).frames; assert.ok(f2 - f1 > 3, `${f2 - f1} pictures in 0.7 s`);
+      await p.evaluate(() => scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(500); const f3 = (await report()).frames; await p.waitForTimeout(500); assert.equal((await report()).frames, f3, 'nothing is drawn off the screen'); assert.deepEqual(errors, []); await p.close(); ok(`flows: ${all} lines, ${own} of Germany`);
     }
     console.log(`PASS ${n} checks of the new front page`);
   } finally { await browser.close(); }
