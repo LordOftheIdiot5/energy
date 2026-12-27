@@ -8,6 +8,7 @@
   'use strict';
   const root = document.getElementById('ov2');
   if (!root) return;
+  const front = window.NordlFront || null;   // without that file this page draws everything itself, as before
   // without these two scripts it would stop halfway, on "Loading" or blank: the older overview stands here instead
   if (!window.NordlGeneration || !window.NordlOutages) { dispatchEvent(new Event('energy:overview-v2-failed')); return; }
 
@@ -517,6 +518,7 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
     ] : [];
     const layers = isEU ? EU_LAYERS : WORLD_LAYERS;
     root.classList.toggle('ov2-static', !st.anim || reduceMotion());
+    if (front) { front.draw(ctx, { T, S, Z, noEU, fr, old, why, part, late, nz, kp, cards: isEU ? charts : null }); wire(); st.anim = false; return; }
     root.innerHTML = `
 <div class="ov2-head"><p class="ov2-eyebrow">${isEU ? (old ? 'LATEST FIGURES · Europe' : '<span class="ov2-live" aria-hidden="true"></span>LIVE · Europe') : 'MONTHLY · Ember monthly data'}</p>
 <h1 class="ov2-title">${title}</h1>${isEU && fr ? `<p class="ov2-fresh">${esc(old ? `Newest: ${fr.text.slice(5)}` : fr.text)}</p>` : ''}<p class="ov2-lede">${head}</p>${NordlData.lostNote((isEU ? EU_FILES : WORLD_FILES).map(k => FILES[k]))}</div>
@@ -539,15 +541,15 @@ ${isEU ? charts(T) : ''}
   // Power cuts now (outages-now.js). The file runs out by itself: when no new one can be read, the dots go and the line says so.
   function loadCuts() {
     if (!window.NordlOutages) return;
-    return NordlOutages.load(get).then(d => { st.cuts = d || st.cuts || {}; if (st.view === 'europe' && !st.timer && !root.contains(document.activeElement)) render(); else cutsRefresh(); });
+    return NordlOutages.load(get).then(d => { st.cuts = d || st.cuts || {}; if (!front && st.view === 'europe' && !st.timer && !root.contains(document.activeElement)) render(); else cutsRefresh(); });
   }
   function cutsRefresh() {   // the visitor is using the map: change only the dots and the line, and keep the keyboard's place
     const g = root.querySelector('.ov2-cutdots'), p = root.querySelector('.ov2-cuts'), z = root.querySelector('.ov2-cutzoom'); if (g) g.innerHTML = cutDots(); if (z) z.innerHTML = cutZoom(); if (p) p.innerHTML = cutLine();
   }
-  const cutsOn = () => st.view === 'europe' && st.hour == null && st.showCuts;
+  const cutsOn = () => !!front || (st.view === 'europe' && st.hour == null && st.showCuts);
   // a phone's map of Europe is too small to press one power cut on, so the UK stands below it once more, larger
   function cutZoom() {
-    if (!cutsOn() || !NordlOutages.usable(st.cuts) || root.clientWidth >= 640) return '';
+    if (!cutsOn() || !NordlOutages.usable(st.cuts) || (!front && root.clientWidth >= 640)) return '';
     const V = st.geo.europe;
     return `<svg viewBox="78 136 172 190" role="img" aria-label="Power outages in the UK, larger map" class="ov2-cutsvg"><rect x="78" y="136" width="172" height="190" fill="#0a1722"/><path d="${V.land}" fill="#17303f" stroke="#3a6782" stroke-width=".4"/>${cutDots(.95)}</svg>`;
   }
@@ -568,7 +570,7 @@ ${isEU ? charts(T) : ''}
   let cutsNear = null;
   function askCuts() {
     if (cutsNear) cutsNear.disconnect(); cutsNear = null;
-    const card = root.querySelector('.ov2-mapcard'); if (st.cuts || st.cutsAsked || !cutsOn() || !card || !window.NordlOutages) return;
+    const card = root.querySelector(front ? '.fp-cuts' : '.ov2-mapcard'); if (st.cuts || st.cutsAsked || !cutsOn() || !card || !window.NordlOutages) return;
     cutsNear = new IntersectionObserver(e => { if (!e.some(x => x.isIntersecting)) return; cutsNear.disconnect(); st.cutsAsked = true; loadCuts(); }, { rootMargin: '300px' });
     cutsNear.observe(card);
   }
@@ -588,7 +590,7 @@ ${isEU ? charts(T) : ''}
     const play = root.querySelector('[data-play]');
     if (play) play.onclick = () => { if (st.timer) { stopPlay(); render(); } else startPlay(); };
     root.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { stopPlay(); const i = +b.dataset.hour; choose(i >= st.d.hours.length - 1 ? null : i); render();
-      const again = root.querySelector('[data-hour="' + i + '"].ov2-mkchip'); if (again) again.focus(); });
+      const again = root.querySelector('[data-hour="' + i + '"]:is(.ov2-mkchip,.fp-hours button)'); if (again) again.focus(); });
     const live = root.querySelector('[data-live]');
     if (live) live.onclick = () => { stopPlay(); choose(null); render(); };
     // hover / tap cards
@@ -605,7 +607,7 @@ ${isEU ? charts(T) : ''}
   function startPlay() {
     if (st.d.hours.length < 2) return;
     choose(0);
-    st.timer = setInterval(() => { if (st.hour == null || st.hour >= st.d.hours.length - 1) { stopPlay(); st.hour = null; render(); return; } st.hour++; render(); }, reduceMotion() ? 1400 : 700);
+    st.timer = setInterval(() => { if (st.hour == null || st.hour >= st.d.hours.length - 1) { stopPlay(); st.hour = null; render(); return; } st.hour++; if (front) front.step(ctx); else render(); }, reduceMotion() ? 1400 : 700);
     render();
   }
   function stopPlay() { if (st.timer) { clearInterval(st.timer); st.timer = null; } }
@@ -621,11 +623,9 @@ ${chips.length ? `<div class="ov2-mkchips" role="group" aria-label="Notable hour
 ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
   }
 
-  function mapSvg() {
-    const isEU = st.view === 'europe', V = st.geo[st.view], L = LAYERS[st.layer];
-    if (!isEU && st.ember === null) { st.items = []; return '<p class="ov2-loading">Loading world data…</p>'; }
-    const narrow = root.clientWidth < 640, pad = isEU ? 60 : 70;
-    const vx = isEU && narrow ? 92 : 0, vw = isEU && narrow ? 788 : 1000;
+  // the values of the chosen layer: { items: what stands on the map, zoneMode, hKey }. st.items is what totals and lists are made from
+  function mapItems() {
+    const isEU = st.view === 'europe', V = st.geo[st.view];
     let codes = Object.keys(V.anchors).filter(k => isEU || !EUROPE_SMALL.includes(k));
     if (!isEU) { const kept = [];   // largest values first; skip a column that would stand on top of a larger one
       codes.filter(k => valueOf(k) != null).sort((a, b) => valueOf(b) - valueOf(a)).forEach(k => { const [x, y] = V.anchors[k];
@@ -641,6 +641,14 @@ ${sel ? `<p class="ov2-mkdetail">${esc(sel.detail)}</p>` : ''}`;
     st.items = isEU ? items.slice() : Object.keys(Object.assign({}, V.countries, V.anchors)).map(k => ({ key: k, code: k, name: NAMES[k] || k, v: valueOf(k) })).filter(x => x.v != null);
     // monthly gas figures: on the same scale, drawn paler with a dashed outline; st.items (total, highest, lowest) does not have them
     if (isEU && st.layer === 'gas') codes.forEach(k => { const m = gasMonth(k); if (m && V.anchors[k]) items.push({ key: k, sel: k, code: k, name: nameOf(k), v: m.value, at: V.anchors[k], month: m }); });
+    return { items, zoneMode, hKey };
+  }
+  function mapSvg() {
+    const isEU = st.view === 'europe', V = st.geo[st.view], L = LAYERS[st.layer];
+    if (!isEU && st.ember === null) { st.items = []; return '<p class="ov2-loading">Loading world data…</p>'; }
+    const narrow = root.clientWidth < 640, pad = isEU ? 60 : 70;
+    const vx = isEU && narrow ? 92 : 0, vw = isEU && narrow ? 788 : 1000;
+    const { items, zoneMode, hKey } = mapItems();
     const vals = items.map(x => x.v), l0 = st.layer === 'ren';
     const vmax = L.max || Math.max(1, ...vals), H = isEU ? (zoneMode ? 110 : 150) : 95, W = isEU ? (zoneMode ? 11 : 13) : 8;
     const inScope = k => isEU ? !!V.anchors[k] : true;
@@ -1020,6 +1028,10 @@ ${gauge}<p class="ov2-meaning ov2-lv-${F.level}">${esc(F.meaning)}</p>${line}
       : ['Ember, Monthly Electricity Data (CC BY 4.0), adapted by Nordl', 'US grid: EIA Form EIA-930 (public domain)', (st.oil && st.oil.attribution) || 'Source: JODI Oil World Database (jodidata.org), adapted by Nordl'];
     return a.map(esc).join(' · ') + (st.view === 'europe' ? ' · CO₂ is our estimate from the generation mix (IPCC lifecycle medians).' : '') + ' · Map: Natural Earth (public domain). Each country shows its own data time; countries without recent data are left grey.';
   }
+  // what front-page.js uses of this file: figures, rules and small helpers, so that there is one of each
+  const ctx = { root, st, europeNow, NAMES, FLOW_ENDS, esc, fmt, hl, wl, valueOf, least, isFirst, firstNames, lineNote, lost, lostHere, nameOf, madeOf, gasText, gasMonth, gasLittle, gasDay, gasNames, noUse, ageNote, reduceMotion, leftText,
+    mapItems, sidePanel, overviewPanel, priceGap, priceNote, sources, srcAt, backupNote, briefSpark, briefLink, briefSrc, briefFix, cutZoom, cutLine, lostFiles: () => NordlData.lostNote((st.view === 'europe' ? EU_FILES : WORLD_FILES).map(k => FILES[k])), load: NordlData.load, hour: i => { stopPlay(); choose(i); render(); }, play: () => { if (st.timer) { stopPlay(); render(); } else startPlay(); },
+    show: (view, layer) => { stopPlay(); choose(null); Object.assign(st, { view, layer, sel: view === st.view ? st.sel : null, label: view === 'europe' ? 'Europe' : 'World' }); if (view === 'world') loadWorld(); else render(); } };
   let rw = 0, rt = 0;
   addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const w = root.clientWidth; if (st.d && Math.abs(w - rw) > 60) { rw = w; render(); } }, 150); });
 })();

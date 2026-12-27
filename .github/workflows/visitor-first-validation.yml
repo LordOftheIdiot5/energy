@@ -189,6 +189,26 @@ on:
       - tests/test_region_power.py
       - tests/test_norway_wind.py
       - tests/test_overview_insights.cjs
+      - front-text.js
+      - front-page.js
+      - front-page.css
+      - tests/front-page.html
+      - tests/test_front_text.cjs
+      - tests/test_front_page_browser.cjs
+      - living-map.js
+      - map-frame.js
+      - map-frame.css
+      - page-parts.js
+      - page-parts.css
+      - tests/map-frame-example.html
+      - tests/map-frame-places.html
+      - data/living-map-world-v1.json
+      - tests/test_map_frame_browser.cjs
+      - data/living-map-v1.json
+      - data/living-map-layers-v1.json
+      - scripts/build_living_map.py
+      - tests/test_living_map.py
+      - tests/test_living_map.cjs
       - data/europe-large-plants-v1.json
       - overview-v2.css
       - overview-world.js
@@ -248,6 +268,11 @@ jobs:
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-overview-http.log 2>&1 &
           sleep 1
           node tests/test_overview_insights.cjs
+          node tests/test_front_text.cjs
+          node tests/test_living_map.cjs
+          python3 tests/test_living_map.py
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_frame_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_front_page_browser.cjs
           node tests/test_prices_answer.cjs
           node tests/test_weather_answer.cjs
           node tests/test_planned_answer.cjs

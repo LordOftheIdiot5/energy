@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- One page with several places: world, Europe and the regions, from one definition. Not published. The addresses are those of today's power-map.html (?region=china).
+     Opened at the root of the site by tests/test_map_frame_browser.cjs. -->
+<html lang="en"><head><meta charset="utf-8"><title>Map places example</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="map-frame.css"><style>body{margin:0;font:16px/1.55 system-ui}main{padding:32px 5vw;min-height:900px}</style></head><body>
+<div id="top"></div><main><h2 id="below"></h2></main>
+<script src="living-map.js"></script><script src="map-frame.js"></script>
+<script>
+  const F = NordlMapFrame, n0 = v => Math.round(v).toLocaleString('en-GB'), spots = F.places();
+  spots.europe.old = ['eu'];                                   // another name that also opens this place
+  spots.china.note = 'Provinces are not in the list.';         // a place can say something of its own
+  const inPlace = f => { const p = spots[f.state().place] || spots.world, L = f.layers; return !L ? [] : L.plants.filter(q => p.codes ? p.codes.includes(q[5]) : p.part && p.area === 'world' ? L.part[q[5]] === p.part : true); };
+  const frame = F.create(document.getElementById('top'), {
+    label: 'Power map', address: 'region', places: { label: 'Choose a place', items: spots },
+    views: {
+      plants: { name: 'Power plants', layers: ['plants'], say: f => ({ title: 'Power plants: ' + (spots[f.state().place] || spots.world).name, lead: 'Each light is a power plant. The brighter it is, the more it can make.', figs: [[f.layers ? n0(inPlace(f).length) : f.wait, '', 'plants on this map']] }) },
+      gas: { name: 'Gas', layers: ['pipes', 'plants'], only: [4], say: () => ({ title: 'Gas pipelines and gas power', lead: 'Lines are pipelines in operation.' }) },
+      centres: { name: 'Data centres', layers: ['centres'], say: () => ({ title: 'Data centres', lead: 'Mapped by OpenStreetMap volunteers.' }) }
+    },
+    extra: { places: { name: 'Example points', marks: () => [{ at: [104, 34], kind: 'ring', colour: '#ffe08a', html: '<b>In China</b>' }, { at: [-60, -18], kind: 'dot', size: 9, colour: '#ffe08a', html: '<b>In South America</b>' }] } },
+    on: { place: k => { document.getElementById('below').textContent = spots[k].name; } }
+  });
+  document.getElementById('below').textContent = spots[frame.state().place].name;
+</script></body></html>
