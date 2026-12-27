@@ -190,6 +190,10 @@ on:
       - tests/test_front_text.cjs
       - tests/test_front_page_browser.cjs
       - living-map.js
+      - map-frame.js
+      - map-frame.css
+      - tests/map-frame-example.html
+      - tests/test_map_frame_browser.cjs
       - data/living-map-v1.json
       - data/living-map-layers-v1.json
       - scripts/build_living_map.py
@@ -257,6 +261,7 @@ jobs:
           node tests/test_front_text.cjs
           node tests/test_living_map.cjs
           python3 tests/test_living_map.py
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_frame_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_front_page_browser.cjs
           node tests/test_prices_answer.cjs
           node tests/test_weather_answer.cjs
