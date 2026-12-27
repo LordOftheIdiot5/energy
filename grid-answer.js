@@ -42,13 +42,17 @@
     return out;
   }
   const CABLE = { INTFR: 'FR', INTIFA2: 'FR', INTELEC: 'FR', INTIRL: 'IE', INTEW: 'IE', INTGRNL: 'IE', INTNED: 'NL', INTNEM: 'BE', INTNSL: 'NO', INTVKL: 'DK' };
+  /* The neighbours each country has a line or cable to. Statnett writes exactly 0 for the four Norwegian sea cables all the time (every reading of
+     26-27 Dec 2026, while ENTSO-E measured 1.2 GW from Germany), and zeros are not in our file. So a neighbour that is not in Statnett's reading is
+     not known, never zero, and the country gets no total from it. */
+  const TO = { NO: ['SE', 'FI', 'DK', 'DE', 'NL', 'GB'], SE: ['NO', 'FI', 'DK', 'DE', 'PL', 'LT'], FI: ['SE', 'NO', 'EE'], DK: ['NO', 'SE', 'DE', 'NL', 'GB'], EE: ['FI', 'LV'], LV: ['EE', 'LT'], LT: ['LV', 'SE', 'PL'] };
   // Every reading of the borders: { t, end, net (positive = takes in; null = not known), nb: [{ k, mw }], unsure: [{ k, mw }], src, url }
   function borders(d, eg, gb, k) {
     const out = [], s = d && d.grid, land = z => (z === 'EN' ? 'GB' : String(z).replace(/\d+$/, '')), list = o => Object.entries(o).filter(([, mw]) => Math.abs(mw) >= .5).map(([c, mw]) => ({ k: c, mw })).sort((a, b) => Math.abs(b.mw) - Math.abs(a.mw));
     if (s && s.byCountry && s.byCountry[k] && Array.isArray(s.flows) && s.flows.length) {
       const by = {}; s.flows.forEach(f => { const a = land(f.from), b = land(f.to); if (a === b || !num(f.mw)) return; if (b === k) by[a] = (by[a] || 0) + f.mw; if (a === k) by[b] = (by[b] || 0) - f.mw; });
-      const unsure = (s.flowsUnconfirmed || []).map(f => [(f.areas || []).map(land), f.mw]).filter(([a]) => a.includes(k) && a[0] !== a[1]).map(([a, mw]) => ({ k: a.find(x => x !== k), mw })), t = time(s.checkedAt), nb = list(by);
-      if (isFinite(t) && (nb.length || unsure.length)) out.push({ t, end: t, net: unsure.length ? null : sum(nb.map(x => x.mw)), nb, unsure, src: 'Statnett', url: STATNETT });
+      const unsure = (s.flowsUnconfirmed || []).map(f => [(f.areas || []).map(land), f.mw]).filter(([a]) => a.includes(k) && a[0] !== a[1]).map(([a, mw]) => ({ k: a.find(x => x !== k), mw })), t = time(s.checkedAt), nb = list(by), gone = (TO[k] || []).filter(c => by[c] == null && !unsure.some(u => u.k === c));
+      if (isFinite(t) && (nb.length || unsure.length)) out.push({ t, end: t, net: unsure.length || gone.length ? null : sum(nb.map(x => x.mw)), nb, unsure, gone, src: 'Statnett', url: STATNETT });
     }
     const f = RULE.flows(eg)[k], L = f && f.latest, gone = f && f.missing || [];   // gone: borders the source has no figure for; the net is then not known
     if (L && (num(L.netImportMw) || gone.length)) { const code = Object.fromEntries((f.neighbours || []).map(n => [n.id, n.code])), by = {}; Object.entries(L.byNeighbourMw || {}).forEach(([n, mw]) => { if (num(mw)) by[code[n] || n] = mw; });
@@ -62,11 +66,13 @@
   // made + taken in should be about what is used: within 10 % of use, or 200 MW in a small country. Only asked of figures from the same hour.
   const off = (r, b) => (!b || r.used == null || b.net == null || Math.abs(r.end - b.end) > HOUR ? 0 : r.used - r.made - b.net), fits = (r, b) => Math.abs(off(r, b)) <= Math.max(200, r.used == null ? 0 : r.used * .1);
   const newest = a => a.slice().sort((x, y) => y.end - x.end)[0] || null;
+  // of the readings that are fresh enough: the newest with every border, or else the one with the fewest borders missing
+  const fullest = a => newest(a.filter(x => x.net != null)) || a.slice().sort((x, y) => (x.gone || []).length + x.unsure.length - (y.gone || []).length - y.unsure.length || y.end - x.end)[0] || null;
 
   // The whole answer for one country. kind: measured | even | estimated | balance (hardly any gap) | unsure (a gap within the method's own error) | part (some borders only) | none
   function picture(d, eg, gb, k, now) {
     const ok = x => now - x.end <= REPORT && x.end - now <= HOUR, R = readings(d, eg, gb, k, now), B = borders(d, eg, gb, k), fresh = B.filter(ok), withNb = fresh.filter(x => x.nb.length || x.unsure.length);
-    const b = newest(withNb) || newest(fresh), P = { k, name: nameOf(k), tz: tzOf(k), make: null, kind: 'none', net: null, give: null, b, old: null, gap: null };
+    const b = fullest(withNb) || newest(fresh), P = { k, name: nameOf(k), tz: tzOf(k), make: null, kind: 'none', net: null, give: null, b, old: null, gap: null };
     P.make = R.find(ok) || null; P.lastMake = newest(R); if (!b) P.old = newest(B); if (P.make && !fits(P.make, b)) P.gap = off(P.make, b);
     const m = P.make;
     if (b && b.net != null) { P.net = b.net; P.kind = Math.abs(b.net) < Math.max(10, .01 * (m && m.used || m && m.made || 0)) ? 'even' : 'measured'; }
@@ -92,7 +98,7 @@
       : P.kind === 'part' ? 'We only see some of the borders, so we do not know if it takes in or sends out more.'
       : 'We do not know if it takes in or sends out power.';
   }
-  const api = { C, ERR, parts, readings, borders, picture, against, madeText, netText, gw, fits };
+  const api = { C, ERR, TO, parts, readings, borders, picture, against, madeText, netText, gw, fits };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
 
   /* ---------- the page ---------- */
