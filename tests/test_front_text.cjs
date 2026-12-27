@@ -69,7 +69,7 @@ test('bars: the same countries now and on average, or none', () => {
 test('world: only countries with the same month are compared', () => {
   const r = (name, period, ws) => ({ name, period, ws, wind: ws, solar: null });
   const w = T.world([r('A', '2026-11', 72), r('B', '2026-11', 40), r('C', '2026-11', 30), r('D', '2026-10', 90), r('E', '2026-09', 95)], 'ws');
-  assert.equal(w.title, 'A makes most of its power from wind and sun'); assert.match(w.lead, /in November 2026, for the 3 countries .* A has 72 %, then B with 40 % and C with 30 %\./);
+  assert.equal(w.title, 'A makes most of its power from wind and sun'); assert.match(w.lead, /^5 countries have figures, 3 of them for November 2026\..* A has 72 %, then B with 40 % and C with 30 %\./);
   assert.match(T.world([r('A', '2026-11', 50.2), r('B', '2026-11', 40), r('C', '2026-11', 30)], 'ws').title, /^A gets the largest share/, 'half is not most');
   assert.match(T.world([r('A', '2026-11', 60.1), r('B', '2026-11', 60), r('C', '2026-11', 30)], 'wind').title, /^A and B get the largest share of their power from wind$/);
   assert.equal(T.world([r('A', '2026-12', 99), r('B', '2026-11', 40), r('C', '2026-11', 30), r('D', '2026-11', 20)], 'ws').period, '2026-11', 'one early country does not decide the month');

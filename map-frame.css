@@ -1,5 +1,6 @@
 /* The large map area of every page (map-frame.js). It is always dark; the country card is always light. Everything is inside .nl-map, so nothing else on
    a page changes. Letters come from energy-look.css where the page has it. */
+:where(body){margin:0}   /* the map reaches the edges; a page with its own margin keeps it */
 .nl-map{font:16px/1.55 var(--nl-text,Inter,system-ui,sans-serif);text-align:left;margin:0;display:block;scroll-margin-top:var(--nl-bar,0)}.nl-map *{box-sizing:border-box;min-width:0}.nl-map [hidden]{display:none!important}.nl-map p{margin:0}
 .nl-map :is(h1,h2),.nl-m-num{font-family:var(--nl-head,Sora,Inter,system-ui,sans-serif);line-height:1.1;letter-spacing:-.02em;margin:0;text-wrap:balance;font-weight:600;color:inherit}
 .nl-map :is(button,select,summary){font:inherit;color:inherit;margin:0}.nl-map :focus-visible{outline:3px solid #ffd36b;outline-offset:3px;border-radius:6px}
