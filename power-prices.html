@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power prices | Nordl Energy</title>
+<meta name="description" content="What power costs this hour in every European price area, the cheapest hours still to come, and the last weeks hour by hour, with sources.">
+<link rel="stylesheet" href="energy-look.css?v=1">
+<link rel="stylesheet" href="map-frame.css?v=1">
+<link rel="stylesheet" href="page-parts.css?v=1">
+<link rel="stylesheet" href="power-prices.css?v=1">
+</head>
+<body class="nl-page">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="power-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#prices"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="index.html#grid"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="solar-wind.html"><b>Solar and wind</b><span>Growth, country by country</span></a></li>
+<li><a href="index.html#hydro"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="index.html#weather"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="index.html#plants"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="index.html#countries"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="index.html#gas"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="index.html#fuels"><b>Fuel and pump prices</b><span>Gas, coal, carbon, petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="grid-supply.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="index.html#news"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="grid-supply.html#data-centres"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="grid-supply.html#companies"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply.html#demand"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="grid-supply.html#materials-trade"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#market"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="index.html#calculators"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="index.html#history"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
+<li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="index.html#datasets"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
+<div id="top"></div>
+<nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>Power</span><span aria-hidden="true">/</span><span aria-current="page">Power prices</span></div></nav>
+<main id="prices">
+<section class="nl-band" id="priceNow" aria-labelledby="ppTitle"><div class="nl-in">
+  <div class="np-head"><div><h2 id="ppTitle">The price now</h2><p class="np-big" id="ppSay">Loading today’s prices.</p></div>
+    <div><label class="np-field">Price area<select id="paZone"></select></label></div></div>
+  <p class="np-guess" id="ppGuess"></p>
+  <div class="np-figs" id="ppFigs"></div>
+  <div id="ppLevel"></div>
+  <p class="nl-src" id="ppNowSrc"></p>
+  <button type="button" class="np-btn" data-share>Copy a link to this area</button> <span id="ppShared" role="status"></span>
+  <noscript><p class="np-note">This page needs JavaScript to read the prices. <a href="https://transparency.entsoe.eu/">ENTSO-E</a> and <a href="https://energy-charts.info/">Energy-Charts</a> show the same prices.</p></noscript>
+</div></section>
+
+<section class="nl-band nl-soft" id="day" aria-labelledby="ppHoursTitle"><div class="nl-in">
+  <h2 id="ppHoursTitle">Hour by hour</h2><p class="np-big" id="ppHoursSay"></p>
+  <div id="ppDay"></div><div class="np-key" id="ppKey" hidden></div><div id="ppChart"></div>
+  <p class="nl-src" id="ppHoursSrc"></p>
+  <div class="np-two" id="ppEnds" hidden></div>
+  <details class="np-fold" id="paTableFold" style="margin-top:32px"><summary>All hours as a table</summary><div id="paTable"></div></details>
+</div></section>
+
+<section class="nl-band" id="ppWhy" aria-labelledby="ppWhyTitle" hidden><div class="nl-in">
+  <h2 id="ppWhyTitle">What else is happening</h2><p class="np-big">Figures that belong to the price. They do not prove what set it.</p>
+  <dl class="np-facts" id="ppFacts"></dl><div id="ppNear"></div>
+  <p><a class="nl-more" href="index.html#grid">See generation and flows</a></p>
+</div></section>
+
+<section class="nl-band nl-soft" id="ppWeeks" aria-labelledby="ppWeeksTitle"><div class="nl-in">
+  <h2 id="ppWeeksTitle">The last weeks</h2><p class="np-big" id="ppWeeksSay">Every square is one hour.</p>
+  <div class="np-key" id="ppWeeksKey" hidden></div><div class="pp-grid" id="ppGrid"></div><p class="np-read" id="ppGridRead" role="status"></p>
+  <p class="nl-src" id="ppWeeksSrc"></p>
+  <details class="np-fold" id="paWeeks" hidden><summary>Day by day as a table</summary><div id="ppWeeksTable"></div></details>
+  <button type="button" class="np-btn" id="ppCsv" hidden>Download these hours (CSV)</button>
+</div></section>
+
+<section class="nl-band" aria-labelledby="ppToolTitle"><div class="nl-in">
+  <h2 id="ppToolTitle">What does the timing save?</h2><p class="np-big">For power you can move to other hours: a car, a freezer store or a machine.</p>
+  <div style="margin-top:24px"><label class="np-field">Power to move, kWh<input id="ppKwh" type="number" min="0" max="1000000" step="any" value="100" inputmode="decimal"></label></div>
+  <p class="pp-save" id="ppSave" role="status"></p>
+  <p class="nl-src">Only hours still to come that we have prices for. Market price only: tax, grid fee and markup come on top, and many contracts do not follow the hour. For your own tariff, use the <a href="index.html#calculators">calculators</a>.</p>
+</div></section>
+
+<section class="nl-band nl-soft" id="priceZones" aria-labelledby="ppAreasTitle"><div class="nl-in">
+  <div class="np-head"><div><h2 id="ppAreasTitle">All price areas, cheapest first</h2><p class="np-big" id="ppAreasSay"></p></div><div><label class="np-field">Find an area or country<input id="ppFind" type="search" autocomplete="off"></label></div></div>
+  <div id="priceZonesFold"><div id="ppAreas"></div></div><p class="nl-src" id="ppNone"></p>
+</div></section>
+
+<section class="nl-band" aria-labelledby="ppMoreTitle"><div class="nl-in">
+  <h2 id="ppMoreTitle">Great Britain, sources and research</h2>
+  <h3 class="np-sub">Great Britain has another kind of price</h3><p id="gbMarketIndex"></p><p class="nl-src">The APXMIDP index from <a href="https://bmrs.elexon.co.uk/">Elexon</a>. It is not a day-ahead price and may not cover a whole day, so it is not in the list above. Contains BMRS data &copy; Elexon Limited copyright and database right.</p>
+  <details class="np-fold" id="ppSources" style="margin-top:32px"><summary>Sources and method</summary><div><dl class="np-facts">
+    <div><dt>The price</dt><dd>The day-ahead price: buyers and sellers set it the day before, for each price area. The next day usually comes around 13:00 Central European Time. A price for a whole hour is the average of its quarter-hours.</dd></div>
+    <div><dt>Norway and Sweden</dt><dd><a href="https://www.hvakosterstrommen.no/strompris-api">Hva koster strømmen</a> and <a href="https://www.elprisetjustnu.se/elpris-api">Elpriset just nu</a>. Shown as these sites allow; whether the prices may be reused commercially is still being checked.</dd></div>
+    <div><dt>Other areas</dt><dd><a href="https://www.energidataservice.dk/">Energinet</a>, <a href="https://energy-charts.info/">Energy-Charts</a> and <a href="https://transparency.entsoe.eu/">ENTSO-E</a>. The source of each price stands beside its hours.</dd></div>
+    <div><dt>Cheap or dear</dt><dd>Only compared with the same day’s own hours. “Still to come” means hours that have not begun.</dd></div>
+    <div><dt>Missing</dt><dd>We say so. A missing price is never counted as zero, and an old price is never shown as this hour’s. Iceland is not here: it has no day-ahead market.</dd></div>
+    <div><dt>One currency</dt><dd>Prices in kroner are also given in euro, so that all areas can be compared.</dd></div>
+    <div><dt>The last weeks</dt><dd>We keep the hours ourselves, for 20 areas. For 12 of them since 17 November 2026, for the others since 24 December.</dd></div>
+  </dl></div></details>
+  <details class="np-fold" id="priceModelFold"><summary>Research: how well a price model did in NO2</summary><div id="priceModelRows"><p>Loading the test.</p></div></details>
+  <p class="nl-src">See also: <a href="map.html?layers=price">prices on the map with all layers</a>, <a href="index.html#energyMap">classic atlas</a>.</p>
+</div></section>
+</main>
+<script src="energy-menu.js?v=1" defer></script>
+<script src="data-cache.js?v=9015r" defer></script>
+<script src="generation-now.js?v=4" defer></script>
+<script src="overview-insights.js?v=6" defer></script>
+<script src="prices-answer.js?v=3" defer></script>
+<script src="living-map.js?v=1" defer></script>
+<script src="map-frame.js?v=1" defer></script>
+<script src="page-parts.js?v=1" defer></script>
+<script src="power-prices.js?v=1" defer></script>
+</body></html>
