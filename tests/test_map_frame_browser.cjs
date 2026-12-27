@@ -27,6 +27,14 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/', shots = pr
       await p.goto(new URL('map-frame-test', base).href); await p.waitForFunction(() => /could not be loaded/.test(document.querySelector('.nl-m-lost').textContent), null, { timeout: 15000 }); await p.close(); ok('lost files are said');
     }
     for (const [width, height] of [[1280, 800], [390, 844]]) {
+      // rings that move, also left of the map: the drawing must not stop
+      const p = await browser.newPage({ viewport: { width, height }, reducedMotion: 'no-preference' }), errors = []; p.on('pageerror', e => errors.push(String(e)));
+      await p.route('**/map-frame-test', r => r.fulfill({ contentType: 'text/html', body: PAGE })); for (const f of ['living-map.js', 'map-frame.js', 'map-frame.css', 'data/living-map-v1.json', 'data/living-map-layers-v1.json']) await p.route('**/' + f, r => r.fulfill({ path: path.join(__dirname, '..', f) }));
+      await p.goto(new URL('map-frame-test', base).href); await p.locator('#list li').first().waitFor({ timeout: 20000 });
+      await p.evaluate(() => { const ring = at => ({ at, kind: 'ring', size: 8, colour: '#ff9a4d', html: '' }); frame.map.set({ marks: [ring([-40, 45]), ring([-25, 60]), ring([10, 50])] }); }); assert.equal(await p.evaluate(() => frame.map.report().rings), 3); await p.waitForTimeout(400);
+      const was = await p.evaluate(() => frame.map.report().frames); await p.waitForTimeout(1800); assert.deepEqual(errors, []); assert.ok(await p.evaluate(() => frame.map.report().frames) > was, 'the map still moves'); await p.close(); ok(`rings left of the map ${width}`);
+    }
+    for (const [width, height] of [[1280, 800], [390, 844]]) {
       // one page, several places: old addresses, the globe, the back button
       const p = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' }), errors = [], PLACES = require('node:fs').readFileSync(path.join(__dirname, 'map-frame-places.html'), 'utf8'); p.on('pageerror', e => errors.push(String(e)));
       await p.route('**/power-map-test*', r => r.fulfill({ contentType: 'text/html', body: PLACES })); for (const f of ['living-map.js', 'map-frame.js', 'map-frame.css', 'data/living-map-v1.json', 'data/living-map-layers-v1.json', 'data/living-map-world-v1.json', 'data/living-map-shapes-v1.json']) await p.route('**/' + f, r => r.fulfill({ path: path.join(__dirname, '..', f) }));
