@@ -114,6 +114,7 @@ on:
       - scripts/energy_menu_html.cjs
       - tests/test_menu.cjs
       - tests/test_menu_browser.cjs
+      - tests/test_light_dark_browser.cjs
       - tests/test_world_map_browser.cjs
       - tests/test_ask_again_browser.cjs
       - 'data/world-map/model-*.json'
@@ -201,6 +202,7 @@ on:
       - tests/test_late_figures_browser.cjs
       - tests/test_front_switch_browser.cjs
       - living-map.js
+      - map-extras.js
       - calculators.html
       - calculators.js
       - calculators.css
@@ -221,17 +223,44 @@ on:
       - power-flows.js
       - power-plants.html
       - power-plants.js
+      - wind-solar.html
+      - wind-solar.js
+      - weather.html
+      - weather.js
+      - hydro.html
+      - hydro.js
+      - hydro.css
+      - countries.html
+      - countries.js
       - page-parts.js
       - page-parts.css
       - tests/test_power_flows.cjs
       - tests/test_power_flows_browser.cjs
       - tests/test_power_plants.cjs
+      - tests/test_wind_solar.cjs
+      - tests/test_weather.cjs
+      - tests/test_hydro.cjs
+      - tests/test_countries.cjs
       - tests/test_power_plants_browser.cjs
+      - tests/test_wind_solar_browser.cjs
+      - tests/test_weather_browser.cjs
+      - tests/test_hydro_browser.cjs
+      - tests/test_countries_browser.cjs
       - energy-map.html
       - map-places.js
       - tests/test_map_places.cjs
       - tests/test_map_places_browser.cjs
       - data/living-map-world-v1.json
+      - data/living-map-lines-v1.json
+      - data/data-centre-power-v1.json
+      - data-centres.html
+      - data-centres-page.js
+      - grid-supply-chains.html
+      - grid-supply-chains.js
+      - manufacturing.html
+      - manufacturing.js
+      - tests/test_built_pages.cjs
+      - tests/test_built_pages_browser.cjs
       - data/living-map-shapes-v1.json
       - tests/test_map_frame_browser.cjs
       - data/living-map-v1.json
@@ -239,6 +268,7 @@ on:
       - scripts/build_living_map.py
       - tests/test_living_map.py
       - tests/test_living_map.cjs
+      - tests/test_map_extras.cjs
       - data/europe-large-plants-v1.json
       - overview-v2.css
       - overview-world.js
@@ -300,6 +330,7 @@ jobs:
           node tests/test_overview_insights.cjs
           node tests/test_front_text.cjs
           node tests/test_living_map.cjs
+          node tests/test_map_extras.cjs
           python3 tests/test_living_map.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_frame_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_flows.cjs
@@ -309,7 +340,17 @@ jobs:
           node tests/test_power_prices.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_prices_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_plants.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_wind_solar.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_weather.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_hydro.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_countries.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_plants_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_wind_solar_browser.cjs
+          node tests/test_built_pages.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_built_pages_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_weather_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_hydro_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_countries_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_places.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_places_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_front_page_browser.cjs
@@ -377,6 +418,7 @@ jobs:
           sleep 1
           node tests/test_menu.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_menu_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_light_dark_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_map_browser.cjs
           python3 -m unittest discover -s tests -p test_world_models.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_world_models_browser.cjs

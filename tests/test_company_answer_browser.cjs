@@ -3,6 +3,16 @@ const { chromium } = require('playwright'), a = require('node:assert/strict'), C
 (async () => {
   const b = await chromium.launch();
   try {
+    { // going back, the browser can empty the calculator's menus before its price file arrives: they get their first choice and nothing breaks
+      const p = await b.newPage(), errors = []; p.on('pageerror', e => errors.push(String(e.stack || e))); let let_go; const held = new Promise(r => { let_go = r; });
+      await p.route('**/data/economic-reference-v1.json*', async r => { await held; await r.continue(); });
+      await p.goto(base + '?old=1#market'); await p.locator('#ceModel').waitFor({ state: 'attached' });
+      const menus = ['ceCompany', 'ceModel', 'ceScenario', 'cePowerZone'], at = () => p.evaluate(ids => ids.map(i => document.getElementById(i).selectedIndex), menus);
+      await p.evaluate(ids => ids.forEach(i => { document.getElementById(i).selectedIndex = -1; }), menus); a.deepEqual(await at(), [-1, -1, -1, -1]);
+      const came = p.waitForResponse('**/data/economic-reference-v1.json*'); let_go(); await (await came).finished();
+      await p.waitForFunction(() => document.getElementById('ceModel').selectedIndex === 0, null, { timeout: 5000 }).catch(() => {}); a.deepEqual(errors, []); a.deepEqual(await at(), [0, 0, 0, 0]);
+      a.match(await p.locator('#ceModelNote').textContent(), /gasoline/); await p.close();
+    }
     for (const width of [1200, 390]) {
       const ctx = await b.newContext({ viewport: { width, height: 844 } }), p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(String(e.stack || e)));
       const text = async s => (await p.locator(s).innerText()).replace(/\s+/g, ' '), wide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
@@ -31,7 +41,7 @@ const { chromium } = require('playwright'), a = require('node:assert/strict'), C
       await p.locator('#ceCalculate').click(); a.match(await text('#companyScenarioResults'), new RegExp(m.latest.value.toLocaleString('en-GB', { maximumFractionDigits: 2 }).replace('.', '\\.'))); a.equal(await text('#ceStatus'), 'Calculated with the figures above.');
       await p.locator('#cePower').fill('60'); a.match(await text('#ceStatus'), /Recalculate/); a.match(await text('#correlations'), /no comparison with share prices/); a.ok(await wide(), 'calculator');
       // Stockwatch's links, every company
-      for (const c of O.companies) { await p.goto('about:blank'); await p.goto(`${base}?economics_company=${encodeURIComponent(c.id)}#market`); await p.waitForFunction(n => document.querySelector('#coAnswer h2')?.textContent.startsWith(n), c.name); const top = await p.locator('#coAnswer h2').evaluate(e => e.getBoundingClientRect().top); a.ok(top > 0 && top < 700, `${c.name} at ${top}`); }
+      for (const c of O.companies) { await p.goto('about:blank'); await p.goto(`${base}?old=1&economics_company=${encodeURIComponent(c.id)}#market`); await p.waitForFunction(n => document.querySelector('#coAnswer h2')?.textContent.startsWith(n), c.name); const top = await p.locator('#coAnswer h2').evaluate(e => e.getBoundingClientRect().top); a.ok(top > 0 && top < 700, `${c.name} at ${top}`); }
       await p.goto('about:blank'); await p.goto(base + '?old=1&economics_company=nobody#market'); await p.locator('#coAnswer .co-row').first().waitFor(); a.match(await text('#coAnswer'), /not among those we have figures for/);
       a.deepEqual(errors, []); await ctx.close();
     }

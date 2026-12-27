@@ -31,7 +31,7 @@ RIGHTS_BASIS=("Source: Energy-Charts.info (Fraunhofer ISE). Shown with attributi
 # Each row carries its source, this licence text and the basis, so one source can be taken out again. They stay out of
 # the open price history.
 ENTSOE_ZONES=frozenset("""AL AT BE BG CH CZ DE-LU DK1 DK2 EE ES FI FR GR HR HU IE-SEM IT-North IT-Centre-North IT-Centre-South
- IT-South IT-Calabria IT-Sicily IT-Sardinia LT LV ME MK NL NO2 PL PT RO RS SE3 SE4 SI SK""".split())
+ IT-South IT-Calabria IT-Sicily IT-Sardinia LT LV ME MK NL NO2 PL PT RO RS SE3 SE4 SI SK XK CY""".split())
 ENTSOE_URL="https://stocks.nordl.dev/data/entsoe-prices-v1.json"
 ENTSOE_SOURCE="ENTSO-E Transparency Platform"
 ENTSOE_LICENSE="ENTSO-E 12.1.D day-ahead prices: outside ENTSO-E's free re-use list"

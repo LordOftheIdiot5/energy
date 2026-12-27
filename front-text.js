@@ -80,7 +80,7 @@
     if (S.length < 3) return { title: 'Power from wind and sun, country by country', lead: 'There are too few monthly figures now to compare countries.', rows: S, period: P || null };
     const [a, b, c] = S, v = r => n0(r[layer]) + ' %', tie = v(a) === v(b);
     return { title: tie ? `${a.name} and ${b.name} get the largest share of their power from ${WHAT[layer]}` : a[layer] > 50.5 ? `${a.name} makes most of its power from ${WHAT[layer]}` : `${a.name} gets the largest share of its power from ${WHAT[layer]}`,
-      lead: `Share of each country’s own power production in ${month(P)}, for the ${S.length} countries on the map with figures for that month. ${a.name} has ${v(a)}, then ${b.name} with ${v(b)} and ${c.name} with ${v(c)}.`, rows: S, period: P };
+      lead: `${R.length} countries have figures, ${S.length} of them for ${month(P)}. It is the share of the power each country makes itself. ${a.name} has ${v(a)}, then ${b.name} with ${v(b)} and ${c.name} with ${v(c)}.`, rows: S, period: P };
   }
   // the flows of one hour in words: how many borders have a figure, and that the rest is not known
   function flows(count, most, hour) {

@@ -36,7 +36,8 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
   async function never(width) {
     const {p, ctx, asked} = await open(width, {'portal.js': 'ever'}); await p.locator('#priceNow .pa-big').waitFor({timeout: 30000});
     assert.deepEqual(await seen(p), PRICES); assert.equal((await p.locator('#enDetailTitle').innerText()).trim(), 'Power prices');
-    const go = async (h, want) => { if (width < 700) await p.locator('#enMenu').click(); await p.locator(`#enNav a[href="${h}"]`).click(); await p.waitForTimeout(400); assert.deepEqual(await seen(p), want, h); assert.ok(await p.evaluate(() => scrollY) < 50, h + ' starts at the top'); };
+    const go = async (h, want) => { if (width < 700) await p.locator('#enMenu').click(); await p.locator(`#enNav a[href="${h}"]`).click(); await p.waitForTimeout(400); assert.deepEqual(await seen(p), want, h);
+      await p.waitForFunction(() => scrollY < 50, null, {timeout: 10000}).catch(() => {}); const y = await p.evaluate(() => scrollY); assert.ok(y < 50, `${h} starts at the top, not at ${y}`); };   // a slow machine gets time, the demand is the same
     await go('#gas', ['gas']); await go('#prices', PRICES);
     await p.locator('#enLate').waitFor({timeout: 15000}); assert.match(await p.locator('#enLate').innerText(), /trying again/); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
     await p.locator('#enLate button').waitFor({timeout: 60000}); assert.match(await p.locator('#enLate').innerText(), /could not be loaded/); assert.equal(asked['portal.js'], 5); assert.ok(await p.evaluate(() => window.most) <= 3);

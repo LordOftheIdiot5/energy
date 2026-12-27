@@ -36,6 +36,11 @@ d = { europe: [eu('ES', start, 24, i => (i === 17 ? 0 : i === 18 ? -2 : 5))] }; 
 // Finland and Portugal in their own time; the market's day starts an hour off, so today has 23 hours of this day
 d = { europe: [eu('FI', start, 24, i => i), eu('PT', start, 24, i => i)] };
 assert.equal(P.clock(P.view(d, 'FI', now).hour.t, 'Europe/Helsinki'), '18:00'); assert.equal(P.view(d, 'FI', now).today.length, 23); assert.equal(P.clock(P.view(d, 'PT', now).hour.t, 'Europe/Lisbon'), '16:00');
+// Cyprus trades half-hours by its own clock: the hour is the mean of two, and the day is whole
+d = { europe: [eu('CY', start - HOUR, 48, i => i, 1800), eu('XK', start, 24, i => i)] }; V = P.view(d, 'CY', now);
+assert.deepEqual([P.clock(V.hour.t, V.tz), V.hour.eur, V.today.length, V.quarter.len], ['18:00', 365, 24, HOUR / 2]); assert.equal(P.view(d, 'XK', now).hour.eur, 170); assert.deepEqual(P.nextTo('XK').sort(), ['AL', 'ME', 'MK', 'RS']);
+// a country has a price area or a reason why not, never both
+assert.ok(Object.entries(P.NONE).every(([k, why]) => /^[A-Z]{2}$/.test(k) && !P.Z[k] && /\.$/.test(why))); assert.deepEqual(Object.keys(P.NONE).sort(), ['BA', 'BY', 'IS', 'MD', 'MT', 'TR', 'UA']);
 // a British market index is not a day-ahead price
 assert.equal(P.view({ europe: [{ ...eu('GB', start, 24, i => i), marketType: 'market_index' }] }, 'GB', now).hour, null);
 // too few hours for a verdict; the last hours of a day
@@ -46,7 +51,7 @@ assert.equal(P.ends([{ t: 1, eur: 1 }]).cheap.length, 0); { const e = P.ends([1,
 d = { zones: [{ zone: 'NO1', today: no(start, ramp) }, { zone: 'NO5', today: no(start, ramp) }, { zone: 'SE3', today: no(start, ramp.map(v => v / 2)) }, { zone: 'NO4', today: no(start, ramp) }] };
 const N = P.neighbours(d, 'NO1', P.view(d, 'NO1', now).hour); assert.deepEqual([N.same.map(x => x.zone), N.cheaper.map(x => x.zone), N.dearer.length], [['NO5'], ['SE3'], 0]);
 assert.ok(P.LINES.every(([a, b]) => P.Z[a] && P.Z[b] && a !== b)); assert.equal(new Set(P.LINES.map(p => p.slice().sort().join())).size, P.LINES.length);
-assert.ok(Object.keys(P.Z).every(z => ['GB', 'IE-SEM'].includes(z) || P.nextTo(z).length));
+assert.ok(Object.keys(P.Z).every(z => ['GB', 'IE-SEM', 'CY'].includes(z) || P.nextTo(z).length));
 
 // generation: whole hours only, nothing older than a day, no average from few hours
 const row = (back, wind, gap = []) => ({ h: iso(now - back * HOUR).slice(0, 13), mix: { windOnshore: wind, solar: 0 }, load: 100, gap, src: 'ENTSO-E' });

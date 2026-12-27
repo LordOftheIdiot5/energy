@@ -1,6 +1,6 @@
 /* The top menu of every page. Its links stand as plain HTML in each page (scripts/energy_menu_html.cjs writes them from the list below), so they work without
    this script. The script adds: open on hover, Escape and closing outside, the Menu button on small screens, the mark on the page you are on, and the search
-   over pages, countries and power plants. Nothing is loaded for the search before the visitor types; the long list of power plants only when it is asked for.
+   over pages, countries and power plants, and the button for light or dark colours. Nothing is loaded for the search before the visitor types; the long list of power plants only when it is asked for.
    Change the menu here, raise ?v= in the pages, and run: node scripts/energy_menu_html.cjs */
 (function () {
   'use strict';
@@ -14,16 +14,16 @@
       ['Infrastructure atlas', 'Build your own map: lines, plants, pipelines, dams', 'map.html', [['Simulated map', 'Plan your own grid on an empty map. Not real figures', 'map.html?map=simulated']], true],
       ['Internet and mobile', 'Fibre, 5G, sea cables and masts', 'internet.html']]],
     ['Power', [['Power prices', 'Every zone, hour by hour', 'power-prices.html'], ['Generation and flows', 'What runs and where it goes', 'power-flows.html'], ['US electricity grid', 'Demand and mix by region', 'us-grid.html'],
-      ['Solar and wind', 'Growth, country by country', 'solar-wind.html'], ['Hydro reservoirs', 'How full they are', '#hydro'], ['Weather and demand', 'Wind, cold and use', '#weather'],
-      ['Power plants', 'Look up a plant', 'power-plants.html'], ['Countries', 'One page of figures each', '#countries'], ['Demand scenarios', 'Try different assumptions', '#demand']]],
-    ['Fuels', [['Oil', 'Flows and reserves', 'oil.html'], ['Gas storage', 'How full Europe is', '#gas'], 
-      ['Fuel and pump prices', 'Gas, coal, carbon, petrol and diesel', '#fuels', [['Fuels, carbon and currency', 'Prices that drive power', '#fuels'], ['Pump prices', 'Petrol and diesel', '#pump']]]]],
+      ['Solar and wind', 'Every country, month by month', 'wind-solar.html'], ['Hydro reservoirs', 'How full they are', 'hydro.html'], ['Weather and demand', 'Wind, cold and use', 'weather.html'],
+      ['Power plants', 'Look up a plant', 'power-plants.html'], ['Countries', 'One page of figures each', 'countries.html'], ['Demand scenarios', 'Try different assumptions', '#demand']]],
+    ['Fuels', [['Oil', 'Flows and reserves', 'oil.html'], ['Gas storage', 'How full Europe is', 'gas.html'], 
+      ['Fuel and pump prices', 'Gas, coal, carbon, petrol and diesel', 'fuel-prices.html', [['Fuels, carbon and currency', 'Prices that drive power', 'fuel-prices.html#fuels'], ['Pump prices', 'Petrol and diesel', 'fuel-prices.html#pump']]]]],
     ['What’s being built', [['Outlook', 'Where the grid is growing', 'grid-supply.html'], ['Planned projects', 'Announced and approved', '#news'], ['Near me', 'What is coming close to you', 'near.html'],
-      ['Data centres', 'Where, and how much power', 'grid-supply.html#data-centres'], ['Transformers', 'Orders, factories and waits', 'transformers.html'], ['Manufacturing', 'Who makes the equipment', 'grid-supply.html#companies'],
+      ['Data centres', 'Where, and how much power', 'data-centres.html'], ['Transformers', 'Orders, factories and waits', 'transformers.html'], ['Manufacturing', 'Who makes the equipment', 'grid-supply.html#companies'],
       ['Grid supply chains', 'Demand for equipment', 'grid-supply.html#demand'], ['Materials and trade', 'Copper, steel and more', 'grid-supply.html#materials-trade']]],
-    ['Companies and tools', [['Company economics', 'Energy costs and earnings', '#market'], ['Calculators', 'Home, car, solar and heating', 'calculators.html'], 
+    ['Companies and tools', [['Company economics', 'Energy costs and earnings', 'company-economics.html'], ['Calculators', 'Home, car, solar and heating', 'calculators.html'], 
       ['History and charts', 'Look back, or make your own chart', '#history', [['Historical data', 'Look back in time', '#history'], ['Chart laboratory', 'Make your own chart', '#chartLab']]], ['Research assistant', 'Ask about the data', '#analyst'], 
-      ['Data and sources', 'Download it, and see where it comes from', '#datasets', [['Datasets and API', 'Download the figures', '#datasets'], ['Sources', 'Where it all comes from', '#sources']]], ['Methods', 'How we work things out', 'guide.html']]]];
+      ['Data and sources', 'Download it, and see where it comes from', 'data.html', [['Datasets and API', 'Download the figures', 'data.html#datasets'], ['Sources', 'Where it all comes from', 'data.html#sources']]], ['Methods', 'How we work things out', 'guide.html']]]];
   const MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>';
   const DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>';
   // a part of the front page is "#prices" there and "index.html#prices" everywhere else
@@ -35,13 +35,26 @@ ${MENU.map(([name, list]) => `<details name="nl-menu"><summary>${name}${DOWN}</s
 ${list.map(([title, says, to, joined, open]) => `<li><a href="${address(to, page)}"><b>${title}</b><span>${says}</span></a>${open ? joined.map(j => `<a class="nl-sub" href="${address(j[2], page)}"><b>${j[0]}</b><span>${j[1]}</span></a>`).join('') : ''}</li>`).join('\n')}
 </ul></div></details>`).join('\n')}
 </nav><div class="nl-find"></div></div>
+<button type="button" class="nl-mode" aria-label="Light or dark colours"><svg class="nl-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg><svg class="nl-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4 8.3 8.3 0 1 0 20 14.2Z"/></svg></button>
 <a class="nl-burger" href="#nlMenu">Menu</a>
 </div></header>`;
-  if (typeof module === 'object' && module.exports) { module.exports = { MENU, html }; return; }
+  // Light or dark. Without a choice the pages follow the device; a press is kept in this browser only. This line stands first in every page's head
+  // (written by scripts/energy_menu_html.cjs), so that the right colours are there before anything is drawn.
+  const FIRST = `<script>try{const t=localStorage.getItem('nl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>`;
+  if (typeof module === 'object' && module.exports) { module.exports = { MENU, html, FIRST }; return; }
 
   const top = document.querySelector('.nl-top'); if (!top) return;
   const nav = top.querySelector('.nl-heads'), heads = [...nav.querySelectorAll('details')], small = matchMedia('(max-width: 1080px)');
   const el = (tag, set, ...inside) => { const e = Object.assign(document.createElement(tag), set || {}); e.append(...inside); return e; };
+
+  // ---- light or dark
+  const root = document.documentElement, device = matchMedia('(prefers-color-scheme: dark)'), mode = top.querySelector('.nl-mode');
+  const colours = () => root.dataset.theme || (device.matches ? 'dark' : 'light');
+  const setMode = () => { if (mode) { const to = colours() === 'dark' ? 'light' : 'dark'; mode.dataset.to = to; mode.setAttribute('aria-label', `Use ${to} colours`); mode.title = `Use ${to} colours`; } dispatchEvent(new Event('nl-theme')); };
+  const take = t => { if (t !== 'light' && t !== 'dark') return; root.dataset.theme = t; if (document.body.dataset.theme) document.body.dataset.theme = t; setMode(); };
+  const kept = () => { try { return localStorage.getItem('nl-theme'); } catch { return null; } };
+  if (mode) mode.onclick = () => { const to = colours() === 'dark' ? 'light' : 'dark'; take(to); try { localStorage.setItem('nl-theme', to); } catch { /* private window */ } };
+  setMode(); device.addEventListener('change', setMode); addEventListener('storage', e => { if (e.key === 'nl-theme') take(e.newValue); }); addEventListener('pageshow', e => { if (e.persisted) take(kept()); });
 
   // ---- the headings: hover and click with a mouse, click and keys everywhere
   let pinned = null, timer = 0;

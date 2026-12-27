@@ -37,10 +37,10 @@ setTimeout(() => { console.error('FAIL: the menu test took more than two minutes
     // the search: nothing is loaded before the visitor types, and the list of plants only when asked for
     { const p = await open('map.html', 1440, 900), got = s => p.asked.filter(u => u.includes(s)).length, box = p.locator('.nl-find input'), first = () => p.locator('.nl-find li a').first();
       assert.equal(got('region-power-v1'), 0, 'no list of countries before typing'); assert.equal(got('test-plants'), 0);
-      await box.fill('gas st'); await first().waitFor(); assert.match(await first().innerText(), /Gas storage/); assert.match(await first().getAttribute('href'), /^index[.]html#gas$/);
+      await box.fill('gas st'); await first().waitFor(); assert.match(await first().innerText(), /Gas storage/); assert.match(await first().getAttribute('href'), /^gas[.]html$/);
       await box.fill('norw'); await p.locator('.nl-find a', { hasText: 'Norway' }).waitFor(); assert.match(await p.locator('.nl-find a', { hasText: 'Norway' }).getAttribute('href'), /region=europe&country=NOR$/); assert.equal(got('region-power-v1'), 1);
       // pages that a joined entry has taken in are still found, each at its own address
-      for (const [q, title, to] of [['china', 'China', 'energy-map.html?region=china'], ['pump', 'Pump prices', 'index.html#pump'], ['datasets', 'Datasets and API', 'index.html#datasets'], ['infrastructure', 'Infrastructure atlas', 'map.html']]) { await box.fill(q); await p.locator(`.nl-find a[href="${to}"]`, { hasText: title }).first().waitFor(); }
+      for (const [q, title, to] of [['china', 'China', 'energy-map.html?region=china'], ['pump', 'Pump prices', 'fuel-prices.html#pump'], ['datasets', 'Datasets and API', 'data.html#datasets'], ['infrastructure', 'Infrastructure atlas', 'map.html']]) { await box.fill(q); await p.locator(`.nl-find a[href="${to}"]`, { hasText: title }).first().waitFor(); }
       await box.fill('testberg'); await p.locator('.nl-find button').waitFor(); assert.equal(got('test-plants'), 0, 'the plants wait for a press'); await p.locator('.nl-find button').click();
       const plant = p.locator('.nl-find a', { hasText: 'Testberg wind farm' }); await plant.waitFor(); assert.equal(await plant.getAttribute('href'), 'map.html?layers=grid,plants#map=11/60.25/6.5'); assert.match(await plant.innerText(), /Wind, 120 MW, Norway/);
       if (shots) await p.screenshot({ path: `${shots}/menu-search.png` });
@@ -62,7 +62,7 @@ setTimeout(() => { console.error('FAIL: the menu test took more than two minutes
     }
     // the look follows the device, and changes nothing on a page that does not use its names
     for (const [colorScheme, bg] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(8, 19, 32)']]) {
-      const p = await open('guide.html', 390, 844, { colorScheme }), look = () => p.evaluate(() => [...document.querySelectorAll('body, body *')].slice(0, 400).map(e => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.font, s.margin, s.padding].join(); }).join('|')), before = await look();
+      const p = await open('data-coverage/', 390, 844, { colorScheme }), look = () => p.evaluate(() => [...document.querySelectorAll('body, body *')].slice(0, 400).map(e => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.font, s.margin, s.padding].join(); }).join('|')), before = await look();
       await p.addStyleTag({ url: base + 'energy-look.css' }); assert.equal(await look(), before, 'an old page looks the same'); await p.evaluate(() => { document.body.innerHTML = '<main class="nl-page"><h1>A</h1></main>'; });
       assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('main')).backgroundColor), bg); await p.context().close();
     }
