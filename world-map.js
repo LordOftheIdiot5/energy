@@ -810,7 +810,7 @@
   // letters too, which made the first view fetch fonts for a dozen alphabets. Streets and small places keep local names.
   // The dark map gets the colours of the other maps: dark blue sea, blue land. Names have room around them, so that none touches another;
   // states and provinces come when the visitor is close, and small towns after the large ones.
-  const NAMES_FROM = { place_state: 6, place_city: 4.6, place_city_large: 3.2, place_town: 7.5, label_state: 6, label_city: 4.6, label_town: 7.5 }, SEA = '#07121e', LAND = '#14304a';
+  const NAMES_FROM = { place_state: 6, place_city: 4.6, place_city_large: 3.2, place_town: 7.5, label_state: 6, label_city: 4.6, label_town: 7.5 }, SEA = '#0d2338', LAND = '#1b4264';
   function named(l) {
     if (l.type !== 'symbol' || !/^(place|label)_/.test(l.id)) return l; const n = { ...l, layout: { ...l.layout, 'text-padding': 9 } }, from = NAMES_FROM[l.id]; if (from) n.minzoom = Math.max(from, l.minzoom || 0);
     if (/country|state|city/.test(l.id)) n.layout['text-size'] = /state/.test(l.id) ? 12 : 14;
@@ -819,13 +819,21 @@
   function blue(l) {
     const p = l.paint || {}, set = more => ({ ...l, paint: { ...p, ...more } });
     if (l.type === 'background') return set({ 'background-color': LAND }); if (l.type === 'symbol') return /^(place|water)/.test(l.id) ? set({ 'text-color': /country|city_large/.test(l.id) ? '#dbe8f4' : '#a9bfd4', 'text-halo-color': SEA, 'text-halo-width': 1.4 }) : l;
-    if (l.type === 'fill') return /water/.test(l.id) ? set({ 'fill-color': SEA }) : set({ 'fill-color': /building/.test(l.id) ? '#1f4362' : '#173752' });
+    if (l.type === 'fill') return /water/.test(l.id) ? set({ 'fill-color': SEA }) : set({ 'fill-color': /building/.test(l.id) ? '#2a5478' : '#1f4a6e' });
     if (l.type === 'line') return /water/.test(l.id) ? set({ 'line-color': '#0c2136' }) : /boundary/.test(l.id) ? set({ 'line-color': /country|_2/.test(l.id) ? '#5b7fa3' : '#2c4f70' }) : set({ 'line-color': /casing/.test(l.id) ? '#102a42' : '#23476a' });
     return l;
   }
+  // The soft blue rim of the globe, as in living-map.js. It lies behind the map, so the sphere's edge is worked out from the camera: the sphere touches the middle
+  // of the view and lies behind it.
+  function rim() {
+    const box = map.getContainer(), z = map.getZoom(); if (st.proj !== 'globe' || z > 6) { if (box.style.backgroundImage) box.style.backgroundImage = ''; return; }
+    const c = map.getCenter(), far = box.clientHeight / 2 / Math.tan((map.getVerticalFieldOfView ? map.getVerticalFieldOfView() : 36.87) * Math.PI / 360), r = 512 * 2 ** z / (2 * Math.PI) / Math.cos(c.lat * Math.PI / 180);
+    const tilt = map.getPitch() * Math.PI / 180, deep = far + r * Math.cos(tilt), at = map.project(c), k = far * r / Math.sqrt(Math.max(1, deep * deep - r * r)), y = at.y + far * r * Math.sin(tilt) / deep, px = n => n.toFixed(1) + 'px';
+    box.style.backgroundImage = `radial-gradient(circle ${px(k * 1.13)} at ${px(at.x)} ${px(y)}, #3aa0d899 0, #3aa0d899 88%, #3aa0d83d 92%, #3aa0d800 100%)`;
+  }
   function latin(before, style) {
     const name = ['coalesce', ['get', 'name_en'], ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']];
-    return { ...style, ...(st.base === 'relief' ? {} : { sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, .7, 5, .5, 7, 0] } }), layers: style.layers.map(l => named(st.base === 'dark' ? blue(l) : l)).map(l => l.type === 'symbol' && /country|state|city|water_name/.test(l.id) && /name/.test(JSON.stringify(l.layout && l.layout['text-field'] || '')) ? { ...l, layout: { ...l.layout, 'text-field': name } } : l) };
+    return { ...style, ...(st.base === 'relief' ? {} : { sky: { 'atmosphere-blend': 0 } }), layers: style.layers.map(l => named(st.base === 'dark' ? blue(l) : l)).map(l => l.type === 'symbol' && /country|state|city|water_name/.test(l.id) && /name/.test(JSON.stringify(l.layout && l.layout['text-field'] || '')) ? { ...l, layout: { ...l.layout, 'text-field': name } } : l) };
   }
   function setBase(b) {
     st.base = b; s2Calm(); s2.seen = s2.slow = false; s2.miss = 0;
@@ -854,7 +862,7 @@
     const s = n.querySelector('span'); if (s.textContent !== t) s.textContent = t; n.querySelector('button').hidden = z < soft; n.querySelector('small').hidden = !(sharp && s2.seen && t && z < end); if (n.hidden !== !t) { n.hidden = !t; tidy(); }
   }
   function setProj(p) {
-    st.proj = p;
+    st.proj = p; setTimeout(rim);
     document.querySelectorAll('[data-proj]').forEach(x => { const on = x.dataset.proj === p; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
     // isStyleLoaded() is false while tiles still load, so a click then was ignored; apply now, or on the next style.load
     try { map.setProjection({ type: p }); } catch { /* style not parsed yet: the style.load handler applies st.proj */ }
@@ -907,7 +915,7 @@
       map.on('sourcedata', seen); }
     if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
     map.setStyle(BASES.dark, { transformStyle: latin });
-    map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
+    map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); rim(); }); map.on('move', rim); map.on('resize', rim);
     // The browser may take the graphics away (little memory, a computer that slept) and give them back empty: build the map again, or it stays blank
     if (window.NordlMapLost) NordlMapLost.watch(map, () => map.setStyle(baseStyle(), { diff: false, transformStyle: latin }));
     map.getContainer().append($('#wmSat')); $('#wmSat button').onclick = () => setBase('relief'); watchS2();
