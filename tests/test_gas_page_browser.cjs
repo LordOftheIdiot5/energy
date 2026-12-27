@@ -5,7 +5,7 @@ const ROOT = path.join(__dirname, '..'), base = process.env.ENERGY_TEST_URL || '
 const I = require('../gas.js'), G = require('../gas-use.js'), flows = read(G.FLOWS), now = Date.parse(flows.collectedAt), S = I.stores(read('data/energy.json'), now), L = I.lng(flows, now), U = G.model(flows, read(G.CHECK), now, read(G.YEARLY), read(G.MONTHLY)), used = I.used(U);
 let n = 0; const ok = t => { n++; console.log('ok ' + t); };
 (async () => {
-  const browser = await chromium.launch(), errors = [], text = (p, q) => p.locator(q).innerText(), done = p => p.context().close();
+  const browser = await chromium.launch(), errors = [], text = async (p, q) => (await p.locator(q).innerText()).replace(/\u00a0/g, ' '), done = p => p.context().close();
   const open = async (q, o = {}, before) => {
     const c = await browser.newContext({ viewport: { width: o.width || 1440, height: o.height || 900 }, reducedMotion: 'reduce', colorScheme: o.dark ? 'dark' : 'light', timezoneId: 'Europe/Oslo', acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => errors.push(q + ': ' + e)); await p.clock.setFixedTime(now);
     await p.addInitScript(() => { window.drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.drawn.push(String(t)); return f.call(this, t, ...a); }; });
