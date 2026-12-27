@@ -91,7 +91,7 @@
     const f = europe() && S.L ? S.L.flows : []; return { figs: [[...big(r.total).split(' '), 'can make'], [n0(r.plants), '', 'plants'], ...(r.year ? [[r.year.share < 1 && r.year.share > 0 ? '<1' : n0(r.year.share), '%', `wind and sun, ${r.year.year}`]] : [])], mixTitle: 'What its plants can make', mix: Object.entries(r.gw).map(([q, v]) => [FUEL[q][0], v, FUEL[q][1]]), mixNote: `Plants in operation, ${release()}.`, notes,
       in: f.filter(q => q.to === k).map(q => [name(q.from), q.mw]), out: f.filter(q => q.from === k).map(q => [name(q.to), q.mw]) };
   }
-  const missing = () => { const a = ['rp', 'em', ...(europe() ? ['eg', 'en', 'gb'] : []), ...(S.place === 'north-america' ? ['us'] : [])].filter(lost); return a.length ? `<p>Not loaded: ${a.map(k => WORDS[k]).join(', ')}. <button type="button" class="np-btn" data-again>Try again</button></p>` : ''; };
+  const missing = () => { const a = ['rp', 'em', ...(europe() ? ['eg', 'en', 'gb'] : []), ...(S.place === 'north-america' ? ['us'] : [])].filter(lost); return a.length ? `<p>Not loaded: ${a.map(k => WORDS[k]).join(', ')}. <button type="button" class="np-btn" data-load-again>Try again</button></p>` : ''; };
   const larges = () => ((S.d.large && S.d.large.rows) || []).filter(r => num(r[5]) && num(r[6]));   // id, name, country, group, MW, longitude, latitude
   const kind = s => { const q = String(s || '').toLowerCase(); return FUEL[{ 'oil/gas': 'gas', hydropower: 'hydro' }[q] || q] || ['Other', '#8696a6']; };
   const frame = F.create($('top'), { label: 'Energy map', address: 'region', places: { label: 'Choose a place', items: spots }, views, country, lost: missing, name: k => name(k),
@@ -148,9 +148,8 @@
   let due = 0; const soon = () => { if (!due) due = requestAnimationFrame(() => { due = 0; build(); }); };
   function ask(...keys) { keys.forEach(k => { if (S.asked[k]) return; S.asked[k] = true; const got = d => { if (d) S.d[k] = d; else if (!S.d[k]) S.d[k] = null; soon(); }; g.NordlData.load(FILES[k], got).then(got); }); }
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-save],[data-again],[data-share],[data-pick-country]'); if (!b) return;
+    const b = e.target.closest('[data-save],[data-share],[data-pick-country]'); if (!b) return;
     if (b.dataset.pickCountry) { const k = b.dataset.pickCountry; S.k = k; frame.country(k); draw(); return $('emTitle').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
-    if (b.dataset.again != null) { Object.keys(S.d).filter(lost).forEach(k => { delete S.d[k]; S.asked[k] = false; }); return follow(); }
     if (b.dataset.share != null) { const u = new URL(location.href); u.searchParams.set('region', S.place); if (S.k) u.searchParams.set('country', S.k); else u.searchParams.delete('country'); u.hash = ''; const done = t => { $('emShared').textContent = t; }; return navigator.clipboard ? navigator.clipboard.writeText(u.href).then(() => done('The link is copied.'), () => done(u.href)) : done(u.href); }
     const f = Object.keys(FUEL); N.csv(`nordl-power-plants-${S.place}.csv`, ['Country', 'Code', 'Can make GW', 'Plants', ...f.map(q => FUEL[q][0] + ' GW'), 'Wind and sun %', 'Year', 'Source'], (S.shown || []).map(r => [r.name, r.code, +r.total.toFixed(3), r.plants, ...f.map(q => r.gw[q] || 0), r.year ? +r.year.share.toFixed(1) : '', r.year ? +r.year.year : '', 'Global Energy Monitor ' + S.d.rp.release + ', CC BY 4.0; Ember, CC BY 4.0']));
   });
