@@ -2,6 +2,8 @@
 // figures missing; and room for everything on screens from a phone to 2560 px.
 const assert = require('node:assert/strict'), { chromium } = require('playwright');
 const data = f => JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../data', f + '.json'), 'utf8'));
+// flows older than 7 hours are not drawn (front-page.js, links): a branch some hours after its last data has none
+const newest = Math.max(...Object.values(data('europe-grid-v1').flows).map(f => (f.latest ? Date.parse(f.latest.timeUtc) : 0))), young = () => Date.now() - newest <= 7 * 36e5;
 const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let n = 0; const ok = t => { n++; console.log('ok', t); };
@@ -15,7 +17,8 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
       for (const v of views) {
         await p.locator(`.nl-m-views [data-map=${v}]`).click(); await p.waitForTimeout(300); const at = `${v} ${w}`, colours = await p.locator('.nl-m-ramp').count(), flows = await p.evaluate(() => document.querySelector('.nl-m-ly input[value=flows]').checked);
         if (colours) { assert.ok((await text('.nl-m-means')).length > 20, at + ': the figure is explained'); assert.match(await text('.nl-m-nums'), /In the countries: |Colours: |On the lines: /, at); }
-        if (flows && v !== 'world' && await p.locator('.nl-m-nums').count()) assert.match(await text('.nl-m-nums'), v === 'flows' ? /in GW or MW/ : /largest flows only|In the countries/, at);
+        if (v === 'flows' && !young()) assert.equal(await p.evaluate(() => [...document.querySelectorAll('*')].find(e => e.nordlFrame).nordlFrame.map.report().lines), 0, at + ': old flows are not drawn');
+        if (flows && v !== 'world' && await p.locator('.nl-m-nums').count()) assert.match(await text('.nl-m-nums'), v === 'flows' && young() ? /in GW or MW/ : /largest flows only|In the countries/, at);
         const odd = await p.evaluate(() => [...TEXTS].filter(t => t.length > 18 || !/[0-9]/.test(t))); assert.deepEqual(odd, [], at + ': every text on the map is a figure');
         const box = await p.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), s = r('.nl-m-stage'), t = r('.nl-m-h1'), k = r('.nl-m-key'), b = r('.nl-m-views:not([data-row=places])'); return { top: t.top - s.top, key: b.top - k.bottom, mid: (b.left + b.right) / 2 / innerWidth, over: document.documentElement.scrollWidth - innerWidth }; });
         assert.ok(box.over <= 0, at + ': no sideways scroll'); assert.ok(box.top >= 0, at + ': the headline is inside the map area ' + JSON.stringify(box));

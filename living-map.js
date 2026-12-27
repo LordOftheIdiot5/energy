@@ -188,7 +188,7 @@
       if (dirty) still(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; if (fine === ratio) x.drawImage(back, 0, 0); else x.drawImage(back, 0, 0, W * fine, H * fine, 0, 0, canvas.width, canvas.height); x.setTransform(ratio, 0, 0, ratio, 0, 0);
       const flows = europe() && S.show.has('flows') && lines.length > 0, out = rings.length > 0;
       if (flows) lines.forEach(f => line(f, t, !no));
-      if (out) for (const o of rings) { const p = where(o.at, o.p).slice(0, 2); if (where(o.at, o.p)[2] < .04) continue; const u = no ? .4 : (t * .0006 + o.p[0] * .013) % 1; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1 - u; x.strokeStyle = o.colour; x.lineWidth = 1.6; x.beginPath(); x.arc(...p, 3 + u * 13 * size(), 0, 7); x.stroke(); x.globalAlpha = 1; x.fillStyle = o.colour; x.beginPath(); x.arc(...p, 3.4 * Math.max(.8, size()), 0, 7); x.fill(); }
+      if (out) for (const o of rings) { const [px, py, deep] = where(o.at, o.p), p = [px, py]; if (deep < .04 || px < -40 || py < -40 || px > W + 40 || py > H + 40) continue; const u = no ? .4 : pulse(t, o.p[0]); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1 - u; x.strokeStyle = o.colour; x.lineWidth = 1.6; x.beginPath(); x.arc(...p, 3 + u * 13 * size(), 0, 7); x.stroke(); x.globalAlpha = 1; x.fillStyle = o.colour; x.beginPath(); x.arc(...p, 3.4 * Math.max(.8, size()), 0, 7); x.fill(); }
       texts(flows); if (goal || dirty || (!no && (flows || out))) requestAnimationFrame(frame); else running = false;
     }
     function paint() { dirty = true; if (!running) { running = true; requestAnimationFrame(frame); } }
@@ -228,6 +228,8 @@
     const place1 = p => screen(typeof p === 'string' ? S.base.at[p] : project(...p));   // where a country's label or a [longitude, latitude] stands on the canvas
     return { set, look, home, focus, zoom, paint, report, spot: place1 };
   }
-  const api = { create, project, dots, curve, along, room, FUEL };
+  // how far a ring has grown, 0 to 1. The place can lie left of the map and be negative, and a circle cannot have a negative radius
+  const pulse = (t, x) => (((t * .0006 + x * .013) % 1) + 1) % 1;
+  const api = { pulse, create, project, dots, curve, along, room, FUEL };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.NordlLivingMap = api;
 })(typeof window === 'object' ? window : globalThis);
