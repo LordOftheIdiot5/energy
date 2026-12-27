@@ -89,6 +89,14 @@ const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
       await p.locator('#paZone').selectOption('GB'); assert.match(await text('#paAnswer'), /no day-ahead price for Great Britain/);
       assert.deepEqual(errors, []); await ctx.close();
     }
+    // Great Britain with its index of short-term trades and without: the same answer above, the index or the reason further down, and Elexon in reach both times
+    for (const gbpMwh of [40, null]) {
+      const marketIndex = gbpMwh && {zone: 'GB', name: 'Great Britain', marketType: 'market_index', note: 'Index of short-term trades, not a day-ahead price', unit: 'GBP/MWh', source: 'Elexon', sourceUrl: 'https://bmrs.elexon.co.uk/',
+        halfHours: [{startUtc: new Date(Math.floor(NOW / HOUR) * HOUR - HOUR / 2).toISOString(), gbpMwh}], ecb: {gbpPerEur: .8, date: new Date(NOW - 24 * HOUR).toISOString().slice(0, 10)}};
+      const {p, ctx, errors, text} = await open(1200, doc({marketIndex, publication: {policy: 'test'}})); await p.locator('#priceNow .pa-big').waitFor(); await p.locator('#paZone').selectOption('GB');
+      assert.match(await text('#paAnswer'), /no day-ahead price for Great Britain/); assert.match(await text('#gbMarketIndex'), gbpMwh ? /£40[.]00 per MWh from .*That is €50[.]00/ : /^We do not collect Great Britain’s price index at the moment[.]/);
+      assert.ok(await p.locator('#gbMarketIndex a[href="https://bmrs.elexon.co.uk/"]').isVisible()); assert.deepEqual(errors, []); await ctx.close();
+    }
     { // Cyprus trades half-hours, and the page says so
       const cy = {...cents(T.flatMap(t => [t, t + HOUR / 2]), (t, i) => i), intervalSeconds: 1800, zone: 'CY', name: 'Cyprus', country: 'CY', unit: 'eurocent/kWh', stale: false};
       const {p, ctx, errors, text} = await open(1200, doc({europe: [cy]})); await p.locator('#paZone').selectOption('CY');
