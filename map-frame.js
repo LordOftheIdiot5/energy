@@ -13,12 +13,12 @@
  * A VIEW (one button; with one view there is no row of buttons):
  *   name      text on the button                       say(frame)   { title, lead, fresh, figs: [[number, unit, text, { spark: [], least: true }]] }, at most 4 figures
  *   layers    what is on from the start: 'plants', 'flows', 'pipes', 'centres', 'outages', or a name from extra
- *   only      [fuel numbers] of the plants shown       at           [x, y, zoom] in map units: where the map stands. On the globe [longitude, latitude, zoom]
+ *   only      [fuel numbers] of the plants shown       at           [x, y, zoom] in map units, or 'all' for the whole of Europe: where the map stands. On the globe [longitude, latitude, zoom]
  *   area      'europe' (as if left out) or 'world'     note         text or function: one line more under the colours
  *   scale     a name from NordlMapFrame.SCALES or { b: lower ends, c: colours, a: 'low end', z: 'high end', s: v => text on the map }; left out: no colours
  *             u: 'euro per MWh' (what the numbers on the map are), m: a sentence under the headline that explains the figure
  *   means     text or function: that sentence for this view, instead of the scale's          numbers   'flows': no numbers in the countries, one on every flow
- *   label(code)   the text on the map for a country that is written in another way than the scale does it, or nothing
+ *   written(code) the text on the map for a country that is written in another way than the scale does it, or nothing
  *   parts(code)   [[lon, lat, figure], ...]: a country with several figures (price areas), each shown where it belongs when there is room
  *   value(code)   the figure a country is coloured by, or null (grey, never zero)          least(code)   true: "at least" this much
  *   choices   { label, now: () => key, items: [[key, name]], pick(key) }: a small second choice
@@ -105,7 +105,7 @@
     const $ = q => el.querySelector(q), canvas = $('.nl-m-canvas'), tip = $('.nl-m-tip'), list = $('.nl-m-card select'), bar = $('[data-row=views]'), row = $('[data-row=places]'), slide = $('.nl-m-play input'), go = $('.nl-m-play button'), text = (q, t0) => { const e = $(q), t = tie(t0); if (e.textContent !== t) e.textContent = t; };
     const put = (e, html0, after) => { const html = tie(html0); if (e.dataset.is === html) return; e.dataset.is = html; e.innerHTML = html; if (after) after(); };
 
-    const map = F.map = M.create(canvas, { still, pick: k => choose(k && k !== sel ? k : ''),
+    el.nordlFrame = F; const map = F.map = M.create(canvas, { still, foot: () => { const b = canvas.getBoundingClientRect().bottom; return Math.max(0, ...[bar, row].map(r => r.getBoundingClientRect()).filter(r => r.height).map(r => b - r.top + 6)); }, pick: k => choose(k && k !== sel ? k : ''),
       about: k => { const L = scale(), v = L ? ask('value', k) : null; return `<b>${esc(called(k))}</b>${!L ? 'Click for all its figures' : v == null ? 'No figure' : (ask('least', k) ? 'At least ' : '') + esc(L.s(v))}`; },
       tip: (html, x, y) => { tip.hidden = !html; if (html) { tip.innerHTML = html; tip.style.left = Math.max(8, Math.min(g.innerWidth - 262, x + 14)) + 'px'; tip.style.top = Math.max(8, Math.min(g.innerHeight - tip.offsetHeight - 8, y + 14)) + 'px'; } } });
     // a row wider than its room ends in an arrow, until its last button is reached
@@ -159,7 +159,7 @@
       if (E && base && FROMFILE.some(k => on.has(k))) detail(); if (E && on.has('outages')) askOutages();
       if (part !== 'hour') { const s = ask('say') || {}; text('.nl-m-h1', s.title || ''); text('.nl-m-lead', s.lead || ''); text('.nl-m-fresh', s.fresh || ''); text('.nl-m-means', ask('means') || (scale() || {}).m || ''); put($('.nl-m-figs'), (s.figs || []).slice(0, 4).map(figure).join('')); put($('.nl-m-lost'), (page.lost ? page.lost() : '') + (F.lost ? '<p>The map could not be loaded.</p>' : '')); }
       const C = codes(), known = C.join(); if (known !== listed) { listed = known; list.innerHTML = `<option value="">Choose a country</option>` + C.map(k => [k, called(k)]).sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''); }
-      const L = scale(), colours = {}, labels = {}; if (L) C.forEach(k => { const v = ask('value', k); if (v == null) return; let i = 0; L.b.forEach((b, j) => { if (v >= b) i = j; }); colours[k] = L.c[i]; labels[k] = ask('label', k) || (ask('least', k) ? '≥ ' : '') + L.s(v); });
+      const L = scale(), colours = {}, labels = {}; if (L) C.forEach(k => { const v = ask('value', k); if (v == null) return; let i = 0; L.b.forEach((b, j) => { if (v >= b) i = j; }); colours[k] = L.c[i]; labels[k] = ask('written', k) || (ask('least', k) ? '≥ ' : '') + L.s(v); });
       const parts = {}, bare = has('numbers') === 'flows' && on.has('flows'); if (L && E && !bare) C.forEach(k => { const a = labels[k] != null && ask('parts', k); if (a && a.length > 1) parts[k] = { all: 'average ' + labels[k], at: a.map(q => [q[0], q[1], L.s(q[2])]) }; });
       const flows = E && on.has('flows') ? (ask('flows') || []).filter(f => f.mw >= .5) : [], marks = [...(E && on.has('outages') && OUT.api ? rings() : []), ...Object.entries(extra).flatMap(([k, e]) => on.has(k) ? e.marks(F) || [] : [])];
       map.set({ base, world, layers: detailed, area: E ? 'europe' : 'world', selected: sel, colours: L ? colours : null, labels: bare ? {} : labels, parts, numbers: bare ? 'all' : '', known: new Set(C), show: on, only, flows: flows.map(f => ({ ...f, text: watts(f.mw) })), marks });
