@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energy map | Nordl Energy</title>
+<meta name="description" content="Power plants, renewables, gas pipelines, data centres, power flows and outages on one map: the world, Europe, the Americas, Asia, China, Africa and Oceania.">
+<link rel="stylesheet" href="energy-look.css?v=1">
+<link rel="stylesheet" href="map-frame.css?v=1">
+<link rel="stylesheet" href="page-parts.css?v=1">
+<style>.em-pick{min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}#emAll td,#emAll th{vertical-align:middle}</style>
+</head>
+<body class="nl-page">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="power-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#prices"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="index.html#grid"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="solar-wind.html"><b>Solar and wind</b><span>Growth, country by country</span></a></li>
+<li><a href="index.html#hydro"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="index.html#weather"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="index.html#plants"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="index.html#countries"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="index.html#gas"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="index.html#fuels"><b>Fuel and pump prices</b><span>Gas, coal, carbon, petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="grid-supply.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="index.html#news"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="grid-supply.html#data-centres"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="grid-supply.html#companies"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply.html#demand"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="grid-supply.html#materials-trade"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#market"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="index.html#calculators"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="index.html#history"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
+<li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="index.html#datasets"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
+<div id="top"></div>
+<nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>Maps</span><span aria-hidden="true">/</span><span>Map</span><span aria-hidden="true">/</span><span aria-current="page" id="emPlace">World</span></div></nav>
+<main>
+<section class="nl-band" aria-labelledby="emTitle"><div class="nl-in">
+  <div class="np-head"><div><h2 id="emTitle">What the power plants can make</h2><p class="np-big" id="emSay">Loading the figures.</p></div>
+    <div><label class="np-field">Country<select id="emCountry"></select></label></div></div>
+  <div class="np-figs" id="emFigs"></div>
+  <div class="np-two" id="emLists"></div>
+  <div id="emLost"></div>
+  <button type="button" class="np-btn" data-share>Copy a link to this map</button> <span id="emShared" role="status"></span>
+  <noscript><p class="np-note">This page needs JavaScript to read the figures. <a href="https://globalenergymonitor.org/projects/global-integrated-power-tracker/">Global Energy Monitor</a> and <a href="https://ember-energy.org/data/">Ember</a> have the same figures as tables.</p></noscript>
+</div></section>
+
+<section class="nl-band nl-soft" id="emNow" aria-labelledby="emNowTitle" hidden><div class="nl-in">
+  <h2 id="emNowTitle">Europe’s power in the newest hours</h2><p class="np-big" id="emNowSay"></p>
+  <div class="np-figs" id="emNowFigs"></div><p class="nl-src" id="emNowSrc"></p>
+  <p><a class="nl-more" href="power-flows.html">See every border, hour by hour</a></p>
+</div></section>
+
+<section class="nl-band nl-soft" id="emUs" aria-labelledby="emUsTitle" hidden><div class="nl-in">
+  <h2 id="emUsTitle">The United States, newest full day</h2><p class="np-big" id="emUsSay"></p>
+  <p class="nl-src">Source: <a href="https://www.eia.gov/electricity/gridmonitor/">EIA-930</a>, early figures.</p>
+  <p><a class="nl-more" href="us-grid.html">See each grid operator</a></p>
+</div></section>
+
+<section class="nl-band" aria-labelledby="emAllTitle"><div class="nl-in">
+  <h2 id="emAllTitle">Every country</h2>
+  <label class="np-field" style="margin-top:22px">Find a country<input id="emFind" type="search" autocomplete="off"></label>
+  <div id="emAll"></div><button type="button" class="np-btn" data-save="all">Download these countries (CSV)</button>
+</div></section>
+
+<section class="nl-band nl-soft" aria-labelledby="emCloseTitle"><div class="nl-in">
+  <h2 id="emCloseTitle">Look closer</h2><dl class="np-facts" id="emClose"></dl><p class="nl-src" id="emMiss"></p>
+</div></section>
+
+<section class="nl-band" aria-labelledby="emSrcTitle"><div class="nl-in">
+  <h2 id="emSrcTitle">Sources and method</h2><dl class="np-facts">
+    <div><dt>What plants can make</dt><dd>Plants in operation, from <a href="https://globalenergymonitor.org/projects/global-integrated-power-tracker/">Global Energy Monitor</a>, Global Integrated Power Tracker, CC BY 4.0. Small plants can be missing. It is the most the plants can make, not what they make now.</dd></div>
+    <div><dt>Lights on the map</dt><dd>An older, open list with places: <a href="https://datasets.wri.org/datasets/global-power-plant-database">Global Power Plant Database</a>, World Resources Institute, 2021, CC BY 4.0. New plants are missing and closed ones can still be there. For Europe, a newer list of large plants is under Layers.</dd></div>
+    <div><dt>Wind and sun</dt><dd>Share of the power made in a year, from <a href="https://ember-energy.org/">Ember</a>, CC BY 4.0. Each country has its own newest year, and the table says which.</dd></div>
+    <div><dt>Newest hours in Europe</dt><dd>The same figures and rules as on <a href="power-flows.html">Generation and flows</a>. Nothing older than 7 hours is used.</dd></div>
+    <div><dt>Missing</dt><dd>Grey on the map and a dash in the table. Nothing missing is counted as zero.</dd></div>
+    <div><dt>Lines on the map</dt><dd>Power flows join countries; they are not the real route of a power line. Pipelines are simplified routes from Global Energy Monitor.</dd></div>
+  </dl>
+</div></section>
+</main>
+<script src="energy-menu.js?v=1" defer></script>
+<script src="data-cache.js?v=9015r" defer></script>
+<script src="generation-now.js?v=4" defer></script>
+<script src="living-map.js?v=1" defer></script>
+<script src="map-frame.js?v=1" defer></script>
+<script src="page-parts.js?v=1" defer></script>
+<script src="map-places.js?v=1" defer></script>
+</body></html>
