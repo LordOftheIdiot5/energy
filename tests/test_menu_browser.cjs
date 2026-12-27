@@ -62,7 +62,7 @@ setTimeout(() => { console.error('FAIL: the menu test took more than two minutes
     }
     // the look follows the device, and changes nothing on a page that does not use its names
     for (const [colorScheme, bg] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(8, 19, 32)']]) {
-      const p = await open('guide.html', 390, 844, { colorScheme }), look = () => p.evaluate(() => [...document.querySelectorAll('body, body *')].slice(0, 400).map(e => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.font, s.margin, s.padding].join(); }).join('|')), before = await look();
+      const p = await open('data-coverage/', 390, 844, { colorScheme }), look = () => p.evaluate(() => [...document.querySelectorAll('body, body *')].slice(0, 400).map(e => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.font, s.margin, s.padding].join(); }).join('|')), before = await look();
       await p.addStyleTag({ url: base + 'energy-look.css' }); assert.equal(await look(), before, 'an old page looks the same'); await p.evaluate(() => { document.body.innerHTML = '<main class="nl-page"><h1>A</h1></main>'; });
       assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('main')).backgroundColor), bg); await p.context().close();
     }
