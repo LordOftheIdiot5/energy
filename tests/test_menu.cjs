@@ -1,0 +1,17 @@
+// The top menu: 37 entries under five headings, every one leads to a page and a place that exist, and the plain HTML in the pages is the list in energy-menu.js.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
+const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8'), { MENU, html } = require('../energy-menu.js');
+assert.deepEqual(MENU.map(m => m[0]), ['Maps', 'Power', 'Fuels', 'What’s being built', 'Companies and tools']);
+const all = MENU.flatMap(m => m[1]); assert.equal(all.length, 37); assert.equal(new Set(all.map(x => x[2])).size, 37, 'no address twice');
+const site = /SITE="([^"]*)"/.exec(read('scripts/build_public_site.py'))[1].split(' ');
+for (const f of ['energy-look.css', 'energy-menu.js']) assert.ok(site.includes(f), f + ' is on the public site');
+const regions = read('power-map.js'), front = read('index.html'), groups = front.slice(front.indexOf('const groups={'), front.indexOf('function key()'));      // the front page's own addresses
+for (const [title, says, to] of all) {
+  const [address, hash] = to.split('#'), [file, query] = address.split('?'), page = file || 'index.html'; assert.ok(title && says, to); assert.ok(site.includes(page), `${title}: ${page} is on the public site`);
+  if (hash) assert.ok(read(page).includes(`id="${hash}"`) || (page === 'index.html' && groups.includes(`${hash}:[`)), `${title}: ${page} has #${hash}`);
+  if (query) { const r = query.replace('region=', ''); assert.ok(regions.includes(`${r}: {`) || regions.includes(`'${r}': {`), `${title}: the power map knows ${r}`); }
+}
+assert.ok(html('map.html').includes('href="index.html#prices"')); assert.ok(html('index.html').includes('href="#prices"')); assert.ok(!html('index.html').includes('index.html#'));
+console.log(execFileSync(process.execPath, [path.join(root, 'scripts/energy_menu_html.cjs'), '--check'], { encoding: 'utf8' }).trim());
+for (const page of fs.readdirSync(root).filter(f => f.endsWith('.html') && read(f).includes('<!-- energy-menu -->'))) for (const f of ['energy-look.css?v=', 'energy-menu.js?v=']) assert.ok(read(page).includes(f), `${page} loads ${f}`);
+console.log('PASS the menu: 37 entries, all lead somewhere');

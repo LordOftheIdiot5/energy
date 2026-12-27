@@ -3,12 +3,68 @@
 <title>World energy infrastructure map | Nordl Energy</title>
 <meta name="description" content="Power lines, substations, every power plant, pipelines, refineries, water plants, dams and live prices on one worldwide map. Open data with sources on every feature.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="world-map.css?v=22">
+<link rel="stylesheet" href="energy-look.css?v=1">
+<link rel="stylesheet" href="world-map.css?v=23">
 </head>
 <body class="wm">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="map.html"><b>Infrastructure atlas</b><span>Plants, lines, pipelines and dams</span></a></li>
+<li><a href="index.html#energyMap"><b>Classic atlas</b><span>Flows and hydro on one map</span></a></li>
+<li><a href="power-map.html?region=world"><b>World</b><span>Power map of the world</span></a></li>
+<li><a href="power-map.html?region=europe"><b>Europe</b><span>Power map of Europe</span></a></li>
+<li><a href="power-map.html?region=north-america"><b>North America</b><span>Plants and capacity</span></a></li>
+<li><a href="power-map.html?region=south-america"><b>South America</b><span>Plants and capacity</span></a></li>
+<li><a href="power-map.html?region=asia"><b>Asia</b><span>Plants and capacity</span></a></li>
+<li><a href="power-map.html?region=china"><b>China</b><span>Plants and capacity</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#prices"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="index.html#grid"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="solar-wind.html"><b>Solar and wind</b><span>Growth, country by country</span></a></li>
+<li><a href="index.html#hydro"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="index.html#weather"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="index.html#plants"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="index.html#countries"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="index.html#gas"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="index.html#fuels"><b>Fuels, carbon and currency</b><span>Prices that drive power</span></a></li>
+<li><a href="index.html#pump"><b>Pump prices</b><span>Petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="grid-supply.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="index.html#news"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="grid-supply.html#data-centres"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="grid-supply.html#companies"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply.html#demand"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="grid-supply.html#materials-trade"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#market"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="index.html#calculators"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="index.html#history"><b>Historical data</b><span>Look back in time</span></a></li>
+<li><a href="index.html#chartLab"><b>Chart laboratory</b><span>Make your own chart</span></a></li>
+<li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="index.html#datasets"><b>Datasets and API</b><span>Download the figures</span></a></li>
+<li><a href="index.html#sources"><b>Data and sources</b><span>Where it all comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
+<div class="nl-under">
 <div id="wmMap" class="wm-map" role="application" aria-label="World energy infrastructure map"></div>
 <header class="wm-top">
-  <a class="wm-brand" href="index.html#overview" aria-label="Nordl Energy"><span class="wm-dot" aria-hidden="true"></span><span class="wm-word">Nordl Energy</span></a>
   <h1 class="wm-sr">World infrastructure map</h1>
   <div class="wm-mode" role="group" aria-label="Which map">
     <button type="button" class="on" data-mode="real" aria-pressed="true">Map</button>
@@ -57,6 +113,8 @@
 <p id="wmStatus" class="wm-status" role="status"></p>
 <div id="wmLost" class="wm-lost"></div>
 <noscript><p class="wm-noscript">This map needs JavaScript. The <a href="index.html#energyMap">classic atlas</a> lists the same sources.</p></noscript>
+</div>
+<script src="energy-menu.js?v=1" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js" defer></script>
 <script src="public-grid-map.js?v=823" defer></script>
@@ -69,8 +127,8 @@
 <script src="world-map-where.js?v=6" defer></script>
 <script src="world-map-sim.js?v=20" defer></script>
 <script src="outages-now.js?v=1" defer></script>
-<script src="outages-large.js?v=2" defer></script>
+<script src="outages-large.js?v=3" defer></script>
 <script src="outage-history.js?v=2" defer></script>
 <script src="map-lost.js?v=1" defer></script>
-<script src="world-map.js?v=31" defer onerror="['wmStatus','wmLayers'].forEach(function(i){document.getElementById(i).textContent='The map could not be loaded. Load the page again to try once more.'})"></script>
+<script src="world-map.js?v=32" defer onerror="['wmStatus','wmLayers'].forEach(function(i){document.getElementById(i).textContent='The map could not be loaded. Load the page again to try once more.'})"></script>
 </body></html>
