@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!-- How another page uses the shared map area. Not published. Copy this, change the definition, and put the page's own content under it.
+     The files are read from the address of the page, so open it at the root of the site (tests/test_map_frame_browser.cjs does that). -->
+<html lang="en"><head><meta charset="utf-8"><title>Map area example</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="map-frame.css"><style>body{margin:0;font:16px/1.55 system-ui}main{padding:32px 5vw}</style></head><body>
+<div id="top"></div>
+<main><h2>Largest in the list</h2><ol id="list"></ol></main>
+<script src="living-map.js"></script><script src="map-frame.js"></script>
+<script>
+  const F = NordlMapFrame;
+  // this page's own figures: water power by country, added up from the plant list that the map area loads anyway
+  const water = f => { const by = {}; if (f.layers) f.layers.plants.forEach(p => { if (p[3] === 2) by[p[5]] = (by[p[5]] || 0) + p[2]; }); return by; };
+  const most = f => Object.entries(water(f)).sort((a, b) => b[1] - a[1]);
+  let by = {};
+  const frame = F.create(document.getElementById('top'), {
+    label: 'Water power in Europe',
+    views: {
+      places: { name: 'Plants', layers: ['plants'], only: [2], at: [455, 420, 1.3],
+        say: f => ({ title: 'Where water makes power', lead: 'Each light is a water power plant in a list from 2021. It shows capacity, not what they make today.',
+          figs: f.layers ? most(f).slice(0, 4).map(([k, mw]) => [...F.power(mw), 'capacity in ' + F.nameOf(k)]) : [[f.wait, '', 'capacity']] }) },
+      countries: { name: 'By country', layers: [], at: [430, 500, 1], value: k => by[k] == null ? null : by[k] / 1000, note: 'Capacity in the 2021 list.',
+        scale: { b: [0, 1, 5, 10, 20], c: ['#1a3550', '#1d4a78', '#24629f', '#2f7cc4', '#4796e0'], a: '0 GW', z: '20 GW or more', s: v => F.watts(v * 1000) },
+        say: f => ({ title: 'Water power by country', lead: 'Brighter blue means more capacity.', figs: most(f).slice(0, 2).map(([k, mw]) => [...F.power(mw), F.nameOf(k)]) }) }
+    },
+    // a layer that only this page has
+    extra: { arrows: { name: 'Example arrows', note: 'Arrows: an example, not measured.', key: [['#7fe9ff', 'direction']], marks: () => [{ at: [10, 62], kind: 'arrow', deg: 0, colour: '#7fe9ff', html: '<b>North</b>' }, { at: [15, 52], kind: 'arrow', deg: 90, colour: '#7fe9ff', html: '<b>East</b>' }] } },
+    country: k => ({ figs: by[k] == null ? [] : [[...F.power(by[k]), 'water power']] }),        // plants, data centres and outages come by themselves
+    on: { country: k => document.querySelectorAll('#list li').forEach(li => { li.style.fontWeight = li.dataset.k === k ? '700' : ''; }) }   // the content below follows the map
+  });
+  // the page's own content, when the list is here; and the other way round: a click below chooses on the map
+  const ready = setInterval(() => { if (!frame.layers) return; clearInterval(ready); by = water(frame); frame.update();
+    document.getElementById('list').innerHTML = most(frame).slice(0, 10).map(([k, mw]) => `<li data-k="${k}">${F.nameOf(k)}, ${F.watts(mw)}</li>`).join('');
+    document.getElementById('list').onclick = e => { const li = e.target.closest('li'); if (li) frame.country(li.dataset.k); }; }, 100);
+</script></body></html>
