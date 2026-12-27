@@ -30,7 +30,7 @@ const FILE = {en: 'energy.json', eg: 'europe-grid-v1.json', geo: 'geo-views-v1.j
       for (const [k, name] of Object.entries(FILE)) await p.route('**/data/' + name + '*', r => { asked[k]++;
         if (down[k]) return what === 'abort' ? r.abort() : r.fulfill({status: what, body: ''});
         return own[k] ? r.fulfill({json: own[k]}) : r.continue(); });
-      await p.goto(base, {waitUntil: 'domcontentloaded'});
+      await p.goto(base + '?old=1', {waitUntil: 'domcontentloaded'});
       return {p, errors, asked, note: p.locator('#ov2 .ov2-loadnote'), text: s => p.locator('#ov2 ' + s).innerText()};
     }
     const ready = p => p.locator('#ov2 .ov2-svg').waitFor({timeout: 30000});

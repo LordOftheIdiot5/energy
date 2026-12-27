@@ -46,7 +46,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
   };
   const quiet = async () => {   // the old overview and atlas are a fallback: they must not download anything when the live Overview works
     const p = await page(1280);
-    await p.goto(base, { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.waitForTimeout(3000);
+    await p.goto(base + '?old=1', { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.waitForTimeout(3000);
     const bad = p.urls.filter(u => /global-plants-wri|maplibre|openfreemap|atlas-world-land|atlas-tiles|norway-zones|intl-fuel-v1|economics-v1\.json/.test(u));
     assert.deepEqual(bad, [], 'hidden downloads on the Overview');
     await p.evaluate(() => { location.hash = '#pump'; });

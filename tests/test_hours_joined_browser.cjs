@@ -21,7 +21,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', HOUR = 360
       await p.route('**/data/energy.json*', r => r.fulfill({json: {...energy, grid: undefined}}));
       await p.route('**/data/gb-fuel-mix-v1.json*', r => r.fulfill({json: {...gb, rows: []}}));
       await p.route('**/data/europe-grid-v1.json*', r => r.fulfill({json: doc}));
-      await p.goto(base, {waitUntil: 'domcontentloaded'});
+      await p.goto(base + '?old=1', {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       await p.locator('#ov2 [data-layer=ren]').click();
       const flat = x => x.replace(/\s+/g, ' '), text = async q => flat(await p.locator('#ov2 ' + q).first().innerText());

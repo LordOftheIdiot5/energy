@@ -23,7 +23,7 @@ async function run(width) {
       await p.clock.install({ time: NOW }); const change = (name, how) => p.route(`**/data/${name}*`, async r => r.fulfill({ json: how(await file(name)) }));
       await change('energy.json', ENERGY); if (broken) await p.route('**/data/europe-grid-v1.json*', r => r.abort()); else await change('europe-grid-v1.json', GRID);
       if (noPortal) await p.route('**/portal.js*', r => r.abort());
-      await p.goto(base + 'index.html' + hash, { waitUntil: 'domcontentloaded' }); return { c, p, errors };
+      await p.goto(base + 'index.html?old=1' + hash, { waitUntil: 'domcontentloaded' }); return { c, p, errors };
     };
     const { p, errors } = await open('#grid'), text = s => p.locator(s).innerText(), pick = async k => { await p.locator('#gaCountry').selectOption(k); await p.waitForTimeout(100); };
     await p.locator('#gaAnswer .ga-say').first().waitFor({ timeout: 30000 }); await p.waitForFunction(() => document.querySelector('#gaWhy dl'), null, { timeout: 30000 }).catch(() => {});
@@ -64,7 +64,7 @@ async function run(width) {
     { // the figures arrive before this page's scripts, as on a slow line: the use of the Nordic countries is still filled in
       const p = await browser.newPage({ viewport: { width, height: 844 } }); await p.route('**/portal.js*', async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue(); });
       const now = await file('energy.json'); await p.route('**/data/energy.json*', r => r.fulfill({ json: now }));
-      await p.goto(base + 'index.html#grid', { waitUntil: 'commit' }); await p.waitForFunction(() => document.getElementById('nordicUse'), null, { timeout: 45000 }); assert.equal(await p.locator('#nordicUse').textContent(), '', 'the figures came first');
+      await p.goto(base + 'index.html?old=1#grid', { waitUntil: 'commit' }); await p.waitForFunction(() => document.getElementById('nordicUse'), null, { timeout: 45000 }); assert.equal(await p.locator('#nordicUse').textContent(), '', 'the figures came first');
       await p.waitForFunction(() => /MW used/.test(document.getElementById('nordicUse').textContent), null, { timeout: 8000 }).catch(() => assert.fail('the use is filled in when the scripts come')); await p.close(); }
     console.log('PASS generation and flows', width);
   } finally { await browser.close(); }

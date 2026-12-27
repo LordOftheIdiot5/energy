@@ -27,7 +27,7 @@ const GONE = '24 December 13:00 UTC is no longer on this line. You now see the n
     p.on('pageerror', e => errors.push(String(e))); await p.clock.install({time: NOW});
     const put = (name, key) => p.route('**/data/' + name + '*', r => down[key] ? r.abort() : r.fulfill({json: own[key]}));
     await put('europe-grid-v1.json', 'eg'); await put('energy.json', 'en'); await put('gb-fuel-mix-v1.json', 'gb'); if (own.brief) await put('briefings/latest.json', 'brief');
-    await p.goto(base, {waitUntil: 'domcontentloaded'}); await p.locator('#ov2 .ov2-svg').waitFor({timeout: 30000}); await p.locator('#ov2 [data-layer=demand]').click();
+    await p.goto(base + '?old=1', {waitUntil: 'domcontentloaded'}); await p.locator('#ov2 .ov2-svg').waitFor({timeout: 30000}); await p.locator('#ov2 [data-layer=demand]').click();
     const o = {p, at: () => p.locator('#ov2 .ov2-at').innerText(), max: () => p.locator('#ov2-hour').getAttribute('max'),
       said: () => p.locator('#ov2 ~ [role=status]').first().textContent({timeout: 2000}), line: p.locator('#ov2 .ov2-left'),
       to: async i => p.locator('#ov2-hour').evaluate((s, v) => { s.focus(); s.value = v; s.dispatchEvent(new Event('input', {bubbles: true})); }, i),

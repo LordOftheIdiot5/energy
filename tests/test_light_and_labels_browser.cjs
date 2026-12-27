@@ -23,7 +23,7 @@ const onPage = () => {
   try {
     for (const width of [1200, 390]) {
       const p = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(String(e)));
-      await p.goto(base, { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-lede').waitFor({ timeout: 60000 });
+      await p.goto(base + '?old=1', { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-lede').waitFor({ timeout: 60000 });
       for (const theme of ['light', 'dark']) for (const view of ['world', 'europe']) {
         await p.evaluate(([t, v]) => { document.body.dataset.theme = t; document.querySelector(`#ov2 [data-view=${v}]`).click(); }, [theme, view]); await p.locator(`#ov2 [data-view=${view}][aria-pressed=true]`).waitFor({ timeout: 60000 });
         await p.waitForTimeout(400);      // colours may fade over

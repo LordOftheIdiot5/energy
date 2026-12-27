@@ -19,7 +19,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       // the Overview: a corrected lead story and a corrected card, also on a phone, where the other cards are only titles
       const day = await (await p.request.get(base + 'data/briefings/2026-12-24.json')).json(), of = t => day.stories.find(s => s.type === t);
       await p.route('**/data/briefings/latest.json*', r => r.fulfill({ json: { ...day, date: new Date().toISOString().slice(0, 10), stories: ['reservoirs', 'price_low', 'gas_storage', 'tomorrow'].map(of) } }));
-      await p.goto(base, { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-brief').waitFor({ timeout: 60000 });
+      await p.goto(base + '?old=1', { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-brief').waitFor({ timeout: 60000 });
       assert.equal(await p.locator('.ov2-brief-fix').count(), 2);
       const lead = await p.locator('.ov2-brief-lead .ov2-brief-fix').innerText();
       for (const w of ['Corrected ', 'It said: Normal 71.7%', 'Right: NVE', '12.2 points below normal']) assert.ok(lead.includes(w), lead);

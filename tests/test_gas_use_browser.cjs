@@ -19,7 +19,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       const yearly = structuredClone(require('../data/gas-use-yearly-v1.json')), monthly = structuredClone(require('../data/gas-use-monthly-v1.json')), last1 = now.getUTCFullYear() - 1;
       Object.values(yearly.countries).forEach(c => { c.year = last1; }); Object.values(monthly.countries).forEach(c => { c.month = ym(ago(1)); }); monthly.countries.TR.month = ym(ago(4)); monthly.countries.DE.gwhPerDay = 2930;
       await p.route('**/data/gas-use-yearly-v1.json*', r => r.fulfill({ json: yearly })); await p.route('**/data/gas-use-monthly-v1.json*', r => r.fulfill({ json: monthly }));
-      await p.goto(base, { waitUntil: 'domcontentloaded' });
+      await p.goto(base + '?old=1', { waitUntil: 'domcontentloaded' });
       await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 });
       await p.locator('#ov2 [data-layer=gas]:not([disabled])').waitFor({ timeout: 30000 });
       if (await p.locator('#ov2-hour').count()) await p.locator('#ov2-hour').evaluate(s => { s.value = 0; s.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -77,7 +77,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       // no ENTSOG file: the layer is off, and the page still works
       const q = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' }), bad = []; q.on('pageerror', e => bad.push(String(e)));
       await q.route('**/data/entsog-gas-flows-v1.json*', r => r.fulfill({ status: 404, body: '' }));
-      await q.goto(base, { waitUntil: 'domcontentloaded' }); await q.locator('#ov2-gas').filter({ hasText: 'These figures could not be loaded' }).waitFor({ timeout: 60000 });
+      await q.goto(base + '?old=1', { waitUntil: 'domcontentloaded' }); await q.locator('#ov2-gas').filter({ hasText: 'These figures could not be loaded' }).waitFor({ timeout: 60000 });
       assert.ok(await q.locator('#ov2 [data-layer=gas]').isDisabled()); assert.deepEqual(bad, []); await q.close();
       console.log('PASS gas use layer', width);
     }

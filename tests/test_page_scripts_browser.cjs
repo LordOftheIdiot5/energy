@@ -13,7 +13,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
     // the most sections ever drawn, from the first moment on
     await p.addInitScript(() => { window.most = 0; const f = () => { const m = document.querySelector('main'); if (m) window.most = Math.max(window.most, [...m.children].filter(x => x.matches('section.panel') && x.getClientRects().length).length); requestAnimationFrame(f); }; f(); });
     for (const [name, how] of Object.entries(block)) await p.route(u => u.pathname.endsWith('/' + name), async r => { const n = asked[name] = (asked[name] || 0) + 1; if (how === 'ever' || (how === 'once' && n === 1)) return r.abort(); if (how === 'slow' && n === 1) await new Promise(q => setTimeout(q, 7000)); await r.continue().catch(() => {}); });
-    await p.goto(base + 'index.html' + hash, {waitUntil: 'commit'}); if (hash) await p.waitForFunction(() => window.most > 0, null, {timeout: 30000});
+    await p.goto(base + 'index.html?old=1' + hash, {waitUntil: 'commit'}); if (hash) await p.waitForFunction(() => window.most > 0, null, {timeout: 30000});
     return {p, ctx, errors, asked};
   }
   const runs = p => p.waitForFunction(() => document.querySelector('.en-crumb')?.textContent === 'Energy / Power prices', null, {timeout: 25000});   // only portal.js writes this

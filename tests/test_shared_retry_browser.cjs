@@ -2,7 +2,7 @@
 // a long outage is said in the part itself with "Try again"; one request at a time per file; a second source is used at once.
 const { chromium } = require('playwright'), a = require('node:assert/strict');
 const only = process.env.ONLY, base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
-const PAGES = [['solar-wind.html', 'main'], ['index.html#market', '#market'], ['index.html#hydro', '#hydro'], ['index.html#hydroLab', '#hydroLab'], ['index.html#plants', '#plants'], ['index.html#grid', '#grid'], ['index.html#gridHistory', '#gridHistory'],
+const PAGES = [['solar-wind.html', 'main'], ['index.html#market', '#market'], ['index.html#hydro', '#hydro'], ['index.html#hydroLab', '#hydroLab'], ['index.html#plants', '#plants'], ['index.html?old=1#grid', '#grid'], ['index.html#gridHistory', '#gridHistory'],
   ['index.html#news', '#news'], ['index.html#sources', '#sources'], ['index.html#datasets', '#datasets']];
 const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.json$/.test(x.pathname) ? x.pathname.slice(1) : null; };
 (async () => {

@@ -41,7 +41,7 @@ function offered(eg, now) {
   try {
     // the left menu opens this map; the classic atlas keeps its own link and address
     const home = await browser.newPage({viewport: {width: 1440, height: 900}});
-    await home.goto(base, {waitUntil: 'domcontentloaded'});
+    await home.goto(base + '?old=1', {waitUntil: 'domcontentloaded'});
     assert.equal(await home.locator('#enNav a', {hasText: 'Global infrastructure atlas'}).getAttribute('href'), 'map.html');
     // so does every other link that promises the atlas or the map; only links that say "classic", or the 2021 plant card, keep the old one
     for (const page of ['', 'grid-supply.html', 'oil.html', 'solar-wind.html', 'us-grid.html']) {

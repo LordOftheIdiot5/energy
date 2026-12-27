@@ -17,7 +17,7 @@ const ago = h => new Date(Math.floor((Date.now() - h * 3600e3) / 900e3) * 900e3)
       p.on('pageerror', e => errors.push(String(e)));
       await p.route('**/data/europe-grid-v1.json*', r => r.fulfill({json: doc}));
       await p.route('**/data/energy.json*', r => r.fulfill({json: {...energy, zones: [], europe: energy.europe.slice(0, 13), grid: undefined}}));
-      await p.goto(base, {waitUntil: 'domcontentloaded'});
+      await p.goto(base + '?old=1', {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       const text = s => p.locator('#ov2 ' + s).innerText(), head = await text('.ov2-head'), title = await text('.ov2-title'), all = head + await text('.ov2-kpis') + await text('.ov2-why');
       if (old) {

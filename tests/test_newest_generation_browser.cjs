@@ -33,7 +33,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/', shots = pr
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no scrolling sideways'); if (shots) await p.screenshot({ path: `${shots}/newest-power-${width}.png` });
       if (width === 1200) { await p.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60000 }); await p.locator('#pmTop button', { hasText: 'Germany' }).click(); const pop = await p.locator('.pm-pop').innerText(); assert.match(pop, /Renewable share now 90 % of 10\.0 GW/); assert.match(pop, /Source: ENTSO-E/); }
       // the Overview says the same
-      await p.goto(base, { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.locator('#ov2 [data-layer=ren]').click();
+      await p.goto(base + '?old=1', { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.locator('#ov2 [data-layer=ren]').click();
       const tip = k => p.evaluate(k => { document.querySelector(`#ov2 .ov2-shape[data-sel=${k}]`).dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300 })); return document.querySelector('#ov2 .ov2-tip').innerText; }, k);
       for (const k of ['DE', 'SE', 'AT', 'DK', 'GB']) { const x = await tip(k); assert.ok(x.includes(Math.round(C[k].ren) + ' %') && x.includes(C[k].provider), `${k} on the Overview: ${x}`); }
       assert.deepEqual(errors, []); await p.unrouteAll({ behavior: 'ignoreErrors' }); await p.close();

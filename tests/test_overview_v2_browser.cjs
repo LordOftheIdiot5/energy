@@ -14,7 +14,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       // Today in energy: serve the committed briefing dated today, so the check does not depend on the file's age
       await p.route('**/data/briefings/latest.json*', async r => { const res = await r.fetch(); const j = await res.json();
         j.date = new Date().toISOString().slice(0, 10); await r.fulfill({response: res, json: j}); });
-      await p.goto(base, {waitUntil: 'domcontentloaded'});
+      await p.goto(base + '?old=1', {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       assert.ok(await p.evaluate(() => document.body.classList.contains('ov2-ready')));
       await p.locator('#ov2 .ov2-brief').waitFor({timeout: 30000});
@@ -159,7 +159,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.equal(await p.locator('#ov2').isVisible(), false);
       assert.equal(await p.locator('#ov2w').isVisible(), false);
       // sidebar scope links still work by URL
-      await p.goto(base + '?scope=region%3AWorld', {waitUntil: 'domcontentloaded'});
+      await p.goto(base + '?old=1&scope=region%3AWorld', {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 [data-view=world][aria-pressed=true]').waitFor({timeout: 60000});
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scroll at ' + width);
       assert.deepEqual(errors, []);

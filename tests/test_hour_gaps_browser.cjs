@@ -23,7 +23,7 @@ const hour = h => new Date(Math.floor(Date.now() / 3600e3 - h) * 3600e3).toISOSt
       await p.route('**/data/energy.json*', r => r.fulfill({json: {...energy, grid: undefined}}));
       await p.route('**/data/gb-fuel-mix-v1.json*', r => r.fulfill({json: {...gb, rows: []}}));
       await p.route('**/data/europe-grid-v1.json*', r => r.fulfill({json: doc}));
-      await p.goto(base, {waitUntil: 'domcontentloaded'});
+      await p.goto(base + '?old=1', {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       await p.locator('#ov2 [data-layer=ren]').click();
       const flat = s => s.replace(/\s+/g, ' '), text = async s => flat(await p.locator('#ov2 ' + s).first().innerText());
