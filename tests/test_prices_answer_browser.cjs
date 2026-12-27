@@ -43,7 +43,7 @@ const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
       await p.evaluate(() => { location.hash = 'overview'; }); await p.waitForTimeout(500); await menu(); await landed('menu from the overview'); await down();
       await p.evaluate(() => { location.hash = 'gas'; }); await p.waitForTimeout(500); await p.goBack(); await landed('back');
       const quick = p.locator('.v901-quick-links a[href="#prices"]'); if (await quick.isVisible()) { await down(); await quick.evaluate(a => a.click()); await landed('phone button'); }
-      await p.goto(base + 'us-grid.html', {waitUntil: 'domcontentloaded'}); await p.goto(base + 'index.html#prices', {waitUntil: 'domcontentloaded'}); await landed('from another page'); await down();
+      await p.goto(base + 'us-grid.html', {waitUntil: 'domcontentloaded'}); await p.goto(base + 'index.html?old=1#prices', {waitUntil: 'domcontentloaded'}); await landed('from another page'); await down();
       await p.goto(base + 'us-grid.html', {waitUntil: 'domcontentloaded'}); await p.goBack({waitUntil: 'domcontentloaded'}); await landed('back from another page');
       assert.deepEqual(errors, []); await ctx.close();
     }

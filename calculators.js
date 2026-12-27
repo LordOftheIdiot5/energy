@@ -73,7 +73,7 @@
     return c ? { figs: [[eur(many() * c.eur), '', `for ${n0(many())} kWh`], ['€' + (c.eur * 1000).toFixed(1).replace('-', '−'), '', 'per MWh, today']], notes: [...(c.of > 1 ? [`Average of ${c.n === c.of ? 'its' : c.n + ' of its ' + c.of} price areas.`] : []), ...(other ? [`In ${full(S.zone)}: ${eur(many() * other.eur)}.`] : [])], noFlows: '' } : { notes: [S.en === undefined ? wait : 'We have too few of today’s prices.'], noFlows: '' };
   }
   const frame = F.create($('caMap'), { label: 'Power prices in Europe today', small: true, load: (p, late) => NordlData.load(p, late), codes: () => [...new Set(Object.values(Z).map(z => z[1])), 'LU'], country: card, on: { country: k => { if (k) fromMap(k); } },
-    views: { now: { name: 'Today’s average price', layers: [], say, scale: 'price', value: k => { const c = country(S.P, k); return c ? c.eur * 1000 : null; }, note: 'Colour: today’s average, per MWh. Grey: no price.' } },
+    views: { now: { name: 'Today’s average price', layers: [], say, scale: 'price', value: k => { const c = country(S.P, k); return c ? c.eur * 1000 : null; }, means: F.priceMeans('today, the average of the day'), note: 'Colour: today’s average, per MWh. Grey: no price.' } },
     lost: () => (S.en === null ? '<p>Today’s prices could not be loaded. <button type="button" class="np-btn" data-again>Try again</button></p>' : '') });
   function places() {
     const q = $('caFind').value.trim().toLowerCase(), a = Object.entries(S.P).sort((x, y) => x[1].eur - y[1].eur), rows = a.filter(([z]) => `${z} ${Z[z][0]} ${land(landOf(z))}`.toLowerCase().includes(q)), kwh = many(), own = S.P[S.zone];

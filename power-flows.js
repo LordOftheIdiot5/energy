@@ -76,8 +76,8 @@
   const frame = F.create($('top'), {
     label: 'Generation and flows in Europe', load: (p, late) => NordlData.load(p, late), time: T, flows: flowsNow,
     views: {
-      flows: { name: 'Who sends and who takes', layers: ['flows'], say: flowSay, value: netAt, note: 'Colour: all borders of the country together. Only countries where every border has a figure.',
-        scale: { b: [-1e9, -3000, -1000, 0, 1000, 3000], c: ['#c0701f', '#8c5a2a', '#5a4a40', '#2b5359', '#25756c', '#23a083'], a: '3 GW or more out', z: '3 GW or more in', s: v => (v > 0 ? 'in ' : v < 0 ? 'out ' : '') + gw(v) } },
+      flows: { name: 'Who sends and who takes', numbers: 'flows', means: 'Power that moves between countries, in gigawatts (GW) or megawatts (MW). 1 GW is 1,000 MW.', layers: ['flows'], say: flowSay, value: netAt, note: 'Colour: all borders of the country together. Only countries where every border has a figure.',
+        scale: { b: [-1e9, -3000, -1000, 0, 1000, 3000], c: ['#c0701f', '#8c5a2a', '#5a4a40', '#2b5359', '#25756c', '#23a083'], a: '3 GW or more out', z: '3 GW or more in', u: 'power in or out, all borders together', s: v => (v > 0 ? 'in ' : v < 0 ? 'out ' : '') + gw(v) } },
       made: { name: 'What runs', layers: ['flows'], say: makeSay, scale: 'ren', note: 'Colour: the renewable share of what the country makes.',
         value: k => { const h = shown(); if (h) { const s = mix(h)(k); return s ? s.ren : null; } const c = madeNow().find(q => q.k === k); return c ? c.ren : null; }, least: k => { const c = !shown() && madeNow().find(q => q.k === k); return !!(c && c.atLeast); } }
     },

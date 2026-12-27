@@ -77,7 +77,7 @@
   const marks = (q, make) => frame => { const doc = need(q); if (!doc) return []; const e = frame.state().view === 'cover', id = q + e; return drawn[id] || (drawn[id] = make(doc, e)); };
   const lead = (q, words) => S[q] ? words(S[q]) : S[q + 'Gone'] ? 'The file could not be loaded.' : 'Loading the map.';
 
-  const SCALE = { b: [0, 45, 60, 75, 90], c: F.SCALES.ren.c, a: 'Under 45%', z: '90% or more', s: pct };
+  const SCALE = { b: [0, 45, 60, 75, 90], c: F.SCALES.ren.c, a: 'Under 45%', z: '90% or more', s: pct, u: 'share of homes that can get it' };
   const frame = F.create($('top'), {
     label: 'Map of internet and mobile', name: named, detail: false, codes,
     start: ['cables', 'masts'].includes(new URLSearchParams(location.search).get('map')) ? new URLSearchParams(location.search).get('map') : 'cover',

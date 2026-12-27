@@ -7,6 +7,8 @@
  *     world     data/living-map-world-v1.json, or null      area     'europe' (a flat map) or 'world' (a globe that can be turned)
  *     colours   { code: colour }; a country without one is grey ("no figure"). null: this map has no colours
  *     labels    { code: text }                  known    codes that can be chosen
+ *     parts     { code: { all: text, at: [[lon, lat, text], ...] } }: a country with several texts (price areas). They are shown when all have room, otherwise 'all'
+ *     numbers   'all': every flow gets its number where there is room; otherwise the largest only, and more when the visitor zooms in or chooses a country
  *     flows     [{ from, to, mw, text }]        only     [fuel numbers] of the plants that are drawn, or null for all
  *     marks     [{ at: [lon, lat], kind: 'dot' | 'ring' | 'arrow', size, deg, colour, html }]: a glowing dot (size: radius in pixels), a ring that
  *               spreads, or an arrow that points where deg says (0 north, 90 east). html is shown when it is pointed at
@@ -22,7 +24,7 @@
 (function (g) {
   'use strict';
   const SEA = '#07121e', FUEL = ['#4fe3c1', '#ffd84d', '#4aa8ff', '#ff6fc4', '#ff9a4d', '#c98a6a', '#e0604a', '#9ad35a', '#b9c6d6'], GREY = '#22303f', PLAIN = '#14304a', OUTSIDE = '#122234';
-  const ORDER = ['NO', 'SE', 'FI', 'FR', 'ES', 'DE', 'PL', 'IT', 'RO', 'IE', 'GB', 'GR', 'PT', 'AT', 'BG', 'CZ', 'HU', 'LT'], NARROW = 1080, MOST = 14, LEAST = .7;
+  const ORDER = ['NO', 'SE', 'FI', 'FR', 'ES', 'DE', 'PL', 'IT', 'RO', 'IE', 'GB', 'GR', 'PT', 'AT', 'BG', 'CZ', 'HU', 'LT', 'DK', 'CH', 'NL', 'BE', 'SK', 'HR', 'RS', 'EE', 'LV', 'SI', 'BA', 'AL', 'MK', 'ME', 'UA', 'TR', 'MD', 'LU'], NARROW = 1080, MOST = 14, LEAST = .7;
   // the same sum as project() in scripts/build_living_map.py (tests/test_living_map.cjs compares them)
   function project(lon, lat) {
     const R = Math.PI / 180, l = (lon - 13) * R, p = lat * R, o = 53 * R, k = Math.sqrt(2 / (1 + Math.sin(o) * Math.sin(p) + Math.cos(o) * Math.cos(p) * Math.cos(l))) * 1450;
@@ -45,8 +47,8 @@
 
   function create(canvas, on) {
     const x = canvas.getContext('2d'), back = document.createElement('canvas'), b = back.getContext('2d'), light = FUEL.map(glow), centre = glow('#d59bff'), dot = glow('#bff6ff');
-    const S = { base: null, world: null, layers: null, area: 'europe', selected: '', colours: null, labels: {}, known: new Set(), flows: [], marks: [], show: new Set(), only: null };
-    let W = 0, H = 0, ratio = 1, cam = [430, 500, .9], goal = null, k = 1, ox = 0, oy = 0, dirty = true, running = false, seen = true, frames = 0, stills = 0, lines = [], rings = [], marks = [], ways = [], areas = [], put = 0, scrolled = 0; const tint = {};
+    const S = { base: null, world: null, layers: null, area: 'europe', selected: '', colours: null, labels: {}, parts: null, numbers: '', known: new Set(), flows: [], marks: [], show: new Set(), only: null };
+    let W = 0, H = 0, ratio = 1, cam = [430, 500, .9], goal = null, k = 1, ox = 0, oy = 0, dirty = true, running = false, seen = true, frames = 0, stills = 0, bySize = [], lines = [], rings = [], marks = [], ways = [], areas = [], put = 0, scrolled = 0; const tint = {};
     let land = [], globe = [], around = null, pipes = null;
     const narrow = () => g.innerWidth <= NARROW, calm = () => on.still(), europe = () => S.area === 'europe', shapes = () => europe() ? land : globe, file = () => europe() ? S.layers : S.world;
 
@@ -54,7 +56,7 @@
       const was = S.area; Object.assign(S, next);
       if (next.base && next.base !== set.base) { set.base = next.base; land = next.base.land.map(l => [l[0], new Path2D(l[2])]); around = new Path2D(next.base.around); }
       if (next.layers && next.layers !== set.layers) { set.layers = next.layers; pipes = new Path2D(); next.layers.pipes.forEach(r => { pipes.moveTo(r[0], r[1]); for (let i = 2; i < r.length; i += 2) pipes.lineTo(r[i], r[i + 1]); }); }
-      const at = S.base ? S.base.at : {}; lines = S.flows.filter(f => at[f.from] && at[f.to]).map(f => { const c = curve(at[f.from], at[f.to]); return Object.assign(c, f, { n: dots(f.mw, c.length) }); });
+      const at = S.base ? S.base.at : {}; lines = S.flows.filter(f => at[f.from] && at[f.to]).map(f => { const c = curve(at[f.from], at[f.to]); return Object.assign(c, f, { n: dots(f.mw, c.length) }); }); bySize = lines.slice().sort((p, q) => q.mw - p.mw);
       marks = S.marks.filter(o => o.at).map(o => ({ ...o, p: project(...o.at) })); ways = S.marks.filter(o => o.kind === 'line'); areas = S.marks.filter(o => o.kind === 'area'); rings = marks.filter(o => o.kind === 'ring'); if (!europe() && !S.world) globe = [];
       if (was !== S.area) { home(); if (goal) { cam = goal; goal = null; } }
       paint();
@@ -62,8 +64,9 @@
     /* ---------- where the map stands ---------- */
     // Europe: k is pixels for a map unit. The globe: k is its radius in pixels, ox and oy its middle
     function place() {
-      const n = narrow(); if (europe()) { k = Math.max(.05, (n ? Math.min(W / 740, H / 800) : Math.min((W - 700) / 760, (H - 60) / 900) * 1.1) * cam[2]); ox = (n ? W / 2 : W * .53) - cam[0] * k; oy = H * (n ? .5 : .48) - cam[1] * k; return; }
-      k = Math.max(20, (n ? Math.min(W, H) * .46 : Math.min((W - 520) * .5, H * .44)) * cam[2]); ox = n ? W / 2 : W * .5 + 60; oy = H * (n ? .5 : .47); sin = Math.sin(cam[1] * RAD); cos = Math.cos(cam[1] * RAD);
+      const n = narrow(); if (europe()) { k = Math.max(.05, (n ? Math.min(W / 740, H / 800) : Math.min((W - 700) / 760, (H - 60) / 900) * 1.1 * (W > 1600 ? 1 + Math.min(.15, Math.max(0, W / H - 1.9) * .2) : 1)) * cam[2]); ox = (n ? W / 2 : W * .53) - cam[0] * k; oy = H * (n ? .5 : .48) - cam[1] * k; return; }
+      // the globe stands to the right of the text (its width: .nl-m-say in map-frame.css)
+      const text = Math.max(W * .03, 18) + (W > 1600 ? Math.min(640, Math.max(440, W * .27)) : Math.min(440, W * .31)), one = n ? Math.min(W, H) * .46 : Math.min((W - text - 70) * .5, H * .44); k = Math.max(20, one * cam[2]); ox = n ? W / 2 : Math.max(W * .5 + 60, text + 50 + one); oy = H * (n ? .5 : .47); sin = Math.sin(cam[1] * RAD); cos = Math.cos(cam[1] * RAD);
     }
     const RAD = Math.PI / 180; let sin = 0, cos = 1;
     // a place on the globe: [x, y, how far it is turned towards us]; below 0 it is behind
@@ -144,13 +147,17 @@
       if (!mine) return; const a = along(f, .72), c = along(f, .76), q = (5 + f.mw / 700) * Math.max(.75, z); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.save(); x.translate(...screen(c)); x.rotate(Math.atan2(c[1] - a[1], c[0] - a[0]));
       x.beginPath(); x.moveTo(q, 0); x.lineTo(-q * .7, -q * .8); x.lineTo(-q * .7, q * .8); x.closePath(); x.fillStyle = '#f2fdff'; x.strokeStyle = '#04101c'; x.lineWidth = 1.4; x.fill(); x.stroke(); x.restore();
     }
+    function several(P, taken) {   // the texts of a country's areas: all that are in the picture, or none
+      const mine = taken.slice(), at = P.at.map(q => [screen(project(q[0], q[1])), q[2]]).filter(([p]) => p[0] > 24 && p[1] > 12 && p[0] < W - 24 && p[1] < H - 12); if (at.length < 2 || !at.every(([p, s]) => room(mine, p[0], p[1], x.measureText(s).width, 18, W, H))) return false;
+      taken.push(...mine.slice(taken.length)); at.forEach(([p, s]) => { x.strokeText(s, ...p); x.fillText(s, ...p); put++; }); return true;
+    }
     function texts(flows) {   // a whole continent on a phone: fewer texts, with air around them
       const taken = [], font = getComputedStyle(canvas).fontFamily, n = narrow(), few = n && cam[2] <= 1.3; put = 0; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
       if (europe() && S.colours && S.base) { x.font = `600 ${n ? 14 : 15}px ${font}`; x.lineWidth = 4; x.strokeStyle = '#07121ee6'; x.fillStyle = '#fff';
-        for (const c of ORDER) { const s = S.labels[c], at = S.base.at[c]; if (s == null || !at || (flows && S.selected && c !== S.selected)) continue; const p = screen(at); if (flows) p[1] += 16; if (!room(taken, p[0], p[1], x.measureText(s).width + (few ? 14 : 0), few ? 34 : 18, W, H)) continue; x.strokeText(s, ...p); x.fillText(s, ...p); put++; } }
-      if (!flows || (few && put && !S.selected)) return; x.font = `600 14px ${font}`;
-      for (const f of lines) { if (!(S.selected ? bright(f) : f.mw >= (cam[2] > 1.15 && !n ? 900 : 1900))) continue; const w = x.measureText(f.text).width + 14;
-        for (const u of [.5, .38, .62, .28]) { const p = screen(along(f, u)); if (!room(taken, p[0], p[1], w, 24, W, H)) continue; x.fillStyle = '#04101cf2'; x.beginPath(); x.roundRect(p[0] - w / 2, p[1] - 12, w, 24, 8); x.fill(); x.fillStyle = '#e8fbff'; x.fillText(f.text, p[0], p[1] + 1); put++; break; } }
+        for (const c of ORDER) { const P = S.parts && S.parts[c], at = S.base.at[c], s = P ? P.all : S.labels[c]; if (P && !(flows && S.selected && c !== S.selected) && several(P, taken)) continue; if (s == null || !at || (flows && S.selected && c !== S.selected)) continue; const p = screen(at); if (flows) p[1] += 16; if (!room(taken, p[0], p[1], x.measureText(s).width + (few ? 14 : 0), few ? 34 : 18, W, H)) continue; x.strokeText(s, ...p); x.fillText(s, ...p); put++; } }
+      if (!flows || (few && put && !S.selected)) return; const every = S.numbers === 'all' || cam[2] >= 2.6; x.font = `600 14px ${font}`;
+      for (const f of bySize) { if (!(S.selected ? bright(f) : every || f.mw >= (cam[2] > 1.15 && !n ? 900 : 1900))) continue; const w = x.measureText(f.text).width + 14;
+        for (const u of [.5, .38, .62, .28, .72, .2, .8]) { const p = screen(along(f, u)); if (!room(taken, p[0], p[1], w, 24, W, H)) continue; x.fillStyle = '#04101cf2'; x.beginPath(); x.roundRect(p[0] - w / 2, p[1] - 12, w, 24, 8); x.fill(); x.fillStyle = '#e8fbff'; x.fillText(f.text, p[0], p[1] + 1); put++; break; } }
     }
     function frame(t) {
       if (!seen || !W) { running = false; return; } const no = calm(); frames++;
@@ -193,7 +200,7 @@
     new ResizeObserver(measure).observe(canvas); new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting; if (seen) paint(); }).observe(canvas);
     if (document.fonts) document.fonts.ready.then(paint); measure();
     // for tests: what is on the map now, and how often it was drawn
-    const report = () => ({ area: S.area, zoom: cam[2], moving: !!goal, frames, stills, running, lines: europe() && S.show.has('flows') ? lines.length : 0, bright: lines.filter(bright).length, rings: rings.length, marks: marks.length, ways: ways.length, areas: areas.length, texts: put, shapes: europe() ? land.length : S.world ? Object.keys(S.world.land).length : 0, at0: cam.slice(), colours: S.colours ? new Set(Object.values(S.colours)).size : 0,
+    const report = () => ({ area: S.area, zoom: cam[2], moving: !!goal, frames, stills, running, lines: europe() && S.show.has('flows') ? lines.length : 0, bright: lines.filter(bright).length, rings: rings.length, marks: marks.length, ways: ways.length, areas: areas.length, texts: put, shapes: europe() ? land.length : S.world ? Object.keys(S.world.land).length : 0, at0: cam.slice(), globe: europe() ? null : [ox, oy, k], colours: S.colours ? new Set(Object.values(S.colours)).size : 0,
       at: c => { const F = europe() ? S.base : S.world, p = F && F.at[c]; return p ? europe() ? screen(p) : ball(p) : null; } });
     return { set, look, home, focus, zoom, paint, report };
   }

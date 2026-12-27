@@ -16,12 +16,15 @@
  *   only      [fuel numbers] of the plants shown       at           [x, y, zoom] in map units: where the map stands. On the globe [longitude, latitude, zoom]
  *   area      'europe' (as if left out) or 'world'     note         text or function: one line more under the colours
  *   scale     a name from NordlMapFrame.SCALES or { b: lower ends, c: colours, a: 'low end', z: 'high end', s: v => text on the map }; left out: no colours
+ *             u: 'euro per MWh' (what the numbers on the map are), m: a sentence under the headline that explains the figure
+ *   means     text or function: that sentence for this view, instead of the scale's          numbers   'flows': no numbers in the countries, one on every flow
+ *   parts(code)   [[lon, lat, figure], ...]: a country with several figures (price areas), each shown where it belongs when there is room
  *   value(code)   the figure a country is coloured by, or null (grey, never zero)          least(code)   true: "at least" this much
  *   choices   { label, now: () => key, items: [[key, name]], pick(key) }: a small second choice
  * THE PAGE (each of these can also stand in a view, where it then counts):
  *   flows()       [{ from, to, mw }] now or for the hour shown; [] when there are no figures      flowNote(count)  what is said about them
  *   country(code) the card: { figs: [[number, unit, text]], mix: [[name, share, colour]], mixTitle, mixNote, notes: [text], in, out: [[name, MW]],
- *                 noFlows: text, now: false for an earlier hour, more: [[title, html]], html }. Everything can be left out; plants, data centres and outages come by themselves
+ *                 lists: [[title, [[name, text]]]], noFlows: text, now: false for an earlier hour, more: [[title, html]], html }. Everything can be left out; plants, data centres and outages come by themselves
  *   intro()       [title, html] that opens in the card when no country is chosen, or html          name(code)   the page's own country names
  *   extra         { key: { name, marks: frame => [{ at: [lon, lat], kind: 'dot' | 'ring' | 'arrow', size, deg, colour, html }], key: [[colour, text]], note } }
  *                 and { kind: 'line' | 'area', path: [[lon, lat], …], colour, width, html }; give the same objects each time, then the map need not work them out again
@@ -48,15 +51,19 @@
   const tie = t => String(t).replace(/(\d) (?=(?:%|[GMTk]Wh?)(?![\w]))/g, '$1\u00a0');   // a number and its unit stay on one line
   const money = v => { const r = Math.round(v); return (r < 0 ? '−€' : '€') + n0(Math.abs(r)); }, pct = v => Math.round(v) + ' %';
   const power = mw => Math.abs(mw) < 999.5 ? [String(Math.round(mw)), 'MW'] : [Math.abs(mw) >= 9950 ? n0(mw / 1000) : (Math.round(mw / 100) / 10).toLocaleString('en-GB'), 'GW'], watts = mw => power(mw).join(' ');
+  const priceMeans = when => `Market price${when ? ' ' + when : ''}, euro per MWh. €100 per MWh is 10 cents per kWh. Without tax and grid fees.`, cents = v => (Math.round(v) / 10).toFixed(1).replace('-', '−');   // €/MWh as cents per kWh
   const GREEN = ['#1b3950', '#1f5768', '#23787a', '#2f9a86', '#46b890'];
   const SCALES = {
-    ren: { b: [0, 20, 40, 60, 80], c: GREEN, a: '0 %', z: '100 % renewable', s: pct },
-    price: { b: [-1e9, 0, 40, 80, 130], c: ['#2f6fc4', '#40526a', '#7a5c4c', '#a3503a', '#b8382c'], a: 'Below €0', z: '€130 or more', s: money },
-    demand: { b: [0, 5, 10, 20, 40], c: ['#1a3550', '#1d4a78', '#24629f', '#2f7cc4', '#4796e0'], a: '0 GW', z: '40 GW or more', s: v => watts(v * 1000) },   // figures in GW
-    co2: { b: [0, 50, 150, 300, 500], c: ['#2f3558', '#553f72', '#7f4b75', '#a95b66', '#c9744f'], a: '0 g', z: '500 g or more per kWh', s: v => Math.round(v) + ' g' },
-    share: { b: [0, 5, 15, 30, 50], c: GREEN, a: '0 %', z: '50 % or more', s: pct },
-    barrels: { b: [0, 100, 500, 1000, 5000], c: ['#33305e', '#4c3f86', '#6a52ad', '#8a6bcb', '#a98be0'], a: '0', z: '5,000 or more thousand barrels a day', s: v => n0(v) + ' kb/d' }
+    ren: { b: [0, 20, 40, 60, 80], c: GREEN, a: '0 %', z: '100 % renewable', s: pct, u: 'renewable share of the power each country makes', m: 'Wind, water, sun and biomass as a share of the power each country makes.' },
+    price: { b: [-1e9, 0, 40, 80, 130], c: ['#2f6fc4', '#40526a', '#7a5c4c', '#a3503a', '#b8382c'], a: 'Below €0', z: '€130 or more per MWh', s: money, u: 'euro per MWh', m: priceMeans('') },
+    demand: { b: [0, 5, 10, 20, 40], c: ['#1a3550', '#1d4a78', '#24629f', '#2f7cc4', '#4796e0'], a: '0 GW', z: '40 GW or more', s: v => watts(v * 1000), u: 'power used, in gigawatts (GW)', m: 'How much power each country uses at one moment. 1 GW is 1,000 MW.' },   // figures in GW
+    co2: { b: [0, 50, 150, 300, 500], c: ['#2f3558', '#553f72', '#7f4b75', '#a95b66', '#c9744f'], a: '0 g', z: '500 g or more per kWh', s: v => Math.round(v) + ' g', u: 'grams of CO₂ per kWh, our estimate', m: 'Grams of CO₂ for each kWh a country makes. Our estimate.' },
+    share: { b: [0, 5, 15, 30, 50], c: GREEN, a: '0 %', z: '50 % or more', s: pct, u: 'share of the power each country makes' },
+    barrels: { b: [0, 100, 500, 1000, 5000], c: ['#33305e', '#4c3f86', '#6a52ad', '#8a6bcb', '#a98be0'], a: '0', z: '5,000 or more thousand barrels a day', s: v => n0(v) + ' kb/d', u: 'thousand barrels a day (kb/d)' }
   };
+  // where a price area's own figure stands: [longitude, latitude], about the middle of the area
+  const AREAS = { NO1: [10.6, 60.7], NO2: [7.7, 58.9], NO3: [10.4, 63.1], NO4: [17.2, 68.0], NO5: [6.6, 61.0], SE1: [20.0, 66.6], SE2: [15.6, 63.6], SE3: [15.4, 59.7], SE4: [14.4, 56.6], DK1: [9.1, 56.1], DK2: [11.9, 55.5],
+    'IT-North': [9.8, 45.4], 'IT-Centre-North': [11.4, 43.4], 'IT-Centre-South': [13.4, 41.9], 'IT-South': [16.0, 40.9], 'IT-Calabria': [16.4, 39.0], 'IT-Sicily': [14.2, 37.5], 'IT-Sardinia': [9.1, 40.1] };
   const LAYERS = { plants: 'Power plants', flows: 'Power flows', pipes: 'Gas pipelines', centres: 'Data centres', outages: 'Outages now' }, FROMFILE = ['plants', 'pipes', 'centres'];
   const BASE = 'data/living-map-v1.json', DETAIL = 'data/living-map-layers-v1.json', WORLD = 'data/living-map-world-v1.json', SHAPES = 'data/living-map-shapes-v1.json';
   const PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5 2l13 8-13 8z"/></svg>', PAUSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg>';
@@ -87,7 +94,7 @@
     el.classList.add('nl-map'); if (page.small) el.classList.add('nl-m-small'); el.setAttribute('role', 'region'); el.setAttribute('aria-label', page.label || 'Energy map');
     const NEXT = '<button type="button" class="nl-m-next" aria-label="Show more buttons"><svg viewBox="0 0 24 24" width="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 5l7 7-7 7"/></svg></button>';
     el.innerHTML = `<div class="nl-m-stage"><canvas class="nl-m-canvas" role="img"></canvas><div class="nl-m-shade"></div>
-<div class="nl-m-say"><h1 class="nl-m-h1"></h1><p class="nl-m-lead"></p><p class="nl-m-fresh"></p><div class="nl-m-figs"></div><div class="nl-m-lost"></div>
+<div class="nl-m-say"><h1 class="nl-m-h1"></h1><p class="nl-m-lead"></p><p class="nl-m-means"></p><p class="nl-m-fresh"></p><div class="nl-m-figs"></div><div class="nl-m-lost"></div>
 <div class="nl-m-play"><button type="button"></button><input id="${id}-hour" type="range" min="0" step="1" aria-label="Hour shown on the map"><output for="${id}-hour"></output><p class="nl-m-mark" role="status"></p></div><div class="nl-m-key"></div></div>
 <div class="nl-m-views" role="group" aria-label="${esc(page.places ? page.places.label || 'Choose a place' : '')}" data-row="places"${kinds.length < 2 ? ' hidden' : ''}>${kinds.map(k => `<button type="button" data-place="${esc(k)}">${esc(spots[k].name)}</button>`).join('')}${NEXT}</div>
 <div class="nl-m-views" role="group" data-row="views" aria-label="Choose a map"${keys.length < 2 ? ' hidden' : ''}>${keys.map(k => `<button type="button" data-map="${esc(k)}">${esc(views[k].name)}</button>`).join('')}${NEXT}</div>
@@ -149,11 +156,12 @@
       if (!E && !worldAsked) { worldAsked = true; const got = d => { if (d) { world = d; F.lost = false; } else if (!world || world.bare) F.lost = true; update(); }; load(WORLD, got).then(got);
         const first = d => { if (d && !world) { world = { ...d, bare: true, plants: [], pipes: [], centres: [] }; update(); } }; load(SHAPES, first).then(first); }   // the small file: the countries stand there while the large one is on its way
       if (E && base && FROMFILE.some(k => on.has(k))) detail(); if (E && on.has('outages')) askOutages();
-      if (part !== 'hour') { const s = ask('say') || {}; text('.nl-m-h1', s.title || ''); text('.nl-m-lead', s.lead || ''); text('.nl-m-fresh', s.fresh || ''); put($('.nl-m-figs'), (s.figs || []).slice(0, 4).map(figure).join('')); put($('.nl-m-lost'), (page.lost ? page.lost() : '') + (F.lost ? '<p>The map could not be loaded.</p>' : '')); }
+      if (part !== 'hour') { const s = ask('say') || {}; text('.nl-m-h1', s.title || ''); text('.nl-m-lead', s.lead || ''); text('.nl-m-fresh', s.fresh || ''); text('.nl-m-means', ask('means') || (scale() || {}).m || ''); put($('.nl-m-figs'), (s.figs || []).slice(0, 4).map(figure).join('')); put($('.nl-m-lost'), (page.lost ? page.lost() : '') + (F.lost ? '<p>The map could not be loaded.</p>' : '')); }
       const C = codes(), known = C.join(); if (known !== listed) { listed = known; list.innerHTML = `<option value="">Choose a country</option>` + C.map(k => [k, called(k)]).sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''); }
       const L = scale(), colours = {}, labels = {}; if (L) C.forEach(k => { const v = ask('value', k); if (v == null) return; let i = 0; L.b.forEach((b, j) => { if (v >= b) i = j; }); colours[k] = L.c[i]; labels[k] = (ask('least', k) ? '≥ ' : '') + L.s(v); });
+      const parts = {}, bare = has('numbers') === 'flows' && on.has('flows'); if (L && E && !bare) C.forEach(k => { const a = labels[k] != null && ask('parts', k); if (a && a.length > 1) parts[k] = { all: 'average ' + labels[k], at: a.map(q => [q[0], q[1], L.s(q[2])]) }; });
       const flows = E && on.has('flows') ? (ask('flows') || []).filter(f => f.mw >= .5) : [], marks = [...(E && on.has('outages') && OUT.api ? rings() : []), ...Object.entries(extra).flatMap(([k, e]) => on.has(k) ? e.marks(F) || [] : [])];
-      map.set({ base, world, layers: detailed, area: E ? 'europe' : 'world', selected: sel, colours: L ? colours : null, labels, known: new Set(C), show: on, only, flows: flows.map(f => ({ ...f, text: watts(f.mw) })), marks });
+      map.set({ base, world, layers: detailed, area: E ? 'europe' : 'world', selected: sel, colours: L ? colours : null, labels: bare ? {} : labels, parts, numbers: bare ? 'all' : '', known: new Set(C), show: on, only, flows: flows.map(f => ({ ...f, text: watts(f.mw) })), marks });
       canvas.setAttribute('aria-label', `${E ? 'Energy map of Europe' : 'Map of the world'}: ${views[V].name}${T && hour != null ? ', ' + T.text() : ''}. Use the country list to read the figures as text.`);
       bar.querySelectorAll('[data-map]').forEach(b => b.setAttribute('aria-pressed', b.dataset.map === V)); row.querySelectorAll('[data-place]').forEach(b => b.setAttribute('aria-pressed', b.dataset.place === P)); $('.nl-m-ly').querySelectorAll('input').forEach(i => { i.checked = on.has(i.value); i.closest('label').hidden = !E && ['flows', 'outages'].includes(i.value); }); el.dataset.area = E ? 'europe' : 'world';
       reveal(); key(L, flows, T && hour != null); time(T, E); if (list.value !== sel) list.value = sel; card(T);
@@ -167,6 +175,7 @@
       const K = [], notes = [], E = eu(), dots = a => `<div>${a.map(([x, t]) => `<span><i style="--c:${x}"></i>${esc(t)}</span>`).join('')}</div>`, p = t => { if (t) notes.push(`<p>${esc(t)}</p>`); }, now = t => { if (t) K.push(`<p>${esc(t)}</p>`); }, Q = has('choices');
       if (Q) K.push(`<div class="nl-m-seg" role="group" aria-label="${esc(Q.label || 'What the map shows')}">${Q.items.map(([k, t]) => `<button type="button" data-pick="${esc(k)}" aria-pressed="${k === Q.now()}">${esc(t)}</button>`).join('')}</div>`);
       if (L) { K.push(`<div class="nl-m-ramp"><span>${esc(L.a)}</span><b>${L.c.map(x => `<i style="background:${x}"></i>`).join('')}</b><span>${esc(L.z)}</span><span><i style="--c:#5d6b7a"></i>Grey: no figure</span></div>`); p(ask('note')); } else p(ask('note'));
+      { const bare = has('numbers') === 'flows', many = bare || !!sel, N = [L && L.u && E && !(bare && flows.length) ? `In the countries: ${L.u}.` : L && L.u && !E ? `Colours: ${L.u}.` : '', flows.length ? `On the lines: power between countries, in GW or MW.${many ? bare && !sel ? ' Zoom in to see them all.' : '' : ' Numbers on the largest flows only.'}` : ''].filter(Boolean); if (N.length) K.push(`<p class="nl-m-nums">${esc(N.join(' '))}</p>`); }
       if (!E && on.has('plants') && F.layers) p(`Plants of ${F.layers.sources.plants.smallest} MW or more, from the ${F.layers.sources.plants.year} list.`);
       {
         if (on.has('plants') && F.layers) K.push(dots(F.layers.fuels.map((f, i) => [M.FUEL[i], f]).filter((q, i) => !only || only.includes(i))));
@@ -182,13 +191,13 @@
     /* ---------- the card of one country: what the page knows, joined with plants, data centres and outages ---------- */
     function card(T) {
       const box = $('.nl-m-cardin'), opened = [...box.querySelectorAll('details[open]')].map(d => d.dataset.t), show = html => put(box, html, () => box.querySelectorAll('details').forEach(d => { if (opened.includes(d.dataset.t)) d.open = true; }));
-      const fold = a => a && a[1] ? `<details class="nl-m-more" data-t="${esc(a[0])}"><summary>${esc(a[0])}</summary>${a[1]}</details>` : '', part = (t, a) => a && a.length ? `<h2>${t}</h2><dl>${a.slice(0, 4).map(([n, mw]) => `<dt>${esc(n)}</dt><dd>${watts(mw)}</dd>`).join('')}</dl>` : '';
+      const fold = a => a && a[1] ? `<details class="nl-m-more" data-t="${esc(a[0])}"><summary>${esc(a[0])}</summary>${a[1]}</details>` : '', part = (t, a) => a && a.length ? `<h2>${t}</h2><dl>${a.map(([n, mw]) => `<dt>${esc(n)}</dt><dd>${watts(mw)}</dd>`).join('')}</dl>` : '';
       const more = sel ? '' : ask('intro') || ''; if (!sel) return show(`<p>${eu() ? 'Tap the map or use the list to see how a country’s energy hangs together.' : 'Tap a country or use the list to see its figures.'}</p>${Array.isArray(more) ? fold(more) : more}`);
       const x = ask('country', sel) || {}, H = [], now = x.now !== false; if (x.html) H.push(x.html);
       if (x.figs && x.figs.length) H.push(`<div class="nl-m-trio">${x.figs.slice(0, 3).map(figure).join('')}</div>`);
       const mix = (x.mix || []).filter(q => q[1] > 0).sort((a, b) => b[1] - a[1]), all = mix.reduce((a, q) => a + q[1], 0), say = q => esc(q[0]) + ' ' + pct(q[1] / all * 100);
       if (all) H.push(`<h2>${esc(x.mixTitle || 'Produced')}</h2><div class="nl-m-mix" role="img" aria-label="${mix.map(say).join(', ')}">${mix.map(q => `<i style="flex:${Math.round(q[1] / all * 1000)};background:${q[2]}"></i>`).join('')}</div><p>${mix.slice(0, 3).map(say).join(', ')}.${x.mixNote ? ' ' + esc(x.mixNote) : ''}</p>`);
-      (x.notes || []).forEach(t => { if (t) H.push(`<p>${esc(t)}</p>`); }); H.push(part('Power coming in from', x.in) + part('Power going out to', x.out) || (x.noFlows ? `<h2>Across its borders</h2><p>${esc(x.noFlows)}</p>` : ''));
+      (x.lists || []).forEach(([t, a]) => { if (a.length) H.push(`<h2>${esc(t)}</h2><dl>${a.map(([n, v]) => `<dt>${esc(n)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`); }); (x.notes || []).forEach(t => { if (t) H.push(`<p>${esc(t)}</p>`); }); H.push(part('Power coming in from', x.in) + part('Power going out to', x.out) || (x.noFlows ? `<h2>Across its borders</h2><p>${esc(x.noFlows)}</p>` : ''));
       if (now) H.push(stands(sel)); (x.more || []).forEach(a => H.push(fold(a))); show(H.join(''));
     }
     function stands(k) {
@@ -211,5 +220,5 @@
   const PLACES = { world: { name: 'World', area: 'world', at: [12, 30, 1] }, europe: { name: 'Europe', area: 'europe' }, 'north-america': { name: 'North America', area: 'world', at: [-97, 40, 1.9], part: 'North America' }, 'south-america': { name: 'South America', area: 'world', at: [-60, -18, 1.6], part: 'South America' },
     asia: { name: 'Asia', area: 'world', at: [95, 28, 1.6], part: 'Asia' }, china: { name: 'China', area: 'world', at: [104, 34, 2.6], codes: ['CN'] } };
   const places = (...k) => Object.fromEntries((k.length ? k : Object.keys(PLACES)).map(q => [q, { ...PLACES[q] }]));
-  g.NordlMapFrame = { create, clock, places, SCALES, LAYERS, money, power, watts, nameOf };
+  g.NordlMapFrame = { create, clock, places, SCALES, LAYERS, AREAS, priceMeans, cents, money, power, watts, nameOf };
 })(window);
