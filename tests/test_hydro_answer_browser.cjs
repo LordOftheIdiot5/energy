@@ -41,7 +41,7 @@ const hist = file('hydro-v1.json'), norm = file('hydro-normal-v1.json'), f1 = v 
     { // every old address: #hydroLab is the same page and lands on the answer, #history opens its chart, gas keeps its own page, the atlas its layer
       const {p, ctx, errors} = await open(390, '#hydroLab'); const top = s => p.evaluate(x => document.querySelector(x).getBoundingClientRect().top, s);
       await p.locator('#hydroNow .pa-big').waitFor({timeout: 45000}); await p.waitForTimeout(1500); assert.ok(await top('#hydroNow') < 450); assert.equal(await p.locator('#enDetailTitle').innerText(), 'Hydro reservoirs');
-      await p.evaluate(() => { location.hash = 'history'; }); await p.waitForURL('**/history.html'); await p.locator('#hiChart svg').waitFor({timeout: 45000}); await p.goBack(); await p.locator('#hydroNow .pa-big').waitFor({timeout: 45000});
+      await p.evaluate(() => { location.hash = 'history'; }); await p.locator('#historyChart svg').first().waitFor({timeout: 45000}); assert.equal(await p.locator('#hydroNow').isVisible(), false);
       await p.evaluate(() => { location.hash = 'hydro'; }); await p.locator('#hydroNow').waitFor(); await p.locator('#hydroNow a[href="#gas"]').click(); await p.locator('#gas').waitFor();
       await p.evaluate(() => { location.hash = 'hydro'; }); await p.locator('#hydroNow').waitFor(); await p.locator('#hydroNow a[href="#energyMap"]').click(); await p.locator('#energyMap').waitFor(); assert.equal(await p.locator('#energyMap [data-layer="hydro"]').first().getAttribute('aria-pressed'), 'true');
       assert.deepEqual(errors, []); await ctx.close();

@@ -167,6 +167,6 @@
   addEventListener('pageshow', () => { $('plTop').value = S.at; search(); });   // the browser can put old choices back into the menus
   document.addEventListener('click', e => { const t = e.target.closest ? e.target : null; if (!t) return; if (t.closest('[data-more]')) { S.open += 100; const y = scrollY; search(); scrollTo({ top: y, behavior: 'instant' }); } if (t.closest('[data-again]')) { begin(); draw(); }
     if (t.closest('#plSave')) { const no = S.at === 'no', names = Object.fromEntries(no ? S.sum.norway.codes.map(c => [String(c.code), c.name]) : STEP); P.csv(`nordl-planned-${S.at}.csv`, ['name', 'place', 'kind', 'mw', 'status', 'date', 'source'], S.hits.map(r => [r[2], r[7] || '', r[3], r[4], names[r[5]] || r[5], r[6] || '', { no: 'NVE, NLOD', gb: 'DESNZ REPD, OGL v3.0', us: 'EIA-860M', sea: 'EMODnet, CC BY 4.0' }[S.at]])); } });
-  { const h = location.hash.slice(1); if (h === 'plRegister') { $('plFindFold').open = true; setTimeout(() => $('find').scrollIntoView({ behavior: 'instant' }), 60); } else if ($(h) && $(h).tagName === 'DETAILS') $(h).open = true; }
+  { const h = location.hash.slice(1); if (h === 'plRegister' || h === 'projectTracker') { $('plFindFold').open = true; setTimeout(() => $('find').scrollIntoView({ behavior: 'instant' }), 60); } else if ($(h) && $(h).tagName === 'DETAILS') $(h).open = true; }
   begin(); draw();
 })(typeof window === 'object' ? window : globalThis);

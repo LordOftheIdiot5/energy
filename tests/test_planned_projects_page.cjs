@@ -27,6 +27,7 @@ if (base) (async () => {
     await p.locator('#plFindFold > summary').click(); await wait('#plFound', /fit/); await p.locator('#plFind').fill('Hornsea'); await wait('#plFound', /Hornsea/); assert.match(await text('#plFound'), /MW/);
     await open('?area=sea'); await wait('#plTitle', /sea/); assert.match(await text('#plAnswer'), /give no size, so we show no sum/);
     // Norway's whole register, with a file to keep
+    await open('?area=no#projectTracker'); await wait('#plFound', /fit/); await p.waitForFunction(() => document.querySelector('#plFindFold').open && Math.abs(document.querySelector('#find').getBoundingClientRect().top) < 200);
     await open('?area=no#plRegister'); await wait('#plFound', /[\d,]+ of 1,\d\d\d fit/); await p.locator('#plFind').fill('Nedre Driva'); await wait('#plFound', /Nedre Driva/);
     if (width === 1440) { const [f] = await Promise.all([p.waitForEvent('download'), p.locator('#plSave').click()]); assert.match(fs.readFileSync(await f.path(), 'utf8'), /Nedre Driva/); }
     // files that do not arrive are said, and no menu is blank
