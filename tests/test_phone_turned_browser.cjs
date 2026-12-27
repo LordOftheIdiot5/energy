@@ -42,7 +42,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/', shots = pr
         await p.locator('#wmInfo .wm-x').click(); if (await p.evaluate(() => document.body.classList.contains('wm-open'))) await list(p); await free(p, 'nothing open', name + '-closed');
       });
     }
-    await part('low window with a mouse', [932, 430], async p => { await open(p); const s = await look(p); assert.equal(s.phone, false); assert.deepEqual([s.map[0], s.map[1], s.map[2], s.map[3]], [0, 0, 932, 430], 'the map is under the panels'); assert.equal(s.over.find(o => o[0] === 'wm-panel')[1], 12, 'the list is open at the left'); }, false);
+    await part('low window with a mouse', [932, 430], async p => { await open(p); const s = await look(p); assert.equal(s.phone, false); const menu = await p.evaluate(() => Math.round(document.querySelector('.nl-top').getBoundingClientRect().bottom)); assert.ok(menu > 0 && menu <= 64, 'the menu is low'); assert.deepEqual([s.map[0], s.map[1], s.map[2], s.map[3]], [0, menu, 932, 430], 'the map fills all under the menu, and lies under the panels'); assert.equal(s.over.find(o => o[0] === 'wm-panel')[1], 12, 'the list is open at the left'); }, false);
     await part('without map-lost.js', [390, 844], async p => { await p.route('**/map-lost.js*', r => r.abort()); await open(p); assert.equal(await p.evaluate(() => typeof window.NordlMapLost), 'undefined'); await p.locator('[data-base=relief]').click(); await p.waitForFunction(() => window.__wm.getLayer('refineries'), null, { timeout: 30000 }); });
   } finally { await browser.close(); }
   if (failed.length) process.exit(1);

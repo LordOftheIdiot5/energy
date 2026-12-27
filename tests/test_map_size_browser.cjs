@@ -14,17 +14,18 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       // wait until it is right, and then that it stays so; a map that keeps the wrong size is named with its numbers
       const right = async (room, why) => { await p.waitForFunction(h => { const m = window.__wm; return m.getCanvas().clientHeight === h && m.getContainer().clientHeight === h; }, room, { timeout: 10000 }).catch(() => {});
         await p.waitForTimeout(300); const s = await size(); assert.deepEqual([s.drawn, s.room], [room, room], `${why}, ${width}: ${JSON.stringify(s)}`); assert.ok(Math.abs(s.middle - room / 2) <= 1, `${why}, ${width}: the middle of the map is in the middle of its room ${JSON.stringify(s)}`); };
-      const half = phone ? 450 : 900, toggle = () => p.evaluate(() => document.querySelector('.wm-panel-toggle').click());
-      await right(900, 'at the start');
-      for (let k = 0; k < 2; k++) { await toggle(); await right(phone && k === 0 ? half : 900, 'the list ' + (k ? 'closes' : 'opens')); }
+      const full = 900 - await p.evaluate(() => document.querySelector('.nl-top').offsetHeight), half = phone ? full / 2 : full,      // the map stands under the top menu
+        toggle = () => p.evaluate(() => document.querySelector('.wm-panel-toggle').click());
+      await right(full, 'at the start');
+      for (let k = 0; k < 2; k++) { await toggle(); await right(phone && k === 0 ? half : full, 'the list ' + (k ? 'closes' : 'opens')); }
       // The map library sizes the map again a moment after a change, with the room it finds then. Here that moment falls between the details closing and the
       // list opening. The browser reports only what is different in the next frame: the room is half again, as before, so nobody tells the map.
       await p.evaluate(() => { document.body.classList.add('wm-detail'); }); await right(half, 'the details are open');
       await p.evaluate(() => { document.body.classList.remove('wm-detail'); window.__wm.resize(); document.body.classList.add('wm-open'); });
       await right(half, 'the details close and the list opens almost at once'); if (shots) await p.screenshot({ path: `${shots}/size-${width}.png` });
       // and the other way round: the list closes while the map was told of the half
-      await p.evaluate(() => { document.body.classList.remove('wm-open'); }); await right(900, 'the list is closed');
-      await p.evaluate(() => { document.body.classList.add('wm-open'); window.__wm.resize(); document.body.classList.remove('wm-open'); }); await right(900, 'the list opens and closes almost at once');
+      await p.evaluate(() => { document.body.classList.remove('wm-open'); }); await right(full, 'the list is closed');
+      await p.evaluate(() => { document.body.classList.add('wm-open'); window.__wm.resize(); document.body.classList.remove('wm-open'); }); await right(full, 'the list opens and closes almost at once');
       // it settles: the map is not sized again and again
       const again = await p.evaluate(() => new Promise(done => { let n = 0; const f = () => n++; window.__wm.on('resize', f); setTimeout(() => { window.__wm.off('resize', f); done(n); }, 700); })); assert.equal(again, 0, 'the map is at rest');
       assert.deepEqual(errors, []); await p.close();
