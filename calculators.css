@@ -1,0 +1,8 @@
+/* What only the Calculators page has; the rest is page-parts.css */
+.ca-fields{display:flex;flex-wrap:wrap;align-items:end;gap:18px 28px;margin-top:22px}.ca-box{margin-top:30px;padding-top:22px;border-top:1px solid var(--nl-line)}.ca-box h3{margin:0}.ca-fields+.nl-src{margin-top:14px}
+.ca-bad{margin-top:22px!important;font-weight:600}.ca-bad:empty{display:none}.nl-page main [hidden]{display:none!important}
+.ca-link{min-height:44px;padding:0;border:0;background:none;color:var(--nl-acc);font:inherit;font-weight:600;text-align:left;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+/* long sums need the whole width on a phone */
+@media(max-width:560px){#caFigs{grid-template-columns:minmax(0,1fr)}}#caFigs b{overflow-wrap:break-word}
+/* phones: the cost and the difference; the price per kWh stands in the row's own area */
+@media(max-width:560px){#caPlaces th:nth-child(3),#caPlaces td:nth-child(3){display:none}}

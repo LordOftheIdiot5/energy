@@ -197,6 +197,11 @@ on:
       - tests/test_front_page_browser.cjs
       - tests/test_front_switch_browser.cjs
       - living-map.js
+      - calculators.html
+      - calculators.js
+      - calculators.css
+      - tests/test_calculators.cjs
+      - tests/test_calculators_browser.cjs
       - power-prices.html
       - power-prices.js
       - power-prices.css
@@ -287,6 +292,8 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_frame_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_flows.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_flows_browser.cjs
+          node tests/test_calculators.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_calculators_browser.cjs
           node tests/test_power_prices.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_prices_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_front_page_browser.cjs
