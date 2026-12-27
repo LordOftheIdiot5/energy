@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nordl Energy: trial of one map</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
+<style>
+:root { color-scheme: dark; --sea: #07121e; --ink: #eef6ff; --mute: #a9bfd6; --glass: #0b1b2cee; --line: #ffffff24; --go: #59e5bd; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--sea); color: var(--ink); font: 16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1, h2, p { margin: 0; } button { font: 600 16px/1.2 inherit; font-family: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid #ffd36b; outline-offset: 2px; }
+.box { position: relative; height: 82vh; height: 82svh; min-height: 420px; overflow: hidden; background: var(--sea); }
+.still, #map { position: absolute; inset: 0; }
+.still { background: url(still-wide.webp) center / cover; } @media (max-aspect-ratio: 1/1) { .still { background-image: url(still-tall.webp); } }
+#map { opacity: 0; transition: opacity .6s; } .live #map { opacity: 1; }
+.fps { position: absolute; z-index: 3; left: 12px; top: 12px; min-width: 132px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--glass); font-size: 14px; color: var(--mute); }
+.fps b { display: block; font-size: 30px; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.fps output { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--ink); max-width: 230px; } .fps output:empty { display: none; } .fps output b { font-size: 40px; color: var(--go); }
+.bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 30px; display: flex; gap: 8px; overflow-x: auto; padding: 4px 12px; scrollbar-width: none; }
+.bar button, .tell button { flex: none; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--glass); }
+.bar button[aria-pressed=true] { background: #dff3ff; color: #07121e; } .go, .bar .go { background: var(--go) !important; color: #04251d; border: 0; }
+.bar i { flex: none; width: 1px; margin: 8px 2px; background: #ffffff40; }
+.note { position: absolute; z-index: 2; left: 12px; bottom: 92px; max-width: min(420px, calc(100% - 24px)); padding: 6px 12px; border-radius: 10px; background: var(--glass); font-size: 14px; } .note:empty { display: none; }
+.tell { position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100% - 32px)); padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: #0b1b2cf5; display: grid; gap: 12px; } .tell[hidden] { display: none; }
+.text { max-width: 760px; margin: 0 auto; padding: 28px 18px 60px; display: grid; gap: 12px; } h1 { font-size: 26px; line-height: 1.2; } h2 { font-size: 19px; margin-top: 10px; } .text p, .text li { color: #d3e2f2; } .text a { color: var(--go); } ul { margin: 0; padding-left: 20px; }
+.maplibregl-popup-content { background: #f6fafe; color: #0c1f33; border-radius: 12px; padding: 10px 14px; font: 15px/1.4 inherit; font-family: inherit; } .maplibregl-popup-content b { display: block; }
+.maplibregl-ctrl-attrib { font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="box" id="box">
+  <div class="still" id="still" role="img" aria-label="Still picture of the globe with power plants as lights"></div>
+  <div id="map" role="application" aria-label="Globe with power plants and power flows"></div>
+  <div class="fps"><b id="now">–</b><span id="nowSays">frames a second</span><output id="result" aria-live="polite"></output></div>
+  <p class="note" id="note" role="status"></p>
+  <div class="bar" role="group" aria-label="Map">
+    <button type="button" class="go" id="measure">Start the test</button><i></i>
+    <button type="button" data-go="world">World</button><button type="button" data-go="europe">Europe</button><button type="button" data-go="street">Street level</button><button type="button" data-go="dam">A dam close up</button><i></i>
+    <button type="button" data-base="dark" aria-pressed="true">Dark</button><button type="button" data-base="sat" aria-pressed="false">Satellite</button><button type="button" data-base="night" aria-pressed="false">Night lights</button><button type="button" id="terrain" aria-pressed="false">Terrain</button>
+  </div>
+  <div class="tell" id="tell" hidden><p id="tellSays"></p><button type="button" class="go" id="try">Show the live map</button></div>
+</div>
+<main class="text">
+  <h1>Trial of one map: globe, Europe and street level</h1>
+  <p>This is a test page, not a part of the site. Press <b>Start the test</b>: the map turns, flies to Europe and goes down to street level in about 14 seconds. The large green number is the result, in frames a second. 30 or more looks smooth.</p>
+  <h2>What you see</h2>
+  <ul>
+    <li>Lights: the 10,000 largest power plants in a list from 2021. New plants are missing and some closed ones remain. Size is what a plant can produce, not what it produces now.</li>
+    <li>Moving dots: measured power between countries, <span id="when"></span>. The lines join countries; they are not the routes of real power lines. The page holds a fixed copy.</li>
+    <li>Satellite pictures close up are from 2016. Night lights are a NASA picture from 2016.</li>
+  </ul>
+  <h2>Sources</h2>
+  <p>Plants: <a href="https://datasets.wri.org/datasets/global-power-plant-database">WRI Global Power Plant Database</a>, CC BY 4.0. Flows: Energy-Charts, ENTSO-E and others, as on the power map. We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS). The other map sources are named in the map’s corner.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
+<script src="trial.js" defer></script>
+</body>
+</html>
