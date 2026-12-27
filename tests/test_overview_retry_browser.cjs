@@ -13,7 +13,9 @@ const FILE = {en: 'energy.json', eg: 'europe-grid-v1.json', geo: 'geo-views-v1.j
     // Fixed figures for the visitor's hour, whatever the files of the moment hold. The hours on the slider are those of countries with at
     // least half of all generation. Germany and Finland (66 of 110 GW) have 24 hours up to H, France 12 up to H-1. So without energy.json
     // the slider has 24 hours and ends at H; with it Sweden's 60 GW come in, France is needed too, and it has 12 hours and ends at H-1.
-    const H = Math.floor(Date.now() / 3600e3) * 3600e3 - 3600e3, iso = back => new Date(H - back * 3600e3).toISOString().slice(0, 19) + 'Z', label = back => (iso(back).slice(0, 10) === new Date().toISOString().slice(0, 10) ? '' : new Date(iso(back)).toUTCString().slice(5, 11).replace(/^0/, '') + ', ') + iso(back).slice(11, 13) + ':00 UTC';      // with the day when the hour is from yesterday, as the page says it
+    const H = Math.floor(Date.now() / 3600e3) * 3600e3 - 3600e3, iso = back => new Date(H - back * 3600e3).toISOString().slice(0, 19) + 'Z', 
+      // an hour from yesterday has its day in front, as on the page
+      label = back => (iso(back).slice(0, 10) === new Date().toISOString().slice(0, 10) ? '' : new Date(iso(back)).getUTCDate() + ' ' + new Date(iso(back)).toUTCString().slice(8, 11) + ', ') + iso(back).slice(11, 13) + ':00 UTC';
     const land = (name, mw, from, to) => { const mix = {nuclear: mw / 2, hydro: mw / 2}, row = back => [iso(back), ...eu.hourlyFields.map(f => f === 'loadMw' ? mw : f === 'netImportMw' ? 0 : f === 'renewableShareOfLoadPct' ? 50 : mix[f.slice(0, -2)] ?? null)];
       return {name, fetchedAt: iso(0), intervalMinutes: 60, groupsReported: Object.keys(mix), latest: {timeUtc: iso(to), loadMw: mw, netImportMw: 0, renewableShareOfLoadPct: 50, mixMw: mix}, hourly: Array.from({length: from - to + 1}, (_, i) => row(from - i))}; };
     const real = async k => (await fetch(new URL('data/' + FILE[k], base))).json(), en = await real('en'), gb = await real('gb'), at = new Date().toISOString();

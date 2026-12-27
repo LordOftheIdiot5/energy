@@ -263,6 +263,9 @@ button, input, select { font: inherit; color: inherit; }
   .wm-place, .wm-closed .wm-place { top: 150px; bottom: auto; left: 12px; right: 12px; }
   .wm-form input, .wm-form select, .wm-place select { font-size: 16px; }   /* smaller text makes an iPhone zoom the page */
 }
+@media (max-width: 760px) and (max-height: 500px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse) {   /* a phone on its side: right under the bars and beside the note, so that the middle of the low map stays free to press */
+  .wm-place, .wm-closed .wm-place { top: 72px; right: 220px; }
+}
 @media (prefers-reduced-motion: reduce) { .wm-panel { transition: none; } }
 /* what a build leads to: a mark with a sign in it, so that it never depends on colour alone */
 .wm-dot { display: inline-grid; place-items: center; flex: none; width: 19px; height: 19px; border-radius: 50%; background: #57697b; color: #06101a; font: 700 13px/1 system-ui, sans-serif; }

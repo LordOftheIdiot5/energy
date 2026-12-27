@@ -4,20 +4,23 @@
    Change the menu here, raise ?v= in the pages, and run: node scripts/energy_menu_html.cjs */
 (function () {
   'use strict';
+  // [title, what it says, address] and, for an entry that joins several pages, those pages: the search still finds each of them, and the entry is marked on
+  // all of them. When a joined page is ready, give the entry its address here (one place) and point the old ones to it.
   const MENU = [
-    ['Maps', [['Infrastructure atlas', 'Plants, lines, pipelines and dams', 'map.html'], ['Classic atlas', 'Flows and hydro on one map', '#energyMap'], ['World', 'Power map of the world', 'power-map.html?region=world'],
+    ['Maps', [['Map', 'World, regions, plants and lines', 'power-map.html?region=world', [['Infrastructure atlas', 'Plants, lines, pipelines and dams', 'map.html'], ['Classic atlas', 'Flows and hydro on one map', '#energyMap'], ['World', 'Power map of the world', 'power-map.html?region=world'],
       ['Europe', 'Power map of Europe', 'power-map.html?region=europe'], ['North America', 'Plants and capacity', 'power-map.html?region=north-america'], ['South America', 'Plants and capacity', 'power-map.html?region=south-america'],
-      ['Asia', 'Plants and capacity', 'power-map.html?region=asia'], ['China', 'Plants and capacity', 'power-map.html?region=china']]],
+      ['Asia', 'Plants and capacity', 'power-map.html?region=asia'], ['China', 'Plants and capacity', 'power-map.html?region=china']]]]],
     ['Power', [['Power prices', 'Every zone, hour by hour', '#prices'], ['Generation and flows', 'What runs and where it goes', '#grid'], ['US electricity grid', 'Demand and mix by region', 'us-grid.html'],
       ['Solar and wind', 'Growth, country by country', 'solar-wind.html'], ['Hydro reservoirs', 'How full they are', '#hydro'], ['Weather and demand', 'Wind, cold and use', '#weather'],
       ['Power plants', 'Look up a plant', '#plants'], ['Countries', 'One page of figures each', '#countries'], ['Demand scenarios', 'Try different assumptions', '#demand']]],
-    ['Fuels', [['Oil', 'Flows and reserves', 'oil.html'], ['Gas storage', 'How full Europe is', '#gas'], ['Fuels, carbon and currency', 'Prices that drive power', '#fuels'], ['Pump prices', 'Petrol and diesel', '#pump']]],
+    ['Fuels', [['Oil', 'Flows and reserves', 'oil.html'], ['Gas storage', 'How full Europe is', '#gas'], 
+      ['Fuel and pump prices', 'Gas, coal, carbon, petrol and diesel', '#fuels', [['Fuels, carbon and currency', 'Prices that drive power', '#fuels'], ['Pump prices', 'Petrol and diesel', '#pump']]]]],
     ['What’s being built', [['Outlook', 'Where the grid is growing', 'grid-supply.html'], ['Planned projects', 'Announced and approved', '#news'], ['Near me', 'What is coming close to you', 'near.html'],
       ['Data centres', 'Where, and how much power', 'grid-supply.html#data-centres'], ['Transformers', 'Orders, factories and waits', 'transformers.html'], ['Manufacturing', 'Who makes the equipment', 'grid-supply.html#companies'],
       ['Grid supply chains', 'Demand for equipment', 'grid-supply.html#demand'], ['Materials and trade', 'Copper, steel and more', 'grid-supply.html#materials-trade']]],
-    ['Companies and tools', [['Company economics', 'Energy costs and earnings', '#market'], ['Calculators', 'Home, car, solar and heating', '#calculators'], ['Historical data', 'Look back in time', '#history'],
-      ['Chart laboratory', 'Make your own chart', '#chartLab'], ['Research assistant', 'Ask about the data', '#analyst'], ['Datasets and API', 'Download the figures', '#datasets'],
-      ['Data and sources', 'Where it all comes from', '#sources'], ['Methods', 'How we work things out', 'guide.html']]]];
+    ['Companies and tools', [['Company economics', 'Energy costs and earnings', '#market'], ['Calculators', 'Home, car, solar and heating', '#calculators'], 
+      ['History and charts', 'Look back, or make your own chart', '#history', [['Historical data', 'Look back in time', '#history'], ['Chart laboratory', 'Make your own chart', '#chartLab']]], ['Research assistant', 'Ask about the data', '#analyst'], 
+      ['Data and sources', 'Download it, and see where it comes from', '#datasets', [['Datasets and API', 'Download the figures', '#datasets'], ['Sources', 'Where it all comes from', '#sources']]], ['Methods', 'How we work things out', 'guide.html']]]];
   const MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>';
   const DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>';
   // a part of the front page is "#prices" there and "index.html#prices" everywhere else
@@ -66,9 +69,10 @@ ${list.map(([title, says, to]) => `<li><a href="${address(to, page)}"><b>${title
 
   // ---- the page you are on
   const links = [...nav.querySelectorAll('a')], file = p => p.slice(p.lastIndexOf('/') + 1) || 'index.html';
+  const places = MENU.flatMap(([, list]) => list.map(([, , to, joins]) => [to, ...(joins || []).map(j => j[2])]));      // in the order of the links
   function here() {
-    const page = file(location.pathname), region = new URLSearchParams(location.search).get('region'), same = links.filter(a => file(a.pathname) === page);
-    const on = same.find(a => a.hash && a.hash === location.hash) || same.find(a => !a.hash && (!a.search || a.search === '?region=' + (region || 'world').toLowerCase()));
+    const page = file(location.pathname), at = hash => links.find((a, i) => places[i].some(to => { const [f, h] = to.split('#'); return (f.split('?')[0] || 'index.html') === page && (hash ? '#' + h === location.hash : h === undefined); }));
+    const on = (location.hash && at(true)) || at(false);
     links.forEach(a => { if (a === on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     heads.forEach(d => d.classList.toggle('nl-here', !!on && d.contains(on)));
   }
@@ -78,7 +82,7 @@ ${list.map(([title, says, to]) => `<li><a href="${address(to, page)}"><b>${title
   const find = top.querySelector('.nl-find'), box = el('input', { type: 'search', placeholder: 'Find page or country', autocomplete: 'off' }), hits = el('ul', { hidden: true }), said = el('p', { className: 'nl-sr' });
   box.setAttribute('aria-label', 'Find a page, a country or a power plant'); said.setAttribute('role', 'status'); find.append(box, hits, said);
   const hide = () => { hits.hidden = true; };
-  const PAGES = MENU.flatMap(([group, list]) => list.map(([title, says, to]) => ({ title, sub: group, words: (title + ' ' + says).toLowerCase(), href: address(to, file(location.pathname)) })));
+  const PAGES = MENU.flatMap(([group, list]) => list.flatMap(([title, says, to, joins]) => [[title, says, to, group], ...(joins || []).map(j => [...j, title])])).map(([title, says, to, sub]) => ({ title, sub, words: (title + ' ' + says).toLowerCase(), href: address(to, file(location.pathname)) }));
   const MAPS = { Europe: 'europe', Asia: 'asia', 'North America': 'north-america', 'South America': 'south-america' };
   let lands = null, plants = null, wanted = false, turn = 0;
   const json = async u => { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); return r.json(); };
