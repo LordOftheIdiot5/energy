@@ -34,7 +34,6 @@ jobs:
           python3 -m http.server 8769 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/http.log 2>&1 &
           sleep 1
           SHOTS="$RUNNER_TEMP/shots" ENERGY_TEST_URL=http://127.0.0.1:8769/ node tests/test_fuel_page_browser.cjs
-      - run: node tests/tmp_break_page.cjs "$RUNNER_TEMP/energy-public"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
