@@ -587,7 +587,7 @@
     if (right) el.style.left = `${from}px`; el.style.maxWidth = `${Math.min(440, Math.floor(room))}px`; if (room < 200) el.style.visibility = 'hidden';      // too narrow to read beside open details
   };
   // the details end above the zoom and compass buttons, wherever the credits and the time bar have put those
-  const spareButtons = box => { const b = box.querySelector('.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group'), i = $('#wmInfo'), high = phone.matches || !b ? '' : `${Math.max(120, Math.floor(b.getBoundingClientRect().top - i.parentElement.getBoundingClientRect().top - 70))}px`; if (i.style.maxHeight !== high) i.style.maxHeight = high; };
+  const spareButtons = box => { const b = box.querySelector('.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group'), i = $('#wmInfo'), high = phone.matches || !b ? '' : `${Math.max(120, Math.floor(b.getBoundingClientRect().top - i.parentElement.getBoundingClientRect().top - 90))}px`; if (i.style.maxHeight !== high) i.style.maxHeight = high; };
   const tidy = () => { placeLost(); const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return; spareButtons(box);
     // on a wide screen the satellite note stands above the credits, however many lines they have
     { const n = $('#wmSat'), up = Math.ceil(box.getBoundingClientRect().bottom - line.getBoundingClientRect().top + 6), low = !phone.matches && up > (document.body.classList.contains('wm-timed') ? 100 : 44) ? `${up}px` : ''; if (n.style.bottom !== low) n.style.bottom = low; }
