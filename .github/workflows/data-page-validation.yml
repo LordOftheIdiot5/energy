@@ -32,6 +32,15 @@ jobs:
           python3 -m http.server 8769 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/http.log 2>&1 &
           sleep 1
           SHOTS="$RUNNER_TEMP/shots" ENERGY_TEST_URL=http://127.0.0.1:8769/ node tests/test_data_page_browser.cjs
+      - name: TMP older tests
+        run: |
+          D="$RUNNER_TEMP/energy-public"; python3 -m http.server 8766 --bind 127.0.0.1 --directory "$D" >/dev/null 2>&1 &
+          sleep 2; D="$RUNNER_TEMP/energy-public"; export ENERGY_TEST_URL=http://127.0.0.1:8766/; bad=0
+          node tests/test_energy_brand.cjs 2>&1 | grep -E "PASS|Error" ; [ ${PIPESTATUS[0]} = 0 ] || bad=1
+          node tests/test_menu_browser.cjs 2>&1 | grep -E "PASS|Error" ; [ ${PIPESTATUS[0]} = 0 ] || bad=1
+          cp "$D/guide.html" /tmp/g; sed -i 's/class="nl-logo"/class="nl-logo" hidden style="display:none"/' "$D/guide.html"; node tests/test_energy_brand.cjs 2>&1 | grep -m2 Error | sed 's/^/BREAK brand /'; cp /tmp/g "$D/guide.html"
+          echo 'body{color:red!important}' >> "$D/energy-look.css"; node tests/test_menu_browser.cjs 2>&1 | grep -m2 Error | cut -c1-200 | sed 's/^/BREAK menu /'
+          exit $bad
       - uses: actions/upload-artifact@v4
         if: always()
         with:
