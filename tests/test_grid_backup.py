@@ -106,7 +106,7 @@ class FlowTests(unittest.TestCase):
             |NL BE DK DE NO GB|BE FR DE LU NL GB|AT CZ DE HU IT SI CH|CH AT FR DE IT|CZ AT DE PL SK|DK DE NL NO SE GB|SE DK FI DE LT NO PL
             |NO DK FI DE NL SE GB|FI EE NO RU SE|PT ES|GR AL BG IT MK TR|RO BG HU MD RS UA|HU AT HR RO RS SK SI UA|BG GR MK RO RS TR
             |SK CZ HU PL UA|SI AT HR HU IT|HR BA HU RS SI|EE FI LV|LV EE LT|LT LV PL SE|RS BA BG HR HU XK ME MK RO|BA HR ME RS
-            |ME AL BA IT XK RS|MK BG GR XK RS"""
+            |ME AL BA IT XK RS|MK BG GR XK RS|IE GB"""
         accepted = {("DE", "LU"), ("BE", "LU"), ("FI", "RU")}   # Luxembourg is counted with Germany; Finland-Russia is closed
         rows = [r.split() for r in listed.split("|")]
         self.assertEqual({r[0] for r in rows}, set(b.BORDERS))
@@ -140,6 +140,145 @@ class FlowTests(unittest.TestCase):
             s = b.section({}, {}, None, GROUPS, g.HOURLY_FIELDS, NOW, lambda: d)
             self.assertNotIn("AT", s["flows"])
             self.assertIn("AT", s["countries"])
+
+
+def british(newest=2, hours=24, **own):
+    """Elexon's half-hours: every cable brings 200 MW into Great Britain. own: a cable's own (first half, second half), None = not sent."""
+    out = []
+    for n in range(newest + hours - 1, newest - 1, -1):
+        for c in [c for v in b.CABLES.values() for c in v]:
+            for half, v in zip(("00", "30"), own.get(c, (200, 200))):
+                if v is not None:
+                    out.append({"dataset": "FUELHH", "startTime": hour(n)[:14] + half + ":00Z", "fuelType": c, "generation": v})
+    return out
+
+
+class BritishCableTests(unittest.TestCase):
+    def flows(self, code, rows, doc=None):
+        return b.project_flows({**(doc or with_flows(document())), "cables": b.cable_hours(rows, NOW)}, code, NOW)
+
+    def test_into_great_britain_is_out_of_the_neighbour_and_cables_are_added(self):
+        fr, no = self.flows("FR", british()), self.flows("NO", british(INTNSL=(-1000, -1400)))
+        self.assertEqual(fr["latest"]["byNeighbourMw"]["GB"], -600)     # IFA, IFA2 and ElecLink
+        self.assertEqual(no["latest"]["byNeighbourMw"]["GB"], 1200)     # out of Great Britain; the mean of two half-hours
+        self.assertEqual((fr["missing"], fr["latest"]["netImportMw"]), ([], round(sum(fr["latest"]["byNeighbourMw"].values()), 1)))
+
+    def test_half_an_hour_or_one_cable_too_few_is_not_known_and_never_taken_from_entsoe(self):
+        d = with_flows(document())
+        d["flows"]["GB>FR"] = {"aToB": {"hourly": [[hour(2), 77.0]]}, "bToA": {"hourly": [[hour(2), 0.0]]}}
+        for own in ({"INTIFA2": (200, None)}, {"INTIFA2": (None, None)}):
+            fr = self.flows("FR", british(**own), d)
+            self.assertEqual((fr["missing"], fr["latest"]["netImportMw"]), (["GB"], None))
+            self.assertTrue(all(r[-1] is None for r in fr["hourly"]))
+        self.assertEqual(self.flows("NO", british(INTIFA2=(None, None)))["missing"], [])
+
+    def test_an_impossible_value_is_not_known_and_a_strange_answer_is_refused(self):
+        self.assertEqual(self.flows("BE", british(INTNEM=(200, 99999)))["missing"], ["GB"])
+        for change in ({"dataset": "X"}, {"fuelType": "CCGT"}, {"startTime": hour(2)[:14] + "15:00Z"}):
+            with self.assertRaises(ValueError):
+                b.cable_hours([{**british()[0], **change}], NOW)
+        with self.assertRaises(ValueError):
+            b.cable_hours([british()[0], {**british()[0], "generation": 5}], NOW)
+
+    def test_a_half_hour_that_is_not_over_does_not_count(self):
+        self.assertNotIn(hour(0), b.cable_hours(british(newest=0), NOW)["INTNEM"])
+        self.assertIn(hour(1), b.cable_hours(british(newest=0), NOW)["INTNEM"])
+
+    def test_elexon_being_hours_ahead_does_not_empty_the_other_borders(self):
+        fr = self.flows("FR", british(newest=1), with_flows(document(), newest=7))
+        self.assertEqual((fr["latest"]["timeUtc"], fr["missing"], fr["hourly"][-1][0]), (hour(7), [], hour(7)))
+
+    def test_ireland_has_only_british_cables_without_the_one_to_northern_ireland(self):
+        ie = self.flows("IE", british(INTEW=(-300, -300), INTGRNL=(-500, -500)))
+        self.assertEqual((ie["source"], ie["latest"]["netImportMw"], ie["latest"]["byNeighbourMw"]), ("Elexon", 800, {"GB": 800}))
+        self.assertNotIn("INTIRL", [c for v in b.CABLES.values() for c in v])
+
+    def test_each_link_names_its_source_and_credit(self):
+        s = b.section({}, {}, None, GROUPS, g.HOURLY_FIELDS, NOW, lambda: with_flows(document()), british)
+        fr = s["flows"]["FR"]
+        self.assertEqual({n["code"]: n["source"] for n in fr["neighbours"]}["GB"], "Elexon")
+        self.assertEqual({n["source"] for n in fr["neighbours"] if n["code"] != "GB"}, {"ENTSO-E"})
+        self.assertIn("Great Britain from Elexon", fr["area"])
+        self.assertEqual(s["otherSources"]["Elexon"]["status"], "ok")
+        self.assertIn("BMRS data", s["otherSources"]["Elexon"]["attribution"])
+        self.assertTrue(b.validate(s, GROUPS, g.HOURLY_FIELDS, NOW))
+        fr["neighbours"][-1]["source"] = "ENTSO-E"
+        with self.assertRaises(ValueError):
+            b.validate(s, GROUPS, g.HOURLY_FIELDS, NOW)
+
+    def test_without_elexon_only_the_british_borders_are_missing(self):
+        def down():
+            raise OSError("no answer")
+        for cables in (down, lambda: [], None):
+            s = b.section({}, {}, None, GROUPS, g.HOURLY_FIELDS, NOW, lambda: with_flows(document()), cables)
+            self.assertEqual((s["otherSources"]["Elexon"]["status"], s["flows"]["FR"]["missing"]), ("unavailable", ["GB"]))
+            self.assertNotIn("IE", s["flows"])
+            self.assertTrue(b.validate(s, GROUPS, g.HOURLY_FIELDS, NOW))
+
+
+class MoreBorderTests(unittest.TestCase):
+    def test_the_new_borders_count_in_the_right_direction(self):
+        d = with_flows(document())   # 300 MW from the first area to the second
+        by = {c: b.project_flows(d, c, NOW)["latest"]["byNeighbourMw"] for c in ("PL", "RO", "GR", "RS", "MK", "IT")}
+        self.assertEqual([by[c][o] for c, o in (("PL", "UA"), ("RO", "UA"), ("RO", "MD"), ("GR", "TR"), ("RS", "XK"), ("MK", "XK"), ("IT", "MT"))], [-300] * 7)
+
+    def test_a_file_without_them_yet_names_them_as_missing(self):
+        d = with_flows(document())
+        for name in [x for v in b.LINKS.values() for x in v if x.split(">")[1] in ("UA", "TR", "MD", "XK", "MT")]:
+            del d["flows"][name]
+        self.assertEqual(b.project_flows(d, "RO", NOW)["missing"], ["MD", "UA"])
+        self.assertEqual(b.project_flows(d, "RS", NOW)["missing"], ["XK"])
+
+    def test_zero_both_ways_between_albania_and_greece_is_not_a_figure(self):
+        zero = {"aToB": {"hourly": [[hour(2), 0.0]]}, "bToA": {"hourly": [[hour(2), 0.0]]}}
+        d = with_flows(document(), GR_AL=zero, CH_AT=zero)
+        self.assertIn("AL", b.project_flows(d, "GR", NOW)["missing"])
+        self.assertEqual(b.project_flows(d, "AT", NOW)["latest"]["byNeighbourMw"]["CH"], 0)
+
+    def before(self):   # a file as it was before the new borders: no sources on the links, the new borders named as missing
+        new = ("GB", "UA", "TR", "MD", "XK", "MT")
+        s = json.loads(json.dumps(b.section({}, {}, None, GROUPS, g.HOURLY_FIELDS, NOW, lambda: with_flows(document()), british)))
+        del s["otherSources"], s["flows"]["IE"]
+        for r in s["flows"].values():
+            keep = [i for i, n in enumerate(r["neighbours"]) if n["code"] not in new]
+            r["missing"] = sorted({*r["missing"], *(n["code"] for n in r["neighbours"] if n["code"] in new)})
+            r["hourly"] = [[h[0], *(h[1 + i] for i in keep)] for h in r["hourly"]]
+            r["neighbours"] = [{"id": r["neighbours"][i]["id"], "code": r["neighbours"][i]["code"]} for i in keep]
+            r["latest"]["byNeighbourMw"] = {k: v for k, v in r["latest"]["byNeighbourMw"].items() if k not in new}
+            if r["missing"]:
+                r["latest"]["netImportMw"] = None
+        return s
+
+    def test_the_file_on_the_site_stays_valid_until_the_next_run(self):
+        old = self.before()
+        self.assertTrue(b.validate(old, GROUPS, g.HOURLY_FIELDS, NOW))
+        old["flows"]["FR"]["missing"] = []          # a border that is neither there nor named
+        with self.assertRaises(ValueError):
+            b.validate(old, GROUPS, g.HOURLY_FIELDS, NOW)
+        d = json.loads((Path(__file__).resolve().parents[1] / "data/europe-grid-v1.json").read_text(encoding="utf-8"))
+        self.assertTrue(b.validate(d["backup"], list(d["groups"]) if "groups" in d else GROUPS, g.HOURLY_FIELDS, datetime.now(timezone.utc)))
+
+    def test_the_first_run_after_an_old_file_is_valid_and_keeps_what_it_can(self):
+        old = self.before()
+        for r in old["flows"].values():
+            r["latest"]["timeUtc"] = hour(1)
+        def down():
+            raise OSError("no answer")
+        for get in (lambda: with_flows(document()), down):
+            new = b.section({}, {}, old, GROUPS, g.HOURLY_FIELDS, NOW, get, british)
+            self.assertTrue(b.validate(new, GROUPS, g.HOURLY_FIELDS, NOW))
+            self.assertIn("AT", new["flows"])
+            self.assertEqual({n["source"] for n in new["flows"]["AT"]["neighbours"]}, {"ENTSO-E"})
+
+    def test_rows_from_before_a_border_was_added_are_not_read_as_the_new_columns(self):
+        s = b.section({}, {}, None, GROUPS, g.HOURLY_FIELDS, NOW, lambda: with_flows(document()), british)
+        old = json.loads(json.dumps(s))
+        for r in old["flows"].values():     # last run: one border fewer, and a newer hour
+            r["neighbours"].pop()
+            r["latest"]["timeUtc"] = hour(1)
+        new = b.section({}, {}, old, GROUPS, g.HOURLY_FIELDS, NOW, lambda: with_flows(document()), british)
+        self.assertTrue(b.validate(new, GROUPS, g.HOURLY_FIELDS, NOW))
+        self.assertEqual({c: r["latest"]["timeUtc"] for c, r in new["flows"].items()}, {c: hour(2) for c in s["flows"]})
 
 
 class ProjectTests(unittest.TestCase):

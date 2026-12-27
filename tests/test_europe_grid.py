@@ -11,7 +11,7 @@ def no_backup():
     raise OSError("the tests never ask the network")
 
 
-grid_backup.fetch = no_backup
+grid_backup.fetch = grid_backup.fetch_cables = no_backup
 
 NOW = datetime(2026, 12, 21, 7, 40, tzinfo=timezone.utc)
 LIC = "CC BY 4.0 (creativecommons.org/licenses/by/4.0), attribution: energy-charts.info"

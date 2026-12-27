@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import math
 import statistics
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -51,15 +52,28 @@ LINKS = {
     "GR-IT": ["IT>GR"], "GR-MK": ["MK>GR"], "HR-HU": ["HU>HR"], "HR-RS": ["RS>HR"], "HR-SI": ["SI>HR"], "HU-RO": ["HU>RO"],
     "HU-RS": ["HU>RS"], "HU-SI": ["HU>SI"], "HU-SK": ["HU>SK"], "IT-ME": ["IT>ME"], "IT-SI": ["IT>SI"], "LT-LV": ["LT>LV"],
     "LT-PL": ["PL>LT"], "LT-SE": ["LT>SE4"], "ME-RS": ["RS>ME"], "MK-RS": ["RS>MK"], "NL-NO": ["NL>NO2"],
+    "BG-TR": ["BG>TR"], "GR-TR": ["GR>TR"], "HU-UA": ["HU>UA"], "IT-MT": ["IT>MT"], "MD-RO": ["RO>MD"], "ME-XK": ["ME>XK"],
+    "MK-XK": ["MK>XK"], "PL-UA": ["PL>UA"], "RO-UA": ["RO>UA"], "RS-XK": ["RS>XK"], "SK-UA": ["SK>UA"],
     "NO-SE": ["SE3>NO1", "NO3>SE2", "NO4>SE1", "NO4>SE2"], "PL-SE": ["PL>SE4"], "PL-SK": ["PL>SK"], "RO-RS": ["RS>RO"],
 }
-# Borders that exist but are not in LINKS: with one of these the country's net import is not known. Finland-Russia is closed.
+# Here ENTSO-E sent zero both ways for 16 hours on 20 Dec 2026 while up to 407 MW flowed: a zero is then not a figure.
+ZERO_UNKNOWN = {"AL-GR"}
+# Great Britain: Elexon's cables (FUELHH, + = into Great Britain), all its borders from this one source and never an hour from
+# ENTSO-E in between. Compared with Energy-Charts for 20-23 Dec 2026: median difference 7 to 14 MW, France 49. Moyle (INTIRL) goes
+# to Northern Ireland, which Energy-Charts does not count as Ireland either.
+CABLES = {"BE-GB": ["INTNEM"], "DK-GB": ["INTVKL"], "FR-GB": ["INTFR", "INTIFA2", "INTELEC"], "GB-IE": ["INTEW", "INTGRNL"],
+          "GB-NL": ["INTNED"], "GB-NO": ["INTNSL"]}
+ELEXON = {"provider": "Elexon Insights (BMRS)", "sourceUrl": "https://bmrs.elexon.co.uk/generation-by-fuel-type",
+          "attribution": "Contains BMRS data © Elexon Limited copyright and database right"}
+ELEXON_API = "https://data.elexon.co.uk/bmrs/api/v1/datasets/FUELHH/stream"
+CABLE_LIMIT = 5000         # MW; the largest is 2,000
+# Borders that exist but are in neither list: with one of these the country's net import is not known. Finland-Russia is closed.
 # Spain-Morocco is in neither source: Energy-Charts does not list it either.
-UNSEEN = {"BA": ["ME"], "BE": ["GB"], "BG": ["TR"], "DK": ["GB"], "ES": ["MA"], "FR": ["GB"], "GR": ["TR"], "HU": ["UA"], "IT": ["MT"],
-          "ME": ["AL", "BA", "XK"], "MK": ["XK"], "NL": ["GB"], "NO": ["GB"], "PL": ["UA"], "RO": ["MD", "UA"],
-          "RS": ["XK"], "SK": ["UA"]}
-BORDERS = {c: [(x.replace(c, "").strip("-"), x) for x in LINKS if c in x.split("-")]
-           for c in sorted({c for x in LINKS for c in x.split("-")} - {"AL"})}
+UNSEEN = {"BA": ["ME"], "ES": ["MA"], "ME": ["AL", "BA"]}
+NO_ROW = {"AL", "GB", "MD", "MT", "TR", "UA", "XK"}   # only a neighbour here: Energy-Charts has no row for them either
+BORDERS = {c: [(x.replace(c, "").strip("-"), x) for x in [*LINKS, *CABLES] if c in x.split("-")]
+           for c in sorted({c for x in [*LINKS, *CABLES] for c in x.split("-")} - NO_ROW)}
+ONLY_ELEXON = {c for c, v in BORDERS.items() if all(x in CABLES for _, x in v)}   # Ireland
 SETTLE = 4   # the newest hours arrive border by border: the hour shown is the one with most borders among the last four
 # ENTSO-E production type -> the Nordl group Energy-Charts' series of the same type is in (europe_grid.GROUPS)
 GROUP = {
@@ -183,15 +197,52 @@ def link_hours(link: dict, end: datetime) -> dict:
             if h in out and h in back or out.get(h) or back.get(h)}
 
 
+def fetch_cables(now: datetime | None = None) -> list:
+    """Elexon's half-hours for the British cables, HOURS back. Signed: the summary file we keep for the generation mix leaves out a
+    cable while it sends power out."""
+    now = now or datetime.now(timezone.utc)
+    q = [("publishDateTimeFrom", (now - timedelta(hours=HOURS + 1)).strftime("%Y-%m-%dT%H:%MZ")),
+         ("publishDateTimeTo", now.strftime("%Y-%m-%dT%H:%MZ")), *(("fuelType", c) for v in CABLES.values() for c in v)]
+    req = urllib.request.Request(ELEXON_API + "?" + urllib.parse.urlencode(q),
+                                 headers={"User-Agent": "Nordl Energy research (https://energy.nordl.dev/)", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        raw = r.read(3_000_001)
+    if len(raw) > 3_000_000:
+        raise ValueError("Elexon size")
+    return json.loads(raw)
+
+
+def cable_hours(rows: list, now: datetime) -> dict:
+    """{cable: {hour: MW into Great Britain}}, whole hours only: the mean of both half-hours"""
+    names, half = {c for v in CABLES.values() for c in v}, {}
+    for r in rows:
+        t, c, v = _t(r["startTime"]), r["fuelType"], r["generation"]
+        if r["dataset"] != "FUELHH" or c not in names or t.minute not in (0, 30) or t.second:
+            raise ValueError("Elexon schema")
+        if t + timedelta(minutes=30) > now or type(v) not in (int, float) or not abs(v) <= CABLE_LIMIT:
+            continue   # not over yet, or not a figure: the hour is then not known
+        if half.setdefault((c, _iso(t.replace(minute=0))), {}).setdefault(t.minute, v) != v:
+            raise ValueError("Elexon gives two figures for one half-hour")
+    out = {c: {} for c in names}
+    for (c, h), v in half.items():
+        if len(v) == 2:
+            out[c][h] = sum(v.values()) / 2
+    return out
+
+
 def border_hours(doc: dict, code: str, border: str, end: datetime) -> dict:
     """{hour: MW into the country}, only the hours in which every link of the border is known"""
+    if border in CABLES:
+        parts = [(doc.get("cables") or {}).get(c) or {} for c in CABLES[border]]
+        return {h: round(-sum(p[h] for p in parts), 1) or 0.0 for h in set.intersection(*(set(p) for p in parts))}
     parts = []
     for name in LINKS[border]:
         a, sign = name.split(">")[0], 1
         if (a.split("-")[0] if a == "DE-LU" else a[:2]) == code:
             sign = -1
         parts.append({h: sign * v for h, v in link_hours((doc.get("flows") or {}).get(name) or {}, end).items()})
-    return {h: round(sum(p[h] for p in parts), 1) for h in set.intersection(*(set(p) for p in parts))}
+    out = {h: round(sum(p[h] for p in parts), 1) for h in set.intersection(*(set(p) for p in parts))}
+    return {h: v for h, v in out.items() if v} if border in ZERO_UNKNOWN else out
 
 
 def project_flows(doc: dict, code: str, now: datetime) -> dict | None:
@@ -202,14 +253,18 @@ def project_flows(doc: dict, code: str, now: datetime) -> dict | None:
     hours = sorted(set().union(*(set(b) for _, b in borders)))
     if not hours:
         return None
-    newest = _t(hours[-1])
-    recent = [h for h in hours if newest - _t(h) < timedelta(hours=SETTLE)]
+    source = {other: "Elexon" if name in CABLES else "ENTSO-E" for other, name in BORDERS[code]}
+    # Elexon is hours ahead of ENTSO-E: its newest hour alone never stands for a country with other borders
+    newest = _t(max([h for other, b in borders if source[other] == "ENTSO-E" for h in b] or hours))
+    recent = [h for h in hours if timedelta(0) <= newest - _t(h) < timedelta(hours=SETTLE)]
     best = max(recent, key=lambda h: (sum(h in b for _, b in borders), h))
     seen = {other: b[best] for other, b in borders if best in b}
     missing = sorted([other for other, b in borders if best not in b] + UNSEEN.get(code, []))
-    return {"source": "ENTSO-E", "fetchedAt": _iso(_t(doc["generated"])), "intervalMinutes": 60,
-            **({"area": "Luxembourg counted with Germany"} if code in ("DE", "BE") else {}),
-            "neighbours": [{"id": other, "code": other} for other, _ in borders], "missing": missing,
+    area = [t for t, yes in (("Luxembourg counted with Germany", code in ("DE", "BE")),
+                             ("Great Britain from Elexon", "GB" in source and code not in ONLY_ELEXON)) if yes]
+    return {"source": ("Elexon" if code in ONLY_ELEXON else "ENTSO-E"), "fetchedAt": _iso(_t(doc["generated"])), "intervalMinutes": 60,
+            **({"area": "; ".join(area)} if area else {}),
+            "neighbours": [{"id": other, "code": other, "source": source[other]} for other, _ in borders], "missing": missing,
             "latest": {"timeUtc": best, "netImportMw": None if missing else round(sum(seen.values()), 1),
                        "byNeighbourMw": seen},
             "hourly": [[h] + [b.get(h) for _, b in borders] for h in hours if h <= best][-HOURS:]}
@@ -258,22 +313,45 @@ def readable(doc) -> dict:
     return doc
 
 
-def section(main, flows, previous, groups, fields, now, get=fetch) -> dict:
+def same_borders(rows: dict | None) -> dict:
+    """Last run's flows, without a country whose list of borders has changed since: its columns are other borders now. The others get
+    the source of each border, which files from before 27 Dec 2026 do not have."""
+    return {c: {**r, "neighbours": [{**n, "source": source_of(n["code"])} for n in r["neighbours"]]} for c, r in (rows or {}).items()
+            if [n["code"] for n in r["neighbours"]] == [o for o, _ in BORDERS.get(c, [])]}
+
+
+def source_of(other: str) -> str:
+    return "Elexon" if other == "GB" else "ENTSO-E"
+
+
+def section(main, flows, previous, groups, fields, now, get=fetch, cables=None) -> dict:
     doc, state = None, "ok"
     try:
         doc = readable(get())
     except Exception as e:   # the backup never stops the main collection
         state = "unavailable"
         print("  ! grid backup file:", type(e).__name__)
+    elexon = "ok"
+    try:
+        lines = cable_hours(cables(), now) if cables else None
+    except Exception as e:   # then the British borders are not known in this run; nothing else changes
+        lines = None
+        print("  ! British cables:", type(e).__name__)
+    if not lines or not any(lines.values()):
+        elexon = "unavailable"
+    if doc:
+        doc = {**doc, "cables": lines}
     return {"provider": PROVIDER, "sourceUrl": SOURCE_URL, "attribution": ATTRIBUTION, "collectedVia": URL,
             "status": state, "checkedAt": _iso(now),
             "note": ("Countries shown from ENTSO-E while Energy-Charts is more than a few hours behind. The whole country "
                      "comes from ENTSO-E, in the same groups; hours that are not fully reported are left out. 'flows': the "
                      "borders of a country in the same way, MW, positive = import; Luxembourg is counted with Germany; "
-                     "'missing' names the borders without a figure, and netImportMw is then null."),
+                     "'missing' names the borders without a figure, and netImportMw is then null; each neighbour names its "
+                     "source. The Moyle cable goes to Northern Ireland and is not in Ireland's figure."),
+            "otherSources": {"Elexon": {**ELEXON, "status": elexon, "use": "the borders with Great Britain, all hours"}},
             "countries": choose(main, (previous or {}).get("countries"), doc, COUNTRIES,
                                 lambda d, c: project(d, c, groups, fields, now), now),
-            "flows": choose(flows, (previous or {}).get("flows"), doc, BORDERS, lambda d, c: project_flows(d, c, now), now)}
+            "flows": choose(flows, same_borders((previous or {}).get("flows")), doc, BORDERS, lambda d, c: project_flows(d, c, now), now)}
 
 
 def validate(b: dict, groups: list, fields: list, now: datetime) -> bool:
@@ -287,7 +365,15 @@ def validate(b: dict, groups: list, fields: list, now: datetime) -> bool:
         _rows(row["hourly"], len(fields))
     for code, row in (b.get("flows") or {}).items():
         names = [n["code"] for n in row["neighbours"]]
-        if code not in BORDERS or row.get("source") != "ENTSO-E" or names != [other for other, _ in BORDERS[code]]:
+        if code not in BORDERS or row.get("source") != ("Elexon" if code in ONLY_ELEXON else "ENTSO-E"):
+            raise ValueError("grid backup flows")
+        all_names = [other for other, _ in BORDERS[code]]
+        if "otherSources" in b:
+            good = names == all_names and all(n.get("source") == source_of(n["code"]) for n in row["neighbours"])
+        else:   # a file from before 27 Dec 2026, on the site until the next run: fewer borders, all ENTSO-E's, the others named as missing
+            good = names == [n for n in all_names if n in names] and "GB" not in names and set(all_names) <= {*names, *row["missing"]} \
+                and not any("source" in n for n in row["neighbours"])
+        if not good:
             raise ValueError("grid backup flows")
         latest = row["latest"]
         if not latest["byNeighbourMw"] or not set(latest["byNeighbourMw"]) <= set(names) or _t(latest["timeUtc"]) > now \

@@ -56,6 +56,12 @@ assert.deepEqual(Object.keys(L).sort(), ['DE-ES', 'DE-FR']); assert.deepEqual([L
 const age = h => new Date(Date.now() - h * H).toISOString(), two2 = { flows: { FR: { ...flows(0), latest: { timeUtc: age(8), byNeighbourMw: { germany: -9000 } } }, DE: { neighbours: [{ id: 'france', code: 'FR' }], latest: { timeUtc: age(2), byNeighbourMw: { france: 8000 } } } } };
 assert.deepEqual([N.links(two2)['DE-FR'].mw, N.links(two2, 7 * H)['DE-FR'].mw], [9000, 8000]);
 L = N.links({ flows: { FR: flows(30), PL: flows(30) } }); assert.deepEqual([Object.keys(L).sort(), L['DE-FR'].src], [['DE-FR', 'DE-PL'], 'Energy-Charts']); assert.deepEqual(N.links(null), {});
+// each link names its own source: the border with Great Britain comes from Elexon, also where the rest of the country is ENTSO-E's
+L = N.links({ backup: { flows: { FR: { source: 'ENTSO-E', neighbours: [{ id: 'DE', code: 'DE', source: 'ENTSO-E' }, { id: 'GB', code: 'GB', source: 'Elexon' }], latest: { timeUtc: iso(1), byNeighbourMw: { DE: 100, GB: -600 } } } } } });
+assert.deepEqual([L['DE-FR'].src, L['FR-GB'].src, L['FR-GB'].from, L['FR-GB'].mw], ['ENTSO-E', 'Elexon', 'FR', 600]);
+// Ireland has only cables to Great Britain: Elexon is named and linked
+P = see(null, { backup: { countries: {}, flows: { IE: { source: 'Elexon', intervalMinutes: 60, missing: [], neighbours: [{ id: 'GB', code: 'GB', source: 'Elexon' }], latest: { timeUtc: iso(1), netImportMw: 775, byNeighbourMw: { GB: 775 } } } } } }, 'IE');
+assert.deepEqual([P.b.src, /elexon/.test(P.b.url), P.net], ['Elexon', true, 775]);
 P = see(null, back({ FR: eg(9, 50000, { gas: 60000 }) }), 'FR'); assert.deepEqual([P.make, P.kind], [null, 'none']); assert.ok(P.lastMake);
 const nothing = see(null, null, 'FR'); assert.deepEqual([nothing.make, nothing.kind, nothing.net], [null, 'none', null]);
 

@@ -56,7 +56,7 @@
     }
     const f = RULE.flows(eg)[k], L = f && f.latest, gone = f && f.missing || [];   // gone: borders the source has no figure for; the net is then not known
     if (L && (num(L.netImportMw) || gone.length)) { const code = Object.fromEntries((f.neighbours || []).map(n => [n.id, n.code])), by = {}; Object.entries(L.byNeighbourMw || {}).forEach(([n, mw]) => { if (num(mw)) by[code[n] || n] = mw; });
-      const t = time(L.timeUtc); out.push({ t, end: t + (f.intervalMinutes || 60) * 60e3, net: num(L.netImportMw) ? L.netImportMw : null, nb: list(by), unsure: [], gone, src: f.source ? f.source + (f.area ? ', ' + f.area : '') : 'Energy-Charts', url: f.source ? ENTSOE : CHARTS }); }
+      const t = time(L.timeUtc); out.push({ t, end: t + (f.intervalMinutes || 60) * 60e3, net: num(L.netImportMw) ? L.netImportMw : null, nb: list(by), unsure: [], gone, src: f.source ? f.source + (f.area ? ', ' + f.area : '') : 'Energy-Charts', url: LINK[f.source] || CHARTS }); }
     const c = eg && eg.countries && eg.countries[k];
     if (c && c.latest && num(c.latest.netImportMw)) { const t = time(c.latest.timeUtc); out.push({ t, end: t + (c.intervalMinutes || 60) * 60e3, net: c.latest.netImportMw, nb: [], unsure: [], src: 'Energy-Charts', url: CHARTS }); }
     const row = k === 'GB' && gb && Array.isArray(gb.rows) ? gb.rows[gb.rows.length - 1] : null;   // only cables that bring power in are in the file: never a net figure
