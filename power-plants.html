@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power plants | Nordl Energy</title>
+<meta name="description" content="Find a power plant in Europe: what it can make, who owns it, what is out of service and how it looks from above, with sources and downloads.">
+<link rel="stylesheet" href="energy-look.css?v=1">
+<link rel="stylesheet" href="map-frame.css?v=1">
+<link rel="stylesheet" href="page-parts.css?v=1">
+<style>
+.pp-see{height:min(68vh,560px);margin-top:18px;border-radius:var(--nl-r2,18px);overflow:hidden;background:#14304a}.pp-keys{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.pp-fields{display:flex;flex-wrap:wrap;gap:16px 20px;margin-top:24px}.pp-fields .np-field{width:min(100%,230px)}.np-field[hidden],.pp-keys[hidden]{display:none}
+.pp-link{min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:500;text-align:left;text-decoration:underline;text-underline-offset:4px;cursor:pointer}.np-table th a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-underline-offset:4px}.pp-see .maplibregl-ctrl-group button{width:44px;height:44px}.pp-see .maplibregl-ctrl-attrib{font-size:12px}#ppHigh{margin-top:0}#ppHigh[aria-pressed=true]{background:var(--nl-ink);color:var(--nl-bg)}#ppOne:focus{outline:none}main ul{padding-left:22px}
+</style>
+</head>
+<body class="nl-page">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="power-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#prices"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="index.html#grid"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="solar-wind.html"><b>Solar and wind</b><span>Growth, country by country</span></a></li>
+<li><a href="index.html#hydro"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="index.html#weather"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="index.html#plants"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="index.html#countries"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="index.html#gas"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="index.html#fuels"><b>Fuel and pump prices</b><span>Gas, coal, carbon, petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="grid-supply.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="index.html#news"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="grid-supply.html#data-centres"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="grid-supply.html#companies"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply.html#demand"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="grid-supply.html#materials-trade"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#market"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="index.html#calculators"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="index.html#history"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
+<li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="index.html#datasets"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
+<div id="top"></div>
+<nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>Power</span><span aria-hidden="true">/</span><span aria-current="page">Power plants</span></div></nav>
+<main>
+<section class="nl-band" id="plants" aria-labelledby="ppTitle"><div class="nl-in">
+  <h2 id="ppTitle">Find a power plant</h2><p class="np-big" id="ppAbout">Search by name, or choose a country on the map.</p>
+  <div id="ppLists"></div>
+  <div class="pp-fields"><label class="np-field">Name, owner or number<input id="ppName" type="search" autocomplete="off"></label>
+    <label class="np-field">Country<select id="ppCountry"></select></label><label class="np-field">Kind<select id="ppKind"></select></label><label class="np-field" hidden>Price area<select id="ppZone"></select></label>
+    <label class="np-field">Size<select id="ppSize"><option value="0">All sizes</option><option value="10">10 MW or more</option><option value="100">100 MW or more</option><option value="1000">1 GW or more</option></select></label></div>
+  <p id="ppCount" role="status" style="margin-top:20px"></p><div id="ppTable"></div>
+  <button type="button" class="np-btn" id="ppMore" hidden>Show more</button> <button type="button" class="np-btn" id="ppSave" data-save="plants" hidden>Download this list (CSV)</button>
+  <p class="nl-src" id="ppSrc"></p>
+  <noscript><p class="np-note">This page needs JavaScript to read the lists. <a href="https://globalenergymonitor.org/projects/global-integrated-power-tracker/">Global Energy Monitor</a> and <a href="https://www.nve.no/">NVE</a> have the same figures.</p></noscript>
+</div></section>
+
+<section class="nl-band nl-soft" id="assetProfile" aria-labelledby="ppOne" hidden><div class="nl-in">
+  <div class="np-head"><div><h2 id="ppOne" tabindex="-1"></h2><p class="np-big" id="ppOneSay"></p></div><button type="button" class="np-btn" id="ppClose">Back to the list</button></div>
+  <div id="ppSeeBox" hidden><div class="pp-keys" id="ppSeeKeys" hidden><div id="ppBase"></div><button type="button" class="np-btn" id="ppHigh" aria-pressed="false">Show the terrain</button></div>
+    <div class="pp-see" id="ppSeeMap" role="region" aria-label="Close-up map" hidden></div><p id="ppSeeNote" role="status"></p><button type="button" class="np-btn" id="ppSee">See it from above</button></div>
+  <div id="ppOneFacts"></div><div id="ppOneMore"></div><p class="nl-src" id="ppOneSrc"></p>
+</div></section>
+
+<section class="nl-band" aria-labelledby="ppMadeTitle"><div class="nl-in">
+  <h2 id="ppMadeTitle">What the large plants can make</h2><p class="np-big">At most, not what they make now.</p><div class="np-two" id="ppKinds"></div><p class="nl-src" id="ppKindsSrc"></p>
+  <p><a class="nl-more" href="power-flows.html">See what is made now</a></p>
+</div></section>
+
+<section class="nl-band nl-soft" id="ppOutages" aria-labelledby="ppOutTitle"><div class="nl-in">
+  <h2 id="ppOutTitle">Out of service now</h2><p class="np-big" id="ppOutSay">Loading the newest reports.</p><button type="button" class="np-btn" id="ppOutAll" hidden>Show all countries</button><div id="ppOuts"></div>
+  <p class="nl-src"><span id="ppOutGaps"></span> Source: <a href="https://transparency.entsoe.eu/">ENTSO-E Transparency Platform</a>. Places of the plants: Global Energy Monitor, CC BY 4.0.</p>
+</div></section>
+
+<section class="nl-band" id="ppOwn" aria-labelledby="ppOwnTitle"><div class="nl-in">
+  <div class="np-head"><div><h2 id="ppOwnTitle">Who owns the Norwegian hydropower</h2><p class="np-big">Only the main owner of each plant is reported. Shares held by others are not counted.</p></div><label class="np-field">Find an owner<input id="ppOwnFind" type="search" autocomplete="off"></label></div>
+  <div id="ppOwnTable"></div><p class="nl-src">Source: <a href="https://api.nve.no/doc/vannkraftdatabase/">NVE, the hydropower database</a>, <a href="https://data.norge.no/nlod/">NLOD</a>. Grouped by organisation number. <a href="/plants/">Every Norwegian plant as a page of its own</a>.</p>
+</div></section>
+
+<section class="nl-band nl-soft" aria-labelledby="ppMoreTitle"><div class="nl-in">
+  <h2 id="ppMoreTitle" style="margin-bottom:26px">All the figures</h2>
+  <details class="np-fold" id="ppRegBox"><summary>Norwegian registers: stations, reservoirs, areas, licences and measuring stations</summary><div><div id="ppRegs"></div><p id="ppRegAbout" style="margin-top:16px"></p><label class="np-field" style="margin-top:16px">Name, owner or number<input id="ppRegFind" type="search" autocomplete="off"></label><div id="ppReg"></div><button type="button" class="np-btn" id="ppRegSave" data-save="register" hidden>Download this register (CSV)</button><div id="ppRegMore"></div></div></details>
+  <details class="np-fold" id="ppSources"><summary>Sources and method</summary><div><dl class="np-facts">
+    <div><dt>Can make</dt><dd>The most a plant can make at one time, in megawatts (MW). 1,000 MW is 1 gigawatt (GW). It says nothing about what the plant makes now.</dd></div>
+    <div><dt>Three lists</dt><dd>We never mix them, because the same plant can have another name and size in another list. The list of large plants is the newest. The Norwegian register has every hydropower plant in use. The 2021 archive has small plants all over Europe, but it is old.</dd></div>
+    <div><dt>Lights on the map</dt><dd>From the 2021 archive, since it is the only one with small plants. World Resources Institute, Global Power Plant Database 1.3.0, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</dd></div>
+    <div><dt>Out of service</dt><dd>Reported by the owners to ENTSO-E. We tie a report to a plant only when the plant&rsquo;s own number is known, never by a similar name. Reports are never added up.</dd></div>
+    <div><dt>Owners</dt><dd>As written in the source. Private people are not shown.</dd></div>
+    <div><dt>From above</dt><dd>Satellite pictures from 2016 by EOX, terrain from Mapzen Terrain Tiles, maps from OpenFreeMap, OpenStreetMap and Kartverket. The credit stands on the map.</dd></div>
+  </dl></div></details>
+  <p class="nl-src">See also: <a href="map.html?layers=plants">plants on the map with all layers</a>, <a href="power-map.html?region=world">plants all over the world</a>, <a href="index.html#hydro">hydro reservoirs</a>, <a href="solar-wind.html">solar and wind</a>.</p>
+</div></section>
+</main>
+<script src="energy-menu.js?v=1" defer></script>
+<script src="data-cache.js?v=9015r" defer></script>
+<script src="outages-large.js?v=3" defer></script>
+<script src="living-map.js?v=1" defer></script>
+<script src="map-frame.js?v=1" defer></script>
+<script src="page-parts.js?v=1" defer></script>
+<script src="power-plants.js?v=1" defer></script>
+</body></html>
