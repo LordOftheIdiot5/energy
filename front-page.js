@@ -17,7 +17,7 @@
     gas: { name: 'Gas', layer: 'ren', layers: ['pipes', 'plants'], only: [4], at: [400, 600, 1.3] }, centres: { name: 'Data centres', layer: 'ren', layers: ['centres', 'flows'], at: [270, 600, 2] },
     outages: { name: 'Outages', layer: 'ren', layers: ['outages'], at: [400, 560, 1.25] }, world: { name: 'World', layer: 'ws', layers: [], area: 'world' }
   };
-  const BESIDE = ['UA', 'TR', 'MD', 'BA'];   // countries beside the ones with figures: their borders are drawn, so they can be chosen too
+  const BESIDE = ['UA', 'TR', 'MD', 'BA', 'XK', 'MT', 'AL'];   // countries beside the ones with figures: their borders are drawn, so they can be chosen too
   const WHAT = { ws: 'Wind and sun as a share of the power each country makes, in the newest month we have.', wind: 'Wind as a share of the power each country makes, in the newest month we have.', solar: 'Sun as a share of the power each country makes, in the newest month we have.', crude: 'Crude oil produced, in thousand barrels a day (kb/d).', refining: 'Crude oil refined, in thousand barrels a day (kb/d).' };
   let last = null, frame = null;
 
@@ -54,8 +54,8 @@
   }
   function build(c) {
     const { root, st } = c, europe = () => st.view === 'europe', H = () => st.d.hours, price = () => VIEWS[frame.state().view].layer === 'price';
-    const views = Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, { ...v, say: f => ({ ...said(c, k, f), fresh: v.fresh && last.fr ? last.fr.text : '' }), value: q => c.valueOf(q, v.layer), least: q => v.layer === 'ren' && !!c.least(q), means: v.scale === 'price' ? () => (k === 'flows' ? 'The colours show the price. ' : '') + M.priceMeans(st.hour != null ? 'in the hour shown' : 'this hour') : null, parts: v.scale === 'price' ? q => zonesAt(c, q, st.hour != null ? H()[st.hour] : st.d.nowKey).filter(z => M.AREAS[z.zone]).map(z => [...M.AREAS[z.zone], z.eur]) : null,
-      note: v.layer === 'price' ? 'Colour: the average of the country’s price zones.' : '' }]));
+    const views = Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, { ...v, say: f => ({ ...said(c, k, f), fresh: v.fresh && last.fr ? last.fr.text : '' }), value: q => { const b = v.layer === 'price' && q === 'GB' && britain(c); return b ? b.eur : c.valueOf(q, v.layer); }, label: v.layer === 'price' ? q => { const b = q === 'GB' && britain(c); return b ? b.map : ''; } : null, least: q => v.layer === 'ren' && !!c.least(q), means: v.scale === 'price' ? () => (k === 'flows' ? 'The colours show the price. ' : '') + M.priceMeans(st.hour != null ? 'in the hour shown' : 'this hour') : null, parts: v.scale === 'price' ? q => zonesAt(c, q, st.hour != null ? H()[st.hour] : st.d.nowKey).filter(z => M.AREAS[z.zone]).map(z => [...M.AREAS[z.zone], z.eur]) : null,
+      note: v.layer === 'price' ? () => 'Colour: the average of the country’s price zones.' + (britain(c) ? ' Great Britain: an index of short-term trades, not a day-ahead price.' : '') : '' }]));
     views.world.means = () => WHAT[st.layer] || '';
     Object.assign(views.world, { codes: null, scale: () => M.SCALES[OIL.includes(st.layer) ? 'barrels' : 'share'], value: q => europe() ? null : c.valueOf(q), least: null, note: () => OIL.includes(st.layer) ? 'Source: JODI Oil World Database.' : 'Source: Ember, CC BY 4.0.',
       choices: { label: 'What the world map shows', items: WORLD, now: () => st.layer, pick: l => c.show('world', l) } });
@@ -115,21 +115,23 @@
   // the price of each zone in a country at one hour, cheapest first
   function zonesAt(c, k, h) { const d = c.st.d; return Object.values(d.zinfo).filter(z => z.country === k && d.zh[z.zone] && d.zh[z.zone][h] != null).map(z => ({ zone: z.zone, name: z.name || z.zone, eur: d.zh[z.zone][h] })).sort((a, b) => a.eur - b.eur); }
   function zonesOf(c, k, h) { const d = c.st.d; return Object.values(d.zinfo).filter(z => z.country === k && d.zh[z.zone] && d.zh[z.zone][h] != null).map(z => d.zh[z.zone][h]).sort((a, b) => a - b); }
+  // Great Britain has an index of short-term trades. It has the hour that runs now only, and is never in the lists, rankings or averages (gb-index.js)
+  const britain = c => (c.st.hour == null && g.NordlBritain && c.st.en ? g.NordlBritain.mark(c.st.en, Date.now()) : null);
   // a country with figures missing: what we have, and what we do not have
   function known(c, k, { p, r, d, groups, F, h }) {
     const near = [...new Set(F.filter(f => f.from === k || f.to === k).map(f => c.nameOf(f.from === k ? f.to : f.from)))].sort(), when = h ? 'for this hour' : 'now', made = groups && Object.keys(groups).length;
-    const no = [p == null && 'the market price', !made && 'what its power plants make', made && r == null && 'the renewable share', d == null && 'how much power it uses'].filter(Boolean); if (!no.length) return '';
-    const yes = [p != null && 'the market price', made && 'what its power plants make', d != null && 'how much power it uses', near.length && `the power across its border${near.length > 1 ? 's' : ''} with ${W.list(near)}`].filter(Boolean);
+    const no = [p == null && (k === 'GB' && britain(c) ? 'a day-ahead price' : 'the market price'), !made && 'what its power plants make', made && r == null && 'the renewable share', d == null && 'how much power it uses'].filter(Boolean); if (!no.length) return '';
+    const yes = [p != null ? 'the market price' : k === 'GB' && britain(c) && 'an index of short-term trades', made && 'what its power plants make', d != null && 'how much power it uses', near.length && `the power across its border${near.length > 1 ? 's' : ''} with ${W.list(near)}`].filter(Boolean);
     return `${yes.length ? `We know ${W.list(yes)}.` : ''} Missing ${when}: ${W.list(no)}. Our sources have no figure${no.length > 1 ? 's' : ''} for that, so we show none.`.trim();
   }
   function country(c, k) {
     const { st } = c, h = st.hour != null ? st.d.hours[st.hour] : null, F = links(c, st.hour).F, x = st.d.C[k], v = l => c.valueOf(k, l), gone = c.lostHere(k), p = v('price'), r = v('ren'), d = v('demand'), groups = h ? x && x.byHour[h] && x.byHour[h].groups : x && x.groups;
     const age = h ? '' : x && x.time && c.ageNote(x.time), Z = zonesOf(c, k, h || st.d.nowKey), way = (q, o) => F.filter(f => f[q] === k).sort((a, b) => b.mw - a.mw).map(f => [c.nameOf(f[o]), f.mw]);
-    return { now: !h, figs: [[p == null ? '–' : W.eur(p), '', p == null ? 'price not known' : Z.length > 1 ? 'per MWh, average' : 'per MWh'], r == null ? ['–', '', gone ? 'could not be loaded' : 'mix not known'] : [(c.least(k) ? '≥ ' : '') + n0(r), '%', c.least(k) ? 'renewable, at least' : 'renewable'],
+    const B = k === 'GB' ? britain(c) : null; return { now: !h, figs: [B ? B.fig : [p == null ? '–' : W.eur(p), '', p == null ? 'price not known' : Z.length > 1 ? 'per MWh, average' : 'per MWh'], r == null ? ['–', '', gone ? 'could not be loaded' : 'mix not known'] : [(c.least(k) ? '≥ ' : '') + n0(r), '%', c.least(k) ? 'renewable, at least' : 'renewable'],
       d == null ? ['–', '', gone ? 'could not be loaded' : 'use not known'] : [...M.power(d * 1000), !h && x && x.loadKind === 'estimated' ? 'used, estimate' : 'used']],
     mix: Object.entries(groups || {}).map(([q, n]) => [MIX[q][0], n, MIX[q][1]]), mixTitle: h ? 'Produced in this hour' : 'Produced, latest figures', mixNote: age ? `Figures ${age}.` : '',
     lists: Z.length > 1 ? [['Price in each zone, per MWh', zonesAt(c, k, h || st.d.nowKey).map(z => [z.name, W.eur(z.eur)])]] : [],
-    notes: [gone || c.lost('en') ? '' : known(c, k, { p, r, d, groups, F, h }), p == null ? '' : `${W.eur(p)} per MWh is ${M.cents(p)} cents per kWh, without tax and grid fees.`, c.isFirst(k) ? g.NordlGeneration.FIRST : '', Z.length > 1 ? `${Z.length} price zones, ${W.eur(Z[0])} to ${W.eur(Z[Z.length - 1])} per MWh.` : ''], in: way('to', 'from'), out: way('from', 'to'),
+    notes: [...(B ? B.notes : []), gone || c.lost('en') ? '' : known(c, k, { p, r, d, groups, F, h }), p == null ? '' : `${W.eur(p)} per MWh is ${M.cents(p)} cents per kWh, without tax and grid fees.`, c.isFirst(k) ? g.NordlGeneration.FIRST : '', Z.length > 1 ? `${Z.length} price zones, ${W.eur(Z[0])} to ${W.eur(Z[Z.length - 1])} per MWh.` : ''], in: way('to', 'from'), out: way('from', 'to'),
     noFlows: `We have no flow figures for this country ${h ? 'in this hour' : 'from the last 7 hours'}.`, more: st.timer ? [] : [['All its figures and sources', c.sidePanel(last.T)]] };
   }
 

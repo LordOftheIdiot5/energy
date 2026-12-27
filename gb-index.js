@@ -18,5 +18,10 @@
     const time = t => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }), n = (v, c) => (v < 0 ? '−' : '') + c + Math.abs(v).toFixed(2), day = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long' });
     return `${n(x.gbp, '£')} per MWh from ${time(x.t)} to ${time(x.t + HOUR / 2)} British time.${x.eur == null ? '' : ` That is ${n(x.eur, '€')}, converted with the ECB rate of ${day(x.rateDate)}.`} Average of the last ${x.n} half-hours: ${n(x.mean, '£')}.`;
   }
-  const api = { now, say }; if (typeof module === 'object' && module.exports) module.exports = api; else g.NordlBritain = api;
+  // For a map and a country's card: { map: '£54 (€65) index', eur (for the colour, or null), fig: [number, unit, text], notes: [texts] } or null
+  function mark(d, at) {
+    const x = now(d, at); if (!x) return null; const r = (v, c) => (Math.round(v) < 0 ? '−' : '') + c + Math.abs(Math.round(v));
+    return { map: `${r(x.gbp, '£')}${x.eur == null ? '' : ` (${r(x.eur, '€')})`} index`, eur: x.eur, fig: [r(x.gbp, '£'), '', 'per MWh, index'], notes: [say(d, at), `${x.note || 'Index of short-term trades, not a day-ahead price'}. It is not in our lists or averages. Contains BMRS data © Elexon Limited copyright and database right.`] };
+  }
+  const api = { now, say, mark }; if (typeof module === 'object' && module.exports) module.exports = api; else g.NordlBritain = api;
 })(typeof window === 'undefined' ? globalThis : window);

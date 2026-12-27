@@ -25,7 +25,7 @@ setTimeout(() => { console.error('FAIL: the menu test took more than two minutes
       const p = await open(page, 1440, 900); assert.deepEqual(await over(p), fits, page);
       const at = await p.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(); return [r('.nl-top').bottom, r('.nl-under').top, r('.nl-under').bottom, innerHeight, r(document.querySelector('.wm-panel') ? '.wm-top' : '.pm-top').top]; });
       assert.equal(at[0], at[1], page + ': the map begins where the menu ends'); assert.equal(at[2], at[3], page); assert.ok(at[4] >= at[0], page + ': the map’s own bar is below the menu');
-      if (page === 'map.html') assert.equal(await p.locator('.nl-heads a[aria-current] b').textContent(), 'Map', page);
+      if (page === 'map.html') assert.equal(await p.locator('.nl-heads a[aria-current] b').textContent(), 'Infrastructure atlas', page);
       await p.locator('summary', { hasText: 'Power' }).hover(); await until(p, ['Power'], 'opens on hover'); if (shots) await p.screenshot({ path: `${shots}/menu-1440-${page.slice(0, 5)}.png` });
       await p.locator('summary', { hasText: 'Fuels' }).hover(); await until(p, ['Fuels'], 'the next one takes over');
       await p.mouse.move(700, 850); await until(p, [], 'closes when the mouse has left');
@@ -57,7 +57,7 @@ setTimeout(() => { console.error('FAIL: the menu test took more than two minutes
     }
     // the script does not come: every link is there, and the Menu button of a phone still opens them
     for (const [w, set] of [[1440, { lost: true }], [390, { lost: true }], [390, { javaScriptEnabled: false }]]) {
-      const p = await open('power-map.html?old=1', w, 844, set); if (w < 1000) await p.locator('.nl-burger').click(); assert.equal(await p.locator('.nl-heads a').count(), 28);
+      const p = await open('power-map.html?old=1', w, 844, set); if (w < 1000) await p.locator('.nl-burger').click(); assert.equal(await p.locator('.nl-heads a').count(), 30);
       await p.locator('summary', { hasText: 'Fuels' }).click(); await p.locator('.nl-heads a', { hasText: 'Oil' }).click(); await p.waitForURL('**/oil.html'); await p.context().close();
     }
     // the look follows the device, and changes nothing on a page that does not use its names

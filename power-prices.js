@@ -74,15 +74,16 @@
     return { title: `The price moves most in ${full(x.z)} today`, lead: `From ${n1(x.d.lo)} to ${n1(x.d.hi)} EUR/MWh between the cheapest and the dearest hour. It moves least in ${full(y.z)}: ${n1(y.d.hi - y.d.lo)} EUR/MWh.`, fresh: 'All of today’s hours, also those that have passed.', figs: [[eur(x.d.hi - x.d.lo), '', 'per MWh, largest difference today'], [eur(y.d.hi - y.d.lo), '', 'per MWh, smallest'], [a.length, '', 'price areas with prices for today']] };
   }
   function card(k) {
-    if (k === 'GB') return { notes: ['We have no day-ahead price for Great Britain.'], noFlows: '' };
+    if (k === 'GB') { const b = britain(), L = T.now() == null ? S.links : [], way = (q, o) => L.filter(f => f[q] === k).map(f => [land(f[o]), f.mw]).sort((x, y) => y[1] - x[1]); return { now: T.now() == null, figs: b ? [b.fig] : [], notes: b ? b.notes : ['We have no day-ahead price for Great Britain.'], in: way('to', 'from'), out: way('from', 'to'), noFlows: '' }; }
     const t = shown(), c = countryAt(S.H, k, t), s = swing(k), at = f => (f.to === k ? [land(f.from), f.mw] : [land(f.to), f.mw]), L = T.now() == null ? S.links.filter(f => f.from === k || f.to === k) : [];
     return { now: T.now() == null, figs: c ? [[eur(c.eur), '', c.of > 1 ? `per MWh, average of ${c.n === c.of ? 'its' : c.n + ' of its ' + c.of} price areas` : 'per MWh'], ...(s == null ? [] : [[eur(s), '', 'per MWh, between today’s cheapest and dearest hour']])] : [], notes: c ? [`${eur(c.eur)} per MWh is ${F.cents(c.eur)} cents per kWh, without tax and grid fees.`] : [S.en === undefined ? wait : 'We have no price for this hour.'],
       more: c && c.of > 1 ? [['Each price area', N.table('EUR/MWh', ['Area', 'Price'], c.areas.map(x => [esc(full(x.z)), n1(x.eur)]))]] : [], in: L.filter(f => f.to === k).map(at).sort((x, y) => y[1] - x[1]), out: L.filter(f => f.from === k).map(at).sort((x, y) => y[1] - x[1]), noFlows: T.now() == null ? 'We have no figures for power across the borders now.' : 'Power across the borders is only shown for now.' };
   }
+  const britain = () => (T.now() == null && S.en && g.NordlBritain ? g.NordlBritain.mark(S.en, Date.now()) : null);   // an index, for now only, never in the lists or averages
   const frame = F.create($('top'), {
     label: 'Power prices in Europe', load: (p, late) => NordlData.load(p, late), time: T, flows: () => (T.now() == null ? S.links : []),
     views: {
-      now: { name: 'Price this hour', layers: ['flows'], say: sayNow, scale: 'price', value: k => { const c = countryAt(S.H, k, shown()); return c ? c.eur : null; }, means: () => F.priceMeans(T.now() == null ? 'this hour' : 'in the hour shown'), parts: k => { const c = countryAt(S.H, k, shown()); return ((c && c.areas) || []).filter(x => F.AREAS[x.z]).map(x => [...F.AREAS[x.z], x.eur]); }, note: 'Colour: the average of the country’s price areas. Grey: no price.' },
+      now: { name: 'Price this hour', layers: ['flows'], say: sayNow, scale: 'price', value: k => { const b = k === 'GB' && britain(), c = countryAt(S.H, k, shown()); return b ? b.eur : c ? c.eur : null; }, label: k => { const b = k === 'GB' && britain(); return b ? b.map : ''; }, means: () => F.priceMeans(T.now() == null ? 'this hour' : 'in the hour shown'), parts: k => { const c = countryAt(S.H, k, shown()); return ((c && c.areas) || []).filter(x => F.AREAS[x.z]).map(x => [...F.AREAS[x.z], x.eur]); }, note: () => 'Colour: the average of the country’s price areas. Grey: no price.' + (britain() ? ' Great Britain: an index of short-term trades, not a day-ahead price.' : '') },
       swing: { name: 'How much it moves today', layers: [], say: saySwing, value: swing, means: 'The dearest hour today minus the cheapest, euro per MWh.', note: 'Colour: the dearest hour minus the cheapest, in the price area where it moves most.', scale: { b: [-1e9, 25, 50, 100, 200], c: ['#33506b', '#4f6a63', '#8a7a45', '#b4682f', '#b8382c'], a: 'Under €25', z: '€200 or more per MWh', u: 'euro per MWh between the cheapest and the dearest hour', s: v => '€' + Math.round(v) } }
     },
     codes: () => [...new Set(Object.values(Z).map(z => z[1])), 'LU'], country: card, on: { country: k => { if (k) fromMap(k); } },
@@ -93,7 +94,7 @@
   function answer(V, now) {
     const z = S.zone, tz = V.tz, h = V.hour; $('ppTitle').textContent = `${full(z)}: the price now`; put('ppGuess', S.guess);
     if (!S.en) { put('ppSay', S.en === undefined ? wait : lost); ['ppFigs', 'ppLevel', 'ppNowSrc'].forEach(i => put(i, '')); return; }
-    if (z === 'GB') { put('ppSay', '<b>We have no day-ahead price for Great Britain.</b>'); ['ppFigs', 'ppLevel', 'ppNowSrc'].forEach(i => put(i, '')); return; }
+    if (z === 'GB') { { const b = g.NordlBritain && g.NordlBritain.mark(S.en, now); put('ppSay', b ? `<b>${esc(b.notes[0])}</b> ${esc(b.notes[1])}` : '<b>We have no day-ahead price for Great Britain.</b>'); } ['ppFigs', 'ppLevel', 'ppNowSrc'].forEach(i => put(i, '')); return; }
     const last = V.hours[V.hours.length - 1], lo = run(V.hours, now, 3, 1), day = V.today.length >= 20 ? mean(V.today.map(x => x.eur)) : null;
     put('ppSay', h ? `Power costs <b>${n1(h.eur)} EUR/MWh</b> from ${to(h.t, h.t + HOUR, tz)}, local time.` : `<b>We have no price for this hour.</b> ${last ? `The newest we have is for ${date(last.t, tz)}, ${span(last.t, last.t + HOUR, tz)}.` : 'No prices for this area have reached us.'}`);
     put('ppLevel', h ? R.levelText(V.level) + (V.quarter ? `<p class="nl-src">This quarter-hour, ${span(V.quarter.t, V.quarter.t + V.quarter.len, tz)}: ${n1(V.quarter.eur)} EUR/MWh. The hour is the average of its ${h.q.length} quarter-hours.</p>` : '') : '');
@@ -176,7 +177,7 @@
     put('ppAreasSay', S.en === undefined ? wait : S.en === null ? lost : a.length ? `${a.length} areas have a price for ${to(start(), start() + HOUR, CET)} Central European Time. Choose one to see its hours.` : 'No area has a price for this hour.');
     put('ppAreas', !S.en ? '' : rows.length ? N.table(`${rows.length} price areas, cheapest first`, ['Area', 'EUR/MWh now', 'Cents/kWh', 'Lowest to highest today'], rows.map(x => { const d = today(x.z); return [btn(x.z), `<i class="pp-dot" style="--c:${F.SCALES.price.c[F.SCALES.price.b.filter(b => x.eur >= b).length - 1]}"></i>${n1(x.eur)}`, n2(x.eur / 10), d ? `${n1(d.lo)} to ${n1(d.hi)}` : 'not all hours known']; })) : '<p class="np-none">No area with that name has a price now.</p>');
     put('ppNone', S.en && none.length ? `No price for this hour: ${none.map(full).map(esc).join(', ')}.` : '');
-    const m = S.en && (S.en.marketIndex || (S.en.europe || []).find(x => x.zone === 'GB')); put('gbMarketIndex', S.en === undefined ? wait : m && num(m.mean) ? `<b>${n2(m.mean)}</b> euro cents per kWh on average, from ${esc(m.points)} reported intervals, ${esc(m.date || 'date not given')}${m.stale ? ' (last known)' : ''}.` : 'We do not collect Great Britain’s price index at the moment.');
+    put('gbMarketIndex', S.en === undefined ? wait : S.en && S.en.marketIndex && g.NordlBritain ? esc(g.NordlBritain.say(S.en, Date.now())) : 'We do not collect Great Britain’s price index at the moment.');
   }
   async function model() {
     if (!$('priceModelFold').open || S.model) return; S.model = true;

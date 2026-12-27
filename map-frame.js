@@ -18,6 +18,7 @@
  *   scale     a name from NordlMapFrame.SCALES or { b: lower ends, c: colours, a: 'low end', z: 'high end', s: v => text on the map }; left out: no colours
  *             u: 'euro per MWh' (what the numbers on the map are), m: a sentence under the headline that explains the figure
  *   means     text or function: that sentence for this view, instead of the scale's          numbers   'flows': no numbers in the countries, one on every flow
+ *   label(code)   the text on the map for a country that is written in another way than the scale does it, or nothing
  *   parts(code)   [[lon, lat, figure], ...]: a country with several figures (price areas), each shown where it belongs when there is room
  *   value(code)   the figure a country is coloured by, or null (grey, never zero)          least(code)   true: "at least" this much
  *   choices   { label, now: () => key, items: [[key, name]], pick(key) }: a small second choice
@@ -158,7 +159,7 @@
       if (E && base && FROMFILE.some(k => on.has(k))) detail(); if (E && on.has('outages')) askOutages();
       if (part !== 'hour') { const s = ask('say') || {}; text('.nl-m-h1', s.title || ''); text('.nl-m-lead', s.lead || ''); text('.nl-m-fresh', s.fresh || ''); text('.nl-m-means', ask('means') || (scale() || {}).m || ''); put($('.nl-m-figs'), (s.figs || []).slice(0, 4).map(figure).join('')); put($('.nl-m-lost'), (page.lost ? page.lost() : '') + (F.lost ? '<p>The map could not be loaded.</p>' : '')); }
       const C = codes(), known = C.join(); if (known !== listed) { listed = known; list.innerHTML = `<option value="">Choose a country</option>` + C.map(k => [k, called(k)]).sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''); }
-      const L = scale(), colours = {}, labels = {}; if (L) C.forEach(k => { const v = ask('value', k); if (v == null) return; let i = 0; L.b.forEach((b, j) => { if (v >= b) i = j; }); colours[k] = L.c[i]; labels[k] = (ask('least', k) ? '≥ ' : '') + L.s(v); });
+      const L = scale(), colours = {}, labels = {}; if (L) C.forEach(k => { const v = ask('value', k); if (v == null) return; let i = 0; L.b.forEach((b, j) => { if (v >= b) i = j; }); colours[k] = L.c[i]; labels[k] = ask('label', k) || (ask('least', k) ? '≥ ' : '') + L.s(v); });
       const parts = {}, bare = has('numbers') === 'flows' && on.has('flows'); if (L && E && !bare) C.forEach(k => { const a = labels[k] != null && ask('parts', k); if (a && a.length > 1) parts[k] = { all: 'average ' + labels[k], at: a.map(q => [q[0], q[1], L.s(q[2])]) }; });
       const flows = E && on.has('flows') ? (ask('flows') || []).filter(f => f.mw >= .5) : [], marks = [...(E && on.has('outages') && OUT.api ? rings() : []), ...Object.entries(extra).flatMap(([k, e]) => on.has(k) ? e.marks(F) || [] : [])];
       map.set({ base, world, layers: detailed, area: E ? 'europe' : 'world', selected: sel, colours: L ? colours : null, labels: bare ? {} : labels, parts, numbers: bare ? 'all' : '', known: new Set(C), show: on, only, flows: flows.map(f => ({ ...f, text: watts(f.mw) })), marks });

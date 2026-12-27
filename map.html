@@ -3,7 +3,7 @@
 <title>World energy infrastructure map | Nordl Energy</title>
 <meta name="description" content="Power lines, substations, every power plant, pipelines, refineries, water plants, dams and live prices on one worldwide map. Open data with sources on every feature.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="energy-look.css?v=1">
+<link rel="stylesheet" href="energy-look.css?v=2">
 <link rel="stylesheet" href="world-map.css?v=24">
 </head>
 <body class="wm">
@@ -13,6 +13,7 @@
 <div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
 <details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
 <li><a href="energy-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+<li><a href="map.html"><b>Infrastructure atlas</b><span>Build your own map: lines, plants, pipelines, dams</span></a><a class="nl-sub" href="map.html?map=simulated"><b>Simulated map</b><span>Plan your own grid on an empty map. Not real figures</span></a></li>
 <li><a href="internet.html"><b>Internet and mobile</b><span>Fibre, 5G, sea cables and masts</span></a></li>
 </ul></div></details>
 <details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
@@ -105,7 +106,7 @@
 <div id="wmLost" class="wm-lost"></div>
 <noscript><p class="wm-noscript">This map needs JavaScript. The <a href="index.html#energyMap">classic atlas</a> lists the same sources.</p></noscript>
 </div>
-<script src="energy-menu.js?v=3" defer></script>
+<script src="energy-menu.js?v=4" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js" defer></script>
 <script src="public-grid-map.js?v=823" defer></script>

@@ -6,10 +6,12 @@
   'use strict';
   // [title, what it says, address] and, for an entry that joins several pages, those pages: the search still finds each of them, and the entry is marked on
   // all of them. When a joined page is ready, give the entry its address here (one place) and point the old ones to it.
+  // true at the end: the joined pages are also shown, right under the entry.
   const MENU = [
-    ['Maps', [['Map', 'World, regions, plants and lines', 'energy-map.html?region=world', [['Infrastructure atlas', 'Plants, lines, pipelines and dams', 'map.html'], ['Classic atlas', 'Flows and hydro on one map', '#energyMap'], ['World', 'Power map of the world', 'energy-map.html?region=world'],
+    ['Maps', [['Map', 'World, regions, plants and lines', 'energy-map.html?region=world', [['Classic atlas', 'Flows and hydro on one map', '#energyMap'], ['World', 'Power map of the world', 'energy-map.html?region=world'],
       ['Europe', 'Power map of Europe', 'energy-map.html?region=europe'], ['North America', 'Plants and capacity', 'energy-map.html?region=north-america'], ['South America', 'Plants and capacity', 'energy-map.html?region=south-america'],
       ['Asia', 'Plants and capacity', 'energy-map.html?region=asia'], ['China', 'Plants and capacity', 'energy-map.html?region=china']]],
+      ['Infrastructure atlas', 'Build your own map: lines, plants, pipelines, dams', 'map.html', [['Simulated map', 'Plan your own grid on an empty map. Not real figures', 'map.html?map=simulated']], true],
       ['Internet and mobile', 'Fibre, 5G, sea cables and masts', 'internet.html']]],
     ['Power', [['Power prices', 'Every zone, hour by hour', 'power-prices.html'], ['Generation and flows', 'What runs and where it goes', 'power-flows.html'], ['US electricity grid', 'Demand and mix by region', 'us-grid.html'],
       ['Solar and wind', 'Growth, country by country', 'solar-wind.html'], ['Hydro reservoirs', 'How full they are', '#hydro'], ['Weather and demand', 'Wind, cold and use', '#weather'],
@@ -30,7 +32,7 @@
 <a class="nl-logo" href="index.html">${MARK}Nordl Energy</a>
 <div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
 ${MENU.map(([name, list]) => `<details name="nl-menu"><summary>${name}${DOWN}</summary><div class="nl-panel"><ul>
-${list.map(([title, says, to]) => `<li><a href="${address(to, page)}"><b>${title}</b><span>${says}</span></a></li>`).join('\n')}
+${list.map(([title, says, to, joined, open]) => `<li><a href="${address(to, page)}"><b>${title}</b><span>${says}</span></a>${open ? joined.map(j => `<a class="nl-sub" href="${address(j[2], page)}"><b>${j[0]}</b><span>${j[1]}</span></a>`).join('') : ''}</li>`).join('\n')}
 </ul></div></details>`).join('\n')}
 </nav><div class="nl-find"></div></div>
 <a class="nl-burger" href="#nlMenu">Menu</a>
@@ -69,7 +71,7 @@ ${list.map(([title, says, to]) => `<li><a href="${address(to, page)}"><b>${title
   small.addEventListener('change', shut);
 
   // ---- the page you are on
-  const links = [...nav.querySelectorAll('a')], file = p => p.slice(p.lastIndexOf('/') + 1) || 'index.html';
+  const links = [...nav.querySelectorAll('a:not(.nl-sub)')], file = p => p.slice(p.lastIndexOf('/') + 1) || 'index.html';
   const places = MENU.flatMap(([, list]) => list.map(([, , to, joins]) => [to, ...(joins || []).map(j => j[2])]));      // in the order of the links
   function here() {
     const page = file(location.pathname), at = hash => links.find((a, i) => places[i].some(to => { const [f, h] = to.split('#'); return (f.split('?')[0] || 'index.html') === page && (hash ? '#' + h === location.hash : h === undefined); }));

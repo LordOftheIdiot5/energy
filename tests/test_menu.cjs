@@ -1,10 +1,10 @@
-// The top menu: 28 entries under five headings, every one, and every older page that an entry joins, leads to a page and a place that exist, and the plain HTML in the pages is the list in energy-menu.js.
+// The top menu: 29 entries under five headings, every one, and every older page that an entry joins, leads to a page and a place that exist, and the plain HTML in the pages is the list in energy-menu.js.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8'), { MENU, html } = require('../energy-menu.js');
 assert.deepEqual(MENU.map(m => m[0]), ['Maps', 'Power', 'Fuels', 'What’s being built', 'Companies and tools']);
-const shown = MENU.flatMap(m => m[1]), joined = shown.flatMap(x => x[3] || []), all = [...shown, ...joined]; assert.equal(shown.length, 28); assert.equal(new Set(shown.map(x => x[2])).size, 28, 'no address twice');
-assert.equal(joined.length, 14); assert.equal(new Set(all.map(x => x[2])).size, 38, 'none of the 37 places from before is lost, and Internet and mobile is new');
-for (const x of shown) if (x[3]) assert.ok(x[3].some(j => j[2] === x[2]), x[0] + ' leads to one of the pages it joins until its own page exists');
+const shown = MENU.flatMap(m => m[1]), joined = shown.flatMap(x => x[3] || []), all = [...shown, ...joined]; assert.equal(shown.length, 29); assert.equal(new Set(shown.map(x => x[2])).size, 29, 'no address twice');
+assert.equal(joined.length, 14); assert.equal(new Set(all.map(x => x[2])).size, 39, 'none of the 37 places from before is lost; Internet and mobile and the Simulated map are new');
+for (const x of shown) if (x[3] && x[2] !== 'map.html') assert.ok(x[3].some(j => j[2] === x[2]), x[0] + ' leads to one of the pages it joins until its own page exists');
 const site = /SITE="([^"]*)"/.exec(read('scripts/build_public_site.py'))[1].split(' ');
 for (const f of ['energy-look.css', 'energy-menu.js']) assert.ok(site.includes(f), f + ' is on the public site');
 // the fonts come from our own site, with their licences beside them
@@ -14,9 +14,9 @@ const regions = read('map-frame.js'), front = read('index.html'), groups = front
 for (const [title, says, to] of all) {
   const [address, hash] = to.split('#'), [file, query] = address.split('?'), page = file || 'index.html'; assert.ok(title && says, to); assert.ok(site.includes(page), `${title}: ${page} is on the public site`);
   if (hash) assert.ok(read(page).includes(`id="${hash}"`) || (page === 'index.html' && groups.includes(`${hash}:[`)), `${title}: ${page} has #${hash}`);
-  if (query) { const r = query.replace('region=', ''); assert.ok(regions.includes(`${r}: {`) || regions.includes(`'${r}': {`), `${title}: the map knows ${r}`); }
+  if (query === 'map=simulated') assert.match(read('world-map-sim.js'), /get[(]'map'[)] === 'simulated'/); else if (query) { const r = query.replace('region=', ''); assert.ok(regions.includes(`${r}: {`) || regions.includes(`'${r}': {`), `${title}: the map knows ${r}`); }
 }
 assert.ok(html('map.html').includes('href="index.html#hydro"')); assert.ok(html('index.html').includes('href="#hydro"')); assert.ok(!html('index.html').includes('index.html#'));
 console.log(execFileSync(process.execPath, [path.join(root, 'scripts/energy_menu_html.cjs'), '--check'], { encoding: 'utf8' }).trim());
 for (const page of fs.readdirSync(root).filter(f => f.endsWith('.html') && read(f).includes('<!-- energy-menu -->'))) for (const f of ['energy-look.css?v=', 'energy-menu.js?v=']) assert.ok(read(page).includes(f), `${page} loads ${f}`);
-console.log('PASS the menu: 28 entries and the 14 pages they join, all lead somewhere');
+console.log('PASS the menu: 29 entries and the 14 pages they join, all lead somewhere');

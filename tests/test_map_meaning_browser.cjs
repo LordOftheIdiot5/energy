@@ -1,6 +1,7 @@
 // No number on the map without its unit and what it is; price areas with their own price; numbers on the flows; what is known of countries with
 // figures missing; and room for everything on screens from a phone to 2560 px.
 const assert = require('node:assert/strict'), { chromium } = require('playwright');
+const data = f => JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../data', f + '.json'), 'utf8'));
 const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let n = 0; const ok = t => { n++; console.log('ok', t); };
@@ -8,7 +9,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
   const spy = () => { window.TEXTS = new Set(); const old = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.TEXTS.add(t); return old.call(this, t, ...a); }; };
   try {
     for (const [w, h] of [[1440, 900], [1920, 1000], [2560, 1300], [390, 844]]) {
-      const p = await browser.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(e.message)); await p.addInitScript(spy);
+      const p = await browser.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(e.message + (e.stack || '').split('\n').slice(1, 3).join(' '))); await p.addInitScript(spy);
       await p.goto(base + 'index.html', { waitUntil: 'domcontentloaded' }); await p.locator('.nl-m-views [data-map=prices]').waitFor({ timeout: 60000 }); await p.locator('.nl-m-figs .nl-m-num').first().waitFor({ timeout: 60000 });
       const text = q => p.locator(q).innerText(), views = await p.locator('.nl-m-views [data-map]').evaluateAll(a => a.map(b => b.dataset.map)); assert.equal(views.length, 11);
       for (const v of views) {
@@ -34,6 +35,27 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
       if (rows.length) assert.ok(rows.some(r => all.includes(r.replace(String.fromCharCode(160), ' '))), `the numbers of Great Britain stand on the map: ${rows} / ${all}`);
       ok(`Great Britain, Ukraine and Turkey ${w}`); assert.deepEqual(errors, []); await p.close();
     }
+    // Great Britain's index of short-term trades: pounds first, then euros with the rate's date, and never in the lists or averages
+    const day = new Date(Date.now() - 864e5).toISOString().slice(0, 10), index = { zone: 'GB', name: 'Great Britain', marketType: 'market_index', note: 'Index of short-term trades, not a day-ahead price', unit: 'GBP/MWh', source: 'Elexon', sourceUrl: 'https://bmrs.elexon.co.uk/',
+      halfHours: [60, 40].map((gbpMwh, i) => ({ startUtc: new Date(Date.now() - (60 - 30 * i) * 6e4).toISOString(), gbpMwh })), ecb: { gbpPerEur: .8, date: day } };
+    for (const [page, view] of [['index.html', 'prices'], ['power-prices.html', 'now'], ['energy-map.html?region=europe', 'prices']]) {
+      const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(e.message + (e.stack || '').split('\n').slice(1, 3).join(' '))); await p.addInitScript(spy); let on = false;
+      await p.route('**/data/energy.json*', async r => { const d = data('energy'); d.marketIndex = on ? index : null; await r.fulfill({ json: d }); }); const seen = [];
+      for (on of [false, true]) {
+        await p.goto('about:blank'); await p.goto(base + page, { waitUntil: 'domcontentloaded' }); await p.locator(`.nl-m-views [data-map=${view}]`).waitFor({ timeout: 60000 }); await p.locator(`.nl-m-views [data-map=${view}]`).click(); await p.waitForFunction(() => /MWh/.test(document.querySelector('.nl-m-say').innerText), null, { timeout: 60000 }); await p.waitForTimeout(1500);
+        seen.push(await p.locator('.nl-m-lead').innerText() + await p.locator('.nl-m-figs').innerText()); await p.evaluate(() => TEXTS.clear()); await p.locator('.nl-m-card select').selectOption('GB'); await p.waitForTimeout(600);
+        const card = await p.locator('.nl-m-card').innerText(), drawn = await p.evaluate(() => [...TEXTS]);
+        if (on) { assert.ok(card.indexOf('£40') >= 0 && card.indexOf('£40') < card.indexOf('€50'), page + ': pounds first'); assert.match(card, /converted with the ECB rate of/); assert.match(card, /Index of short-term trades, not a day-ahead price/); assert.ok(drawn.includes('£40 (€50) index'), page + ': ' + drawn.join(' | ')); }
+        else assert.doesNotMatch(card, /£/, page);
+      }
+      assert.equal(seen[0], seen[1], page + ': the lists and averages are the same with and without the index'); assert.deepEqual(errors, [], page); await p.close();
+    } ok('Great Britain’s index');
+    // borders of countries we have no other figures for are drawn, and their cards say what is known and what is missing
+    { const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(e.message + (e.stack || '').split('\n').slice(1, 3).join(' '))); const at = new Date(Date.now() - 90 * 6e4).toISOString(), far = [['HU', 'UA'], ['BG', 'TR'], ['RO', 'MD'], ['ME', 'XK'], ['IT', 'MT']];
+      await p.route('**/data/europe-grid-v1.json*', async r => { const d = data('europe-grid-v1'); for (const [k, o] of far) { const f = (d.backup && d.backup.flows && d.backup.flows[k]) || d.flows[k]; let n = f.neighbours.find(q => q.code === o); if (!n) f.neighbours.push(n = { id: 'far_' + o, code: o, source: 'ENTSO-E' }); f.latest = { ...f.latest, timeUtc: at, byNeighbourMw: { ...f.latest.byNeighbourMw, [n.id]: 321 } }; } await r.fulfill({ json: d }); });
+      await p.goto(base + 'index.html', { waitUntil: 'domcontentloaded' }); await p.locator('.nl-m-views [data-map=flows]').waitFor({ timeout: 60000 }); await p.locator('.nl-m-views [data-map=flows]').click(); await p.waitForTimeout(1500);
+      for (const [k, o] of far) { await p.locator('.nl-m-card select').selectOption(o); const card = await p.locator('.nl-m-card').innerText(); assert.match(card, /We know the power across its border/, o + ': ' + card.slice(-500)); assert.match(card, /321/, `${o}: the border with ${k}`); assert.match(card, /Missing now: the market price/, o); }
+      assert.deepEqual(errors, []); await p.close(); ok('Ukraine, Turkey, Moldova, Kosovo and Malta'); }
     for (const w of [1300, 1440, 1700, 2560]) {   // the globe stands beside the text, never under it
       const p = await browser.newPage({ viewport: { width: w, height: w > 2000 ? 1300 : 900 }, reducedMotion: 'reduce' }); await p.goto(base + 'energy-map.html?region=world', { waitUntil: 'domcontentloaded' }); await p.locator('.nl-m-figs .nl-m-num').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
       const [left, right] = await p.evaluate(() => { const c = NordlEnergyMap.frame.map.report().globe; return [c[0] - c[2], document.querySelector('.nl-m-say').getBoundingClientRect().right]; }); assert.ok(left > right, `${w}: globe from ${left}, text to ${right}`); await p.close();

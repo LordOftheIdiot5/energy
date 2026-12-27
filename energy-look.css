@@ -48,6 +48,8 @@
 .nl-top .nl-panel ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 20px; max-width: var(--nl-wide); margin: 0 auto; padding: 0; list-style: none; }
 .nl-top .nl-panel li { margin: 0; padding: 0; }
 .nl-top .nl-panel a { display: block; height: 100%; min-height: 44px; padding: 11px 14px; border-radius: var(--nl-r1); }
+.nl-top .nl-panel a:has(+ .nl-sub), .nl-top .nl-panel .nl-sub { height: auto; }
+.nl-top .nl-panel .nl-sub { margin-left: 14px; border-left: 2px solid #9fb6c9; border-radius: 0 var(--nl-r1) var(--nl-r1) 0; }
 .nl-top .nl-panel a:hover { background: var(--nl-paper-on); }
 .nl-top .nl-panel a[aria-current] { box-shadow: inset 3px 0 var(--nl-acc-paper, #0b7a66); }
 .nl-top .nl-panel b { display: block; font: 600 16px/1.35 var(--nl-head); }
