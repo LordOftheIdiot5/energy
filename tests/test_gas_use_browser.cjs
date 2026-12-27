@@ -66,7 +66,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       if (shots) await p.locator('#ov2-gas').screenshot({ path: `${shots}/gas-supply-${width}.png` });
       // another layer: playback is back, and an hour shows no gas use
       await p.locator('#ov2 [data-layer=demand]').click();
-      if (await p.locator('#ov2-hour').count()) { assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^(Now|Latest)$/); }
+      if (await p.locator('#ov2-hour').count()) { assert.match(await p.locator('#ov2 .ov2-at').innerText(), /^(Now|Latest(, [0-9]{1,2} [A-Z][a-z]{2}, [0-9]{2}:[0-9]{2} UTC)?)$/); }   // with the day when the newest hour is from yesterday
       // a month of gas
       await p.locator('#ov2w').scrollIntoViewIfNeeded(); const month = p.locator('#ov2w section.ov2-card').filter({ hasText: 'A month of gas' }); await month.locator('svg').waitFor({ timeout: 60000 });
       const said = await month.innerText(); assert.match(said, /Used in 16 countries/); assert.match(said, /leaves out [^.]*Germany/); assert.ok(said.includes('Great Britain') === false);
