@@ -42,7 +42,7 @@ async function desktop() {
     assert.match(await p.locator('.wm-sum').innerText(), /1,000 MW[^]*250\.5 MW/);
     if (shots) { await p.waitForTimeout(700); await p.screenshot({ path: shots + '/sim_desktop.png' }); }
     // drag the nuclear plant; the map itself must stay where it is
-    const q = await p.evaluate(() => { const i = NordlSim.items[0], q = window.__wm.project([i.lon, i.lat]); return [q.x, q.y, window.__wm.getCenter().lng]; });
+    const q = await p.evaluate(() => { const i = NordlSim.items[0], q = window.__wm.project([i.lon, i.lat]), r = window.__wm.getCanvas().getBoundingClientRect(); return [q.x + r.left, q.y + r.top, window.__wm.getCenter().lng]; });
     await p.mouse.move(q[0], q[1] - 6); await p.mouse.down(); await p.mouse.move(q[0] - 60, q[1] + 30, { steps: 5 }); await p.mouse.move(q[0] - 120, q[1] + 60, { steps: 5 }); await p.mouse.up();
     const b = await items(p); assert.ok(b[0].lon < a[0].lon && b[0].lat < a[0].lat, 'dragged'); assert.equal(await p.evaluate(() => window.__wm.getCenter().lng), q[2]);
     await p.locator('[data-act="undo"]').click(); assert.deepEqual((await items(p))[0], a[0], 'one undo takes the whole drag back');
@@ -161,7 +161,7 @@ async function power(width, height) {
     await p.locator('[data-from="gas"]').click(); await p.waitForTimeout(500);
     // the details close, and the map takes the whole screen only a moment later, on a busy machine after more than half a second: points measured before that lie half a screen too high
     await p.waitForFunction(() => { const m = window.__wm; return m.getCanvas().clientHeight === m.getContainer().clientHeight && !document.body.classList.contains('wm-detail'); }, null, { timeout: 20000 });
-    const xy = c => p.evaluate(c => { const q = window.__wm.project(c); return [q.x, q.y]; }, c);
+    const xy = c => p.evaluate(c => { const q = window.__wm.project(c), r = window.__wm.getCanvas().getBoundingClientRect(); return [q.x + r.left, q.y + r.top]; }, c);
     await p.mouse.click(...await xy([10.711, 59.9405])); await p.mouse.click(...await xy([10.7058, 59.944])); l = await links(p);
     assert.deepEqual([l[2].type, l[2].a.item, l[2].b.item, l[2].via.length, l[2].kv], ['gas', 3, 1, 1, null]); assert.ok((await p.locator('#wmInfo').innerText()).includes('Gas pipe'));
     // turned into a power line: it needs a voltage, and says when it is too small

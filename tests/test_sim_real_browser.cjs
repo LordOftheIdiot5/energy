@@ -109,11 +109,11 @@ async function run(width, height) {
       const where = () => p.evaluate(() => { const c = window.__wm.getCenter(); return [c.lng, c.lat, window.__wm.getZoom()].map(x => +x.toFixed(3)).join(); });
       for (let turn = 1; ; turn++) {
         await look({ center: HOME, zoom: 9.2, pitch: 0 }); await still(); const before = await where();
-        const q = await (await p.waitForFunction(() => { const m = window.__wm, i = NordlSim.items[0]; for (const s of NordlReal.view.station) { const q = m.project([s.lon, s.lat]); if (q.x < 430 || q.x > 1100 || q.y < 150 || q.y > 640) continue; const h = NordlReal.hit(q); if (h && h.id === s.id) return [q.x, q.y, NordlReal.title(s)]; } return null; }, null, { timeout: 30000 })).jsonValue();
+        const q = await (await p.waitForFunction(() => { const m = window.__wm, i = NordlSim.items[0]; for (const s of NordlReal.view.station) { const q = m.project([s.lon, s.lat]); if (q.x < 430 || q.x > 1100 || q.y < 150 || q.y > 640) continue; const h = NordlReal.hit(q); const r = m.getCanvas().getBoundingClientRect(); if (h && h.id === s.id) return [q.x + r.left, q.y + r.top, NordlReal.title(s)]; } return null; }, null, { timeout: 30000 })).jsonValue();
         await p.mouse.click(q[0], q[1]); if (await p.locator('[data-add]').waitFor({ timeout: 10000 }).then(() => true, () => false)) { assert.ok((await info()).includes(q[2])); break; }
         const after = await where(); assert.ok(turn < 3 && after !== before, `pressing ${q[2]} at ${q[0]}, ${q[1]} opened nothing; map ${before} then ${after}, turn ${turn}`);
       }
-      const was = (await items())[0]; await look({ center: [was.lon, was.lat], zoom: 9.2 }); await still(); const z = await p.evaluate(() => { const i = NordlSim.items[0], q = window.__wm.project([i.lon, i.lat]); return [q.x, q.y]; }); await p.mouse.move(...z); await p.mouse.down(); await p.mouse.move(z[0] + 60, z[1] + 40, { steps: 5 }); await p.mouse.up(); assert.deepEqual((await items())[0], was, 'a real thing stays where it is');
+      const was = (await items())[0]; await look({ center: [was.lon, was.lat], zoom: 9.2 }); await still(); const z = await p.evaluate(() => { const i = NordlSim.items[0], q = window.__wm.project([i.lon, i.lat]), r = window.__wm.getCanvas().getBoundingClientRect(); return [q.x + r.left, q.y + r.top]; }); await p.mouse.move(...z); await p.mouse.down(); await p.mouse.move(z[0] + 60, z[1] + 40, { steps: 5 }); await p.mouse.up(); assert.deepEqual((await items())[0], was, 'a real thing stays where it is');
     }
 
     // 8b. Norway's small hydro plants: asked for only with "Show what's here", NVE's credit, and the page works and says so without them
