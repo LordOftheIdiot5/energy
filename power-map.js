@@ -318,6 +318,7 @@
     panel.addEventListener('click', () => { if (small.matches && panel.classList.contains('pm-closed')) fold(false); });
     if (typeof ResizeObserver === 'function') { const watch = new ResizeObserver(room); [panel, document.querySelector('.pm-top')].forEach(x => watch.observe(x)); }
     small.addEventListener('change', room); addEventListener('resize', room); room();
+    const asked = (new URLSearchParams(location.search).get('country') || '').toUpperCase();      // a country chosen in the menu's search
     $('pmStatus').textContent = 'Loading data…';
     // Energy-Charts uses two-letter codes; GEM/Ember use three-letter ones
     const A2 = { AUT: 'AT', BIH: 'BA', BEL: 'BE', BGR: 'BG', CHE: 'CH', CZE: 'CZ', DEU: 'DE', DNK: 'DK', EST: 'EE', ESP: 'ES', FIN: 'FI', FRA: 'FR', GRC: 'GR',
@@ -362,7 +363,7 @@
     if (window.NordlMapLost) NordlMapLost.watch(map, () => map.setStyle(STYLE, { diff: false }));
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     map.on('style.load', () => { try { map.setProjection({ type: R.globe ? 'globe' : 'mercator' }); } catch {} refit(); if (st.drawn) addLayers(); });   // the second time after lost graphics
-    map.on('load', () => { addLayers(); st.drawn = true; $('pmStatus').textContent = ''; document.body.dataset.ready = '1'; });
+    map.on('load', () => { addLayers(); st.drawn = true; $('pmStatus').textContent = ''; document.body.dataset.ready = '1'; if (asked) focusCountry(asked); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
