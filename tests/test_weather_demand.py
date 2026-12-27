@@ -56,11 +56,27 @@ class Finland(unittest.TestCase):
         self.assertEqual(w.finland(rows)["days"][0][1], 200); self.assertEqual(w.finland(list(reversed(rows)))["days"][0][1], 200)
 
 
+class DaysAndPrice(unittest.TestCase):
+    def test_a_day_needs_eight_hours(self):
+        rows = [forecast(i, 4, windNow=2) for i in range(8)] + [forecast(24 + i, 9, windNow=5) for i in range(7)]
+        self.assertEqual(w.daily(w.readings(rows)), {"NO1": [["2026-12-01", 4.0, 2.0]]})
+
+    def test_wind_beside_price(self):
+        read = w.readings([forecast(i, 1, windNow=1 if i % 2 else 8) for i in range(240)])
+        price = [{"zone": "NO1", "unit": "EUR/MWh", "interval_seconds": 900, "start_utc": T0.isoformat(), "prices": [100 if (i // 4) % 2 else 20 for i in range(960)]}]
+        d = w.wind_price(read, price)["NO1"]
+        self.assertEqual((d["hours"], d["bins"]), (240, [[0, 120, 100.0], [3, 0, None], [5, 0, None], [7, 120, 20.0]]))
+        price[0]["prices"][0] = None                                                         # a quarter is missing: the hour is not used
+        self.assertEqual(w.wind_price(read, price)["NO1"]["hours"], 239)
+        self.assertEqual(w.wind_price(read, [{**price[0], "prices": [1] * 40}]), {})         # too few hours: nothing is said
+
+
 class RealFiles(unittest.TestCase):
     def test_summary(self):
         d = w.build(ROOT / "data")
         self.assertEqual(set(d["change"]), {"NO1", "NO2", "NO3", "NO4", "NO5", "SE1", "SE2", "SE3", "SE4"})
         self.assertTrue(all(c["cases"] >= 20 and 0 <= c["near_pct"] <= 100 for c in d["change"].values()))
+        self.assertEqual(set(d["days"]), set(d["change"])); self.assertIn("NO2", d["wind_price"])
         self.assertGreater(d["use"]["areas"]["NO"]["0"][-1], 5000); self.assertGreater(len(d["finland"]["days"]), 20)
         a = d["use"]["areas"]["NO"]; i = d["use"]["months"].index("2026M10")
         self.assertAlmostEqual(a["4"][i], a["4.1"][i] + a["4.2"][i], delta=.3)               # homes and cottages are their two parts
