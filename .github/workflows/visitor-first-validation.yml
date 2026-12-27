@@ -220,12 +220,16 @@ on:
       - power-flows.js
       - power-plants.html
       - power-plants.js
+      - countries.html
+      - countries.js
       - page-parts.js
       - page-parts.css
       - tests/test_power_flows.cjs
       - tests/test_power_flows_browser.cjs
       - tests/test_power_plants.cjs
+      - tests/test_countries.cjs
       - tests/test_power_plants_browser.cjs
+      - tests/test_countries_browser.cjs
       - energy-map.html
       - map-places.js
       - tests/test_map_places.cjs
@@ -308,7 +312,9 @@ jobs:
           node tests/test_power_prices.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_prices_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_plants.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_countries.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_plants_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_countries_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_places.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_places_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_front_page_browser.cjs

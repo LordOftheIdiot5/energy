@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Countries | Nordl Energy</title>
+<meta name="description" content="One page of figures for each European country: price, use, what it makes power from, borders, plants, outages, weather, and wind and sun over the years.">
+<link rel="stylesheet" href="energy-look.css?v=2">
+<link rel="stylesheet" href="map-frame.css?v=2">
+<link rel="stylesheet" href="page-parts.css?v=1">
+<link rel="preload" as="script" href="data-cache.js?v=9015r">
+<link rel="preload" as="script" href="generation-now.js?v=5">
+<link rel="preload" as="script" href="overview-insights.js?v=6">
+<link rel="preload" as="script" href="grid-answer.js?v=7">
+<link rel="preload" as="script" href="prices-answer.js?v=4">
+<link rel="preload" as="script" href="gb-index.js?v=1">
+<link rel="preload" as="script" href="outages-large.js?v=3">
+<link rel="preload" as="script" href="living-map.js?v=2">
+<link rel="preload" as="script" href="map-frame.js?v=2">
+<link rel="preload" as="script" href="page-parts.js?v=1">
+<link rel="preload" as="script" href="countries.js?v=1">
+</head>
+<body class="nl-page">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="energy-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+<li><a href="map.html"><b>Infrastructure atlas</b><span>Build your own map: lines, plants, pipelines, dams</span></a><a class="nl-sub" href="map.html?map=simulated"><b>Simulated map</b><span>Plan your own grid on an empty map. Not real figures</span></a></li>
+<li><a href="internet.html"><b>Internet and mobile</b><span>Fibre, 5G, sea cables and masts</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="power-prices.html"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="power-flows.html"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="solar-wind.html"><b>Solar and wind</b><span>Growth, country by country</span></a></li>
+<li><a href="index.html#hydro"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="index.html#weather"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="power-plants.html"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="index.html#countries"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="index.html#gas"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="index.html#fuels"><b>Fuel and pump prices</b><span>Gas, coal, carbon, petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="grid-supply.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="index.html#news"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="grid-supply.html#data-centres"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="grid-supply.html#companies"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply.html#demand"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="grid-supply.html#materials-trade"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#market"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="calculators.html"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="index.html#history"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
+<li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="index.html#datasets"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
+<div id="top" class="nl-map"><div class="nl-m-stage"><div class="nl-m-say"><h1 class="nl-m-h1">Countries</h1><p class="nl-m-lead">Loading the map.</p></div></div></div>
+<nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>Power</span><span aria-hidden="true">/</span><span aria-current="page">Countries</span></div></nav>
+<main>
+<section class="nl-band" id="countries" aria-labelledby="coTitle"><div class="nl-in">
+  <div class="np-head"><div><h2 id="coTitle">The country now</h2><p class="np-big" id="coSay">Loading the newest figures.</p></div>
+    <div><label class="np-field">Country<select id="countrySelect"></select></label></div></div>
+  <p class="np-guess" id="coGuess"></p>
+  <div class="np-figs" id="coFigs"></div>
+  <h3 class="np-sub" id="coHoursTitle">Hour by hour</h3><div id="coPick"></div><div id="coChart"></div><p class="nl-src" id="coHoursSrc"></p>
+  <button type="button" class="np-btn" data-save="hours">Download these hours (CSV)</button> <button type="button" class="np-btn" data-share>Copy a link to this country</button> <span id="coShared" role="status"></span>
+  <noscript><p class="np-note">This page needs JavaScript to read the figures. <a href="https://transparency.entsoe.eu/">ENTSO-E</a> and <a href="https://energy-charts.info/">Energy-Charts</a> have the same figures as text.</p></noscript>
+</div></section>
+
+<section class="nl-band nl-soft" aria-labelledby="coMakeTitle"><div class="nl-in">
+  <h2 id="coMakeTitle">Made and sent</h2>
+  <div class="np-two"><div><h3>What it makes power from</h3><div id="coMix"></div></div><div><h3>Power in and out</h3><div id="coBorders"></div></div></div>
+  <p class="nl-src" id="coMakeSrc"></p><p><a class="nl-more" id="coFlows" href="power-flows.html">See the flows hour by hour</a></p>
+</div></section>
+
+<section class="nl-band" id="coAreas" aria-labelledby="coAreasTitle"><div class="nl-in">
+  <h2 id="coAreasTitle">Price and weather, area by area</h2><p class="np-big" id="coAreasSay"></p><div id="coPrices"></div><div id="coWeather"></div>
+  <p><a class="nl-more" href="power-prices.html">See all prices</a></p>
+</div></section>
+
+<section class="nl-band nl-soft" aria-labelledby="coPlantsTitle"><div class="nl-in">
+  <h2 id="coPlantsTitle">Its power plants</h2><p class="np-big" id="coPlantsSay">Loading the plant list.</p><div class="np-two" id="coPlants"></div>
+  <p class="nl-src">Built size, not what is made now. The kinds are from an open list from 2021 that lacks many small plants, above all solar on roofs. Some plants may have closed. Global Energy Observatory, Google, KTH, Enipedia and World Resources Institute, CC BY 4.0.</p><p><a class="nl-more" href="power-plants.html">Look up a plant</a></p>
+</div></section>
+
+<section class="nl-band" aria-labelledby="coOutTitle"><div class="nl-in">
+  <h2 id="coOutTitle">Reported outages</h2><p class="np-big" id="coOutSay">Loading the newest reports.</p><div id="coOut"></div><p class="nl-src" id="coOutSrc"></p>
+</div></section>
+
+<section class="nl-band nl-soft" id="coYears" aria-labelledby="coYearsTitle"><div class="nl-in">
+  <h2 id="coYearsTitle">Wind and sun over the years</h2><p class="np-big" id="coYearsSay">Loading the yearly figures.</p><div class="np-key"><span><i style="--c:#1a9a7a"></i>Wind</span><span><i style="--c:#d99a12"></i>Sun</span></div><div id="coYearsChart"></div>
+  <p class="nl-src">Per cent of all power made in the country that year. <a href="https://ember-energy.org/data/yearly-electricity-data/">Ember</a>, CC BY 4.0.</p><p><a class="nl-more" href="solar-wind.html">Open Solar and wind</a></p>
+</div></section>
+
+<section class="nl-band" aria-labelledby="coAllTitle"><div class="nl-in">
+  <h2 id="coAllTitle">Compare all countries</h2><p class="np-big">Choose how to sort, or choose a country to see it above.</p><div id="coSort"></div><div id="coAll"></div>
+  <p class="nl-src">Euro per MWh, average of the price areas this hour. CO₂ in grams per kWh made, our estimate. Use in GW.</p><button type="button" class="np-btn" data-save="all">Download the table (CSV)</button>
+</div></section>
+
+<section class="nl-band nl-soft" aria-labelledby="coMoreTitle"><div class="nl-in">
+  <h2 id="coMoreTitle" style="margin-bottom:26px">Official figures and sources</h2>
+  <details class="np-fold" id="ssbCountryPanel"><summary>Norway: monthly and yearly statistics</summary><div><p id="coSsbSay">Statistics Norway (SSB). Not live figures.</p><label class="np-field" style="margin-top:16px">Table<select id="coSsbTable"><option value="14091">Power balance by month</option><option value="08307">Power balance by year</option><option value="14092">Use by group and price area</option><option value="14093">Made, by kind and price area</option></select></label><label class="np-field" style="margin-top:16px">Row<select id="coSsbRow"></select></label><div id="coSsb"></div><p class="nl-src" id="coSsbSrc"></p><button type="button" class="np-btn" data-save="ssb">Download this row (CSV)</button></div></details>
+  <details class="np-fold" id="energinetCountryPanel"><summary>Denmark: figures from Energinet, hour by hour</summary><div><p id="coDkSay"></p><div id="coDkPick"></div><div id="coDk"></div><p class="nl-src">The source’s own names and units. <a href="https://www.energidataservice.dk/tso-electricity/GenerationProdTypeExchange">Energinet, how the figures are made</a>.</p></div></details>
+  <details class="np-fold" id="fingridCountryPanel"><summary>Finland: figures from Fingrid</summary><div><div id="coFi"></div><p class="nl-src">Measured by Fingrid. Source: Fingrid / data.fingrid.fi, CC BY 4.0. <a href="power-flows.html?country=FI#gridFinland">Every three minutes, as a chart</a>. <a href="index.html#weather">Finland, the last weeks</a>.</p></div></details>
+  <details class="np-fold" id="coSources"><summary>Sources and method</summary><div><dl class="np-facts">
+    <div><dt>Made, used and borders</dt><dd>The same rules as on <a href="power-flows.html#gridSources">Generation and flows</a>. Figures older than 7 hours are not shown as now.</dd></div>
+    <div><dt>Price</dt><dd>Set the day before for each hour. A country with several price areas has no single market price, so we show a simple average and the lowest and highest area. Great Britain has an index of short-term trades instead, and is not compared with the others.</dd></div>
+    <div><dt>CO₂</dt><dd>Our estimate for the power made in the country, from the fuels in use and the middle values for a plant’s whole life in the IPCC’s fifth report. Imports are not counted. Plants without a known fuel count as 600 g per kWh.</dd></div>
+    <div><dt>Missing</dt><dd>Said in words, grey on the map, never counted as zero.</dd></div>
+    <div><dt>Weather</dt><dd>One place for each price area in Norway and Sweden. MET Norway, CC BY 4.0. Heating demand is how far the next 48 hours are below 15 °C, added up hour by hour.</dd></div>
+  </dl></div></details>
+  <p class="nl-src">All files: <a href="index.html#datasets">Data and sources</a>.</p>
+</div></section>
+</main>
+<script src="energy-menu.js?v=4" defer></script>
+<script>
+/* The scripts named in the head (rel="preload") run one after the other, each only when the one before it is here: the map before the page that uses it.
+   One that gets lost on the way is asked for again after 1, 4 and 10 seconds; if that does not help, the page says so. */
+(async () => {
+  const again = [1000, 4000, 10000], get = src => new Promise(done => { const s = document.createElement('script'); s.src = src; s.onload = () => done(true); s.onerror = () => done(false); document.body.append(s); });
+  for (const link of document.querySelectorAll('link[rel=preload][as=script]')) {
+    const src = link.getAttribute('href'); let ok = await get(src);
+    for (let i = 0; !ok && i < again.length; i++) { await new Promise(r => setTimeout(r, again[i])); ok = await get(src + '&again=' + (i + 1)); }
+    if (ok) continue;
+    const p = document.createElement('p'), b = document.createElement('button'); p.id = 'npLost'; p.className = 'nl-in'; p.setAttribute('role', 'status'); p.append('A part of this page could not be loaded. ', b);
+    b.type = 'button'; b.className = 'np-btn'; b.textContent = 'Load the page again'; b.onclick = () => location.reload(); document.querySelector('main').prepend(p); return;
+  }
+})();
+</script>
+</body></html>
