@@ -111,7 +111,7 @@
   g.NordlPriceRules = api;   // power-prices.html and power-flows.html have their own pages and use only what is above
 
   /* ---------- the page ---------- */
-  const $ = id => document.getElementById(id), box = $('priceNow'); if (!box) return;
+  const $ = id => document.getElementById(id), box = $('priceNow'); if (!box || !$('paAnswer')) return;   // power-prices.html has a part with the same name
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const gw = v => (v / 1000).toFixed(1) + ' GW';
   const KEY = 'energy-price-zone', EG = 'data/europe-grid-v1.json', sel = $('paZone');
