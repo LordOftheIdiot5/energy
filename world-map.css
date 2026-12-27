@@ -183,12 +183,12 @@ button, input, select { font: inherit; color: inherit; }
   .maplibregl-ctrl-attrib-button::after { content: ''; position: absolute; inset: -8px; }
 }
 @media (max-width: 760px) and (max-height: 500px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse) {   /* a phone on its side: one bar, the map under it, and the list or the details to the left of the map */
-  .wm-top { top: 12px; right: calc(52% + 4px); }
-  .wm-base { top: 12px; left: calc(48% + 4px); }
-  .wm-map { top: 68px; }
+  .wm-top { top: 2px; right: calc(52% + 4px); padding-block: 2px; }
+  .wm-base { top: 4px; left: calc(48% + 4px); }
+  .wm-map { top: 52px; }
   .maplibregl-ctrl-bottom-left { top: 6px; }
-  .wm-3dnote, .wm-status { top: 72px; }
-  .wm-panel, .wm-info { top: 68px; right: auto; width: 48%; height: auto; border-radius: 0 14px 0 0; }
+  .wm-3dnote, .wm-status { top: 56px; }
+  .wm-panel, .wm-info { top: 52px; right: auto; width: 48%; height: auto; border-radius: 0 14px 0 0; }
   body:not(.wm-open) .wm-panel { transform: translateX(-105%); }
   .wm-open .wm-map, .wm-detail .wm-map { bottom: 0; left: 48%; }
   .wm-detail .wm-lost { left: calc(48% + 12px); bottom: 48px; max-width: calc(52% - 76px); }
@@ -264,7 +264,7 @@ button, input, select { font: inherit; color: inherit; }
   .wm-form input, .wm-form select, .wm-place select { font-size: 16px; }   /* smaller text makes an iPhone zoom the page */
 }
 @media (max-width: 760px) and (max-height: 500px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse) {   /* a phone on its side: right under the bars and beside the note, so that the middle of the low map stays free to press */
-  .wm-place, .wm-closed .wm-place { top: 72px; right: 220px; }
+  .wm-place, .wm-closed .wm-place { top: 56px; right: 220px; }
 }
 @media (prefers-reduced-motion: reduce) { .wm-panel { transition: none; } }
 /* what a build leads to: a mark with a sign in it, so that it never depends on colour alone */
