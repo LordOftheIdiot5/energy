@@ -57,7 +57,7 @@
   function say() {
     const T = now(), title = 'Where large transformers come from'; if (!T) return { title, lead: S.file === null ? 'The trade figures could not be loaded.' : 'Loading the trade figures.' };
     const w = words(T, name), a = T.from[0], b = T.into[0], big = v => [`${T.cur}${v / 1e6 >= 100 ? num(v / 1e6) : num(v / 1e6, 1)}`, 'million'];
-    return { title, lead: w.lead, fresh: T.to === 'month' ? 'One month only, and the next can look different.' : T.to === 'us' ? 'One month only, and the next can look different. Turn the globe to see Asia.' : 'The whole year. The EU view can also show the newest month.',
+    return { title, lead: w.lead, fresh: T.to === 'month' ? 'One month only, and the next can look different.' : T.to === 'us' ? 'One month only, and the next can look different. Turn the globe to see South America and Europe.' : 'The whole year. The EU view can also show the newest month.',
       figs: !a ? [] : [[...big(T.total), `imported in ${when(T.period)}`], [String(T.from.length), '', 'countries they came from'], [part(a.share).replace(' %', ''), '%', `from ${the(a.k, name)}`], [part(b.share).replace(' %', ''), '%', T.to === 'us' ? `came in through ${port((S.file.ports[b.k] || { name: 'one port' }).name)}` : `was bought by ${the(b.k, name)}`]] };
   }
   function card(k) {
@@ -68,7 +68,7 @@
   const base = { layers: ['into'], area: 'world', scale, value: k => { const T = now(), r = T && T.from.find(q => q.k === k); return r ? r.v : null; }, say };
   const frame = F.create($('top'), { label: 'Where large transformers come from', detail: false, start: 'us', name, country: card,
     codes: () => S.file ? [...new Set(['us', 'year', 'month'].flatMap(t => { const T = trade(S.file, t); return [...T.from.map(r => r.k), ...(t === 'us' ? ['US'] : T.into.map(r => r.k))]; }))] : [],
-    views: { us: { ...base, name: 'To the United States', at: [-88, 26, 1], note: 'Colour: how much the US bought from the country. A grey country has no reported sale in the period.' },
+    views: { us: { ...base, name: 'To the United States', at: [-150, 42, 1], note: 'Colour: how much the US bought from the country. A grey country has no reported sale in the period.' },
       eu: { ...base, name: 'To EU countries', at: [14, 42, 1.1], note: () => `Colour: how much EU countries bought from the country in ${S.eu === 'year' ? 'the year' : 'the month'}. A grey country has no reported sale in the period.`, choices: { label: 'Period', now: () => S.eu, items: [['year', 'Whole year'], ['month', 'Newest month']], pick: k => { S.eu = k; all(); } } } },
     extra: { into: { name: 'Where they arrive', marks: dots, key: [[GOLD, 'Where they arrive: US ports, or the EU countries that bought them. Larger dot, more value']] } },
     lost: () => S.file === null ? '<p>The trade figures could not be loaded.</p>' : '',
