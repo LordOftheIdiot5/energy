@@ -73,7 +73,7 @@
   const say = v => v == null ? 'No figure' : pct(v), WHAT = { fibre: ['fibre', 'total'], fibreRural: ['fibre', 'rural'], five: ['5g', 'total'], fiveRural: ['5g', 'rural'] };
   const again = '<button type="button" class="np-btn" data-again>Try again</button>';
   function need(q) { if (S[q] !== undefined) return S[q]; S[q] = null; S[q + 'Asked'] = true; const got = d => { if (d) { S[q] = d; S[q + 'Gone'] = false; } else if (!S[q]) S[q + 'Gone'] = true; all(); }; NordlData.load(FILES[q], got).then(got); return null; }
-  const marks = (q, make) => frame => { const doc = need(q); if (!doc) return []; const e = frame.element.dataset.area !== 'world', id = q + e; return drawn[id] || (drawn[id] = make(doc, e)); };
+  const marks = (q, make) => frame => { const doc = need(q); if (!doc) return []; const e = frame.state().view === 'cover', id = q + e; return drawn[id] || (drawn[id] = make(doc, e)); };
   const lead = (q, words) => S[q] ? words(S[q]) : S[q + 'Gone'] ? 'The file could not be loaded.' : 'Loading the map.';
 
   const SCALE = { b: [0, 45, 60, 75, 90], c: F.SCALES.ren.c, a: 'Under 45%', z: '90% or more', s: pct };
