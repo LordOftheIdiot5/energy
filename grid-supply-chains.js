@@ -79,7 +79,7 @@
     if (!S.d) { put('gsPlaces', S.d === null ? gone : 'Loading the figures.'); $('gsPlace').replaceChildren(); return; }
     N.choose($('gsPlace'), 'Place', Object.entries(PLACES).map(([k, p]) => [k, p[0]]), S.place, k => { S.place = k; places(); }); put('gsPlaces', facts(at(S.place)));
   }
-  const LINK = { 'materials-trade': ['grid-supply.html#materials-trade', 'Materials and trade'], manufacturing: ['manufacturing.html', 'New factories'], trade: ['transformers.html', 'Who sells transformers to whom'], grid: ['grid-supply.html', 'Projects for new lines'] };
+  const LINK = { 'materials-trade': ['materials-trade.html', 'Materials and trade'], manufacturing: ['manufacturing.html', 'New factories'], trade: ['transformers.html', 'Who sells transformers to whom'], grid: ['grid-supply.html', 'Projects for new lines'] };
   put('gsSteps', STEPS.map(s => `<li><b>${s[0]}</b><h3>${s[1]}</h3><p>${s[2]}</p><p>${link(...LINK[s[3]])}</p></li>`).join(''));
   function draw() { europe(); time(); places(); frame.update(); }
   function load() { S.d = undefined; draw(); NordlData.json(FILE).then(v => { S.d = v; }, () => { S.d = null; }).then(() => { draw(); const e = location.hash.length > 1 && $(location.hash.slice(1)); if (e && !document.body.dataset.ready) e.scrollIntoView({ behavior: 'instant' }); document.body.dataset.ready = '1'; }); }
