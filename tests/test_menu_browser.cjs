@@ -21,11 +21,11 @@ setTimeout(() => { console.error('FAIL: the menu test took more than two minutes
   const fits = { wide: 0, out: [], low: [], small: [] };
   try {
     // a wide screen
-    for (const page of ['map.html', 'power-map.html?region=europe']) {
+    for (const page of ['map.html', 'power-map.html?old=1&region=europe']) {
       const p = await open(page, 1440, 900); assert.deepEqual(await over(p), fits, page);
       const at = await p.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(); return [r('.nl-top').bottom, r('.nl-under').top, r('.nl-under').bottom, innerHeight, r(document.querySelector('.wm-panel') ? '.wm-top' : '.pm-top').top]; });
       assert.equal(at[0], at[1], page + ': the map begins where the menu ends'); assert.equal(at[2], at[3], page); assert.ok(at[4] >= at[0], page + ': the map’s own bar is below the menu');
-      assert.equal(await p.locator('.nl-heads a[aria-current] b').textContent(), 'Map', page);
+      if (page === 'map.html') assert.equal(await p.locator('.nl-heads a[aria-current] b').textContent(), 'Map', page);
       await p.locator('summary', { hasText: 'Power' }).hover(); await until(p, ['Power'], 'opens on hover'); if (shots) await p.screenshot({ path: `${shots}/menu-1440-${page.slice(0, 5)}.png` });
       await p.locator('summary', { hasText: 'Fuels' }).hover(); await until(p, ['Fuels'], 'the next one takes over');
       await p.mouse.move(700, 850); await until(p, [], 'closes when the mouse has left');
@@ -40,14 +40,14 @@ setTimeout(() => { console.error('FAIL: the menu test took more than two minutes
       await box.fill('gas st'); await first().waitFor(); assert.match(await first().innerText(), /Gas storage/); assert.match(await first().getAttribute('href'), /^index[.]html#gas$/);
       await box.fill('norw'); await p.locator('.nl-find a', { hasText: 'Norway' }).waitFor(); assert.match(await p.locator('.nl-find a', { hasText: 'Norway' }).getAttribute('href'), /region=europe&country=NOR$/); assert.equal(got('region-power-v1'), 1);
       // pages that a joined entry has taken in are still found, each at its own address
-      for (const [q, title, to] of [['china', 'China', 'power-map.html?region=china'], ['pump', 'Pump prices', 'index.html#pump'], ['datasets', 'Datasets and API', 'index.html#datasets'], ['infrastructure', 'Infrastructure atlas', 'map.html']]) { await box.fill(q); await p.locator(`.nl-find a[href="${to}"]`, { hasText: title }).first().waitFor(); }
+      for (const [q, title, to] of [['china', 'China', 'energy-map.html?region=china'], ['pump', 'Pump prices', 'index.html#pump'], ['datasets', 'Datasets and API', 'index.html#datasets'], ['infrastructure', 'Infrastructure atlas', 'map.html']]) { await box.fill(q); await p.locator(`.nl-find a[href="${to}"]`, { hasText: title }).first().waitFor(); }
       await box.fill('testberg'); await p.locator('.nl-find button').waitFor(); assert.equal(got('test-plants'), 0, 'the plants wait for a press'); await p.locator('.nl-find button').click();
       const plant = p.locator('.nl-find a', { hasText: 'Testberg wind farm' }); await plant.waitFor(); assert.equal(await plant.getAttribute('href'), 'map.html?layers=grid,plants#map=11/60.25/6.5'); assert.match(await plant.innerText(), /Wind, 120 MW, Norway/);
       if (shots) await p.screenshot({ path: `${shots}/menu-search.png` });
       await box.press('ArrowDown'); assert.match(await p.evaluate(() => document.activeElement.textContent), /Testberg/); await p.keyboard.press('Escape'); assert.equal(await p.locator('.nl-find ul').isVisible(), false); assert.equal(await p.evaluate(() => document.activeElement.tagName), 'INPUT');
       await box.fill('zzzz'); await p.locator('.nl-find li', { hasText: 'Nothing found' }).waitFor(); assert.deepEqual(p.errors, []); await p.context().close(); }
     // small screens
-    for (const [w, h] of [[768, 1024], [390, 844], [360, 740], [844, 390]]) for (const page of ['map.html', 'power-map.html']) {
+    for (const [w, h] of [[768, 1024], [390, 844], [360, 740], [844, 390]]) for (const page of ['map.html', 'power-map.html?old=1']) {
       const at = `${page} ${w}`, p = await open(page, w, h); assert.deepEqual(await over(p), fits, at); const burger = p.locator('.nl-burger');
       assert.equal(await p.locator('.nl-menu').isVisible(), false, at); await burger.tap(); assert.equal(await p.locator('.nl-menu').isVisible(), true, at); assert.equal(await burger.getAttribute('aria-expanded'), 'true');
       await p.locator('summary', { hasText: 'Companies and tools' }).tap(); await until(p, ['Companies and tools'], at); assert.deepEqual(await over(p), fits, at + ' open');
@@ -57,7 +57,7 @@ setTimeout(() => { console.error('FAIL: the menu test took more than two minutes
     }
     // the script does not come: every link is there, and the Menu button of a phone still opens them
     for (const [w, set] of [[1440, { lost: true }], [390, { lost: true }], [390, { javaScriptEnabled: false }]]) {
-      const p = await open('power-map.html', w, 844, set); if (w < 1000) await p.locator('.nl-burger').click(); assert.equal(await p.locator('.nl-heads a').count(), 27);
+      const p = await open('power-map.html?old=1', w, 844, set); if (w < 1000) await p.locator('.nl-burger').click(); assert.equal(await p.locator('.nl-heads a').count(), 28);
       await p.locator('summary', { hasText: 'Fuels' }).click(); await p.locator('.nl-heads a', { hasText: 'Oil' }).click(); await p.waitForURL('**/oil.html'); await p.context().close();
     }
     // the look follows the device, and changes nothing on a page that does not use its names

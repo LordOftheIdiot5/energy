@@ -7,7 +7,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base+'#energyMap',{waitUntil:'domcontentloaded'});
+  await page.goto(base+'?old=1#energyMap',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
   const staged=await page.request.get(base+'data/uk-repd-projects-v1.json');
   assert.equal(staged.status(),200);const doc=await staged.json();assert.equal(doc.rows.length,14388);

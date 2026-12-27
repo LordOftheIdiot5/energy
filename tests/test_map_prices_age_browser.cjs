@@ -70,7 +70,7 @@ const even = v => [v, v, v, v];
     for (const width of [1200, 390]) for (const [name, doc] of Object.entries(cases)) {
       const p = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce' }), errors = [], at = `${name} ${width}`; p.on('pageerror', e => errors.push(String(e)));
       await p.route('**/data/europe-grid-v1.json*', r => r.fulfill({ json: doc })); await p.route('**/data/energy.json*', r => r.fulfill({ json: { ...energy, grid: null } })); await p.route('**/data/gb-fuel-mix-v1.json*', r => r.fulfill({ status: 404 }));      // Energy-Charts alone
-      await p.goto(base + 'power-map.html?region=europe', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => document.querySelectorAll('#pmKpis > div').length >= 3, null, { timeout: 60000 });
+      await p.goto(base + 'power-map.html?old=1&region=europe', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => document.querySelectorAll('#pmKpis > div').length >= 3, null, { timeout: 60000 });
       const s = await p.evaluate(() => { const t = id => document.getElementById(id).textContent; return { badge: t('pmBadge'), lede: t('pmLede'), kpis: t('pmKpis'), layers: t('pmLayers'), top: t('pmTop'),
         germany: [...document.querySelectorAll('#pmTop tr')].find(r => r.textContent.includes('Germany')).textContent, wide: document.documentElement.scrollWidth > innerWidth + 1 }; }), all = Object.values(s).join(' | ');
       assert.ok(!s.wide, 'no sideways scroll ' + at);

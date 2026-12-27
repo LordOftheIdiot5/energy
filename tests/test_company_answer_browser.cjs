@@ -6,7 +6,7 @@ const { chromium } = require('playwright'), a = require('node:assert/strict'), C
     for (const width of [1200, 390]) {
       const ctx = await b.newContext({ viewport: { width, height: 844 } }), p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(String(e.stack || e)));
       const text = async s => (await p.locator(s).innerText()).replace(/\s+/g, ' '), wide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
-      await p.goto(base + '#market'); await p.locator('#coAnswer .co-row').first().waitFor();
+      await p.goto(base + '?old=1#market'); await p.locator('#coAnswer .co-row').first().waitFor();
       const D = C.repair(await (await p.request.get(base + 'data/economics-v1.json')).json()), O = D.overview, by = id => O.models.find(m => m.model_id === id);
       const list = await text('#coAnswer'), first = C.FIRST.map(by).filter(m => m && m.latest); a.equal(await p.locator('#coAnswer .co-row').count(), C.FIRST.filter(by).length);
       for (const m of first) { const s = C.say(m); for (const t of [s.period, s.left && `${s.left.text} ${s.left.after}`]) if (t) a.ok(list.includes(t), `${t} in ${list}`); }
@@ -32,10 +32,10 @@ const { chromium } = require('playwright'), a = require('node:assert/strict'), C
       await p.locator('#cePower').fill('60'); a.match(await text('#ceStatus'), /Recalculate/); a.match(await text('#correlations'), /no comparison with share prices/); a.ok(await wide(), 'calculator');
       // Stockwatch's links, every company
       for (const c of O.companies) { await p.goto('about:blank'); await p.goto(`${base}?economics_company=${encodeURIComponent(c.id)}#market`); await p.waitForFunction(n => document.querySelector('#coAnswer h2')?.textContent.startsWith(n), c.name); const top = await p.locator('#coAnswer h2').evaluate(e => e.getBoundingClientRect().top); a.ok(top > 0 && top < 700, `${c.name} at ${top}`); }
-      await p.goto('about:blank'); await p.goto(base + '?economics_company=nobody#market'); await p.locator('#coAnswer .co-row').first().waitFor(); a.match(await text('#coAnswer'), /not among those we have figures for/);
+      await p.goto('about:blank'); await p.goto(base + '?old=1&economics_company=nobody#market'); await p.locator('#coAnswer .co-row').first().waitFor(); a.match(await text('#coAnswer'), /not among those we have figures for/);
       a.deepEqual(errors, []); await ctx.close();
     }
-    const p = await b.newPage(); await p.route('**/data/economics-v1.json', r => r.fulfill({ status: 404, body: '' })); await p.goto(base + '#market'); await p.locator('#coAnswer [data-load-again]').waitFor(); a.equal(await p.locator('#advancedScenario').isVisible(), true);
+    const p = await b.newPage(); await p.route('**/data/economics-v1.json', r => r.fulfill({ status: 404, body: '' })); await p.goto(base + '?old=1#market'); await p.locator('#coAnswer [data-load-again]').waitFor(); a.equal(await p.locator('#advancedScenario').isVisible(), true);
     await p.unroute('**/data/economics-v1.json'); await p.locator('#coAnswer [data-load-again]').click(); await p.locator('#coAnswer .co-row').first().waitFor();
   } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

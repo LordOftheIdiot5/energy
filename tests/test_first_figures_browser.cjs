@@ -42,7 +42,7 @@ const LINE = 'First figures. They are often corrected later.', flat = x => x.rep
       await p.evaluate(() => { localStorage.setItem('energy-grid-country', 'CH'); }); await p.goto(base + '?old=1&country=1#grid', { waitUntil: 'domcontentloaded' });
       await p.waitForFunction(() => /Makes|Made/.test(document.getElementById('gaAnswer').innerText), null, { timeout: 60000 }); assert.equal(flat(await p.locator('#gaAnswer').innerText()).includes(LINE), early, label);
       // the power map: in no total, still in the table
-      await p.goto(base + 'power-map.html?region=europe', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => document.querySelectorAll('#pmKpis > div').length >= 3, null, { timeout: 60000 });
+      await p.goto(base + 'power-map.html?old=1&region=europe', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => document.querySelectorAll('#pmKpis > div').length >= 3, null, { timeout: 60000 });
       const kpis = flat(await p.locator('#pmKpis').innerText()), lede = await p.locator('#pmLede').innerText(), top = await p.locator('#pmTop tr').allTextContents();
       assert.match(kpis, new RegExp(`${share} %`), `${label}: ${kpis}`); assert.match(kpis, early ? /320 GW/ : /420 GW/, label); assert[not](lede, new RegExp(`Not in the totals: Switzerland[.] ${LINE}`), label);
       const inTable = top.find(x => x.includes('Switzerland')); if (inTable) assert.equal(/first figures/.test(inTable), early, label);

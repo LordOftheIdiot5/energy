@@ -11,7 +11,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  try{for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:940}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base+'#energyMap',{waitUntil:'domcontentloaded'});
+  await page.goto(base+'?old=1#energyMap',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
   assert.equal(await page.locator('#globalGemPipelines').isChecked(),false);
   let r=await page.request.get(base+'data/gem-gas-202511/gem-gas-pipelines-202511-v1.json');assert.equal(r.status(),200);

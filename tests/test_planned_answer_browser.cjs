@@ -9,7 +9,7 @@ const assert = require('assert'), {chromium} = require('playwright'), base = pro
     async function open(width, route = {}) {
       const ctx = await browser.newContext({viewport: {width, height: width < 700 ? 844 : 900}, reducedMotion: 'reduce', hasTouch: width < 700}), p = await ctx.newPage(), errors = [], asked = [];
       p.on('pageerror', e => errors.push(String(e))); p.on('request', r => asked.push(r.url())); for (const [url, how] of Object.entries(route)) await p.route(url, how);
-      await p.goto(base + '#news', {waitUntil: 'domcontentloaded'}); return {p, ctx, errors, asked, text: s => p.locator(s).innerText()};
+      await p.goto(base + '?old=1#news', {waitUntil: 'domcontentloaded'}); return {p, ctx, errors, asked, text: s => p.locator(s).innerText()};
     }
     for (const width of [1200, 390]) {
       const {p, ctx, errors, asked, text} = await open(width), high = width < 700 ? 844 : 900; await p.locator('#plAnswer .pa-level').waitFor({timeout: 45000});

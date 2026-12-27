@@ -8,7 +8,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  try{for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:1000}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base+'#energyMap',{waitUntil:'domcontentloaded'});
+  await page.goto(base+'?old=1#energyMap',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
   let response=await page.request.get(base+'data/eia860m/index-v1.json');
   assert.equal(response.status(),200);

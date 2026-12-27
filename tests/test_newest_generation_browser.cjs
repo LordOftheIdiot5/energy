@@ -24,7 +24,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/', shots = pr
     for (const width of [1200, 390]) {
       const p = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(String(e)));
       for (const [n, json] of [['europe-grid-v1', eg], ['energy', energy], ['gb-fuel-mix-v1', gb]]) await p.route(`**/data/${n}.json*`, r => r.fulfill({ json }));
-      await p.goto(base + 'power-map.html?region=europe', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => document.querySelectorAll('#pmKpis > div').length >= 3, null, { timeout: 60000 });
+      await p.goto(base + 'power-map.html?old=1&region=europe', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => document.querySelectorAll('#pmKpis > div').length >= 3, null, { timeout: 60000 });
       const t = id => p.evaluate(id => document.getElementById(id).textContent, id), lede = await t('pmLede'), top = await p.locator('#pmTop tr').allTextContents(), line = n => top.find(x => x.includes(n)) || '';
       assert.match(lede, /^10 of [0-9]+ countries have generation figures from the last 7 hours\. 1 over 2 hours old/, lede);
       assert.match(line('Germany'), /90 %/); assert.ok(!/ago/.test(line('Germany'))); assert.match(line('United Kingdom') || line('Britain'), /60 %/); assert.match(line('Switzerland') || 'no data', /no data/);

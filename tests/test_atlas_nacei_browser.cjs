@@ -6,7 +6,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  try{for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:950}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base+'#energyMap',{waitUntil:'domcontentloaded'});
+  await page.goto(base+'?old=1#energyMap',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
   const res=await page.request.get(base+'data/nacei-oilgas-2017-v1.json');assert.equal(res.status(),200);
   const data=await res.json();assert.equal(data.source_period,'2017-08');assert.equal(data.rows.refineries.length,168);

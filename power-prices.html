@@ -6,6 +6,14 @@
 <link rel="stylesheet" href="map-frame.css?v=1">
 <link rel="stylesheet" href="page-parts.css?v=1">
 <link rel="stylesheet" href="power-prices.css?v=1">
+<link rel="preload" as="script" href="data-cache.js?v=9015r">
+<link rel="preload" as="script" href="generation-now.js?v=5">
+<link rel="preload" as="script" href="overview-insights.js?v=6">
+<link rel="preload" as="script" href="prices-answer.js?v=4">
+<link rel="preload" as="script" href="living-map.js?v=1">
+<link rel="preload" as="script" href="map-frame.js?v=1">
+<link rel="preload" as="script" href="page-parts.js?v=1">
+<link rel="preload" as="script" href="power-prices.js?v=1">
 </head>
 <body class="nl-page">
 <!-- energy-menu -->
@@ -13,16 +21,17 @@
 <a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
 <div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
 <details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
-<li><a href="power-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+<li><a href="energy-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+<li><a href="internet.html"><b>Internet and mobile</b><span>Fibre, 5G, sea cables and masts</span></a></li>
 </ul></div></details>
 <details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
-<li><a href="index.html#prices"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
-<li><a href="index.html#grid"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="power-prices.html"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="power-flows.html"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
 <li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
 <li><a href="solar-wind.html"><b>Solar and wind</b><span>Growth, country by country</span></a></li>
 <li><a href="index.html#hydro"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
 <li><a href="index.html#weather"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
-<li><a href="index.html#plants"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="power-plants.html"><b>Power plants</b><span>Look up a plant</span></a></li>
 <li><a href="index.html#countries"><b>Countries</b><span>One page of figures each</span></a></li>
 <li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
 </ul></div></details>
@@ -43,7 +52,7 @@
 </ul></div></details>
 <details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
 <li><a href="index.html#market"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
-<li><a href="index.html#calculators"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="calculators.html"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
 <li><a href="index.html#history"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
 <li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
 <li><a href="index.html#datasets"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
@@ -53,7 +62,7 @@
 <a class="nl-burger" href="#nlMenu">Menu</a>
 </div></header>
 <!-- /energy-menu -->
-<div id="top"></div>
+<div id="top" class="nl-map"><div class="nl-m-stage"><div class="nl-m-say"><h1 class="nl-m-h1">Power prices</h1><p class="nl-m-lead">Loading the map.</p></div></div></div>
 <nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>Power</span><span aria-hidden="true">/</span><span aria-current="page">Power prices</span></div></nav>
 <main id="prices">
 <section class="nl-band" id="priceNow" aria-labelledby="ppTitle"><div class="nl-in">
@@ -117,13 +126,19 @@
   <p class="nl-src">See also: <a href="map.html?layers=price">prices on the map with all layers</a>, <a href="index.html#energyMap">classic atlas</a>.</p>
 </div></section>
 </main>
-<script src="energy-menu.js?v=1" defer></script>
-<script src="data-cache.js?v=9015r" defer></script>
-<script src="generation-now.js?v=4" defer></script>
-<script src="overview-insights.js?v=6" defer></script>
-<script src="prices-answer.js?v=3" defer></script>
-<script src="living-map.js?v=1" defer></script>
-<script src="map-frame.js?v=1" defer></script>
-<script src="page-parts.js?v=1" defer></script>
-<script src="power-prices.js?v=1" defer></script>
+<script src="energy-menu.js?v=3" defer></script>
+<script>
+/* The scripts named in the head (rel="preload") run one after the other, each only when the one before it is here: the map before the page that uses it.
+   One that gets lost on the way is asked for again after 1, 4 and 10 seconds; if that does not help, the page says so. */
+(async () => {
+  const again = [1000, 4000, 10000], get = src => new Promise(done => { const s = document.createElement('script'); s.src = src; s.onload = () => done(true); s.onerror = () => done(false); document.body.append(s); });
+  for (const link of document.querySelectorAll('link[rel=preload][as=script]')) {
+    const src = link.getAttribute('href'); let ok = await get(src);
+    for (let i = 0; !ok && i < again.length; i++) { await new Promise(r => setTimeout(r, again[i])); ok = await get(src + '&again=' + (i + 1)); }
+    if (ok) continue;
+    const p = document.createElement('p'), b = document.createElement('button'); p.id = 'npLost'; p.className = 'nl-in'; p.setAttribute('role', 'status'); p.append('A part of this page could not be loaded. ', b);
+    b.type = 'button'; b.className = 'np-btn'; b.textContent = 'Load the page again'; b.onclick = () => location.reload(); document.querySelector('main').prepend(p); return;
+  }
+})();
+</script>
 </body></html>

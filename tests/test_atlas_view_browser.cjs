@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  try{for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:1000}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:8766/#energyMap');
+  await page.goto('http://127.0.0.1:8766/?old=1#energyMap');
   await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed()&&!document.getElementById('atlasWorld').disabled,null,{timeout:60000});
   assert.match(await page.locator('#atlasViewStatus').textContent(),/Zoom/);
   assert.equal(await page.locator('#atlasFitActive').isDisabled(),false);

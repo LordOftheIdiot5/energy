@@ -60,9 +60,9 @@ class Prices(unittest.TestCase):
         rows = day_ahead_rows("IT-North", {**history(), TODAY: today})
         got = {s["type"]: s for s in b.price_stories(rows, {}, NOW)}
         s = got["price_high"]
-        self.assertTrue(s["record"])
+        self.assertFalse(s["record"], "20 days of figures are too few to speak of records")
         self.assertIn("\u20ac155/MWh", s["title"])
-        self.assertIn("the highest since our records began on 2 Dec", s["title"])
+        self.assertNotIn("record", s["title"] + s["detail"])
         self.assertIn("30-day normal of \u20ac100/MWh", s["detail"])
         self.assertIn("\u20ac260/MWh at 16:00 UTC", s["detail"])  # 17th slot of a day that starts 23:00 UTC
         self.assertEqual(s["link"]["hour"], "2026-12-22T16:00:00Z")
@@ -76,6 +76,12 @@ class Prices(unittest.TestCase):
         s = next(s for s in b.price_stories(day_ahead_rows("SE4", low), {}, NOW) if s["type"] == "price_low")
         self.assertIn("the lowest since our records began on 12 Nov", s["title"])
         self.assertNotIn("22 Nov", s["title"] + s["detail"])
+        s = next(s for s in b.price_stories(day_ahead_rows("CH", {**history(n=365), TODAY: 50.0}), {}, NOW) if s["type"] == "price_low")
+        self.assertIn("the lowest since our records began on 22 Dec 2025", s["title"], "a day a year ago has its year")
+        # another zone with one day only, last in the list, has no say in it (27 Dec: "the lowest since our records began on 27 Dec")
+        both = day_ahead_rows("SE4", low) + day_ahead_rows("ZZ", {TODAY: 90.0})
+        s = next(s for s in b.price_stories(both, {}, NOW) if s["type"] == "price_low")
+        self.assertIn("the lowest since our records began on 12 Nov", s["title"])
         s = next(s for s in b.price_stories(day_ahead_rows("SE4", {**low, TODAY - timedelta(days=35): 40.0}), {}, NOW) if s["type"] == "price_low")
         self.assertIn("the lowest since 17 Nov", s["title"])
 
