@@ -17,7 +17,7 @@ const LINE = 'First figures. They are often corrected later.', flat = x => x.rep
     for (const width of [1200, 390]) for (const early of [true, false]) {
       const p = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' }), errors = [], label = `${width}, ${early ? 'marked' : 'not marked'}`; p.on('pageerror', e => errors.push(String(e)));
       for (const [n, json] of [['europe-grid-v1', doc(early)], ['energy', energy], ['gb-fuel-mix-v1', { rows: [] }]]) await p.route(`**/data/${n}.json*`, r => r.fulfill({ json }));
-      await p.goto(base, { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.locator('#ov2 [data-layer=ren]').click();
+      await p.goto(base + '?old=1', { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.locator('#ov2 [data-layer=ren]').click();
       const text = async q => flat(await p.locator('#ov2 ' + q).first().innerText()), share = early ? 45 : 58, not = early ? 'match' : 'doesNotMatch', n = early ? 8 : 9;
       const tip = k => p.evaluate(k => { document.querySelector(`#ov2 .ov2-shape[data-sel=${k}]`).dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300 })); return document.querySelector('#ov2 .ov2-tip').innerText.replace(/\s+/g, ' '); }, k);
       // the share, the lists and the line of hours
@@ -39,7 +39,7 @@ const LINE = 'First figures. They are often corrected later.', flat = x => x.rep
       await p.locator('#ov2w').scrollIntoViewIfNeeded(); const heat = p.locator('#ov2w .ov2-heat[aria-label^="Renewable"]'); await heat.waitFor({ timeout: 30000 });
       const aria = await heat.getAttribute('aria-label'); assert.equal(/highest average Switzerland/.test(aria), !early, `${label}: ${aria}`); assert.ok((await heat.locator('text').allTextContents()).includes('Switzerland'), label);
       // one country's page
-      await p.evaluate(() => { localStorage.setItem('energy-grid-country', 'CH'); }); await p.goto(base + '?country=1#grid', { waitUntil: 'domcontentloaded' });
+      await p.evaluate(() => { localStorage.setItem('energy-grid-country', 'CH'); }); await p.goto(base + '?old=1&country=1#grid', { waitUntil: 'domcontentloaded' });
       await p.waitForFunction(() => /Makes|Made/.test(document.getElementById('gaAnswer').innerText), null, { timeout: 60000 }); assert.equal(flat(await p.locator('#gaAnswer').innerText()).includes(LINE), early, label);
       // the power map: in no total, still in the table
       await p.goto(base + 'power-map.html?region=europe', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => document.querySelectorAll('#pmKpis > div').length >= 3, null, { timeout: 60000 });
@@ -55,7 +55,7 @@ const LINE = 'First figures. They are often corrected later.', flat = x => x.rep
     // seen on the page: while the country comes from ENTSO-E nothing says "first figures", and it is in the lists
     const p = await browser.newPage({ viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' });
     for (const [n, json] of [['europe-grid-v1', other], ['energy', energy], ['gb-fuel-mix-v1', { rows: [] }]]) await p.route(`**/data/${n}.json*`, r => r.fulfill({ json }));
-    await p.goto(base, { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.locator('#ov2 [data-layer=ren]').click();
+    await p.goto(base + '?old=1', { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.locator('#ov2 [data-layer=ren]').click();
     const all = flat(await p.locator('#ov2').innerText()); assert.ok(!/first figures/i.test(all), 'from ENTSO-E'); assert.match(all, /Switzerland 50 %/i);
     console.log('PASS first figures are marked and in no comparison');
   } finally { await browser.close(); }

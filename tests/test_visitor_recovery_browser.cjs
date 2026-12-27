@@ -14,7 +14,7 @@ const routePattern='**/data/energy.json?cb=*';
       let asked=0,down=true;await page.route(routePattern,route=>{asked++;return down?route.fulfill({status:503,contentType:'text/plain',body:'Simulated snapshot outage'}):route.continue();});
       // A late script must still hear about an outage that happened before it loaded.
       await page.route('**/visual-terminal.js*',async route=>{await new Promise(r=>setTimeout(r,1500));await route.continue();});
-      await page.goto(base,{waitUntil:'domcontentloaded'});
+      await page.goto(base+'?old=1',{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>document.querySelector('#staleBar')?.dataset.state==='unavailable');
       await page.waitForFunction(()=>document.querySelector('#visualPrice')?.textContent?.includes('No complete published delivery series'));
       await page.waitForFunction(()=>document.querySelector('#enKpis')?.textContent?.includes('Data unavailable'));
@@ -68,7 +68,7 @@ const routePattern='**/data/energy.json?cb=*';
     for(const width of [1440,390]){   // and without a press: the page recovers by itself when the outage is over
       const page=await browser.newPage({viewport:{width,height:900}});let down=true;
       await page.route(routePattern,route=>down?route.fulfill({status:503,contentType:'text/plain',body:'Simulated snapshot outage'}):route.continue());
-      await page.goto(base,{waitUntil:'domcontentloaded'});
+      await page.goto(base+'?old=1',{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>document.querySelector('#staleBar')?.dataset.state==='unavailable');assert.ok(await page.locator('#staleBar button').isVisible());
       down=false;
       await page.waitForFunction(()=>!!DATA?.generated&&document.querySelector('#staleBar')?.dataset.state!=='unavailable',null,{timeout:20000}).catch(()=>assert.fail('the page recovers without a press'));

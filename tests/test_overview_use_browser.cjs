@@ -16,7 +16,7 @@ const top = Math.floor(Date.now() / HOUR) * HOUR, hour = n => new Date(top - n *
     for (const width of [1200, 390]) for (const [name, g] of Object.entries(cases)) {
       const p = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' }), errors = [], label = `${width} ${name}`, est = name === 'estimated'; p.on('pageerror', e => errors.push(String(e)));
       for (const [f, json] of [['energy', { ...en, grid: g }], ['europe-grid-v1', eg], ['gb-fuel-mix-v1', gb]]) await p.route(`**/data/${f}.json*`, r => r.fulfill({ json }));
-      await p.goto(base, { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 });
+      await p.goto(base + '?old=1', { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 });
       // the page draws itself again with each file that comes, and a press in that very moment is lost: all files first
       await p.waitForLoadState('networkidle'); await p.locator('#ov2 [data-layer=demand]').click(); await p.waitForFunction(() => document.querySelector('#ov2 [data-layer=demand]').getAttribute('aria-pressed') === 'true', null, { timeout: 10000 }).catch(() => { throw Error(label + ': the press on Demand was lost'); });
       const flat = s => s.replace(/\s+/g, ' '), all = async () => flat(await p.locator('#ov2').innerText());
@@ -42,7 +42,7 @@ const top = Math.floor(Date.now() / HOUR) * HOUR, hour = n => new Date(top - n *
     for (const width of [1200, 390]) {
       const p = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' }), errors = [], label = `${width} lost`; p.on('pageerror', e => errors.push(String(e)));
       await p.route('**/data/europe-grid-v1.json*', r => r.fulfill({ status: 404, body: '' })); for (const [f, json] of [['energy', { ...en, grid }], ['gb-fuel-mix-v1', gb]]) await p.route(`**/data/${f}.json*`, r => r.fulfill({ json }));
-      await p.goto(base, { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.locator('#ov2 .ov2-loadnote').waitFor({ timeout: 60000 }); await p.locator('#ov2 [data-layer=demand]').click();
+      await p.goto(base + '?old=1', { waitUntil: 'domcontentloaded' }); await p.locator('#ov2 .ov2-svg').waitFor({ timeout: 60000 }); await p.locator('#ov2 .ov2-loadnote').waitFor({ timeout: 60000 }); await p.locator('#ov2 [data-layer=demand]').click();
       const flat = s => s.replace(/\s+/g, ' '), GONE = /could not be loaded/i, tip = async k => flat(await p.evaluate(k => { document.querySelector(`#ov2 .ov2-shape[data-sel=${k}]`).dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: 200, clientY: 300 })); return document.querySelector('#ov2 .ov2-tip').innerText; }, k));
       const look = async when => { const side = async () => flat(await p.locator('#ov2 .ov2-side').innerText());
         for (const t of [await tip('GB'), await side()]) { assert.match(t, /Demand not known.*Made 30\.0 GW/, `${label} ${when}: ${t}`); assert.doesNotMatch(t, GONE, `${label} ${when}: ${t}`); } assert.match(await tip('FR'), GONE, `${label} ${when}`); };

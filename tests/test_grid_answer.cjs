@@ -3,17 +3,19 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const NOW = Date.parse('2026-12-24T22:50:00Z'), H = 3600e3, iso = h => new Date(NOW - h * H).toISOString();
 const st = (by, flows, more) => ({ grid: { checkedAt: iso(0), since: Object.fromEntries(Object.keys(by).map(k => [k, iso(.2)])), byCountry: by, flows, ...more } });
 const eg = (h, load, mix, net = null) => ({ intervalMinutes: 60, latest: { timeUtc: iso(h), loadMw: load, netImportMw: net, mixMw: mix } }), back = o => ({ countries: {}, flows: {}, backup: { countries: Object.fromEntries(Object.entries(o).map(([k, c]) => [k, { source: 'ENTSO-E', ...c }])) } });
+// every other neighbour of k with a reported 0, so that the reading is whole
+const rest = (k, ...has) => G.TO[k].filter(c => !has.includes(c)).map(c => ({ from: c, to: k, mw: 0 }));
 const see = (d, e, k, gb = null) => G.picture(d, e, gb, k, NOW);
 
 // measured: only borders with other countries count, EN is Great Britain, and the sum has a sign
-const no = st({ NO: { hydro: 11000, wind: 1500, consumption: 16100 } }, [{ from: 'SE3', to: 'NO1', mw: 2000 }, { from: 'NO4', to: 'SE1', mw: 300 }, { from: 'EN', to: 'NO2', mw: 1900 }, { from: 'NO2', to: 'NO1', mw: 900 }]);
+const no = st({ NO: { hydro: 11000, wind: 1500, consumption: 16100 } }, [{ from: 'SE3', to: 'NO1', mw: 2000 }, { from: 'NO4', to: 'SE1', mw: 300 }, { from: 'EN', to: 'NO2', mw: 1900 }, { from: 'NO2', to: 'NO1', mw: 900 }, ...rest('NO', 'SE', 'GB')]);
 let P = see(no, null, 'NO'); assert.deepEqual([P.kind, P.net, P.b.nb], ['measured', 3600, [{ k: 'GB', mw: 1900 }, { k: 'SE', mw: 1700 }]]); assert.equal(P.make.made, 12500); assert.equal(P.gap, null);
 assert.equal(G.netText(P), 'Takes in 3.6 GW, most from Great Britain (1.9 GW).'); assert.equal(G.madeText(P.make), 'mostly from water (88 %)');
 // a border whose direction is not certain: no sum is made
 P = see(st(no.grid.byCountry, no.grid.flows, { flowsUnconfirmed: [{ areas: ['NO2', 'DK1'], mw: 800 }] }), null, 'NO'); assert.deepEqual([P.kind, P.net, P.b.unsure], ['part', null, [{ k: 'DK', mw: 800 }]]); assert.match(G.netText(P), /do not know/);
 
 // what is made and used is the figure every page shows; Statnett's own reading only when that one is older than 7 hours
-const se = st({ SE: { hydro: 12900, nuclear: 5960, consumption: 19140 } }, [{ from: 'SE4', to: 'DK2', mw: 4300 }]);
+const se = st({ SE: { hydro: 12900, nuclear: 5960, consumption: 19140 } }, [{ from: 'SE4', to: 'DK2', mw: 4300 }, ...rest('SE', 'DK')]);
 P = see(se, back({ SE: eg(2, 14100, { hydro: 13200, nuclear: 5960 }) }), 'SE'); assert.deepEqual([P.make.src, P.make.used, P.net, P.gap], ['ENTSO-E', 14100, -4300, null]);
 P = see(se, back({ SE: eg(12, 14100, { hydro: 13200, nuclear: 5960 }) }), 'SE'); assert.equal(P.make.src, 'Statnett');
 // Statnett's use for Sweden is wrong: never shown, but worked out from made and the borders, and called an estimate; not known without certain borders
@@ -23,7 +25,13 @@ const N = require('../generation-now.js'), two = { ...se.grid, byCountry: { ...s
 assert.equal(N.useTogether(two), 'about 30,700 MW used (Sweden estimated)'); assert.equal(N.useTogether({ ...two, flows: [] }), 'use not known now'); assert.equal(N.useTogether({ byCountry: { NO: { hydro: 1, consumption: 16100 } } }), '16,100 MW used'); assert.equal(N.useTogether(null), 'use not known now');
 let all = N.newest(null, two, null, NOW); assert.deepEqual([], Object.keys(all)); all = N.newest(null, { grid: two }, null, NOW); assert.deepEqual([all.SE.loadMw, all.SE.loadKind, all.NO.loadMw, all.NO.loadKind], [14560, 'estimated', 16100, 'measured']);
 // figures from the same hour that do not add up are said to: 16100 used, 11000 made, 1000 taken in
-P = see(st({ NO: { hydro: 11000, consumption: 16100 } }, [{ from: 'SE3', to: 'NO1', mw: 1000 }]), null, 'NO'); assert.equal(P.gap, 4100);
+P = see(st({ NO: { hydro: 11000, consumption: 16100 } }, [{ from: 'SE3', to: 'NO1', mw: 1000 }, ...rest('NO', 'SE')]), null, 'NO'); assert.equal(P.gap, 4100);
+// a cable that Statnett's reading does not have (it writes 0 for Norway's sea cables, and zeros are not in our file) is missing, never zero: no total
+const land = st(no.grid.byCountry, [{ from: 'SE3', to: 'NO1', mw: 2700 }, { from: 'FI', to: 'NO4', mw: 30 }]); P = see(land, null, 'NO'); assert.deepEqual([P.kind, P.net, P.gap, P.b.gone], ['part', null, null, ['DK', 'DE', 'NL', 'GB']]);
+// then the reading with the most borders is used, although it is a little older; and a whole one goes before both
+const more = (net, nb, missing) => ({ countries: {}, flows: { NO: { intervalMinutes: 60, source: 'ENTSO-E', missing, neighbours: Object.keys(nb).map(c => ({ id: c, code: c })), latest: { timeUtc: iso(2), netImportMw: net, byNeighbourMw: nb } } } });
+P = see(land, more(null, { SE: 2664, DE: 1210, DK: 254, NL: 357, FI: 33 }, ['GB']), 'NO'); assert.deepEqual([P.b.src, P.net, P.b.gone, P.b.nb.length], ['ENTSO-E', null, ['GB'], 5]);
+P = see(land, more(5000, { SE: 2664, DE: 1210, DK: 254, NL: 357, FI: 33, GB: 482 }, []), 'NO'); assert.deepEqual([P.b.src, P.kind, P.net], ['ENTSO-E', 'measured', 5000]);
 
 // estimated: a direction only when the gap is larger than the country's own usual error, and 5 %
 const one = (k, load, made) => see(null, back({ [k]: eg(2, load, { gas: made }) }), k);
@@ -48,6 +56,12 @@ assert.deepEqual(Object.keys(L).sort(), ['DE-ES', 'DE-FR']); assert.deepEqual([L
 const age = h => new Date(Date.now() - h * H).toISOString(), two2 = { flows: { FR: { ...flows(0), latest: { timeUtc: age(8), byNeighbourMw: { germany: -9000 } } }, DE: { neighbours: [{ id: 'france', code: 'FR' }], latest: { timeUtc: age(2), byNeighbourMw: { france: 8000 } } } } };
 assert.deepEqual([N.links(two2)['DE-FR'].mw, N.links(two2, 7 * H)['DE-FR'].mw], [9000, 8000]);
 L = N.links({ flows: { FR: flows(30), PL: flows(30) } }); assert.deepEqual([Object.keys(L).sort(), L['DE-FR'].src], [['DE-FR', 'DE-PL'], 'Energy-Charts']); assert.deepEqual(N.links(null), {});
+// each link names its own source: the border with Great Britain comes from Elexon, also where the rest of the country is ENTSO-E's
+L = N.links({ backup: { flows: { FR: { source: 'ENTSO-E', neighbours: [{ id: 'DE', code: 'DE', source: 'ENTSO-E' }, { id: 'GB', code: 'GB', source: 'Elexon' }], latest: { timeUtc: iso(1), byNeighbourMw: { DE: 100, GB: -600 } } } } } });
+assert.deepEqual([L['DE-FR'].src, L['FR-GB'].src, L['FR-GB'].from, L['FR-GB'].mw], ['ENTSO-E', 'Elexon', 'FR', 600]);
+// Ireland has only cables to Great Britain: Elexon is named and linked
+P = see(null, { backup: { countries: {}, flows: { IE: { source: 'Elexon', intervalMinutes: 60, missing: [], neighbours: [{ id: 'GB', code: 'GB', source: 'Elexon' }], latest: { timeUtc: iso(1), netImportMw: 775, byNeighbourMw: { GB: 775 } } } } } }, 'IE');
+assert.deepEqual([P.b.src, /elexon/.test(P.b.url), P.net], ['Elexon', true, 775]);
 P = see(null, back({ FR: eg(9, 50000, { gas: 60000 }) }), 'FR'); assert.deepEqual([P.make, P.kind], [null, 'none']); assert.ok(P.lastMake);
 const nothing = see(null, null, 'FR'); assert.deepEqual([nothing.make, nothing.kind, nothing.net], [null, 'none', null]);
 

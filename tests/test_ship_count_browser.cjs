@@ -17,7 +17,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); assert.ok(parseFloat(await p.locator('#pw-note').evaluate(e => getComputedStyle(e).fontSize)) >= 13);
       if (shots) await p.locator('#chokepoints').screenshot({path: `${shots}/oil-${width}.png`}); assert.deepEqual(errors, []); await p.close();
     }
-    { const {p, errors} = await page(1200, make(true)); await p.goto(base, {waitUntil: 'domcontentloaded'}); await p.locator('#ov2w').scrollIntoViewIfNeeded(); await p.locator('#ov2w-choke .ov2-smgrid').waitFor({timeout: 60000});
+    { const {p, errors} = await page(1200, make(true)); await p.goto(base + '?old=1', {waitUntil: 'domcontentloaded'}); await p.locator('#ov2w').scrollIntoViewIfNeeded(); await p.locator('#ov2w-choke .ov2-smgrid').waitFor({timeout: 60000});
       assert.match(await p.locator('#ov2w-choke').innerText(), /Tankers counted[\s\S]*does not mean no traffic/); assert.deepEqual(errors, []); await p.close(); }
     { const {p, errors} = await page(1200, make(false)); await p.goto(base + 'oil.html', {waitUntil: 'domcontentloaded'}); await p.locator('#pw-kpis > *').first().waitFor({timeout: 30000}); assert.equal(await p.locator('#pw-note').isVisible(), false, 'traffic as before: no note'); assert.deepEqual(errors, []); await p.close(); }
     console.log('ship count on the pages ok');

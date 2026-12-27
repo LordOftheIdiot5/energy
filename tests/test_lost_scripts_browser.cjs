@@ -12,7 +12,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = pr
     p.on('pageerror', e => errors.push(String(e))); p.on('request', r => { if (r.isNavigationRequest() && r.frame() === p.mainFrame()) pages++; if (/[?&]again=/.test(r.url()) && r.url().startsWith(base)) again.push(new URL(r.url()).pathname); });
     for (const [name, how] of Object.entries(block)) await p.route(u => u.pathname.endsWith('/' + name), async r => { const n = asked[name] = (asked[name] || 0) + 1, h = how(n);
       if (h === 'lost') return r.abort(); if (h === 'hangs') return; if (h > 0) await new Promise(x => setTimeout(x, h)); return r.continue().catch(() => {}); });
-    if (before) await before(p); await p.goto(base + 'index.html' + hash, {waitUntil: 'commit'});
+    if (before) await before(p); await p.goto(base + 'index.html?old=1' + hash, {waitUntil: 'commit'});
     return {p, errors, asked, again, pages: () => pages, notes: p.locator('.en-lost:visible'), key: () => p.evaluate(() => sessionStorage.getItem('nordl-loaded-again')), end: () => c.close(),
       settled: () => p.waitForFunction(() => document.readyState === 'complete', null, {timeout: 60000})};
   }

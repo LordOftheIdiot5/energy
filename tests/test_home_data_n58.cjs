@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 fs.mkdirSync('visual-audit/n58',{recursive:true});
 try{for(const width of [1920,1440,390]){
  const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto(base,{waitUntil:'domcontentloaded'});
+ await page.goto(base+'?old=1',{waitUntil:'domcontentloaded'});
  for(const id of ['grid','fuels']){
   const p=page.locator('#preview-'+id);
   await page.waitForFunction(id=>['available','degraded'].includes(document.getElementById('preview-'+id)?.dataset.previewStatus),id,{timeout:30000});

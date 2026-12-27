@@ -20,7 +20,7 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
 
       // ---- overview: on from the start, on Great Britain, with words for what is not known
       const dots = p.locator('#ov2 .ov2-cutdots .ov2-cut'), line = p.locator('#ov2 .ov2-cuts'), chip = p.locator('#ov2 [data-cuts]');
-      const open = async () => { await p.goto(base, {waitUntil: 'domcontentloaded'}); await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000}); await p.evaluate(() => document.querySelector('#ov2 .ov2-mapcard').scrollIntoView()); await line.locator('a').waitFor({timeout: 30000}); };
+      const open = async () => { await p.goto(base + '?old=1', {waitUntil: 'domcontentloaded'}); await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000}); await p.evaluate(() => document.querySelector('#ov2 .ov2-mapcard').scrollIntoView()); await line.locator('a').waitFor({timeout: 30000}); };
       await open();
       assert.equal(await dots.count(), drawn);
       assert.equal(await chip.getAttribute('aria-pressed'), 'true');

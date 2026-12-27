@@ -2,18 +2,18 @@
 // a long outage is said in the part itself with "Try again"; one request at a time per file; a second source is used at once.
 const { chromium } = require('playwright'), a = require('node:assert/strict');
 const only = process.env.ONLY, base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
-const PAGES = [['solar-wind.html', 'main'], ['index.html#market', '#market'], ['index.html#hydro', '#hydro'], ['index.html#hydroLab', '#hydroLab'], ['index.html#plants', '#plants'], ['index.html#grid', '#grid'], ['index.html#gridHistory', '#gridHistory'],
+const PAGES = [['solar-wind.html', 'main'], ['index.html#market', '#market'], ['index.html#hydro', '#hydro'], ['index.html#hydroLab', '#hydroLab'], ['index.html#plants', '#plants'], ['index.html?old=1#grid', '#grid'], ['index.html#gridHistory', '#gridHistory'],
   ['index.html#news', '#news'], ['index.html#sources', '#sources'], ['index.html#datasets', '#datasets']];
 const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.json$/.test(x.pathname) ? x.pathname.slice(1) : null; };
 (async () => {
   const b = await chromium.launch();
-  async function open(url, answer, width = 1200, o = {}) {
+  async function open(url, answer, width = 1200, { at, ...o } = {}) {   // at: the page's clock stands still at this time; its waits still run
     const c = await b.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo', ...o }), p = await c.newPage(), asked = {}, now = {}, most = {}, errors = [], broken = [];
     p.on('requestfailed', r => { if (!file(r.url()) && r.url().startsWith(base)) broken.push(r.url().slice(base.length) + ' ' + r.failure().errorText); });
     p.on('pageerror', e => errors.push(String(e)));
     await p.route(u => !!file(u.href), async r => { const k = file(r.request().url()); asked[k] = (asked[k] || 0) + 1; return answer(r, k, asked[k]); });
     const exact = r => file(r.url()) && r.url(), gone = r => { const k = exact(r); if (k) now[k]--; }; p.on('request', r => { const k = exact(r); if (k) { now[k] = (now[k] || 0) + 1; most[k] = Math.max(most[k] || 0, now[k]); } }); p.on('requestfinished', gone); p.on('requestfailed', gone);
-    await p.goto(base + url, { waitUntil: 'commit' });
+    if (at) await p.clock.setFixedTime(at); await p.goto(base + url, { waitUntil: 'commit' });
     return { c, p, asked, most, errors, broken };
   }
   const unfold = p => p.evaluate(() => { for (let i = 0; i < 3; i++) document.querySelectorAll('details:not([open])').forEach(d => { if (d.parentElement.getClientRects().length) d.open = true; }); });
@@ -23,9 +23,9 @@ const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.j
   async function settled(p, s) { let t = '', same = 0; for (let i = 0; i < 60 && same < 3; i++) { await p.waitForTimeout(1000); const n = await read(p, s); same = n === t && n.length > 200 && !/\bLoading\b|\bChecking\b|trying again by itself/.test(n) ? same + 1 : 0; t = n; } return t; }
   try {
     for (const [url, sel] of only ? (only[0] === '#' ? PAGES.filter(x => x[1] === only) : []) : PAGES) {
-      const text = [];
+      const text = [], at = new Date();   // both runs at the same time, so "delayed (207 min)" is the same in both
       for (const lose of [false, true]) {
-        const v = await open(url, (r, k, n) => lose && n === 1 ? r.abort() : r.continue()); await v.p.waitForTimeout(1500); await unfold(v.p); let t = await settled(v.p, sel);
+        const v = await open(url, (r, k, n) => lose && n === 1 ? r.abort() : r.continue(), 1200, { at }); await v.p.waitForTimeout(1500); await unfold(v.p); let t = await settled(v.p, sel);
         const due = () => Object.entries(v.asked).some(([k, n]) => n < 2 && !/eia-state/.test(k)); for (let i = 0; lose && i < 20 && due(); i++) await v.p.waitForTimeout(1000);
         await unfold(v.p); t = await settled(v.p, sel); text.push(t);   // folds that came late too
         a.deepEqual(v.errors, [], url); for (const [k, n] of Object.entries(v.most)) a.equal(n, 1, `${url}: ${k} asked for once at a time`);

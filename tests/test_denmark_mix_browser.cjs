@@ -19,7 +19,7 @@ const ago = h => new Date(Date.now() - h * 3600e3).toISOString();
       p.on('pageerror', e => errors.push(String(e)));
       await p.route('**/data/energy.json*', r => r.fulfill({json: {...energy, grid: g}}));
       await p.route('**/data/europe-grid-v1.json*', r => r.fulfill({json: eu}));
-      await p.goto(base, {waitUntil: 'domcontentloaded'});
+      await p.goto(base + '?old=1', {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       await p.locator('#ov2 [data-layer=ren]').click();
       // found, shown and read in one step: between two steps the page may redraw or see the real mouse, and closes the box

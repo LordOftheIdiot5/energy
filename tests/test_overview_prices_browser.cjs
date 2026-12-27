@@ -26,7 +26,7 @@ const day = (offset, eur) => { const start = Math.floor(now / HOUR) * HOUR - 6 *
       p.on('pageerror', e => errors.push(String(e)));
       await p.route('**/data/energy.json*', async r => { const res = await r.fetch(), j = await res.json(); await r.fulfill({response: res, json: {...j, zones: [], europe}}); });
       await p.route('**/data/archive/day-ahead/**', r => r.fulfill({status: 404, body: ''}));
-      await p.goto(base, {waitUntil: 'domcontentloaded'});
+      await p.goto(base + '?old=1', {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       await p.locator('#ov2 [data-layer=price]').click();
       const labels = await p.locator('#ov2 .ov2-svg .ov2-col').evaluateAll(a => a.map(x => x.getAttribute('aria-label')));

@@ -26,7 +26,7 @@ const ago = h => new Date(Date.now() - h * 3600e3).toISOString(), hour = h => ne
       await p.route('**/data/energy.json*', r => r.fulfill({json: {...energy, grid: g}}));
       await p.route('**/data/europe-grid-v1.json*', r => r.fulfill({json: doc}));
       await p.route('**/data/gb-fuel-mix-v1.json*', r => r.fulfill({json: {rows: []}}));   // the hour axis must not hang on Britain's hours
-      await p.goto(base, {waitUntil: 'domcontentloaded'});
+      await p.goto(base + '?old=1', {waitUntil: 'domcontentloaded'});
       await p.locator('#ov2 .ov2-svg').waitFor({timeout: 60000});
       await p.locator('#ov2 [data-layer=ren]').click();
       // hover and read in one step: the page draws itself again while data arrives, and that closes the box

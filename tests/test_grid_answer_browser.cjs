@@ -9,7 +9,8 @@ const EUR = { NO1: 60, NO2: 70, NO3: 30, NO4: 20, NO5: 60, SE1: 25, SE2: 25, SE3
 const PRICES = d => d.zones.map(z => ({ ...z, today: { ...z.today, hourStartsUtc: starts, eur: starts.map(() => EUR[z.zone] / 1000), local: starts.map(() => 1), hours: starts.map((_, i) => i) } }));
 const ENERGY = d => ({ ...d, generated: iso(0), zones: PRICES(d), grid: { checkedAt: iso(0), source: 'Statnett driftsdata', sourceUrl: 'https://driftsdata.statnett.no/', generation: 12556, renewableShare: 90, mix: { hydro: 11000, wind: 1500, consumption: 16170 }, since: { NO: iso(.3), SE: iso(.3) },
   byCountry: { NO: { hydro: 11000, wind: 1500, thermal: 56, consumption: 16170 }, SE: { hydro: 10455, wind: 1085, nuclear: 5963, other: 1362, consumption: 19142 } },
-  flows: [{ from: 'SE3', to: 'NO1', mw: 1384 }, { from: 'SE2', to: 'NO3', mw: 336 }, { from: 'DE', to: 'NO2', mw: 1078 }, { from: 'EN', to: 'NO2', mw: 1014 }, { from: 'NO2', to: 'NO1', mw: 900 }, { from: 'SE4', to: 'DK2', mw: 2580 }] } });
+  flows: [{ from: 'SE3', to: 'NO1', mw: 1384 }, { from: 'SE2', to: 'NO3', mw: 336 }, { from: 'DE', to: 'NO2', mw: 1078 }, { from: 'EN', to: 'NO2', mw: 1014 }, { from: 'NO2', to: 'NO1', mw: 900 }, { from: 'SE4', to: 'DK2', mw: 2580 },
+    ...['FI', 'DK1', 'NL'].map(c => ({ from: c, to: 'NO2', mw: 0 })), ...['FI', 'DE', 'PL', 'LT'].map(c => ({ from: c, to: 'SE4', mw: 0 }))] } });   // reported 0: the readings are whole
 const GRID = d => ({ ...d, hourlyFields: F, countries: { GR: land(20, 6000, { gas: 3000, windOnshore: 1500 }, 'Europe/Athens') }, flows: { AT: { name: 'Austria', intervalMinutes: 15, timezone: 'Europe/Vienna', neighbours: [{ id: 'germany', code: 'DE' }], latest: { timeUtc: hour(27), netImportMw: 500, byNeighbourMw: { germany: 500 } }, hourly: [] } },
   backup: { provider: 'ENTSO-E', countries: { NO: land(2, 16000, { hydro: 11000, windOnshore: 1200, gas: 200 }, 'Europe/Oslo'), SE: land(2, 14128, { nuclear: 5957, hydro: 9500, windOnshore: 2400, other: 1300 }, 'Europe/Stockholm'), FR: land(2, 47400, { nuclear: 49000, windOnshore: 14000 }, 'Europe/Paris'), AT: land(2, 7976, { hydro: 4881, windOnshore: 2600 }, 'Europe/Vienna'), ES: land(2, 19700, { nuclear: 10000, gas: 9400 }, 'Europe/Madrid') } } });
 
@@ -22,7 +23,7 @@ async function run(width) {
       await p.clock.install({ time: NOW }); const change = (name, how) => p.route(`**/data/${name}*`, async r => r.fulfill({ json: how(await file(name)) }));
       await change('energy.json', ENERGY); if (broken) await p.route('**/data/europe-grid-v1.json*', r => r.abort()); else await change('europe-grid-v1.json', GRID);
       if (noPortal) await p.route('**/portal.js*', r => r.abort());
-      await p.goto(base + 'index.html' + hash, { waitUntil: 'domcontentloaded' }); return { c, p, errors };
+      await p.goto(base + 'index.html?old=1' + hash, { waitUntil: 'domcontentloaded' }); return { c, p, errors };
     };
     const { p, errors } = await open('#grid'), text = s => p.locator(s).innerText(), pick = async k => { await p.locator('#gaCountry').selectOption(k); await p.waitForTimeout(100); };
     await p.locator('#gaAnswer .ga-say').first().waitFor({ timeout: 30000 }); await p.waitForFunction(() => document.querySelector('#gaWhy dl'), null, { timeout: 30000 }).catch(() => {});
@@ -63,7 +64,7 @@ async function run(width) {
     { // the figures arrive before this page's scripts, as on a slow line: the use of the Nordic countries is still filled in
       const p = await browser.newPage({ viewport: { width, height: 844 } }); await p.route('**/portal.js*', async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue(); });
       const now = await file('energy.json'); await p.route('**/data/energy.json*', r => r.fulfill({ json: now }));
-      await p.goto(base + 'index.html#grid', { waitUntil: 'commit' }); await p.waitForFunction(() => document.getElementById('nordicUse'), null, { timeout: 45000 }); assert.equal(await p.locator('#nordicUse').textContent(), '', 'the figures came first');
+      await p.goto(base + 'index.html?old=1#grid', { waitUntil: 'commit' }); await p.waitForFunction(() => document.getElementById('nordicUse'), null, { timeout: 45000 }); assert.equal(await p.locator('#nordicUse').textContent(), '', 'the figures came first');
       await p.waitForFunction(() => /MW used/.test(document.getElementById('nordicUse').textContent), null, { timeout: 8000 }).catch(() => assert.fail('the use is filled in when the scripts come')); await p.close(); }
     console.log('PASS generation and flows', width);
   } finally { await browser.close(); }

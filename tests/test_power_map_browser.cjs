@@ -9,7 +9,7 @@ const REGIONS = { world: 'World', europe: 'Europe', 'north-america': 'North Amer
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   // 1) the left menu links to the region maps
   const home = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await home.goto(base, { waitUntil: 'domcontentloaded' });
+  await home.goto(base + '?old=1', { waitUntil: 'domcontentloaded' });
   const hrefs = await home.evaluate(() => [...document.querySelectorAll('#enNav a[href^="power-map.html"]')].map(a => [a.textContent.trim(), a.getAttribute('href')]));
   assert.deepStrictEqual(hrefs.map(h => h[1]), Object.keys(REGIONS).map(k => 'power-map.html?region=' + k), 'menu links: ' + JSON.stringify(hrefs));
   assert.strictEqual(await home.locator('#enNav [data-overview-nav]').count(), 0, 'no region link still opens the Overview');

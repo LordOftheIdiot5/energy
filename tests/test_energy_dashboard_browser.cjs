@@ -12,7 +12,7 @@ const base=process.env.ENERGY_TEST_URL||'http://127.0.0.1:8782/';
    p.on('pageerror',e=>errors.push(e.message));
    // The Norway control-room panel is the fallback page now (shown when overview-v2.js cannot load); block it to test that page.
    await p.route('**/overview-v2.js*',r=>r.abort());
-   await p.goto(base+'?scope=country%3ANOR#overview',{waitUntil:'domcontentloaded'});
+   await p.goto(base+'?old=1&scope=country%3ANOR#overview',{waitUntil:'domcontentloaded'});
    const cards=p.locator('#roomHeadlineCards');
    await cards.locator('[data-count]').waitFor();
    assert.match(await cards.innerText(),/Production subtotal/i);

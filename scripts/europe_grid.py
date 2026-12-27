@@ -744,7 +744,7 @@ def write(path: Path, doc: dict):
 
 
 def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, budget=None,
-            backup=None):
+            backup=None, cables=None):
     now = (now or datetime.now(timezone.utc)).replace(microsecond=0)
     path = Path(root) / NAME
     previous = {}
@@ -759,7 +759,8 @@ def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, b
     fresh, report = collect(previous, now, get=get, clock=clock, sleep=sleep, budget=budget)
     doc = merge(previous, fresh, now)
     doc["backup"] = grid_backup.section(doc["countries"], doc["flows"], previous.get("backup"), list(GROUPS),
-                                        HOURLY_FIELDS, now, backup or grid_backup.fetch)
+                                        HOURLY_FIELDS, now, backup or grid_backup.fetch,
+                                        cables or (None if backup else grid_backup.fetch_cables))
     for code, row in doc["countries"].items():   # no new answer in this run, and not shown from ENTSO-E either
         if code not in fresh["countries"] and code not in doc["backup"]["countries"]:
             doc["countries"][code] = recheck(row)
