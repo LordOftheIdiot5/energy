@@ -90,7 +90,7 @@
       if (i >= 0 && t.eur[i] != null && now - Date.parse(t.hourStartsUtc[i]) <= 3600e3) (prices[z.country] = prices[z.country] || []).push(t.eur[i] * 1000);
     });
     Object.keys(prices).forEach(cc => { const a = prices[cc]; if (live[cc]) live[cc].price = a.reduce((x, y) => x + y, 0) / a.length; else live[cc] = { price: a.reduce((x, y) => x + y, 0) / a.length }; });
-    const flows = Object.values(NordlGeneration.links(eg)).filter(f => now - Date.parse(f.at) <= FRESH_MS);
+    const flows = Object.values(NordlGeneration.links(eg, FRESH_MS));
     let freq = null; const fq = eg && eg.frequency && eg.frequency.latest;
     if (fq && fq.hz && now - Date.parse(fq.timeUtc) <= 3600e3) freq = fq;
     return { live, flows, freq };

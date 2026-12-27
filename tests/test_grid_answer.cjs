@@ -42,9 +42,11 @@ const both = (f, o) => { const e = { ...back({ FR: eg(2, 50000, { gas: 60000 }) 
 P = see(null, both(est(2, { DE: -7000, ES: -3000 })), 'FR'); assert.deepEqual([P.kind, P.net, P.b.src], ['measured', -10000, 'ENTSO-E']);
 P = see(null, both(est(2, { DE: -7000 }, ['ES', 'GB'])), 'FR'); assert.deepEqual([P.kind, P.net, P.b.net, P.b.gone], ['estimated', -10000, null, ['ES', 'GB']]); assert.match(G.netText(P), /Not every border has a figure/);
 P = see(null, { ...both(est(2, { DE: -7000 }, ['GB'])), backup: { countries: {}, flows: { FR: est(2, { DE: -7000 }, ['GB']) } } }, 'FR'); assert.deepEqual([P.kind, P.net], ['part', null]);
-// every page: a border once, the newer side counts, and rows left a day behind are not shown next to today's
+// every page: a border once, from the first country that has it, a row past the page's limit never stands in the way of the other side, and rows left a day behind are not shown next to today's
 let L = N.links(both(est(2, { DE: -7000 }), { DE: est(3, { ES: 5 }, [], { neighbours: [{ id: 'ES', code: 'ES' }, { id: 'FR', code: 'FR' }], latest: { timeUtc: iso(1), byNeighbourMw: { FR: 6500, ES: 5 } } }) }));
-assert.deepEqual(Object.keys(L).sort(), ['DE-ES', 'DE-FR']); assert.deepEqual([L['DE-FR'].from, L['DE-FR'].to, L['DE-FR'].mw, L['DE-FR'].src], ['FR', 'DE', 6500, 'ENTSO-E']);
+assert.deepEqual(Object.keys(L).sort(), ['DE-ES', 'DE-FR']); assert.deepEqual([L['DE-FR'].from, L['DE-FR'].to, L['DE-FR'].mw, L['DE-FR'].src], ['FR', 'DE', 7000, 'ENTSO-E']);
+const age = h => new Date(Date.now() - h * H).toISOString(), two2 = { flows: { FR: { ...flows(0), latest: { timeUtc: age(8), byNeighbourMw: { germany: -9000 } } }, DE: { neighbours: [{ id: 'france', code: 'FR' }], latest: { timeUtc: age(2), byNeighbourMw: { france: 8000 } } } } };
+assert.deepEqual([N.links(two2)['DE-FR'].mw, N.links(two2, 7 * H)['DE-FR'].mw], [9000, 8000]);
 L = N.links({ flows: { FR: flows(30), PL: flows(30) } }); assert.deepEqual([Object.keys(L).sort(), L['DE-FR'].src], [['DE-FR', 'DE-PL'], 'Energy-Charts']); assert.deepEqual(N.links(null), {});
 P = see(null, back({ FR: eg(9, 50000, { gas: 60000 }) }), 'FR'); assert.deepEqual([P.make, P.kind], [null, 'none']); assert.ok(P.lastMake);
 const nothing = see(null, null, 'FR'); assert.deepEqual([nothing.make, nothing.kind, nothing.net], [null, 'none', null]);

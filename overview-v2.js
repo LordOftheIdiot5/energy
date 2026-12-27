@@ -256,7 +256,7 @@
     pcodes.forEach(k => { const p = priceAt(k, nowKey); if (p != null) put(k, { price: p }); });
     const zones = Object.values(zinfo).filter(z => zh[z.zone][nowKey] != null).map(z => Object.assign({ eur: zh[z.zone][nowKey] }, z)).sort((a, b) => a.eur - b.eur);
     // 5) Cross-border flows now (Energy-Charts per neighbour, ENTSO-E while it is hours behind; Statnett zone links netted per country)
-    const pairs = Object.fromEntries(Object.entries(NordlGeneration.links(eg)).filter(([, f]) => now - Date.parse(f.at) <= STALE_MS)), EF = NordlGeneration.flows(eg);
+    const pairs = NordlGeneration.links(eg, STALE_MS), EF = NordlGeneration.flows(eg);
     const net = {}, linkNet = {};
     if (g && g.flows && now - Date.parse(g.checkedAt) < STALE_MS) g.flows.forEach(fl => {
       // Statnett zone names: 'EN' is England (the North Sea Link), so it counts as GB

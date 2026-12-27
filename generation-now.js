@@ -63,11 +63,11 @@
     const all = Object.assign({}, eg && eg.flows, eg && eg.backup && eg.backup.flows), at = f => (f && f.latest ? Date.parse(f.latest.timeUtc) : NaN);
     const top = Math.max(...Object.values(all).map(at).filter(isFinite)); return Object.fromEntries(Object.entries(all).filter(([, f]) => top - at(f) <= 7 * 3600e3));
   }
-  // every border once: { from, to, mw, at, src }; when both sides have it, the newer reading counts
-  function links(eg) {
-    const out = {}; Object.entries(flows(eg)).forEach(([k, f]) => { const code = Object.fromEntries((f.neighbours || []).map(n => [n.id, n.code]));
-      Object.entries(f.latest.byNeighbourMw || {}).forEach(([id, mw]) => { const o = code[id]; if (!o || mw == null) return; const key = [k, o].sort().join('-'), had = out[key];
-        if (!had || Date.parse(f.latest.timeUtc) > Date.parse(had.at)) out[key] = { from: mw > 0 ? o : k, to: mw > 0 ? k : o, mw: Math.abs(mw), at: f.latest.timeUtc, src: f.source || 'Energy-Charts' }; }); });
+  // every border once: { from, to, mw, at, src }, from the first country that has it; rows older than the page's own limit are not used
+  function links(eg, limitMs) {
+    const out = {}; Object.entries(flows(eg)).forEach(([k, f]) => { if (limitMs && Date.now() - Date.parse(f.latest.timeUtc) > limitMs) return; const code = Object.fromEntries((f.neighbours || []).map(n => [n.id, n.code]));
+      Object.entries(f.latest.byNeighbourMw || {}).forEach(([id, mw]) => { const o = code[id]; if (!o || mw == null) return; const key = [k, o].sort().join('-');
+        if (!out[key]) out[key] = { from: mw > 0 ? o : k, to: mw > 0 ? k : o, mw: Math.abs(mw), at: f.latest.timeUtc, src: f.source || 'Energy-Charts' }; }); });
     return out;
   }
   return { flows, links, newest, early, marked, FIRST, share, gbMix, use, useTogether, LIMIT_MS };
