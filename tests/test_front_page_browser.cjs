@@ -32,6 +32,13 @@ let n = 0; const ok = name => { n++; console.log('ok -', name); };
       assert.deepEqual(errors, [], label); assert.ok(r.wide <= 0, `${label}: ${r.wide} px too wide`); assert.deepEqual(r.small, [], `${label}: text under 14 px`); assert.deepEqual(r.low, [], `${label}: buttons under 44 px`);
       assert.equal(r.h1, 1); assert.ok(r.title.length > 10); assert.ok(r.shapes > 40); await p.close(); ok(`${label}: fits, readable, "${r.title}"`);
     }
+    const bad = [];
+    // the left column has room above the buttons in every view, also on a low screen, and does not reach the middle of the map
+    for (const [w, h] of [[1440, 900], [1280, 720]]) { const { p } = await open(w, h, 'light'); await p.waitForTimeout(900);
+      for (const k of await p.locator('[data-map]').evaluateAll(a => a.map(b => b.dataset.map))) { await p.locator(`[data-map=${k}]`).click(); await p.waitForTimeout(250);
+        const r = await p.evaluate(() => { const b = q => document.querySelector(q).getBoundingClientRect(), s = b('.nl-m-stage'), say = b('.nl-m-say'), key = b('.nl-m-key'), v = b('[data-row=views]'); return { top: Math.round(say.top - s.top), gap: Math.round(v.top - Math.max(say.bottom, key.bottom)), right: +(key.right / innerWidth).toFixed(2) }; });
+        if (!(r.top >= 0 && r.gap >= 0 && r.right < .36)) bad.push(`${w}x${h} ${k}: ${JSON.stringify(r)}`); } await p.close(); }
+    assert.deepEqual(bad, []); ok('the left column fits in every view');
     {
       const { p, errors } = await open(1440, 900, 'dark'), text = async q => flat(await p.locator(q).first().innerText());
       await p.locator('.fp-gasuse .fp-bars').first().waitFor({ timeout: 20000 });
@@ -47,7 +54,7 @@ let n = 0; const ok = name => { n++; console.log('ok -', name); };
         if (coloured && k !== 'flows') assert.ok(m.texts > 8, `${k}: ${m.texts} figures on the map`); if (!['flows', 'outages'].includes(k)) assert.equal(f.length, 4, k + ' figures'); assert.ok(!f.some(t => /NaN|undefined|…|null/.test(t)), `${k}: ${f}`); assert.doesNotMatch(await text('.nl-m-say'), /NaN|undefined/);
       }
       assert.ok(heads.size > 7, [...heads].join(' | ')); ok('ten map buttons, and the parts that must not be lost');
-      await press('gas'); await p.locator('.nl-m-ly summary').click(); await p.locator('.nl-m-ly input[value=centres]').check(); assert.deepEqual((await p.evaluate(() => NordlFront.frame.state().on)).sort(), ['centres', 'pipes', 'plants']); assert.match(await text('.nl-m-key'), /OpenStreetMap/);
+      await press('gas'); await p.locator('.nl-m-ly summary').click(); await p.locator('.nl-m-ly input[value=centres]').check(); assert.deepEqual((await p.evaluate(() => NordlFront.frame.state().on)).sort(), ['centres', 'pipes', 'plants']); assert.match(await p.locator('.nl-m-key').textContent(), /OpenStreetMap/);
       await p.keyboard.press('Escape'); assert.equal(await p.locator('.nl-m-ly').getAttribute('open'), null); ok('layers can be combined');
       await press('ren'); await p.locator('.nl-m-card select').selectOption('NO'); await p.waitForFunction(() => !/Loading/.test(document.querySelector('.nl-m-cardin').textContent), null, { timeout: 15000 });
       const joined = await text('.nl-m-cardin'); for (const t of [/renewable/, /used|use not known/, /capacity in the 2021 list/, /Data centres/, /Out of service now/, /All its figures and sources/]) assert.match(joined, t); if (shots) await p.screenshot({ path: `${shots}/card.png` });
@@ -62,7 +69,7 @@ let n = 0; const ok = name => { n++; console.log('ok -', name); };
       await press('overview'); const hours = +(await p.locator('.nl-m-play input').getAttribute('max')); assert.ok(hours > 6); let none = 0;
       for (const i of [0, Math.floor(hours / 2), hours - 1]) {
         await p.locator('.nl-m-play input').evaluate((e, i) => { e.value = i; e.dispatchEvent(new Event('input', { bubbles: true })); }, i); await p.waitForTimeout(80);
-        const m = await report(), key = await text('.nl-m-key'); assert.ok(m.colours > 1); if (!m.lines) { none++; assert.match(key, /No flow figures for this hour/); } else assert.doesNotMatch(key, /No flow figures/); assert.match(await text('.nl-m-play output'), /UTC$/); }
+        const m = await report(), key = await p.locator('.nl-m-key').textContent(); assert.ok(m.colours > 1); if (!m.lines) { none++; assert.match(key, /No flow figures for this hour/); } else assert.doesNotMatch(key, /No flow figures/); assert.match(await text('.nl-m-play output'), /UTC$/); }
       assert.equal(await p.locator('[data-map][aria-pressed=true]').getAttribute('data-map'), 'ren'); ok(`playback hours (${none} of 3 without flows)`);
       const before = await text('.nl-m-play output'); await p.locator('.nl-m-play button').click(); await p.waitForTimeout(2600); assert.notEqual(await text('.nl-m-play output'), before); await p.locator('.nl-m-play button').click(); ok('play and pause');
       const still = await report(); await p.waitForTimeout(400); assert.equal((await report()).frames, still.frames, 'nothing is drawn while nothing changes and motion is off');

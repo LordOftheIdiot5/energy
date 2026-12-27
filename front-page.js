@@ -56,7 +56,7 @@
     Object.assign(views.world, { codes: null, scale: () => M.SCALES[OIL.includes(st.layer) ? 'barrels' : 'share'], value: q => europe() ? null : c.valueOf(q), least: null, note: () => OIL.includes(st.layer) ? 'Source: JODI Oil World Database.' : 'Source: Ember, CC BY 4.0.',
       choices: { label: 'What the world map shows', items: WORLD, now: () => st.layer, pick: l => c.show('world', l) } });
     const play = { get count() { return H().length; }, now: () => st.hour, playing: () => !!st.timer, set: i => c.hour(i), play: () => c.play(),
-      text: () => st.hour != null ? c.wl(H()[st.hour]) + ' UTC' : (last.old ? 'Latest figures, around ' + last.old.at : 'Latest figures') + (st.timer ? '' : `. Press play for ${H().length} hours`),
+      text: () => st.hour != null ? c.wl(H()[st.hour]) + ' UTC' : (last.old ? 'Latest figures, around ' + last.old.at : 'Latest figures') + (st.timer ? '' : `.\nPress play for ${H().length} hours`),
       note() { if (st.timer) return ''; if (st.left && st.hour == null) return c.leftText(); const m = st.hour != null && (st.marks || []).find(x => x.i === st.hour); return m ? m.detail + '.' : europe() && frame && price() ? c.priceNote().replace(/<[^>]+>/g, '').replace(/&[^;]+;/g, ' ') : ''; } };
     frame = api.frame = M.create($(c, '.fp-map'), { label: 'Europe’s energy now', views, codes: () => Object.keys(st.geo.europe.anchors), name: c.nameOf, load: c.load, still: c.reduceMotion, lost: c.lostFiles, time: play,
       flows: () => links(c, st.hour).F, flowNote: n => { const most = links(c, st.hour).most; return n && n >= .9 * most ? '' : W.flows(n, most, st.hour != null).replace('Lines: power between countries. ', ''); },
