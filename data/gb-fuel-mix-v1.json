@@ -6,31 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "53e615bbde3414f8d603c52a7a2758cca89ffa481aeacae58ce503fafaacf494",
- "collectedAt": "2026-12-27T11:50:11.754484+00:00",
- "latestSourceTime": "2026-12-27T11:00:00Z",
+ "sourceSha256": "230865562110d6a028bc8478e4e82b3084f807607c2bc8457253ea90af580ebe",
+ "collectedAt": "2026-12-27T12:17:33.479297+00:00",
+ "latestSourceTime": "2026-12-27T11:30:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
- "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero). Half-hours before 2026-12-26T12:00:00Z are kept from earlier answers; sourceSha256 is of the newest answer.",
+ "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero). Half-hours before 2026-12-26T12:30:00Z are kept from earlier answers; sourceSha256 is of the newest answer.",
  "rows": [
-  {
-   "startUtc": "2026-12-25T23:30:00Z",
-   "settlementPeriod": 48,
-   "fuels": {
-    "BIOMASS": 749,
-    "CCGT": 2565,
-    "COAL": 0,
-    "INTVKL": 292,
-    "NPSHYD": 766,
-    "NUCLEAR": 5359,
-    "OCGT": 0,
-    "OIL": 0,
-    "OTHER": 1128,
-    "PS": 278,
-    "WIND": 13427
-   }
-  },
   {
    "startUtc": "2026-12-26T00:00:00Z",
    "settlementPeriod": 1,
@@ -1401,6 +1384,31 @@
     "OTHER": 445,
     "PS": 96,
     "WIND": 14828
+   }
+  },
+  {
+   "startUtc": "2026-12-27T11:30:00Z",
+   "settlementPeriod": 24,
+   "fuels": {
+    "BIOMASS": 635,
+    "CCGT": 2071,
+    "COAL": 0,
+    "INTELEC": 706,
+    "INTEW": 0,
+    "INTFR": 896,
+    "INTGRNL": 52,
+    "INTIFA2": 486,
+    "INTIRL": 200,
+    "INTNED": 198,
+    "INTNEM": 186,
+    "INTVKL": 1426,
+    "NPSHYD": 608,
+    "NUCLEAR": 5357,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 514,
+    "PS": 44,
+    "WIND": 15386
    }
   }
  ]
