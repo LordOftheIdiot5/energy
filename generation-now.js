@@ -23,7 +23,8 @@
    * estimate, within USE_OFF MW in nine of ten hours; unknown when a border is missing or its direction is not certain. world-map-find.js has the same rule. */
   const USE_OFF = { SE: 900 };
   function use(g, k) {
-    const m = (g && g.byCountry || {})[k] || {}; if (!USE_OFF[k]) return m.consumption > 0 ? { mw: m.consumption, kind: 'measured' } : { mw: null, kind: 'unknown' };
+    if (!g) return { mw: null, kind: 'unknown' };   // the file is still on its way, or lost
+    const m = (g.byCountry || {})[k] || {}; if (!USE_OFF[k]) return m.consumption > 0 ? { mw: m.consumption, kind: 'measured' } : { mw: null, kind: 'unknown' };
     const home = a => String(a).slice(0, 2) === k, flows = (g.flows || []).filter(f => home(f.from) !== home(f.to)), made = Object.entries(m).reduce((t, [x, v]) => t + (x !== 'consumption' && v > 0 ? v : 0), 0);
     if (!made || !flows.length || !flows.every(f => Number.isFinite(f.mw)) || (g.flowsUnconfirmed || []).some(u => (u.areas || []).some(home))) return { mw: null, kind: 'unknown' };
     const mw = made + flows.reduce((t, f) => t + (home(f.to) ? f.mw : -f.mw), 0); return mw > 0 ? { mw, kind: 'estimated', give: USE_OFF[k] } : { mw: null, kind: 'unknown' };

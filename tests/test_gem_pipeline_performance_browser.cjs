@@ -11,7 +11,7 @@ const PIPE='/data/gem-gas-202511/';
   const page=await browser.newPage({viewport:{width,height:940}}),errors=[],requests=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.startsWith(PIPE))requests.push(path);});
-  await page.goto(base+'#energyMap',{waitUntil:'domcontentloaded'});
+  await page.goto(base+'?old=1#energyMap',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
   assert.equal(requests.length,0,'GEM data must be opt-in at '+width);
   const started=Date.now();

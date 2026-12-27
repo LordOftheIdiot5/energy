@@ -65,7 +65,7 @@ class PublicationPolicy(unittest.TestCase):
         self.assertTrue(all(r["reuseStatus"]=="provider_public_display_upstream_review" for r in approved["zones"]))
         sample_nordic=approved["zones"][0]
         self.assertFalse(project_snapshot({**d,"zones":[{**sample_nordic,"today":{**sample_nordic["today"],"sourceUrl":"https://example.com/price"}}]})["zones"])
-        self.assertIsNone(approved["marketIndex"])
+        self.assertIsNone(project_snapshot({**d,"marketIndex":{"zone":"GB","mean":5}})["marketIndex"])  # the whole rule: test_gb_index.py
         self.assertTrue(approved["reservoirs"])
         self.assertTrue(approved["weather"])
         self.assertNotIn("unreviewed",project_snapshot({**d,"unreviewed":123}))

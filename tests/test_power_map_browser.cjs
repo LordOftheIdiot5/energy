@@ -14,13 +14,13 @@ const REGIONS = { world: 'World', europe: 'Europe', 'north-america': 'North Amer
   assert.deepStrictEqual(hrefs.map(h => h[1]), Object.keys(REGIONS).map(k => 'power-map.html?region=' + k), 'menu links: ' + JSON.stringify(hrefs));
   assert.strictEqual(await home.locator('#enNav [data-overview-nav]').count(), 0, 'no region link still opens the Overview');
   await home.locator('#enNav a[href="power-map.html?region=south-america"]').click();
-  await home.waitForURL('**/power-map.html?region=south-america');
+  await home.waitForURL('**/energy-map.html?region=south-america');
   await home.close();
   // 2) every region page
   for (const [key, name] of Object.entries(REGIONS)) for (const width of [1440, 390]) {
     const p = await browser.newPage({ viewport: { width, height: width < 760 ? 844 : 900 } });
     const errors = []; p.on('pageerror', e => errors.push(e.message));
-    await p.goto(base + 'power-map.html?region=' + key, { waitUntil: 'domcontentloaded' });
+    await p.goto(base + 'power-map.html?old=1&region=' + key, { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => document.querySelectorAll('#pmKpis > div').length >= 3, null, { timeout: 60000 });
     const s = await p.evaluate(() => ({
       title: document.getElementById('pmTitle').textContent, badge: document.getElementById('pmBadge').textContent,

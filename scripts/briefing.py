@@ -57,6 +57,11 @@ def day_label(d: date | str) -> str:
     return f"{d.day} {d.strftime('%b')}"
 
 
+def since_label(d: date, today: date) -> str:
+    """A day in the past; with its year when that is not this year, so that a day a year ago is not read as today."""
+    return day_label(d) if d.year == today.year else f"{day_label(d)} {d.year}"
+
+
 def hour_label(t: datetime) -> str:
     return t.strftime("%H:%M") + " UTC"
 
@@ -200,6 +205,7 @@ def price_stories(archive_rows, energy, now: datetime) -> list[dict]:
         if not cands:
             continue
         z, zone, x, hist, hist_days = max(cands, key=lambda c: c[0] * direction)
+        series = days[zone]   # this zone's own days: the loop above ends with those of another zone
         normal = sum(hist) / len(hist)
         record = x > max(hist) if direction > 0 else x < min(hist)
         p = pct(x, normal)
@@ -207,11 +213,12 @@ def price_stories(archive_rows, energy, now: datetime) -> list[dict]:
         peak_t, peak_v = (max if direction > 0 else min)(slots.get(zone) or [(None, None)], key=lambda s: s[1] if s[1] is not None else 0)
         word = "above" if direction > 0 else "below"
         rel = f"{num(abs(p))}% {word} normal" if p is not None and abs(normal) >= 5 else f"{eur(abs(x - normal))} {word} normal"
-        # a record of the 30 days: name the last day that went as far, or say when our records begin
+        # a record of the 30 days: name the last day that went as far, or say when our records begin. With less than 30 days of figures nothing is said about records
+        record = record and (today - min(series)).days >= 30
         beyond = [d for d in series if d < today and (series[d] - x) * direction >= 0]
         if record:
             title = (f"{name} power at {eur(x)}, the {'highest' if direction > 0 else 'lowest'} since "
-                     + (day_label(max(beyond)) if beyond else f"our records began on {day_label(min(series))}"))
+                     + (since_label(max(beyond), today) if beyond else f"our records began on {since_label(min(series), today)}"))
         else:
             title = f"{name} power at {eur(x)}, {rel}"
         detail = (f"The day-ahead average for {day_label(today)} is {eur(x)} against a 30-day normal of {eur(normal)}"

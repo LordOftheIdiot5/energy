@@ -48,7 +48,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       const held = [], [hash, scroll] = h.split(' ');
       const c = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo'}), q = await c.newPage(), y = () => q.evaluate(() => scrollY), atTop = async when => { const ok = await q.waitForFunction(() => scrollY < 50, null, {timeout: 2000}).catch(() => null); assert.ok(ok, `${how} ${hash} ${when}: ${await y()}`); };   // the browser may jump for a moment; the visitor ends at the top
       await q.route('**/brand/energy-mark.svg', r => { held.push(r); }); if (how === 'ever') await q.route(u => u.pathname.endsWith('/portal.js'), r => r.abort());
-      await q.goto(base + 'index.html#prices', {waitUntil: 'commit'}); await q.waitForFunction(() => performance.timing.domContentLoadedEventEnd > 0, null, {timeout: 30000});   // the page's own scripts have run
+      await q.goto(base + 'index.html?old=1#prices', {waitUntil: 'commit'}); await q.waitForFunction(() => performance.timing.domContentLoadedEventEnd > 0, null, {timeout: 30000});   // the page's own scripts have run
       if (width < 700) await q.locator('#enMenu').click(); await q.locator(`#enNav a[href="${hash}"]`).click(); await q.locator(hash).waitFor(); await q.waitForTimeout(400);
       assert.equal(await q.evaluate(() => document.readyState), 'interactive', 'still loading'); await atTop('before');
       if (scroll) { await q.mouse.move(width / 2, 500); await q.mouse.wheel(0, 600); await q.waitForFunction(() => scrollY > 200); }
@@ -62,10 +62,10 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
     const c = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo'}), q = await c.newPage(), y = () => q.evaluate(() => Math.round(scrollY));
     const loaded = async () => { await q.waitForFunction(() => document.readyState === 'complete', null, {timeout: 60000}); await q.waitForTimeout(1500); };
     const down = async () => { await q.mouse.move(width / 2, 500); await q.mouse.wheel(0, 700); await q.waitForFunction(() => scrollY > 300); await q.waitForTimeout(300); };
-    for (const h of ['#gas', '#weather', '#market', '#fuels', '#news', '#prices', '#hydro']) { await q.goto('about:blank'); await q.goto(base + 'index.html' + h, {waitUntil: 'commit'}); await loaded(); assert.ok(await y() < 50, `${h} opened at ${await y()}`); }
+    for (const h of ['#gas', '#weather', '#market', '#fuels', '#news', '#prices', '#hydro']) { await q.goto('about:blank'); await q.goto(base + 'index.html?old=1' + h, {waitUntil: 'commit'}); await loaded(); assert.ok(await y() < 50, `${h} opened at ${await y()}`); }
     await q.goto('about:blank'); await q.goto(base + 'index.html#demand', {waitUntil: 'commit'}); await loaded(); const top = await q.evaluate(() => document.querySelector('#demand').getBoundingClientRect().top), end = await q.evaluate(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 2); assert.ok(await y() > 300 && (Math.abs(top) < 150 || end), `#demand is a part of a page: at ${top}`);
     for (const h of ['#prices', '#gas']) {
-      await q.goto('about:blank'); await q.goto(base + 'index.html' + h, {waitUntil: 'commit'}); await loaded(); assert.equal(await q.evaluate(() => history.scrollRestoration), 'manual', h + ': set on the first load'); await down();
+      await q.goto('about:blank'); await q.goto(base + 'index.html?old=1' + h, {waitUntil: 'commit'}); await loaded(); assert.equal(await q.evaluate(() => history.scrollRestoration), 'manual', h + ': set on the first load'); await down();
       await q.reload(); await loaded(); assert.ok(await y() < 50, `${h} after a reload: ${await y()}`);
     }
     await down(); const was = await y(); await q.goto(base + 'solar-wind.html'); await q.goBack({waitUntil: 'commit'}); await loaded(); assert.ok(await y() > 200, `#gas after Back: ${await y()}, was ${was}`);

@@ -43,7 +43,7 @@ const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
       await p.evaluate(() => { location.hash = 'overview'; }); await p.waitForTimeout(500); await menu(); await landed('menu from the overview'); await down();
       await p.evaluate(() => { location.hash = 'gas'; }); await p.waitForTimeout(500); await p.goBack(); await landed('back');
       const quick = p.locator('.v901-quick-links a[href="#prices"]'); if (await quick.isVisible()) { await down(); await quick.evaluate(a => a.click()); await landed('phone button'); }
-      await p.goto(base + 'us-grid.html', {waitUntil: 'domcontentloaded'}); await p.goto(base + 'index.html#prices', {waitUntil: 'domcontentloaded'}); await landed('from another page'); await down();
+      await p.goto(base + 'us-grid.html', {waitUntil: 'domcontentloaded'}); await p.goto(base + 'index.html?old=1#prices', {waitUntil: 'domcontentloaded'}); await landed('from another page'); await down();
       await p.goto(base + 'us-grid.html', {waitUntil: 'domcontentloaded'}); await p.goBack({waitUntil: 'domcontentloaded'}); await landed('back from another page');
       assert.deepEqual(errors, []); await ctx.close();
     }
@@ -106,7 +106,7 @@ const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
     for (const width of [1200, 390]) for (const gone of [false, true]) {
       const c = await browser.newContext({viewport: {width, height: 844}, timezoneId: 'Europe/Oslo'}), q = await c.newPage(); let n = 0;
       await q.route(u => u.pathname.endsWith('/data/energy.json') && u.searchParams.has('cb'), r => (gone ? (n++, r.fulfill({status: 404, body: ''})) : ++n === 1 ? r.abort() : r.continue()));
-      await q.goto(base + 'index.html#prices'); await q.waitForFunction(() => document.querySelector('#staleBar').textContent.includes('unavailable'), null, {timeout: 20000});
+      await q.goto(base + 'index.html?old=1#prices'); await q.waitForFunction(() => document.querySelector('#staleBar').textContent.includes('unavailable'), null, {timeout: 20000});
       if (gone) { await q.waitForTimeout(6000); assert.equal(n, 1, 'a missing file is asked for once'); assert.ok(await q.locator('#staleBar button').isVisible(), 'the visitor can ask again'); }
       else { await q.locator('#priceNow .pa-big').waitFor({timeout: 20000}); assert.equal(n, 2); assert.equal((await q.locator('#staleBar').innerText()).includes('unavailable') && await q.locator('#staleBar').isVisible(), false, 'the warning goes away'); }
       await c.close();

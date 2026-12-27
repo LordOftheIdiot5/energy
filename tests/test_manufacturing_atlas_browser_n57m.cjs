@@ -2,7 +2,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
 (async()=>{const browser=await chromium.launch({headless:true,args:["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}),base=process.env.ENERGY_TEST_URL||"http://127.0.0.1:8778/";
 try{fs.mkdirSync("visual-audit/n57m",{recursive:true});for(const width of [1440,390]){
  const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on("pageerror",e=>errors.push(e.message));
- await page.goto(base+"#energyMap",{waitUntil:"domcontentloaded"});
+ await page.goto(base+"?old=1#energyMap",{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
  await page.locator("#globalManufacturing").check();
  await page.waitForFunction(()=>document.querySelector("#atlasMap").dataset.manufacturingMarkers==="8",null,{timeout:30000});

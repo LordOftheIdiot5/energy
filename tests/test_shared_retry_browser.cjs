@@ -2,8 +2,8 @@
 // a long outage is said in the part itself with "Try again"; one request at a time per file; a second source is used at once.
 const { chromium } = require('playwright'), a = require('node:assert/strict');
 const only = process.env.ONLY, base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
-const PAGES = [['solar-wind.html', 'main'], ['index.html#market', '#market'], ['index.html#hydro', '#hydro'], ['index.html#hydroLab', '#hydroLab'], ['index.html#plants', '#plants'], ['index.html?old=1#grid', '#grid'], ['index.html#gridHistory', '#gridHistory'],
-  ['index.html#news', '#news'], ['index.html#sources', '#sources'], ['index.html#datasets', '#datasets']];
+const PAGES = [['solar-wind.html', 'main'], ['index.html?old=1#market', '#market'], ['index.html?old=1#hydro', '#hydro'], ['index.html?old=1#hydroLab', '#hydroLab'], ['index.html?old=1#plants', '#plants'], ['index.html?old=1#grid', '#grid'], ['index.html?old=1#gridHistory', '#gridHistory'],
+  ['index.html?old=1#news', '#news'], ['index.html?old=1#sources', '#sources'], ['index.html?old=1#datasets', '#datasets']];
 const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.json$/.test(x.pathname) ? x.pathname.slice(1) : null; };
 (async () => {
   const b = await chromium.launch();
@@ -37,7 +37,7 @@ const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.j
       a.ok(text[0].length > 200, `${url} has text`); console.log('same after a loss:', url);
     }
     // everything lost for good, then back: in the part itself, no "Loading", no zero; "Try again" brings all of it
-    for (const width of only && only !== 'outage' ? [] : [390, 1200]) for (const [url, sel, parts] of [['solar-wind.html', 'main', ['ember-status', 'no-renew-status', 'state-status', 'gen-status', 'gb-gen-status']], ['index.html#datasets', '#datasets', ['openDatasetCatalog', 'historyArchiveStatus', 'energyDataWorkbench', 'nordicDatasetCatalog']], ['index.html#plants', '#plants', ['ownerTable', 'geoStatus']]]) {
+    for (const width of only && only !== 'outage' ? [] : [390, 1200]) for (const [url, sel, parts] of [['solar-wind.html', 'main', ['ember-status', 'no-renew-status', 'state-status', 'gen-status', 'gb-gen-status']], ['index.html?old=1#datasets', '#datasets', ['openDatasetCatalog', 'historyArchiveStatus', 'energyDataWorkbench', 'nordicDatasetCatalog']], ['index.html?old=1#plants', '#plants', ['ownerTable', 'geoStatus']]]) {
       let down = true;
       const c = await b.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo' }), p = await c.newPage(), asked = {}; await p.clock.install();
       await p.route(u => !!file(u.href), r => { const k = file(r.request().url()); asked[k] = (asked[k] || 0) + 1; return down ? r.fulfill({ status: 503, body: 'down' }) : r.continue(); });
@@ -58,7 +58,7 @@ const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.j
     }
     // "Try again" and a connection that comes back work while the page is still trying by itself: pressed right after the page's own
     // second try, when its next one is at least 8 seconds away. Impatient presses give one request per file, and the old wait asks no more.
-    for (const [url, how] of [['solar-wind.html', 'press'], ['index.html#hydro', 'press'], ['index.html#hydro', 'online']]) {
+    for (const [url, how] of [['solar-wind.html', 'press'], ['index.html?old=1#hydro', 'press'], ['index.html?old=1#hydro', 'online']]) {
       let down = true, slow = 0; const v = await open(url, async r => { if (down) return r.abort(); await new Promise(x => setTimeout(x, slow)); return r.continue(); }, 390), button = v.p.locator('.pa-again[data-load-again]:visible').first();
       const main = url === 'solar-wind.html' ? 'data/solar-wind-answer-v1.json' : 'data/hydro-v1.json';
       await button.waitFor(); for (let i = 0; i < 300 && !(v.asked[main] >= 2); i++) await v.p.waitForTimeout(50); a.equal(v.asked[main], 2, `${main}: the page has tried a second time`);

@@ -6,19 +6,22 @@
   'use strict';
   // [title, what it says, address] and, for an entry that joins several pages, those pages: the search still finds each of them, and the entry is marked on
   // all of them. When a joined page is ready, give the entry its address here (one place) and point the old ones to it.
+  // true at the end: the joined pages are also shown, right under the entry.
   const MENU = [
-    ['Maps', [['Map', 'World, regions, plants and lines', 'power-map.html?region=world', [['Infrastructure atlas', 'Plants, lines, pipelines and dams', 'map.html'], ['Classic atlas', 'Flows and hydro on one map', '#energyMap'], ['World', 'Power map of the world', 'power-map.html?region=world'],
-      ['Europe', 'Power map of Europe', 'power-map.html?region=europe'], ['North America', 'Plants and capacity', 'power-map.html?region=north-america'], ['South America', 'Plants and capacity', 'power-map.html?region=south-america'],
-      ['Asia', 'Plants and capacity', 'power-map.html?region=asia'], ['China', 'Plants and capacity', 'power-map.html?region=china']]]]],
-    ['Power', [['Power prices', 'Every zone, hour by hour', '#prices'], ['Generation and flows', 'What runs and where it goes', 'power-flows.html'], ['US electricity grid', 'Demand and mix by region', 'us-grid.html'],
+    ['Maps', [['Map', 'World, regions, plants and lines', 'energy-map.html?region=world', [['Classic atlas', 'Flows and hydro on one map', '#energyMap'], ['World', 'Power map of the world', 'energy-map.html?region=world'],
+      ['Europe', 'Power map of Europe', 'energy-map.html?region=europe'], ['North America', 'Plants and capacity', 'energy-map.html?region=north-america'], ['South America', 'Plants and capacity', 'energy-map.html?region=south-america'],
+      ['Asia', 'Plants and capacity', 'energy-map.html?region=asia'], ['China', 'Plants and capacity', 'energy-map.html?region=china']]],
+      ['Infrastructure atlas', 'Build your own map: lines, plants, pipelines, dams', 'map.html', [['Simulated map', 'Plan your own grid on an empty map. Not real figures', 'map.html?map=simulated']], true],
+      ['Internet and mobile', 'Fibre, 5G, sea cables and masts', 'internet.html']]],
+    ['Power', [['Power prices', 'Every zone, hour by hour', 'power-prices.html'], ['Generation and flows', 'What runs and where it goes', 'power-flows.html'], ['US electricity grid', 'Demand and mix by region', 'us-grid.html'],
       ['Solar and wind', 'Growth, country by country', 'solar-wind.html'], ['Hydro reservoirs', 'How full they are', '#hydro'], ['Weather and demand', 'Wind, cold and use', '#weather'],
-      ['Power plants', 'Look up a plant', '#plants'], ['Countries', 'One page of figures each', '#countries'], ['Demand scenarios', 'Try different assumptions', '#demand']]],
+      ['Power plants', 'Look up a plant', 'power-plants.html'], ['Countries', 'One page of figures each', '#countries'], ['Demand scenarios', 'Try different assumptions', '#demand']]],
     ['Fuels', [['Oil', 'Flows and reserves', 'oil.html'], ['Gas storage', 'How full Europe is', '#gas'], 
       ['Fuel and pump prices', 'Gas, coal, carbon, petrol and diesel', '#fuels', [['Fuels, carbon and currency', 'Prices that drive power', '#fuels'], ['Pump prices', 'Petrol and diesel', '#pump']]]]],
     ['What’s being built', [['Outlook', 'Where the grid is growing', 'grid-supply.html'], ['Planned projects', 'Announced and approved', '#news'], ['Near me', 'What is coming close to you', 'near.html'],
       ['Data centres', 'Where, and how much power', 'grid-supply.html#data-centres'], ['Transformers', 'Orders, factories and waits', 'transformers.html'], ['Manufacturing', 'Who makes the equipment', 'grid-supply.html#companies'],
       ['Grid supply chains', 'Demand for equipment', 'grid-supply.html#demand'], ['Materials and trade', 'Copper, steel and more', 'grid-supply.html#materials-trade']]],
-    ['Companies and tools', [['Company economics', 'Energy costs and earnings', '#market'], ['Calculators', 'Home, car, solar and heating', '#calculators'], 
+    ['Companies and tools', [['Company economics', 'Energy costs and earnings', '#market'], ['Calculators', 'Home, car, solar and heating', 'calculators.html'], 
       ['History and charts', 'Look back, or make your own chart', '#history', [['Historical data', 'Look back in time', '#history'], ['Chart laboratory', 'Make your own chart', '#chartLab']]], ['Research assistant', 'Ask about the data', '#analyst'], 
       ['Data and sources', 'Download it, and see where it comes from', '#datasets', [['Datasets and API', 'Download the figures', '#datasets'], ['Sources', 'Where it all comes from', '#sources']]], ['Methods', 'How we work things out', 'guide.html']]]];
   const MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>';
@@ -29,7 +32,7 @@
 <a class="nl-logo" href="index.html">${MARK}Nordl Energy</a>
 <div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
 ${MENU.map(([name, list]) => `<details name="nl-menu"><summary>${name}${DOWN}</summary><div class="nl-panel"><ul>
-${list.map(([title, says, to]) => `<li><a href="${address(to, page)}"><b>${title}</b><span>${says}</span></a></li>`).join('\n')}
+${list.map(([title, says, to, joined, open]) => `<li><a href="${address(to, page)}"><b>${title}</b><span>${says}</span></a>${open ? joined.map(j => `<a class="nl-sub" href="${address(j[2], page)}"><b>${j[0]}</b><span>${j[1]}</span></a>`).join('') : ''}</li>`).join('\n')}
 </ul></div></details>`).join('\n')}
 </nav><div class="nl-find"></div></div>
 <a class="nl-burger" href="#nlMenu">Menu</a>
@@ -68,7 +71,7 @@ ${list.map(([title, says, to]) => `<li><a href="${address(to, page)}"><b>${title
   small.addEventListener('change', shut);
 
   // ---- the page you are on
-  const links = [...nav.querySelectorAll('a')], file = p => p.slice(p.lastIndexOf('/') + 1) || 'index.html';
+  const links = [...nav.querySelectorAll('a:not(.nl-sub)')], file = p => p.slice(p.lastIndexOf('/') + 1) || 'index.html';
   const places = MENU.flatMap(([, list]) => list.map(([, , to, joins]) => [to, ...(joins || []).map(j => j[2])]));      // in the order of the links
   function here() {
     const page = file(location.pathname), at = hash => links.find((a, i) => places[i].some(to => { const [f, h] = to.split('#'); return (f.split('?')[0] || 'index.html') === page && (hash ? '#' + h === location.hash : h === undefined); }));
@@ -83,11 +86,11 @@ ${list.map(([title, says, to]) => `<li><a href="${address(to, page)}"><b>${title
   box.setAttribute('aria-label', 'Find a page, a country or a power plant'); said.setAttribute('role', 'status'); find.append(box, hits, said);
   const hide = () => { hits.hidden = true; };
   const PAGES = MENU.flatMap(([group, list]) => list.flatMap(([title, says, to, joins]) => [[title, says, to, group], ...(joins || []).map(j => [...j, title])])).map(([title, says, to, sub]) => ({ title, sub, words: (title + ' ' + says).toLowerCase(), href: address(to, file(location.pathname)) }));
-  const MAPS = { Europe: 'europe', Asia: 'asia', 'North America': 'north-america', 'South America': 'south-america' };
+  const MAPS = { Europe: 'europe', Asia: 'asia', 'North America': 'north-america', 'South America': 'south-america', Africa: 'africa', Oceania: 'oceania' };
   let lands = null, plants = null, wanted = false, turn = 0;
   const json = async u => { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); return r.json(); };
-  const countries = () => lands || (lands = json('data/region-power-v1.json').then(d => Object.entries(d.countries).map(([code, c]) => ({ title: c.name, sub: 'Country, on the power map', words: c.name.toLowerCase(), code: code.toLowerCase(),
-    href: `power-map.html?region=${MAPS[c.continent] || 'world'}&country=${code}` }))).catch(() => { lands = null; return null; }));
+  const countries = () => lands || (lands = json('data/region-power-v1.json').then(d => Object.entries(d.countries).map(([code, c]) => ({ title: c.name, sub: 'Country, on the map', words: c.name.toLowerCase(), code: code.toLowerCase(),
+    href: `energy-map.html?region=${MAPS[c.continent] || 'world'}&country=${code}` }))).catch(() => { lands = null; return null; }));
   // the map's reader looks the plants up in the background, so that a list of this size never holds the page up
   function plantsFor(q) {
     if (!plants) plants = json('data/world-map/tiles-v1.json').then(d => {

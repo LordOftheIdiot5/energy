@@ -13,7 +13,7 @@ const LAYERS = [
     for (const L of LAYERS.filter(l => !process.env.PICK || process.env.PICK === l.id)) try {
       const p = await browser.newPage({viewport: {width: 1440, height: 900}}), errors = []; p.on('pageerror', e => errors.push(String(e)));
       let go; const held = new Promise(ok => { go = ok; }); await p.route(/maplibre-gl[^/]*\.js|maplibre-gl@[^/]*\/dist\/.*\.js/, async r => { await held; await r.continue().catch(() => {}); });   // the map waits for us
-      await p.goto(base + '#energyMap', {waitUntil: 'domcontentloaded'}); await p.evaluate(() => { for (const d of document.querySelectorAll('#energyMap details')) d.open = true; });
+      await p.goto(base + '?old=1#energyMap', {waitUntil: 'domcontentloaded'}); await p.evaluate(() => { for (const d of document.querySelectorAll('#energyMap details')) d.open = true; });
       const count = () => p.evaluate(id => document.getElementById(id).options.length, L.list); if (!await p.locator(L.on).isChecked()) await p.locator(L.on).check();
       await p.waitForFunction(id => document.getElementById(id).options.length > 1, L.list, {timeout: 45000});
       const file = L.file || `data/eia860m/${await p.locator('#usGeneratorInventory').inputValue()}-v1.json`, rows = (await (await p.request.get(base + file)).json()).rows;

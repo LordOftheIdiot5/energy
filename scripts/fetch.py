@@ -25,6 +25,7 @@ import urllib.request
 from flow_direction import ENERGINET, FLOW_SIGN_TURNED, watch
 from live_mix import settle
 import europe_prices
+import gb_index
 from datetime import date, datetime, timedelta, timezone
 from delivery_prices import nordic_day, LOCAL, number
 from price_history import nordic_tomorrow_now_today, nordic_yesterday
@@ -285,56 +286,6 @@ def _previous_europe() -> dict:
         return {z["zone"]: z for z in (old.get("europe") or [])}
     except Exception:
         return {}
-
-
-def _great_britain() -> dict | None:
-    """GB separately: energy-charts does not carry it since Brexit.
-
-    Elexon's market index is the real wholesale price in pounds. Octopus
-    Agile was the easier source and the wrong one - a retail tariff carrying
-    margin, standing charge and VAT would look like a market price while
-    describing something else.
-    """
-    today = date.today()
-    url = ("https://data.elexon.co.uk/bmrs/api/v1/balancing/pricing/market-index"
-           f"?from={today.isoformat()}T00:00Z"
-           f"&to={today.isoformat()}T23:59Z&format=json")
-    try:
-        rows = (get_json(url, timeout=25) or {}).get("data") or []
-    except Exception as e:
-        print(f"  ! GB: {e}")
-        return None
-    # Elexon publishes each settlement period under two data providers, and
-    # the second reports zero. Taking both gave an alternating
-    # [22.4, 0.0, 22.5, 0.0] series - Britain with free power every other
-    # half-hour. APXMIDP is the standard market index reference.
-    prices = [float(r["price"]) for r in rows
-              if r.get("price") is not None
-              and r.get("dataProvider") == "APXMIDP"
-              and number(r["price"])]
-    if not prices:
-        return None
-
-    # GBP/MWh -> EUR cents/kWh. Without the rate the number is not comparable
-    # to anything else here, so no rate means no GB row.
-    try:
-        fx = get_json("https://query1.finance.yahoo.com/v8/finance/chart/"
-                      "GBPEUR%3DX?range=5d&interval=1d")
-        closes = [c for c in fx["chart"]["result"][0]["indicators"]["quote"][0]["close"]
-                  if c is not None]
-        rate = closes[-1]
-    except Exception as e:
-        print(f"  ! GB: no GBP/EUR rate ({e}), skipping")
-        return None
-
-    cents = [round(p * rate / 10.0, 3) for p in prices]
-    return {
-        "zone": "GB", "name": "Great Britain", "country": "GB",
-        "points": len(cents), "cents": cents,
-        "min": min(cents), "max": max(cents),
-        "mean": round(statistics.mean(cents), 3),
-        "unit": "eurocent/kWh", "fx": round(rate, 4), "date":today.isoformat(), "marketType":"market_index", "complete":False, "retrievedAt":datetime.now(timezone.utc).isoformat(),"sourceUrl":url,
-    }
 
 
 def collect_europe() -> list[dict]:
@@ -839,7 +790,7 @@ def main() -> int:
     if not reservoirs and previous.get("reservoirs"):reservoirs={**previous["reservoirs"],"stale":True}
     print("\nthe rest of Europe")
     europe = collect_europe()
-    gb = None
+    gb = gb_index.collect(previous.get("marketIndex"), get, get_json)
     market = {}
     print("\ngas storage")
     gas = collect_gas_storage()

@@ -26,7 +26,7 @@ const part = async (name, f) => { try { await f(); } catch (e) { failed.push(nam
     for (const [name, size] of Object.entries(PHONES)) {
       const [w, h] = size;
       for (const key of ['world', 'europe']) await part(`power map, ${name}, ${key}`, async () => {
-        const p = await phone(size); await p.goto(base + 'power-map.html?region=' + key, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => document.querySelectorAll('#pmKpis > div').length >= 3 && document.querySelector('.maplibregl-canvas'), null, { timeout: 60000 }); await settle(p);
+        const p = await phone(size); await p.goto(base + 'power-map.html?old=1&region=' + key, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => document.querySelectorAll('#pmKpis > div').length >= 3 && document.querySelector('.maplibregl-canvas'), null, { timeout: 60000 }); await settle(p);
         let s = await look(p); free(s, 'at the start'); assert.deepEqual(s.small, [], 'large enough for a finger'); assert.ok(s.map[3] - s.map[1] > h * .55, 'the map has most of the screen'); await p.waitForFunction(() => window.__pm.style && window.__pm.style._loaded, null, { timeout: 40000 }); await settle(p); assert.ok(await whole(p, key), 'the whole is in view');
         assert.ok((await p.locator('#pmPanel').innerText()).includes('power map'), 'the title can be read'); const main = await p.locator('#pmKpis .pm-main').count(); assert.equal(await p.locator('#pmKpis > div:visible').count(), main); assert.ok(main > 0 && main <= 2);
         // figures open, phone turned with them open, folded, turned back, address bar gone and back

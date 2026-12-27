@@ -40,7 +40,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', url = base
     // every old address opens its fold
     const p = await b.newPage({ viewport: { width: 390, height: 844 } });
     for (const id of ['ember-world', 'renew-places', 'norway-renewables', 'state-renewables', 'renew-generation', 'gb-generation', 'renew-evidence']) {
-      await p.goto('about:blank'); await p.goto(url + '#' + id); await p.waitForFunction(i => { const e = document.getElementById(i), d = e.closest('details'); return d.open && !d.dataset.script; }, id);
+      await p.goto('about:blank'); await p.goto(url + '?old=1#' + id); await p.waitForFunction(i => { const e = document.getElementById(i), d = e.closest('details'); return d.open && !d.dataset.script; }, id);
     }
     // The data comes late: the visitor stands at the top of what they asked for, before and after it arrives. Once they scroll themselves, they are left alone.
     for (const width of [1200, 390]) {
@@ -50,10 +50,10 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', url = base
       const filled = { 'ember-world': '#ember-rows tr', 'renew-places': '#renew-rows tr', 'norway-renewables': '#no-renew-rows tr', 'state-renewables': '#state-rows tr', 'renew-generation': '#gen-rows tr', 'gb-generation': '#gb-gen-rows tr' };
       const there = async (i, when) => { const at = await q.waitForFunction(x => { const y = document.getElementById(x).getBoundingClientRect().top, end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2; return (y >= -1 && y <= 120) || (end && y > 0 && y < innerHeight); }, i, { timeout: 5000 }).catch(() => null); a.ok(at, `${width} #${i} ${when}: top ${await top(i)}`); };
       for (const id in filled) {
-        late = true; await q.goto('about:blank'); await q.goto(url + '#' + id); await q.waitForTimeout(300); await there(id, 'before the data');
+        late = true; await q.goto('about:blank'); await q.goto(url + '?old=1#' + id); await q.waitForTimeout(300); await there(id, 'before the data');
         await let_go(); await q.locator(filled[id]).first().waitFor({ state: 'attached' }); await q.locator('#swAnswer .pa-card').first().waitFor({ state: 'attached' }); await q.waitForTimeout(300); await there(id, 'after the data');
       }
-      late = true; await q.goto('about:blank'); await q.goto(url + '#renew-places'); await q.waitForTimeout(300); await q.mouse.move(width / 2, 400); await q.mouse.wheel(0, -500); await q.waitForTimeout(200);
+      late = true; await q.goto('about:blank'); await q.goto(url + '?old=1#renew-places'); await q.waitForTimeout(300); await q.mouse.move(width / 2, 400); await q.mouse.wheel(0, -500); await q.waitForTimeout(200);
       await let_go(); await q.locator('#renew-rows tr').first().waitFor({ state: 'attached' }); await q.waitForTimeout(300); a.ok(await top('renew-places') > 844, `${width}: left alone after scrolling, top ${await top('renew-places')}`);
       await c.close();
     }
@@ -65,7 +65,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', url = base
       const c = await b.newContext({ viewport: { width, height: 844 } }), q = await c.newPage(), n = {}, errors = []; let gone = false; q.on('pageerror', e => errors.push(String(e)));
       const said = async (s, x) => { await q.waitForFunction(([s, x]) => document.querySelector(s).textContent.includes(x), [s, x], { timeout: 30000 }); };
       await q.route(u => /data\/(solar-wind-v1\.json|renewable-places\/)/.test(u.href), r => { const k = r.request().url(); n[k] = (n[k] || 0) + 1; return gone ? r.fulfill({ status: 404, body: '' }) : n[k] === 1 ? r.abort() : r.continue(); });
-      await q.goto(url + '#renew-places'); await said('#renew-status', 'trying again by itself'); await q.locator('#renew-rows tr').first().waitFor({ state: 'attached' });
+      await q.goto(url + '?old=1#renew-places'); await said('#renew-status', 'trying again by itself'); await q.locator('#renew-rows tr').first().waitFor({ state: 'attached' });
       a.equal((await q.locator('#renew-status').textContent()).includes('trying again'), false); a.deepEqual(Object.values(n), [2], 'asked twice, not more');
       const region = await q.locator('#renew-region option').nth(1).getAttribute('value'); await q.locator('#renew-region').selectOption(region); await said('#renew-place-status', 'trying again by itself');
       await q.locator('#renew-place-rows tr').first().waitFor({ state: 'attached' }); a.deepEqual(Object.values(n), [2, 2]);

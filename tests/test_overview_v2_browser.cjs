@@ -154,7 +154,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       assert.match(await p.locator('#ov2 .ov2-side').innerText(), /WORLD · CRUDE OIL OUTPUT[\s\S]*Highest/);
       await p.locator('#ov2 [data-view=europe]').click();
       // other workspaces do not show the overview
-      await p.goto(base + '#hydro', {waitUntil: 'domcontentloaded'});
+      await p.goto(base + '?old=1#hydro', {waitUntil: 'domcontentloaded'});
       await p.waitForFunction(() => document.body.dataset.workspace === 'hydro');
       assert.equal(await p.locator('#ov2').isVisible(), false);
       assert.equal(await p.locator('#ov2w').isVisible(), false);
