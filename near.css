@@ -1,12 +1,10 @@
-.nr-page h2{margin:0 0 6px}.nr-page h3,.nr-page h4{margin:0}.nr-page p{margin:4px 0;line-height:1.5}.nr-page small{color:var(--muted);line-height:1.5}
-.nr-lead{font-size:clamp(17px,1.5vw,21px);max-width:60ch}
-.nr-form{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.nr-form label{display:grid;gap:4px;flex:1 1 220px;min-width:0}.nr-form label.nr-short{flex:0 1 150px}
-.nr-form input,.nr-form select{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel-lit);color:var(--ink);font:inherit;font-size:16px}
-.nr-page .en-button{min-height:44px;padding-inline:14px}#nrSay{font-size:20px;font-weight:600;margin-top:14px}#nrMore:empty{display:none}#nrWhen{color:var(--muted);font-size:14px}
-.ov2-loadnote{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:14px;padding:8px 14px;border-left:4px solid var(--p2,#f2a541);background:var(--panel-lit);line-height:1.5}.ov2-loadnote button{min-height:44px;padding:8px 14px;border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
-.nr-group{margin:18px 0 0}.nr-group h3,.nr-group summary{font-size:18px;font-weight:700}.nr-group h3 span,.nr-group summary span{color:var(--muted);font-weight:400}.nr-page summary{min-height:44px;display:list-item;padding:9px 0;cursor:pointer}
-.nr-why{color:var(--muted)}
-.nr-list{list-style:none;margin:10px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
-.nr-item{padding:14px;border:1px dashed var(--muted);border-radius:10px;min-width:0;overflow-wrap:anywhere}.nr-item h4{font-size:16px;line-height:1.35}
-.nr-tag{display:inline-block;padding:2px 9px;border:1px solid var(--accent);border-radius:99px;font-size:13px}.nr-note{color:var(--muted);font-size:14px}
-.nr-item a{display:inline-block;padding:10px 0}
+/* Near me: the form and the list of projects. The rest is the shared look (energy-look.css) and the shared parts (page-parts.css) */
+main>section,#nrOut>section{scroll-margin-top:var(--nl-bar)}.nr-form{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin-top:24px}.nr-form .np-field{flex:1 1 240px;max-width:380px}.nr-form .nr-short{flex:0 1 150px}.nr-form .np-btn{margin-top:0;min-height:48px}
+#nrSay{margin-top:26px;font:600 clamp(20px,2vw,26px)/1.35 var(--nl-head);max-width:46ch}#nrMore{margin-top:10px;font-size:19px;max-width:62ch}#nrMore:empty{display:none}#nrWhen{margin-top:8px;color:var(--nl-mute);font-size:15px}
+.ov2-loadnote{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:14px;padding:8px 14px;border-left:4px solid var(--nl-sun);background:var(--nl-soft);font:400 16px/1.5 var(--nl-text)}.ov2-loadnote button{min-height:44px;padding:8px 14px;border:1px solid var(--nl-line);border-radius:var(--nl-r1);background:var(--nl-bg);color:var(--nl-ink);font:600 16px/1.2 var(--nl-text);cursor:pointer}
+.nr-group{margin-top:34px}.nr-count{color:var(--nl-mute);font-weight:400}.nr-why{margin-top:6px;color:var(--nl-mute);max-width:72ch}
+.nr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:28px 36px;margin:20px 0 0;padding:0;list-style:none}.nr-item{min-width:0;padding-top:14px;border-top:3px solid var(--c);overflow-wrap:anywhere}.nr-item h4{margin:0;font:600 17px/1.35 var(--nl-head)}.nr-item p{margin-top:6px}
+.nr-item small,.nr-note{color:var(--nl-mute);font-size:14px}.nr-tag{font-weight:600}.nr-item a{display:inline-flex;align-items:center;min-height:44px}
+/* the card on the map: the municipality instead of a country */
+.nl-m-card select,.nl-m-cardin{display:none}.nr-top label{display:block;font:600 17px/1.3 var(--nl-head)}.nr-top input,.nr-top button{box-sizing:border-box;width:100%;min-height:46px;margin-top:8px;border-radius:12px;font:400 16px/1.2 var(--nl-text)}.nr-top input{padding:0 12px;border:1px solid #c3d2e0;background:#fff;color:#0c1f33}.nr-top button{border:0;background:#0c1f33;color:#fff;font-weight:600;cursor:pointer}
+@media(max-width:1080px){.nl-m-card{order:2}}

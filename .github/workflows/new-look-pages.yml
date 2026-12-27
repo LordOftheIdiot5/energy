@@ -1,0 +1,54 @@
+name: Planned projects, Outlook and US grid pages
+on:
+  pull_request:
+    paths:
+      - 'planned-projects.*'
+      - 'outlook.*'
+      - 'us-grid.*'
+      - 'grid-supply.html'
+      - 'index.html'
+      - 'energy-look.css'
+      - 'map-frame.*'
+      - 'living-map.js'
+      - 'page-parts.*'
+      - 'data/grid-supply-v1.json'
+      - 'scripts/planned_summary.py'
+      - 'tests/page_look.cjs'
+      - 'tests/test_planned_projects_page.cjs'
+      - 'tests/test_outlook_page.cjs'
+      - 'tests/test_us_grid_browser.cjs'
+      - '.github/workflows/new-look-pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: new-look-pages-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 scripts/build_public_site.py --out "$RUNNER_TEMP/public"
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: The pages at four widths, light and dark
+        run: |
+          python3 -m http.server 8782 --bind 127.0.0.1 -d "$RUNNER_TEMP/public" >/dev/null 2>&1 &
+          sleep 2
+          mkdir -p "$RUNNER_TEMP/shots"; bad=0
+          for t in planned_projects_page outlook_page us_grid_browser; do
+            if [ -f "tests/test_$t.cjs" ]; then SHOTS="$RUNNER_TEMP/shots" ENERGY_TEST_URL=http://127.0.0.1:8782/ node "tests/test_$t.cjs" || bad=1; fi
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: new-look-pictures
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
+          if-no-files-found: ignore
