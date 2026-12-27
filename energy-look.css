@@ -9,6 +9,7 @@
 @font-face { font-family: Inter; font-style: normal; font-display: swap; font-weight: 100 900; src: url(fonts/inter-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: Inter; font-style: normal; font-display: swap; font-weight: 100 900; src: url(fonts/inter-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 :root {
+  --nl-scheme: light dark;      /* light-dark() colours and the browser's own controls: after the device, or after the visitor's choice */
   --nl-sea: #0a1826; --nl-sea2: #122840; --nl-sea-ink: #eaf4ff; --nl-sea-mute: #a9bfd6; --nl-sea-line: #ffffff24;
   --nl-paper: #f6fafe; --nl-paper-ink: #0c1f33; --nl-paper-mute: #4a6076; --nl-paper-on: #dfeefb;
   --nl-go: #59e5bd; --nl-go-ink: #04251d; --nl-focus: #ffd36b;
@@ -65,6 +66,11 @@
 .nl-top .nl-hit small { display: block; color: var(--nl-paper-mute); font-size: 14px; }
 .nl-top .nl-none { padding: 9px 12px; color: var(--nl-paper-mute); font-size: 14px; }
 .nl-top .nl-burger { display: none; align-items: center; min-height: 44px; margin: 0; padding: 0 18px; border: 0; border-radius: var(--nl-r1); background: #ffffff1a; color: inherit; font: 600 16px/1.2 var(--nl-text); cursor: pointer; }
+.nl-top .nl-mode { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 1px solid #ffffff2e; border-radius: var(--nl-r1); background: #ffffff12; color: inherit; cursor: pointer; }
+.nl-top .nl-mode:hover { background: #ffffff2b; }
+.nl-top .nl-mode svg { width: 22px; height: 22px; }
+.nl-top .nl-mode:not([data-to=light]) .nl-sun, .nl-top .nl-mode:not([data-to=dark]) .nl-moon { display: none; }      /* the picture is what a press gives */
+.nl-top:not(.nl-ready) .nl-mode { visibility: hidden; }      /* its place is kept, but without the script it can do nothing */
 .nl-top :focus-visible { outline: 3px solid var(--nl-focus); outline-offset: 2px; border-radius: 6px; }
 .nl-top .nl-panel :focus-visible, .nl-top .nl-hit:focus-visible { outline-color: #0b5fae; outline-offset: -3px; }
 .nl-sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -95,9 +101,9 @@
 .nl-under { position: fixed; inset: var(--nl-bar) 0 0; contain: layout; }
 
 /* ---- a page, or a part of one, in the new look */
-.nl-page { color-scheme: light dark; background: var(--nl-bg); color: var(--nl-ink); font: 400 var(--nl-body)/1.55 var(--nl-text); }
-:root[data-theme=light] .nl-page { color-scheme: light; }
-:root[data-theme=dark] .nl-page { color-scheme: dark; }
+:root[data-theme=light] { --nl-scheme: light; }
+:root[data-theme=dark] { --nl-scheme: dark; }
+.nl-page { color-scheme: var(--nl-scheme); background: var(--nl-bg); color: var(--nl-ink); font: 400 var(--nl-body)/1.55 var(--nl-text); }
 .nl-page :where(h1, h2, h3), .nl-num { margin: 0; font-family: var(--nl-head); font-weight: 600; line-height: 1.08; letter-spacing: -.02em; text-wrap: balance; }
 .nl-page :where(h1) { font-size: var(--nl-h1); }
 .nl-page :where(h2) { font-size: var(--nl-h2); }

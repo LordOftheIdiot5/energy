@@ -1,6 +1,6 @@
 /* The top menu of every page. Its links stand as plain HTML in each page (scripts/energy_menu_html.cjs writes them from the list below), so they work without
    this script. The script adds: open on hover, Escape and closing outside, the Menu button on small screens, the mark on the page you are on, and the search
-   over pages, countries and power plants. Nothing is loaded for the search before the visitor types; the long list of power plants only when it is asked for.
+   over pages, countries and power plants, and the button for light or dark colours. Nothing is loaded for the search before the visitor types; the long list of power plants only when it is asked for.
    Change the menu here, raise ?v= in the pages, and run: node scripts/energy_menu_html.cjs */
 (function () {
   'use strict';
@@ -35,13 +35,26 @@ ${MENU.map(([name, list]) => `<details name="nl-menu"><summary>${name}${DOWN}</s
 ${list.map(([title, says, to, joined, open]) => `<li><a href="${address(to, page)}"><b>${title}</b><span>${says}</span></a>${open ? joined.map(j => `<a class="nl-sub" href="${address(j[2], page)}"><b>${j[0]}</b><span>${j[1]}</span></a>`).join('') : ''}</li>`).join('\n')}
 </ul></div></details>`).join('\n')}
 </nav><div class="nl-find"></div></div>
+<button type="button" class="nl-mode" aria-label="Light or dark colours"><svg class="nl-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg><svg class="nl-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4 8.3 8.3 0 1 0 20 14.2Z"/></svg></button>
 <a class="nl-burger" href="#nlMenu">Menu</a>
 </div></header>`;
-  if (typeof module === 'object' && module.exports) { module.exports = { MENU, html }; return; }
+  // Light or dark. Without a choice the pages follow the device; a press is kept in this browser only. This line stands first in every page's head
+  // (written by scripts/energy_menu_html.cjs), so that the right colours are there before anything is drawn.
+  const FIRST = `<script>try{const t=localStorage.getItem('nl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>`;
+  if (typeof module === 'object' && module.exports) { module.exports = { MENU, html, FIRST }; return; }
 
   const top = document.querySelector('.nl-top'); if (!top) return;
   const nav = top.querySelector('.nl-heads'), heads = [...nav.querySelectorAll('details')], small = matchMedia('(max-width: 1080px)');
   const el = (tag, set, ...inside) => { const e = Object.assign(document.createElement(tag), set || {}); e.append(...inside); return e; };
+
+  // ---- light or dark
+  const root = document.documentElement, device = matchMedia('(prefers-color-scheme: dark)'), mode = top.querySelector('.nl-mode');
+  const colours = () => root.dataset.theme || (device.matches ? 'dark' : 'light');
+  const setMode = () => { if (mode) { const to = colours() === 'dark' ? 'light' : 'dark'; mode.dataset.to = to; mode.setAttribute('aria-label', `Use ${to} colours`); mode.title = `Use ${to} colours`; } dispatchEvent(new Event('nl-theme')); };
+  const take = t => { if (t !== 'light' && t !== 'dark') return; root.dataset.theme = t; if (document.body.dataset.theme) document.body.dataset.theme = t; setMode(); };
+  const kept = () => { try { return localStorage.getItem('nl-theme'); } catch { return null; } };
+  if (mode) mode.onclick = () => { const to = colours() === 'dark' ? 'light' : 'dark'; take(to); try { localStorage.setItem('nl-theme', to); } catch { /* private window */ } };
+  setMode(); device.addEventListener('change', setMode); addEventListener('storage', e => { if (e.key === 'nl-theme') take(e.newValue); }); addEventListener('pageshow', e => { if (e.persisted) take(kept()); });
 
   // ---- the headings: hover and click with a mouse, click and keys everywhere
   let pinned = null, timer = 0;

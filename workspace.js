@@ -5,8 +5,8 @@
   const get=id=>document.getElementById(id);
   const theme=get('enTheme');
   function setTheme(t){document.body.dataset.theme=t;if(theme){theme.textContent=t==='light'?'☀':'☾';theme.setAttribute('aria-pressed',String(t==='light'));}try{localStorage.setItem('energy-theme',t);}catch{}}
-  try{const t=localStorage.getItem('energy-theme');setTheme(t==='light'?'light':'dark');}catch{setTheme('dark');}
-  theme?.addEventListener('click',()=>setTheme(document.body.dataset.theme==='light'?'dark':'light'));
+  try{const t=localStorage.getItem('nl-theme')||localStorage.getItem('energy-theme');setTheme(t==='light'?'light':'dark');}catch{setTheme('dark');}
+  theme?.addEventListener('click',()=>{const t=document.body.dataset.theme==='light'?'dark':'light';setTheme(t);document.documentElement.dataset.theme=t;try{localStorage.setItem('nl-theme',t);}catch{}});
   const nav=get('enNav'), menu=get('enMenu');
   function closeMenu(){nav?.classList.remove('open');menu?.setAttribute('aria-expanded','false');}
   get('enCloseMenu')?.addEventListener('click',()=>{closeMenu();menu?.focus();});
