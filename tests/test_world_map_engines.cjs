@@ -52,7 +52,7 @@ const software = { chromium: { args: ['--no-sandbox', '--use-gl=angle', '--use-a
     });
     await step('3D symbol and its details on a click', async () => {
       await panel(false); await jump({ center: [-114.735, 36.018], zoom: 14.3, pitch: 60 }); await until(() => NordlMap3D.shown.some(s => s.name === 'Hoover'));
-      const at = await (await until(() => { const q = window.__wm.project([-114.73501, 36.01819]), f = NordlMap3D.hit({ x: q.x, y: q.y - 20 }); return f && f.properties.name === 'Hoover' && [q.x, q.y - 20]; })).jsonValue();
+      const at = await (await until(() => { const q = window.__wm.project([-114.73501, 36.01819]), f = NordlMap3D.hit({ x: q.x, y: q.y - 20 }); return f && f.properties.name === 'Hoover' && [q.x + window.__wm.getCanvas().getBoundingClientRect().left, q.y - 20 + window.__wm.getCanvas().getBoundingClientRect().top]; })).jsonValue();
       if (shots) await p.screenshot({ path: `${shots}/${engine}-3d.png` });
       await p.mouse.click(at[0], at[1]); await p.locator('#wmInfo h2', { hasText: 'Hoover' }).waitFor({ timeout: 5000 });
       need((await p.locator('#wmInfo .wm-src').innerText()).includes('Global Dam Watch'), 'no source'); await p.locator('#wmInfo .wm-x').click();
@@ -60,7 +60,7 @@ const software = { chromium: { args: ['--no-sandbox', '--use-gl=angle', '--use-a
     await step('click on a flat dot', async () => {
       await jump({ center: [8, 46.5], zoom: 7, pitch: 0 }); await drawn('dams'); await p.waitForTimeout(800);
       const at = await p.evaluate(() => { const m = window.__wm, w = m.getCanvas().clientWidth, h = m.getCanvas().clientHeight;
-        return m.queryRenderedFeatures([[w * .45, h * .3], [w * .75, h * .6]], { layers: ['dams'] }).map(f => m.project(f.geometry.coordinates)).map(q => [q.x, q.y])[0]; });
+        return m.queryRenderedFeatures([[w * .45, h * .3], [w * .75, h * .6]], { layers: ['dams'] }).map(f => m.project(f.geometry.coordinates)).map(q => [q.x + m.getCanvas().getBoundingClientRect().left, q.y + m.getCanvas().getBoundingClientRect().top])[0]; });
       need(at, 'no dam in view'); await p.mouse.click(at[0], at[1]); await p.locator('#wmInfo dl').waitFor({ timeout: 5000 }); await p.locator('#wmInfo .wm-x').click();
     });
     await step('24-hour view', async () => {

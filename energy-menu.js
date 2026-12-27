@@ -97,7 +97,9 @@ ${list.map(([title, says, to]) => `<li><a href="${address(to, page)}"><b>${title
   const row = (what, sub) => { what.className = 'nl-hit'; what.append(el('small', { textContent: sub })); return el('li', null, what); };
   const link = h => row(el('a', { href: h.href, textContent: h.title }), h.sub), tell = text => el('li', { className: 'nl-none', textContent: text });
   const best = (list, q, n) => list.filter(x => x.words.includes(q) || x.code === q).sort((a, b) => b.words.startsWith(q) - a.words.startsWith(q)).slice(0, n);
+  let typing = 0;
   async function search() {
+    clearTimeout(typing);      // a press right after typing: the search that still waits would only draw the list once more
     const q = box.value.trim().toLowerCase(), mine = ++turn; if (!q) { hits.replaceChildren(); hide(); return; }
     const late = () => mine !== turn, draw = (land, plant) => {
       const at = hits.contains(document.activeElement), rows = [...best(land || [], q, 5), ...best(PAGES, q, 6)].map(link);
@@ -115,7 +117,7 @@ ${list.map(([title, says, to]) => `<li><a href="${address(to, page)}"><b>${title
     const land = await countries(); if (late()) return; draw(land, null);
     if (q.length > 2 && wanted) { const plant = await plantsFor(q); if (!late()) draw(land, plant); }
   }
-  let typing = 0; box.addEventListener('input', () => { clearTimeout(typing); turn++; typing = setTimeout(search, 120); });
+  box.addEventListener('input', () => { clearTimeout(typing); turn++; typing = setTimeout(search, 120); });
   box.addEventListener('focus', () => { if (box.value.trim() && hits.firstChild) hits.hidden = false; });
   find.addEventListener('focusout', e => { if (e.relatedTarget && !find.contains(e.relatedTarget)) hide(); });
   find.addEventListener('keydown', e => {
