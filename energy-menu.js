@@ -19,7 +19,7 @@
     ['Fuels', [['Oil', 'Flows and reserves', 'oil.html'], ['Gas storage', 'How full Europe is', '#gas'], 
       ['Fuel and pump prices', 'Gas, coal, carbon, petrol and diesel', '#fuels', [['Fuels, carbon and currency', 'Prices that drive power', '#fuels'], ['Pump prices', 'Petrol and diesel', '#pump']]]]],
     ['What’s being built', [['Outlook', 'Where the grid is growing', 'grid-supply.html'], ['Planned projects', 'Announced and approved', '#news'], ['Near me', 'What is coming close to you', 'near.html'],
-      ['Data centres', 'Where, and how much power', 'grid-supply.html#data-centres'], ['Transformers', 'Orders, factories and waits', 'transformers.html'], ['Manufacturing', 'Who makes the equipment', 'grid-supply.html#companies'],
+      ['Data centres', 'Where, and how much power', 'data-centres.html'], ['Transformers', 'Orders, factories and waits', 'transformers.html'], ['Manufacturing', 'Who makes the equipment', 'grid-supply.html#companies'],
       ['Grid supply chains', 'Demand for equipment', 'grid-supply.html#demand'], ['Materials and trade', 'Copper, steel and more', 'grid-supply.html#materials-trade']]],
     ['Companies and tools', [['Company economics', 'Energy costs and earnings', '#market'], ['Calculators', 'Home, car, solar and heating', 'calculators.html'], 
       ['History and charts', 'Look back, or make your own chart', '#history', [['Historical data', 'Look back in time', '#history'], ['Chart laboratory', 'Make your own chart', '#chartLab']]], ['Research assistant', 'Ask about the data', '#analyst'], 
