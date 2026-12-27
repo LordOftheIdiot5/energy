@@ -5,6 +5,15 @@
 <link rel="stylesheet" href="energy-look.css?v=1">
 <link rel="stylesheet" href="map-frame.css?v=1">
 <link rel="stylesheet" href="page-parts.css?v=1">
+<link rel="preload" as="script" href="data-cache.js?v=9015r">
+<link rel="preload" as="script" href="generation-now.js?v=4">
+<link rel="preload" as="script" href="overview-insights.js?v=6">
+<link rel="preload" as="script" href="grid-answer.js?v=6">
+<link rel="preload" as="script" href="living-map.js?v=1">
+<link rel="preload" as="script" href="map-frame.js?v=1">
+<link rel="preload" as="script" href="page-parts.js?v=1">
+<link rel="preload" as="script" href="prices-answer.js?v=3">
+<link rel="preload" as="script" href="power-flows.js?v=1">
 </head>
 <body class="nl-page">
 <!-- energy-menu -->
@@ -52,7 +61,7 @@
 <a class="nl-burger" href="#nlMenu">Menu</a>
 </div></header>
 <!-- /energy-menu -->
-<div id="top"></div>
+<div id="top" class="nl-map"><div class="nl-m-stage"><div class="nl-m-say"><h1 class="nl-m-h1">Generation and flows</h1><p class="nl-m-lead">Loading the map.</p></div></div></div>
 <nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>Power</span><span aria-hidden="true">/</span><span aria-current="page">Generation and flows</span></div></nav>
 <main>
 <section class="nl-band" id="grid" aria-labelledby="pfTitle"><div class="nl-in">
@@ -106,13 +115,18 @@
 </div></section>
 </main>
 <script src="energy-menu.js?v=1" defer></script>
-<script src="data-cache.js?v=9015r" defer></script>
-<script src="generation-now.js?v=4" defer></script>
-<script src="overview-insights.js?v=6" defer></script>
-<script src="grid-answer.js?v=6" defer></script>
-<script src="living-map.js?v=1" defer></script>
-<script src="map-frame.js?v=1" defer></script>
-<script src="page-parts.js?v=1" defer></script>
-<script src="prices-answer.js?v=3" defer></script>
-<script src="power-flows.js?v=1" defer></script>
+<script>
+/* The scripts named in the head (rel="preload") run one after the other, each only when the one before it is here: the map before the page that uses it.
+   One that gets lost on the way is asked for again after 1, 4 and 10 seconds; if that does not help, the page says so. */
+(async () => {
+  const again = [1000, 4000, 10000], get = src => new Promise(done => { const s = document.createElement('script'); s.src = src; s.onload = () => done(true); s.onerror = () => done(false); document.body.append(s); });
+  for (const link of document.querySelectorAll('link[rel=preload][as=script]')) {
+    const src = link.getAttribute('href'); let ok = await get(src);
+    for (let i = 0; !ok && i < again.length; i++) { await new Promise(r => setTimeout(r, again[i])); ok = await get(src + '&again=' + (i + 1)); }
+    if (ok) continue;
+    const p = document.createElement('p'), b = document.createElement('button'); p.id = 'npLost'; p.className = 'nl-in'; p.setAttribute('role', 'status'); p.append('A part of this page could not be loaded. ', b);
+    b.type = 'button'; b.className = 'np-btn'; b.textContent = 'Load the page again'; b.onclick = () => location.reload(); document.querySelector('main').prepend(p); return;
+  }
+})();
+</script>
 </body></html>

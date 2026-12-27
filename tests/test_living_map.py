@@ -57,6 +57,12 @@ class LivingMap(unittest.TestCase):
         self.assertTrue(all(-180 <= v <= 180 for v in points[::2]) and all(-60 <= v <= 90 for v in points[1::2]))
         self.assertGreater(len(self.world["land"]), 170)
 
+    def test_shapes_are_the_same_and_small(self):
+        shapes = read(B.SHAPES)
+        self.assertTrue(all(shapes[k] == self.world[k] for k in ("land", "at", "part")))
+        self.assertNotIn("plants", shapes)
+        self.assertLess((ROOT / B.SHAPES).stat().st_size, 130_000)
+
     def test_world_counts_all_plants_but_draws_the_larger(self):
         rows = read("data/global-plants-wri-v130.json")["rows"]
         self.assertEqual(sum(t[0] for t in self.world["totals"].values()), len(rows))
