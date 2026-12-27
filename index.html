@@ -11,6 +11,9 @@ const PAGES=[   // which addresses, the page, and the address that is the whole 
  [/^grid([A-Z]|$)/,'power-flows.html','grid'],
  [/^(prices|day|priceZones)$/,'power-prices.html','prices'],
  [/^calculators$/,'calculators.html','calculators'],
+ [/^countries$/,'countries.html','countries'],
+ [/^hydro(Now|Lab)?$/,'hydro.html','hydro'],
+ [/^weather$/,'weather.html','weather'],
  [/^(plants$|asset\/)/,'power-plants.html','plants']];
 const go=()=>{const h=location.hash.slice(1),p=PAGES.find(q=>q[0].test(h));if(p)location.replace(p[1]+location.search+(h===p[2]?'':'#'+h));};go();addEventListener('hashchange',go);})();
 </script>
@@ -51,11 +54,11 @@ const go=()=>{const h=location.hash.slice(1),p=PAGES.find(q=>q[0].test(h));if(p)
 <li><a href="power-prices.html"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
 <li><a href="power-flows.html"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
 <li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
-<li><a href="solar-wind.html"><b>Solar and wind</b><span>Growth, country by country</span></a></li>
-<li><a href="#hydro"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
-<li><a href="#weather"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="wind-solar.html"><b>Solar and wind</b><span>Every country, month by month</span></a></li>
+<li><a href="hydro.html"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="weather.html"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
 <li><a href="power-plants.html"><b>Power plants</b><span>Look up a plant</span></a></li>
-<li><a href="#countries"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="countries.html"><b>Countries</b><span>One page of figures each</span></a></li>
 <li><a href="#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
 </ul></div></details>
 <details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
@@ -1029,7 +1032,7 @@ refreshPublished();setInterval(()=>{if(!document.hidden)refreshPublished();},300
 <script src="plant-profile.js?v=9013" defer></script>
 <script src="release-research.js?v=9011pr" defer></script>
 <script src="feed-freshness.js?v=9015" defer></script>
-<script src="intl-fuel.js?v=2" defer></script><script src="overview-insights.js?v=6" defer></script><script src="outages-now.js?v=1" defer></script><script src="gas-use.js?v=2" defer></script><script src="generation-now.js?v=6" defer></script><script src="front-text.js?v=1" defer></script><script src="living-map.js?v=2" defer></script><script src="map-frame.js?v=2" defer></script><script src="front-page.js?v=2" defer></script><script src="overview-v2.js?v=36" defer></script><script src="prices-answer.js?v=4" defer></script><script src="last-weeks.js?v=2" defer></script><script src="grid-answer.js?v=7" defer></script><script src="weather-answer.js?v=2" defer></script><script src="planned-answer.js?v=1" defer></script><script src="hydro-answer.js?v=2" defer></script><script src="ship-count.js?v=1" defer></script><script src="energy-menu.js?v=4" defer></script><script src="overview-world.js?v=8" defer></script>
+<script src="intl-fuel.js?v=2" defer></script><script src="overview-insights.js?v=6" defer></script><script src="outages-now.js?v=1" defer></script><script src="gas-use.js?v=2" defer></script><script src="generation-now.js?v=6" defer></script><script src="front-text.js?v=1" defer></script><script src="living-map.js?v=2" defer></script><script src="map-frame.js?v=2" defer></script><script src="front-page.js?v=2" defer></script><script src="overview-v2.js?v=36" defer></script><script src="prices-answer.js?v=4" defer></script><script src="last-weeks.js?v=2" defer></script><script src="grid-answer.js?v=7" defer></script><script src="weather-answer.js?v=2" defer></script><script src="planned-answer.js?v=1" defer></script><script src="hydro-answer.js?v=2" defer></script><script src="ship-count.js?v=1" defer></script><script src="energy-menu.js?v=5" defer></script><script src="overview-world.js?v=8" defer></script>
 <script>NordlPages.end()</script>
 </body>
 </html>

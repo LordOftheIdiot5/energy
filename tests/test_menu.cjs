@@ -16,7 +16,7 @@ for (const [title, says, to] of all) {
   if (hash) assert.ok(read(page).includes(`id="${hash}"`) || (page === 'index.html' && groups.includes(`${hash}:[`)), `${title}: ${page} has #${hash}`);
   if (query === 'map=simulated') assert.match(read('world-map-sim.js'), /get[(]'map'[)] === 'simulated'/); else if (query) { const r = query.replace('region=', ''); assert.ok(regions.includes(`${r}: {`) || regions.includes(`'${r}': {`), `${title}: the map knows ${r}`); }
 }
-assert.ok(html('map.html').includes('href="index.html#hydro"')); assert.ok(html('index.html').includes('href="#hydro"')); assert.ok(!html('index.html').includes('index.html#'));
+assert.ok(html('map.html').includes('href="index.html#gas"')); assert.ok(html('index.html').includes('href="#gas"')); assert.ok(html('map.html').includes('href="hydro.html"')); assert.ok(!html('index.html').includes('index.html#'));
 console.log(execFileSync(process.execPath, [path.join(root, 'scripts/energy_menu_html.cjs'), '--check'], { encoding: 'utf8' }).trim());
 for (const page of fs.readdirSync(root).filter(f => f.endsWith('.html') && read(f).includes('<!-- energy-menu -->'))) for (const f of ['energy-look.css?v=', 'energy-menu.js?v=']) assert.ok(read(page).includes(f), `${page} loads ${f}`);
 console.log('PASS the menu: 29 entries and the 14 pages they join, all lead somewhere');
