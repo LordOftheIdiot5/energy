@@ -215,10 +215,14 @@ on:
       - tests/map-frame-places.html
       - power-flows.html
       - power-flows.js
+      - power-plants.html
+      - power-plants.js
       - page-parts.js
       - page-parts.css
       - tests/test_power_flows.cjs
       - tests/test_power_flows_browser.cjs
+      - tests/test_power_plants.cjs
+      - tests/test_power_plants_browser.cjs
       - data/living-map-world-v1.json
       - data/living-map-shapes-v1.json
       - tests/test_map_frame_browser.cjs
@@ -296,6 +300,8 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_calculators_browser.cjs
           node tests/test_power_prices.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_prices_browser.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_plants.cjs
+          ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_plants_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_front_page_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_front_switch_browser.cjs
           node tests/test_prices_answer.cjs
