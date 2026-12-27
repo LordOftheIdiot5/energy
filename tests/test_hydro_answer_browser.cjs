@@ -10,7 +10,7 @@ const hist = file('hydro-v1.json'), norm = file('hydro-normal-v1.json'), f1 = v 
     async function open(width, hash = '#hydro', opt = {}) {
       const ctx = await browser.newContext({viewport: {width, height: width < 700 ? 844 : 900}, reducedMotion: 'reduce', hasTouch: width < 700}), p = await ctx.newPage(), errors = [];
       p.on('pageerror', e => errors.push(String(e))); for (const [url, how] of Object.entries(opt.route || {})) await p.route(url, how);
-      await p.goto(base + hash, {waitUntil: 'domcontentloaded'}); return {p, ctx, errors, text: s => p.locator(s).innerText()};
+      await p.goto(base + '?old=1' + hash, {waitUntil: 'domcontentloaded'}); return {p, ctx, errors, text: s => p.locator(s).innerText()};
     }
     for (const width of [1200, 390]) {
       const {p, ctx, errors, text} = await open(width); await p.locator('#hydroNow .pa-big').waitFor({timeout: 45000}); await p.locator('#hydroNow .ha-gauge').waitFor({timeout: 45000});

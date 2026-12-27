@@ -139,7 +139,7 @@ const KEYS = ['.hist-onmap', '.cut-onmap', '.large-onmap'];
     }
     // the city card of the Weather page: a time people read
     {
-      const p = await browser.newPage({ viewport: { width: 1200, height: 844 } }); await p.goto(base + 'index.html#weather', { waitUntil: 'domcontentloaded' });
+      const p = await browser.newPage({ viewport: { width: 1200, height: 844 } }); await p.goto(base + 'index.html?old=1#weather', { waitUntil: 'domcontentloaded' });
       const said = () => p.evaluate(() => { const e = [...document.querySelectorAll('#energyMap p, [class*=map] p, [id*=map] p')].find(e => /^Wind [0-9.]+ m/.test(e.textContent)); return e ? e.textContent : ''; });
       await p.waitForFunction(() => [...document.querySelectorAll('p')].some(e => /^Wind [\d.]+ m/.test(e.textContent)), null, { timeout: 60000 }); assert.match(await said(), /^Wind [\d.]+ m\/s · \d+ [A-Z][a-z]+,? \d\d:\d\d UTC$/); await p.close();
     }

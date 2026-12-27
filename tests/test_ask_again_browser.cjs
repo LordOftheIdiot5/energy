@@ -31,7 +31,7 @@ async function run(width, height) {
       assert.equal(v.asked['briefings/index.json'], 3); assert.equal(await v.p.locator('.ov2-loadnote').count(), 0); await v.end();
     },
     'briefings: the list never comes': async () => {
-      const v = await visit('briefings.html', { 'briefings/index.json': NEVER }); await v.says('nav', /list of briefings.*Try again/); assert.doesNotMatch(await v.text('body'), /No briefings yet|Loading/); await v.seen('[data-load-again]'); await v.shot('briefings_list');
+      const v = await visit('briefings.html', { 'briefings/index.json': NEVER }); await v.says('.layout nav', /list of briefings.*Try again/); assert.doesNotMatch(await v.text('body'), /No briefings yet|Loading/); await v.seen('[data-load-again]'); await v.shot('briefings_list');
       v.lost['briefings/index.json'] = 0; await v.p.locator('[data-load-again]').click(); await v.p.waitForSelector('#brief .story'); assert.equal(await v.p.locator('.ov2-loadnote').count(), 0); await v.end();
     },
     'briefings: one day never comes, another does': async () => {

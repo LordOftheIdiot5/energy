@@ -1,0 +1,6 @@
+/* Rules of weather.html, without a browser: days with holes, wind as a share, wind against price. */
+const a = require('node:assert/strict'), W = require('../weather.js'), T = Date.parse('2026-12-27T12:00:00Z'), c = (mix, genMw, o) => ({ mix, genMw, time: '2026-12-27T11:00:00Z', ...o });
+a.deepEqual(W.days([['2026-12-01', 1, 2], ['2026-12-03', 3, 4]]), [['2026-12-01', 1, 2], ['2026-12-02', null, null], ['2026-12-03', 3, 4]]); a.deepEqual(W.days(null), []);
+const r = W.wind({ DK: c({ wind: 50 }, 100), DE: c({ windOnshore: 20, windOffshore: 10 }, 100), XX: c({ hydro: 5 }, 5), OLD: c({ wind: 9 }, 10, { time: '2026-12-26T11:00:00Z' }), FI: c({ wind: 9 }, 10, { first: true }), ZZ: c({ wind: 0 }, 0) }, T); a.deepEqual(r.map(q => [q.k, q.mw, q.pct]), [['DK', 50, 50], ['DE', 30, 30]], 'old, first and unknown wind are left out');
+const b = v => ({ bins: v.map((p, i) => [i, 50, p]) }); a.equal(W.trend(b([200, 150, 100])).kind, 'lower'); a.equal(W.trend(b([200, 210, 100])).steady, false); a.equal(W.trend(b([100, null, 130])).kind, 'higher'); a.equal(W.trend(b([100, 102])).kind, 'even'); a.equal(W.trend(b([100, null])), null); a.equal(W.trend(null), null);
+console.log('Weather: days, wind share and wind against price are right');

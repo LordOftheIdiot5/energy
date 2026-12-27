@@ -1,183 +1,90 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Nordl Energy — how to read this</title>
-<link rel="icon" href="/brand/energy-mark.svg" type="image/svg+xml"/>
-<link rel="stylesheet" href="/brand/energy-brand.css?v=903a"/>
-<meta name="description" content="What each number on energy.nordl.dev means, where it comes from, and what it cannot tell you."/>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="style.css"/>
-<link rel="stylesheet" href="workspace.css"/>
-</head>
-<body data-theme="dark">
-<main class="page">
-  <header class="masthead">
-    <a class="energy-brand energy-guide-brand" href="index.html" aria-label="Nordl Energy home"><img class="energy-brand-icon" src="/brand/energy-mark.svg" width="48" height="48" alt=""/><span class="energy-brand-name"><strong>NORDL</strong><b>ENERGY</b></span></a>
-    <span class="stamp"><a href="index.html" style="color:var(--accent);text-decoration:none">&larr; back to the numbers</a></span>
-  <button class="en-button" id="enTheme" type="button" aria-label="Switch light and dark theme">☾</button></header>
-
-  <section class="lede">
-    <h1>How to read this.</h1>
-    <p>What each number means, where it comes from, and — more usefully — what it
-       cannot tell you.</p>
-  </section>
-
-  <section class="panel prose">
-    <h2>Prices</h2>
-
-    <h3>Why euro cents, when I pay in kroner</h3>
-    <p>Because the alternative is a lie. A Norwegian krone and a Swedish krona are
-       different units, and a German price quoted in €/MWh is not a Norwegian one
-       quoted in øre/kWh. Laying those on a single axis would invent a difference
-       that isn't there — so everything is converted to euro cents per kWh, which
-       is what the power actually cleared in. Nordic zones keep their own currency
-       in the right-hand column.</p>
-
-    <h3>What the bar shows</h3>
-    <p>The span from the cheapest to the dearest hour of the day in that zone. The
-       tick inside it is today's average. A long bar means a volatile day, which is
-       worth as much as a high average: it's where the cheap hours live.</p>
-
-    <h3>What these prices are not</h3>
-    <p>They exclude grid rent, taxes and VAT. Your bill is higher than anything
-       here, often two to three times higher in Norway once <em>nettleie</em> and
-       <em>elavgift</em> are added. What's shown is the part that <em>moves</em>,
-       which is the part worth watching.</p>
-
-    <h3>Why Iceland is missing</h3>
-    <p>It has no day-ahead market. The grid is isolated, with no interconnector to
-       anywhere, and power is sold on long-term bilateral contracts — mostly to
-       aluminium smelters. There is no spot price to publish. That's a fact about
-       Iceland, not a source we failed to find.</p>
-  </section>
-
-  <section class="panel prose">
-    <h2>Hydro</h2>
-
-    <h3>Why the gap matters more than the level</h3>
-    <p>A reservoir at 52% tells you nothing on its own. It could be an ordinary
-       autumn or the reason next February is brutal. What makes it legible is the
-       median for the <em>same week of the year</em> across every year since 1995 —
-       so the bars show the gap, not the level. NO2 at 52% against a normal of 84%
-       is a thirty-point hole, and that is the number that will still be being paid
-       for in winter.</p>
-
-    <h3>Why it's the closest thing here to a forecast</h3>
-    <p>Nordic power is mostly water, and water in a reservoir is energy that has
-       already arrived and hasn't been spent. Everything else on the page describes
-       the present or the past. Storage describes what there is left to sell.</p>
-  </section>
-
-  <section class="panel prose">
-    <h2>The grid</h2>
-
-    <h3>Flows, and why they explain the price map</h3>
-    <p>A zone is expensive when it is exporting into a dearer neighbour, and cheap
-       when its power has nowhere to go. NO2 runs down the cables to Germany and
-       England and is priced against them; NO4 sits behind constrained transmission
-       in the north. That single mechanism explains most of what the price strip
-       shows.</p>
-
-    <h3>Direction, not sign</h3>
-    <p>Statnett names each link with a fixed orientation and signs the value, so
-       power running the other way arrives as <code>NO1 → NO5, −1985 MW</code>.
-       True, and unreadable. Direction belongs in the arrow, so the flows here are
-       flipped to always run the way the electricity does.</p>
-  </section>
-
-  <section class="panel prose">
-    <h2>Weather</h2>
-
-    <h3>Heating demand, not temperature</h3>
-    <p>Degree-hours below 15 °C over the next 48 hours. Below roughly that point
-       buildings start drawing heat, and the <em>size of the gap</em> is what
-       drives demand — not the reading itself. Two zones can sit at the same
-       temperature now and have very different demand coming, which is exactly the
-       case this column is built to show.</p>
-
-    <h3>Why this is the only leading indicator here</h3>
-    <p>Prices on this page already cleared. Reservoirs were read last week. Weather
-       is the one thing that moves <em>before</em> the market does: cold raises
-       demand and wind raises supply, both ahead of anyone pricing them.</p>
-  </section>
-
-  <section class="panel prose">
-    <h2>Fuels and currency</h2>
-
-    <h3>Range position</h3>
-    <p>The thin bar under each card: where today's price sits between its six-month
-       low and high. A price can fall on the day and still be near the top of
-       everywhere it has been, and the daily percentage alone will never tell you
-       that.</p>
-
-    <h3>Why the exchange rates are here</h3>
-    <p>Nordic power clears in euros and is paid for in kroner. So a bill can rise
-       with nothing whatever happening to electricity. Separating the two is the
-       same discipline as splitting a trading profit from a currency move — if you
-       don't, you will eventually congratulate yourself for a weak krone.</p>
-  </section>
-
-  <section class="panel prose">
-    <h2>At the pump</h2>
-
-    <h3>This is not the price in Oslo</h3>
-    <p>It is not the price anywhere. Duty and VAT are national, so there is no
-       geography in the figure at all, and it excludes <em>retail margin</em> —
-       the one component that genuinely varies by location. Rural stations run
-       dearer, Oslo is competitive. It also ignores the weekly cycle, where
-       prices jump early in the week and drift down toward Sunday. Closer to
-       "what a litre costs before anyone sells it to you" than to any
-       forecourt.</p>
-
-    <h3>So why model it at all</h3>
-    <p>Because the split is the useful part. Tax is fixed between budgets, so
-       everything that moves is either the refined product or the krone — and a
-       pump price can rise with nothing happening to oil whatsoever. A single
-       number at the roadside merges those two stories into one.</p>
-
-    <h3>The observed figure underneath</h3>
-    <p>SSB table 09654, the official national average, monthly and about six
-       weeks behind. It cannot tell you today's price. What it can tell you is
-       whether the model has drifted, which is the only reason to trust the
-       model at all. Petrol currently lands within about 0.15 kr of it.</p>
-
-    <h3>Where this is weakest</h3>
-    <p>The product benchmark is <em>American</em>. RBOB is US Gulf Coast
-       gasoline and heating oil is US distillate, while European fuel prices off
-       Rotterdam and ICE Gasoil. They track closely most of the time, but the
-       transatlantic diesel spread blew out badly in 2022 — exactly the sort of
-       period where this would drift without looking broken. The diesel line
-       carries more of that risk than the petrol one, which is roughly the
-       direction the gap to SSB points.</p>
-  </section>
-
-  <section class="panel prose">
-    <h2>What this page can't do</h2>
-    <p>It describes a market; it does not predict one. Reservoir gaps and weather
-       lean on the price, but neither determines it — an outage, a policy change or
-       a cold snap in Germany can overwhelm both in a day.</p>
-    <p>Nothing here is advice about what to buy, sell or fix a tariff on. It is a
-       set of public measurements, assembled so the relationships between them are
-       visible.</p>
-    <p>Every source is free and keyless: <a href="https://www.hvakosterstrommen.no">hvakosterstrommen.no</a>,
-       <a href="https://www.elprisetjustnu.se">elprisetjustnu.se</a>,
-       <a href="https://api.energy-charts.info">energy-charts</a>,
-       <a href="https://www.elexon.co.uk">Elexon</a>,
-       <a href="https://www.nve.no">NVE</a>,
-       <a href="https://driftsdata.statnett.no">Statnett</a>,
-       <a href="https://api.met.no">met.no</a>, Yahoo Finance and Google News. No
-       account, no quota, nothing to expire — which is the only way a page like
-       this is still working in a year.</p>
-  </section>
-
-  <footer>
-    <p><a href="index.html">&larr; Back to the numbers</a></p>
-  <p>Contact Nordl: <a href="mailto:vidar@nordl.dev">Email</a> · <a href="https://t.me/NordlOfficial" rel="noopener noreferrer">Telegram</a> · <a href="https://github.com/LordOftheIdiot5" rel="noopener noreferrer">GitHub</a></p></footer>
+<html lang="en"><head><meta charset="utf-8"><script>try{const t=localStorage.getItem('nl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How we work things out | Nordl Energy</title>
+<meta name="description" content="What each figure on Nordl Energy means, where it comes from, and what it cannot tell you.">
+<link rel="stylesheet" href="energy-look.css?v=3">
+<link rel="stylesheet" href="page-parts.css?v=1">
+<style>.np-field input{font:inherit;color:inherit;background:var(--nl-bg);border:1px solid var(--nl-line);border-radius:var(--nl-r1);min-height:44px;padding:0 12px;width:100%;box-sizing:border-box}[hidden]{display:none!important}.da-row{display:flex;flex-wrap:wrap;gap:18px;align-items:end;margin:22px 0}h1{margin:0}.me-list h3{margin:34px 0 0}.me-list p{margin:10px 0 0;max-width:68ch}.me-toc{list-style:none;padding:0;margin:26px 0 0;display:flex;flex-wrap:wrap;gap:10px}.me-toc a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--nl-line);border-radius:var(--nl-r1);color:inherit;text-decoration:none;font-weight:600}</style></head>
+<body class="nl-page">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="energy-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+<li><a href="map.html"><b>Infrastructure atlas</b><span>Build your own map: lines, plants, pipelines, dams</span></a><a class="nl-sub" href="map.html?map=simulated"><b>Simulated map</b><span>Plan your own grid on an empty map. Not real figures</span></a></li>
+<li><a href="internet.html"><b>Internet and mobile</b><span>Fibre, 5G, sea cables and masts</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="power-prices.html"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="power-flows.html"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="wind-solar.html"><b>Solar and wind</b><span>Every country, month by month</span></a></li>
+<li><a href="hydro.html"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="weather.html"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="power-plants.html"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="countries.html"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="gas.html"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="fuel-prices.html"><b>Fuel and pump prices</b><span>Gas, coal, carbon, petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="grid-supply.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="index.html#news"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="data-centres.html"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="grid-supply.html#companies"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply.html#demand"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="grid-supply.html#materials-trade"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="company-economics.html"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="calculators.html"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="index.html#history"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
+<li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="data.html"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<button type="button" class="nl-mode" aria-label="Light or dark colours"><svg class="nl-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg><svg class="nl-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4 8.3 8.3 0 1 0 20 14.2Z"/></svg></button>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
+<nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>Companies and tools</span><span aria-hidden="true">/</span><span aria-current="page">Methods</span></div></nav>
+<main>
+<section class="nl-band" aria-labelledby="me-title"><div class="nl-in">
+  <h1 id="me-title">How we work things out</h1><p class="np-big">What each figure means, where it comes from, and what it cannot tell you.</p>
+  <p>We use public figures and name the source. Measured, calculated and estimated figures are always called what they are.</p>
+  <ul class="me-toc"><li><a href="#prices">Power prices</a></li><li><a href="#water">Reservoirs</a></li><li><a href="#grid">Power flows</a></li><li><a href="#weather">Weather</a></li><li><a href="#fuel">Fuel and exchange rates</a></li><li><a href="#gas">Gas and oil</a></li><li><a href="#companies">Company economics</a></li><li><a href="#maps">Maps</a></li><li><a href="#limits">What the figures cannot tell</a></li></ul>
+</div></section>
+<section class="nl-band nl-soft" id="prices" aria-labelledby="me-prices"><div class="nl-in me-list"><h2 id="me-prices">Power prices</h2><h3>What the price is</h3><p>It is the price on the power market for one hour in one price area. Grid fees, taxes and VAT are not in it, so your bill is higher.</p><h3>Why we use euro</h3><p>Countries use different money. In one currency you can compare them. Norway and Sweden also have their own currency on the <a href="power-prices.html">page for power prices</a>.</p><h3>Cheap or dear</h3><p>We compare an hour with the other hours of the same day. The lowest third is cheap and the highest third is dear. When the price hardly moves in a day, no hour is called cheap or dear.</p><h3>Why Iceland is missing</h3><p>Iceland has no cable to other countries and no market for the next day. Most power is sold in long contracts, so there is no such price to show.</p></div></section>
+<section class="nl-band" id="water" aria-labelledby="me-water"><div class="nl-in me-list"><h2 id="me-water">Reservoirs</h2><h3>Why we show what is normal</h3><p>A reservoir that is 52% full can be normal in one month and low in another. So we compare it with the same week in earlier years. Normal is the middle value of the 20 years before, the same way as NVE does it.</p><h3>Why it matters</h3><p>Most Nordic power comes from water. Water in a reservoir is power that can be used later. NVE measures it once a week.</p><h3>Missing weeks</h3><p>We never fill in a missing week. The line has a gap.</p></div></section>
+<section class="nl-band nl-soft" id="grid" aria-labelledby="me-grid"><div class="nl-in me-list"><h2 id="me-grid">Power flows</h2><h3>What a flow tells</h3><p>Power moves between areas. An area can have a high price because it sells to a neighbour with an even higher price. It can have a low price because the lines out are full.</p><h3>Which way</h3><p>Statnett gives each line one direction and uses minus for the other way. We turn the arrow instead, so it always points the way the power goes.</p></div></section>
+<section class="nl-band" id="weather" aria-labelledby="me-weather"><div class="nl-in me-list"><h2 id="me-weather">Weather</h2><h3>Need for heating</h3><p>We count how many degrees it is below 15 °C, hour by hour, for the next 48 hours. Below that, houses begin to need heat.</p><h3>A forecast is not a fact</h3><p>Weather is one of few things here that look forward. The forecast is from MET Norway. We do not make our own price forecast from it.</p></div></section>
+<section class="nl-band nl-soft" id="fuel" aria-labelledby="me-fuel"><div class="nl-in me-list"><h2 id="me-fuel">Fuel and exchange rates</h2><h3>What is in a litre</h3><p>For Norway we start with the market price of fuel in New York. We change it to kroner and add road duty, CO₂ duty and VAT. This is a calculation, not a price at a station.</p><h3>Why it differs from the pump</h3><p>Transport, stations, profit and other kinds of fuel are not in the calculation. We show the difference to the price that Statistics Norway has measured. It is several kroner a litre now, and it changes.</p><h3>Weakest part</h3><p>The market price is American, and for diesel it is the price of heating oil. European prices can move in another way.</p><h3>Why the krone matters</h3><p>Oil is sold in dollars and power in euro. A price in kroner can rise only because the krone is weaker. We show the two parts apart.</p></div></section>
+<section class="nl-band" id="gas" aria-labelledby="me-gas"><div class="nl-in me-list"><h2 id="me-gas">Gas and oil</h2><h3>Gas stores</h3><p>How full the stores are, from GIE AGSI. It is known a day or two later. Europe’s total uses all the countries that report.</p><h3>Gas flows</h3><p>ENTSOG gives what moves in and out of each country. We do not know how much gas is in one pipe on the map.</p><h3>Ships</h3><p>The number of ships through a strait is an estimate from ship positions. A ship that turns off its sender is not counted. No ships in the figures does not mean no traffic.</p></div></section>
+<section class="nl-band nl-soft" id="companies" aria-labelledby="me-companies"><div class="nl-in me-list"><h2 id="me-companies">Company economics</h2><h3>What is left</h3><p>We take a public price and take off the public price of the main cost, for a typical plant. It is not the profit of a company. See <a href="index.html#market">company economics</a>.</p></div></section>
+<section class="nl-band" id="maps" aria-labelledby="me-maps"><div class="nl-in me-list"><h2 id="me-maps">Maps</h2><h3>Grey</h3><p>Grey means that we have no figure. It does not mean zero.</p><h3>Places</h3><p>Points and lines come from open maps and registers. They can be incomplete or a little off. Do not use them to dig, build or sail.</p></div></section>
+<section class="nl-band nl-soft" id="limits" aria-labelledby="me-limits"><div class="nl-in me-list"><h2 id="me-limits">What the figures cannot tell</h2><h3>Not a forecast</h3><p>We describe what is and what was. A fault, a new rule or a cold week can change a price in a day.</p><h3>Not a cause</h3><p>When two figures move together, it is a pattern. It does not prove that one causes the other.</p><h3>Not advice</h3><p>Nothing here is advice to buy, sell or choose a contract.</p><h3>Missing and old figures</h3><p>A missing figure is said in words and is never counted as zero. An old figure is shown with its date.</p><h3>Estimates</h3><p>We say when a figure is calculated or an estimate, and not measured.</p></div></section>
+<section class="nl-band" aria-label="More"><div class="nl-in"><p class="nl-src">See also: <a href="data.html">data and sources</a>. Contact: <a href="mailto:vidar@nordl.dev">vidar@nordl.dev</a>, <a href="https://t.me/NordlOfficial">Telegram</a>, <a href="https://github.com/LordOftheIdiot5">GitHub</a>.</p></div></section>
 </main>
-<script src="workspace.js" defer></script>
-</body>
-</html>
+<script src="energy-menu.js?v=5" defer></script>
+<script>
+/* The scripts named in the head (rel="preload") run one after the other, each only when the one before it is here: the map before the page that uses it.
+   One that gets lost on the way is asked for again after 1, 4 and 10 seconds; if that does not help, the page says so. */
+(async () => {
+  const again = [1000, 4000, 10000], get = src => new Promise(done => { const s = document.createElement('script'); s.src = src; s.onload = () => done(true); s.onerror = () => done(false); document.body.append(s); });
+  for (const link of document.querySelectorAll('link[rel=preload][as=script]')) {
+    const src = link.getAttribute('href'); let ok = await get(src);
+    for (let i = 0; !ok && i < again.length; i++) { await new Promise(r => setTimeout(r, again[i])); ok = await get(src + '&again=' + (i + 1)); }
+    if (ok) continue;
+    const p = document.createElement('p'), b = document.createElement('button'); p.id = 'npLost'; p.className = 'nl-in'; p.setAttribute('role', 'status'); p.append('A part of this page could not be loaded. ', b);
+    b.type = 'button'; b.className = 'np-btn'; b.textContent = 'Load the page again'; b.onclick = () => location.reload(); document.querySelector('main').prepend(p); return;
+  }
+})();
+</script>
+</body></html>

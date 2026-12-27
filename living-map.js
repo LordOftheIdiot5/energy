@@ -40,15 +40,15 @@
     if (taken.some(q => Math.abs(q[0] - x) < (q[2] + w) / 2 + 3 && Math.abs(q[1] - y) < (q[3] + h) / 2 + 2)) return false;
     taken.push([x, y, w, h]); return true;
   }
-  function glow(colour) {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    r.addColorStop(0, '#fff'); r.addColorStop(.12, colour); r.addColorStop(.3, colour + '88'); r.addColorStop(1, colour + '00'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return c;
+  function glow(colour, wide = 64) {
+    const c = document.createElement('canvas'), m = wide / 2; c.width = c.height = wide; const x = c.getContext('2d'), r = x.createRadialGradient(m, m, 0, m, m, m);
+    r.addColorStop(0, '#fff'); r.addColorStop(.12, colour); r.addColorStop(.3, colour + '88'); r.addColorStop(1, colour + '00'); x.fillStyle = r; x.fillRect(0, 0, wide, wide); return c;
   }
 
   function create(canvas, on) {
-    const x = canvas.getContext('2d'), back = document.createElement('canvas'), b = back.getContext('2d'), light = FUEL.map(glow), centre = glow('#d59bff'), dot = glow('#bff6ff');
+    const x = canvas.getContext('2d'), back = document.createElement('canvas'), b = back.getContext('2d'), light = FUEL.map(c => glow(c)), spark = FUEL.map(c => glow(c, 20)), centre = glow('#d59bff'), dot = glow('#bff6ff');
     const S = { base: null, world: null, layers: null, area: 'europe', selected: '', colours: null, labels: {}, parts: null, numbers: '', known: new Set(), flows: [], marks: [], show: new Set(), only: null };
-    let W = 0, H = 0, ratio = 1, cam = [430, 500, .9], goal = null, k = 1, ox = 0, oy = 0, dirty = true, running = false, seen = true, frames = 0, stills = 0, bySize = [], lines = [], rings = [], marks = [], ways = [], areas = [], put = 0, scrolled = 0; const tint = {};
+    let W = 0, H = 0, ratio = 1, cam = [430, 500, .9], goal = null, k = 1, ox = 0, oy = 0, dirty = true, running = false, seen = true, frames = 0, stills = 0, bySize = [], lines = [], rings = [], marks = [], ways = [], areas = [], put = 0, scrolled = 0, deep = false; const tint = {}, DEEP = 2.4;
     let land = [], globe = [], around = null, pipes = null;
     const narrow = () => g.innerWidth <= NARROW, calm = () => on.still(), europe = () => S.area === 'europe', shapes = () => europe() ? land : globe, file = () => europe() ? S.layers : S.world;
 
@@ -70,9 +70,20 @@
         const foot = (on.foot ? on.foot() : 0) || 20, one = Math.min((H - foot - 14) / (EUROPE[3] - EUROPE[1]), (W - text() - 40) / (EUROPE[2] - EUROPE[0])), half = (EUROPE[2] - EUROPE[0]) / 2 * one;
         k = Math.max(.05, one * cam[2]); ox = Math.max(W * .55, text() + 16 + half) - cam[0] * k; oy = (H - foot + 14) / 2 - cam[1] * k; return; }
       // the globe stands to the right of the text (its width: .nl-m-say in map-frame.css)
-      const one = n ? Math.min(W, H) * .46 : Math.min((W - text() - 70) * .5, H * .44); k = Math.max(20, one * cam[2]); ox = n ? W / 2 : Math.max(W * .5 + 60, text() + 50 + one); oy = H * (n ? .5 : .47); sin = Math.sin(cam[1] * RAD); cos = Math.cos(cam[1] * RAD);
+      const one = n ? Math.min(W * .53, H * .47) : Math.min((W - text() - 40) * .52, H * .475); k = Math.max(20, one * cam[2]); ox = n ? W / 2 : Math.max(W * .5 + 60, text() + 30 + one); oy = H * (n ? .5 : .485); sin = Math.sin(cam[1] * RAD); cos = Math.cos(cam[1] * RAD); sinL = Math.sin(cam[0] * RAD); cosL = Math.cos(cam[0] * RAD);
     }
-    const RAD = Math.PI / 180; let sin = 0, cos = 1;
+    const RAD = Math.PI / 180; let sin = 0, cos = 1, sinL = 0, cosL = 1;
+    // Thousands of places are turned in every picture of the globe. Each is worked out once as a point on a ball of size 1 (three numbers); turning it is then a few multiplications
+    const BALL = new WeakMap(); function onBall(a, pairs, x0 = 0) { let v = BALL.get(a); if (v) return v; const n = pairs ? a.length / 2 : a.length; v = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { const lon = (pairs ? a[2 * i] : a[i][x0]) * RAD, lat = (pairs ? a[2 * i + 1] : a[i][x0 + 1]) * RAD, c = Math.cos(lat); v[3 * i] = c * Math.cos(lon); v[3 * i + 1] = c * Math.sin(lon); v[3 * i + 2] = Math.sin(lat); } BALL.set(a, v); return v; }
+    // draws the points of v that are in front as one line; a shape (closed) is laid along the edge where it goes behind. False: nothing of it is in front
+    function trace(p, v, closed) {
+      const n = v.length, a = cos * cosL, b1 = cos * sinL; let any = false; for (let i = 0; i < n; i += 3) if (a * v[i] + b1 * v[i + 1] + sin * v[i + 2] > 0) { any = true; break; } if (!any) return false; let pen = false;
+      for (let i = 0; i < n; i += 3) { const f = v[i] * cosL + v[i + 1] * sinL, e = v[i + 1] * cosL - v[i] * sinL, h = cos * v[i + 2] - sin * f, d = sin * v[i + 2] + cos * f; let q = k; if (d <= 0) { if (!closed) { pen = false; continue; } q = k / (Math.hypot(e, h) || 1); } if (pen) p.lineTo(ox + e * q, oy - h * q); else { p.moveTo(ox + e * q, oy - h * q); pen = true; } }
+      if (closed) p.closePath(); return true;
+    }
+    // while the globe is turned by hand or on its way, the smallest lights wait: it follows the finger, and all of them are back when it stands
+    const busy = () => !!goal || (down.size > 0 && moved > 5), FEW = 3500;
     // a place on the globe: [x, y, how far it is turned towards us]; below 0 it is behind
     function ball(p) { const a = (p[0] - cam[0]) * RAD, q = p[1] * RAD, c = Math.cos(q), s = Math.sin(q), t = Math.cos(a); return [ox + k * c * Math.sin(a), oy - k * (cos * s - sin * c * t), sin * s + cos * c * t]; }
     function under(sx, sy) { const u = (sx - ox) / k, v = (oy - sy) / k, r = Math.hypot(u, v); if (r > .98) return null; const c = Math.asin(r), e = Math.cos(c); return [cam[0] + Math.atan2(u * r, r * cos * e - v * r * sin) / RAD, Math.asin(Math.max(-1, Math.min(1, e * sin + v * cos))) / RAD]; }
@@ -91,8 +102,10 @@
       W = r.width; H = r.height; ratio = d; [canvas, back].forEach(c => { c.width = Math.round(W * d); c.height = Math.round(H * d); }); paint();
     }
     /* ---------- the still part ---------- */
-    function still() {
-      place(); stills++; dirty = false; b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = 'source-over'; b.fillStyle = SEA; b.fillRect(0, 0, back.width, back.height); if (!europe()) { earth(); return; }
+    let fine = 1; function still() {   // fine: how sharp the last picture is; a globe that turns is drawn less sharp, and sharp again when it stands
+      const full = ratio; fine = !europe() && busy() ? Math.min(1, ratio) : ratio; ratio = fine; try { picture(); } finally { ratio = full; } }
+    function picture() {
+      place(); stills++; dirty = false; { const d = cam[2] >= DEEP; if (d !== deep) { deep = d; if (on.deep) setTimeout(() => on.deep(d)); } } b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = 'source-over'; b.fillStyle = SEA; b.fillRect(0, 0, back.width, back.height); written = []; if (!europe()) { earth(); return; }
       b.setTransform(k * ratio, 0, 0, k * ratio, ox * ratio, oy * ratio); if (europe() && around) { b.fillStyle = '#0d1c2b'; b.fill(around); }
       for (const [c, p] of shapes()) { b.fillStyle = S.colours ? S.colours[c] || GREY : S.known.has(c) ? PLAIN : OUTSIDE; b.fill(p); b.strokeStyle = SEA; b.lineWidth = (europe() ? 1.1 : .4) / Math.sqrt(k); b.stroke(p); }
       const mine = shapes().find(l => l[0] === S.selected); if (mine) { b.strokeStyle = '#fff'; b.lineWidth = 2 / k; b.stroke(mine[1]); }
@@ -111,14 +124,15 @@
       b.save(); round(k); b.clip();
       for (const code in L.land) {
         const p = new Path2D(); let any = false;
-        for (const r of L.land[code]) { const q = []; let seen1 = false; for (let i = 0; i < r.length; i += 2) { const z = ball([r[i], r[i + 1]]); if (z[2] > 0) seen1 = true; q.push(z); } if (!seen1) continue; any = true;
-          q.forEach((z, i) => { let [u, v] = z; if (z[2] <= 0) { const a = u - ox, e = v - oy, d = Math.hypot(a, e) || 1; u = ox + a / d * k; v = oy + e / d * k; } if (i) p.lineTo(u, v); else p.moveTo(u, v); }); p.closePath(); }   // what lies behind is laid on the edge
+        for (const r of L.land[code]) if (trace(p, onBall(r, true), true)) any = true;
         if (!any) continue; globe.push([code, p]); b.fillStyle = S.colours ? S.colours[code] || GREY : S.known.has(code) ? '#1a3a57' : OUTSIDE; b.fill(p); b.strokeStyle = SEA; b.lineWidth = .8; b.stroke(p);
       }
       const mine = globe.find(l => l[0] === S.selected); if (mine) { b.strokeStyle = '#fff'; b.lineWidth = 2; b.stroke(mine[1]); }
-      if (S.show.has('pipes')) { b.beginPath(); for (const r of L.pipes) { let pen = false; for (let i = 0; i < r.length; i += 2) { const q = ball([r[i], r[i + 1]]); if (q[2] <= 0) { pen = false; continue; } if (pen) b.lineTo(q[0], q[1]); else b.moveTo(q[0], q[1]); pen = true; } } b.strokeStyle = '#ffb765'; b.lineWidth = .9; b.globalAlpha = .7; b.stroke(); b.globalAlpha = 1; }
-      b.globalCompositeOperation = 'lighter'; const z = Math.sqrt(cam[2]) * size(), dots1 = (rows, r, img, code) => { for (const p of rows) { const q = ball(p); if (q[2] <= .03 || q[0] < -20 || q[1] < -20 || q[0] > W + 20 || q[1] > H + 20) continue; const e = r(p); b.globalAlpha = (S.selected && p[code] !== S.selected ? .2 : .8) * Math.min(1, .06 + q[2] * 1.6); b.drawImage(img(p), q[0] - e, q[1] - e, e * 2, e * 2); } };
-      if (S.show.has('plants')) dots1(S.only ? L.plants.filter(p => S.only.includes(p[3])) : L.plants, p => (1.7 + Math.sqrt(p[2]) * .13) * z, p => light[p[3]], 5);
+      if (S.show.has('pipes')) { b.beginPath(); for (const r of L.pipes) trace(b, onBall(r, true)); b.strokeStyle = '#ffb765'; b.lineWidth = .9; b.globalAlpha = .7; b.stroke(); b.globalAlpha = 1; }
+      b.globalCompositeOperation = 'lighter'; const z = Math.sqrt(cam[2]) * size(), dots1 = (rows, r, img, code, only) => { const v = onBall(rows), from = busy() && !only ? Math.max(0, rows.length - FEW) : 0;   // the largest are last in the file
+        for (let j = from, i = from * 3; j < rows.length; j++, i += 3) { const p = rows[j]; if (only && !only.includes(p[3])) continue; const f = v[i] * cosL + v[i + 1] * sinL, d = sin * v[i + 2] + cos * f; if (d <= .03) continue; const u = ox + k * (v[i + 1] * cosL - v[i] * sinL), w = oy - k * (cos * v[i + 2] - sin * f); if (u < -20 || w < -20 || u > W + 20 || w > H + 20) continue;
+          const e = r(p); b.globalAlpha = (S.selected && p[code] !== S.selected ? .2 : .8) * Math.min(1, .05 + d * 1.15); b.drawImage(img(p, e), u - e, w - e, e * 2, e * 2); } };
+      if (S.show.has('plants')) dots1(L.plants, p => (1.35 + Math.sqrt(p[2]) * .11) * z, (p, e) => (e * ratio < 12 ? spark : light)[p[3]], 5, S.only);
       if (S.show.has('centres')) dots1(L.centres, () => 5 * z, () => centre, 2);
       b.restore(); b.globalAlpha = 1; b.globalCompositeOperation = 'source-over'; placed();
     }
@@ -129,17 +143,22 @@
     function laid() {
       if (!areas.length && !ways.length) return; b.setTransform(ratio, 0, 0, ratio, 0, 0); const sums = new Map(), path = q => sums.get(q) || sums.set(q, new Path2D()).get(q);
       for (const o of areas) { const a = points(o); if (a.some(q => q[2] < .04) || !box(a)) continue; const p = path(o.colour); a.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); p.closePath(); }
-      b.globalAlpha = .8; sums.forEach((p, c) => { b.fillStyle = c; b.fill(p); }); sums.clear(); b.globalAlpha = 1; b.lineJoin = b.lineCap = 'round';
-      for (const o of ways) { const a = points(o); if (!box(a)) continue; const p = path(o.colour + ' ' + (o.width || 1.5)); let pen = false; a.forEach(q => { if (q[2] < .02) { pen = false; return; } if (pen) p.lineTo(q[0], q[1]); else p.moveTo(q[0], q[1]); pen = true; }); }
+      b.globalAlpha = .8; sums.forEach((p, c) => { b.fillStyle = c; b.fill(p); }); sums.clear(); b.globalAlpha = 1; b.lineJoin = b.lineCap = 'round'; if (!europe() && busy()) { b.lineJoin = 'bevel'; b.lineCap = 'butt'; }
+      const world = !europe(); for (const o of ways) { if (world) { trace(path(o.colour + ' ' + (o.width || 1.5)), onBall(o.path)); continue; } const a = points(o); if (!box(a)) continue; const p = path(o.colour + ' ' + (o.width || 1.5)); let pen = false; a.forEach(q => { if (q[2] < .02) { pen = false; return; } if (pen) p.lineTo(q[0], q[1]); else p.moveTo(q[0], q[1]); pen = true; }); }
       sums.forEach((p, c) => { const i = c.lastIndexOf(' '); b.strokeStyle = c.slice(0, i); b.lineWidth = c.slice(i + 1) * Math.max(.7, size()); b.stroke(p); });
     }
+    let written = [];   // the short texts beside marks (o.text): beside the mark, over no other mark or text
     function placed() {   // dots and arrows a page has put on the map
-      laid(); b.setTransform(ratio, 0, 0, ratio, 0, 0); const z = Math.sqrt(cam[2]) * size();
+      laid(); b.setTransform(ratio, 0, 0, ratio, 0, 0); const z = Math.sqrt(cam[2]) * size(), say = [];
       for (const o of marks) {
-        const [u, v, up0] = where(o.at, o.p); if (up0 < .04 || o.kind === 'ring' || u < -40 || v < -40 || u > W + 40 || v > H + 40) continue;
+        const [u, v, up0] = where(o.at, o.p); if (up0 < .04 || o.kind === 'ring' || u < -40 || v < -40 || u > W + 40 || v > H + 40) continue; if (o.text) say.push([o, u, v]);
         if (o.kind === 'arrow') { const q = (o.size || 9) * Math.max(.75, size()), up = where([o.at[0], o.at[1] + .5]); b.save(); b.translate(u, v); b.rotate(Math.atan2(up[0] - u, v - up[1]) + (o.deg || 0) * Math.PI / 180);   // north is not straight up everywhere on this map
           b.beginPath(); b.moveTo(0, q); b.lineTo(0, -q); b.moveTo(-q * .55, -q * .35); b.lineTo(0, -q); b.lineTo(q * .55, -q * .35); b.lineCap = b.lineJoin = 'round'; b.strokeStyle = '#04101ccc'; b.lineWidth = 5; b.stroke(); b.strokeStyle = o.colour; b.lineWidth = 2.2; b.stroke(); b.restore(); continue; }
+        if (o.kind === 'spot') { b.beginPath(); b.arc(u, v, (o.size || 4) * Math.max(.8, size()), 0, 7); b.fillStyle = o.colour; b.strokeStyle = '#04101ccc'; b.lineWidth = 1.2; b.fill(); b.stroke(); continue; }   // plain, for places with a colour under it
         const r = (o.size || 6) * z * 1.6; b.globalCompositeOperation = 'lighter'; b.drawImage(tint[o.colour] || (tint[o.colour] = glow(o.colour)), u - r, v - r, r * 2, r * 2); b.globalCompositeOperation = 'source-over'; }
+      written = say.map(([o, u, v]) => { const q = (o.size || 9) * Math.max(.75, size()); return [u, v, q, q * 1.3]; }); if (!say.length) return;
+      b.font = `700 ${narrow() ? 14 : 15}px ${getComputedStyle(canvas).fontFamily}`; b.textAlign = 'center'; b.textBaseline = 'middle'; b.lineJoin = 'round'; b.lineWidth = 4; b.strokeStyle = '#07121ef2';
+      for (const [o, u, v] of say) { const w = b.measureText(o.text).width, q = (o.size || 9) * Math.max(.75, size()) + w / 2 + 5; for (const [e, f] of [[q, 0], [-q, 0], [0, 24], [0, -24], [q, 14], [-q, 14]]) if (room(written, u + e, v + f, w, 14, W, H)) { b.strokeText(o.text, u + e, v + f); b.fillStyle = o.colour; b.fillText(o.text, u + e, v + f); break; } }
     }
     /* ---------- what moves, and the texts on top ---------- */
     const bright = f => !S.selected || f.from === S.selected || f.to === S.selected;
@@ -156,7 +175,7 @@
       taken.push(...mine.slice(taken.length)); at.forEach(([p, s]) => { x.strokeText(s, ...p); x.fillText(s, ...p); put++; }); return true;
     }
     function texts(flows) {   // a whole continent on a phone: fewer texts, with air around them
-      const taken = [], font = getComputedStyle(canvas).fontFamily, n = narrow(), few = n && cam[2] <= 1.3; put = 0; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+      const taken = written.slice(), font = getComputedStyle(canvas).fontFamily, n = narrow(), few = n && cam[2] <= 1.3; put = 0; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
       if (europe() && S.colours && S.base) { x.font = `600 ${n ? 14 : 15}px ${font}`; x.lineWidth = 4; x.strokeStyle = '#07121ee6'; x.fillStyle = '#fff';
         for (const c of ORDER) { const P = S.parts && S.parts[c], at = S.base.at[c], s = P ? P.all : S.labels[c]; if (P && !(flows && S.selected && c !== S.selected) && several(P, taken)) continue; if (s == null || !at || (flows && S.selected && c !== S.selected)) continue; const p = screen(at); if (flows) p[1] += 16; if (!room(taken, p[0], p[1], x.measureText(s).width + (few ? 14 : 0), few ? 34 : 18, W, H)) continue; x.strokeText(s, ...p); x.fillText(s, ...p); put++; } }
       if (!flows || (few && put && !S.selected)) return; const every = S.numbers === 'all' || cam[2] >= 2.6; x.font = `600 14px ${font}`;
@@ -166,10 +185,10 @@
     function frame(t) {
       if (!seen || !W) { running = false; return; } const no = calm(); frames++;
       if (goal) { let far = 0; for (let i = 0; i < 3; i++) { const d = goal[i] - cam[i]; cam[i] += d * .085; far = Math.max(far, Math.abs(d) * (i === 2 ? 200 : europe() ? 1 : 6)); } if (far < .4) { cam = goal; goal = null; } dirty = true; }
-      if (dirty) still(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.drawImage(back, 0, 0); x.setTransform(ratio, 0, 0, ratio, 0, 0);
+      if (dirty) still(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; if (fine === ratio) x.drawImage(back, 0, 0); else x.drawImage(back, 0, 0, W * fine, H * fine, 0, 0, canvas.width, canvas.height); x.setTransform(ratio, 0, 0, ratio, 0, 0);
       const flows = europe() && S.show.has('flows') && lines.length > 0, out = rings.length > 0;
       if (flows) lines.forEach(f => line(f, t, !no));
-      if (out) for (const o of rings) { const p = where(o.at, o.p).slice(0, 2); if (where(o.at, o.p)[2] < .04) continue; const u = no ? .4 : (t * .0006 + o.p[0] * .013) % 1; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1 - u; x.strokeStyle = o.colour; x.lineWidth = 1.6; x.beginPath(); x.arc(...p, 3 + u * 13 * size(), 0, 7); x.stroke(); x.globalAlpha = 1; x.fillStyle = o.colour; x.beginPath(); x.arc(...p, 3.4 * Math.max(.8, size()), 0, 7); x.fill(); }
+      if (out) for (const o of rings) { const [px, py, deep] = where(o.at, o.p), p = [px, py]; if (deep < .04 || px < -40 || py < -40 || px > W + 40 || py > H + 40) continue; const u = no ? .4 : pulse(t, o.p[0]); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1 - u; x.strokeStyle = o.colour; x.lineWidth = 1.6; x.beginPath(); x.arc(...p, 3 + u * 13 * size(), 0, 7); x.stroke(); x.globalAlpha = 1; x.fillStyle = o.colour; x.beginPath(); x.arc(...p, 3.4 * Math.max(.8, size()), 0, 7); x.fill(); }
       texts(flows); if (goal || dirty || (!no && (flows || out))) requestAnimationFrame(frame); else running = false;
     }
     function paint() { dirty = true; if (!running) { running = true; requestAnimationFrame(frame); } }
@@ -199,16 +218,18 @@
       if (down.size === 2) { const o = [...down].find(d => d[0] !== e.pointerId)[1], far = Math.hypot(q[0] - o[0], q[1] - o[1]); if (pinch) zoom(far / pinch, (q[0] + o[0]) / 2, (q[1] + o[1]) / 2); pinch = far; moved = 9; }
       else { moved += Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]); if (moved > 5) { goal = null; cam = europe() ? [cam[0] - (q[0] - p[0]) / k, cam[1] - (q[1] - p[1]) / k, cam[2]] : turned(cam[0] - (q[0] - p[0]) / k / RAD, cam[1] + (q[1] - p[1]) / k / RAD, cam[2]); paint(); } }
       down.set(e.pointerId, q); on.tip(null); });
-    const up = e => { const had = down.delete(e.pointerId); pinch = 0; if (!had || e.type !== 'pointerup' || moved > 5) return; const q = spot(e), t = S.marks.length && near(...q); if (t) on.tip(t, e.clientX, e.clientY); else on.pick(country(...q)); };
+    const up = e => { const had = down.delete(e.pointerId); pinch = 0; if (had && moved > 5 && !europe()) paint(); if (!had || e.type !== 'pointerup' || moved > 5) return; const q = spot(e), t = S.marks.length && near(...q); if (t) on.tip(t, e.clientX, e.clientY); else on.pick(country(...q)); };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', () => on.tip(null));
     new ResizeObserver(measure).observe(canvas); new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting; if (seen) paint(); }).observe(canvas);
     if (document.fonts) document.fonts.ready.then(paint); measure();
     // for tests: what is on the map now, and how often it was drawn
-    const report = () => ({ area: S.area, zoom: cam[2], moving: !!goal, frames, stills, running, lines: europe() && S.show.has('flows') ? lines.length : 0, bright: lines.filter(bright).length, rings: rings.length, marks: marks.length, ways: ways.length, areas: areas.length, texts: put, shapes: europe() ? land.length : S.world ? Object.keys(S.world.land).length : 0, at0: cam.slice(), globe: europe() ? null : [ox, oy, k], colours: S.colours ? new Set(Object.values(S.colours)).size : 0,
+    const report = () => ({ area: S.area, zoom: cam[2], moving: !!goal, frames, stills, running, lines: europe() && S.show.has('flows') ? lines.length : 0, bright: lines.filter(bright).length, rings: rings.length, marks: marks.length, beside: written.length - marks.filter(o => o.text).length, ways: ways.length, areas: areas.length, texts: put, shapes: europe() ? land.length : S.world ? Object.keys(S.world.land).length : 0, at0: cam.slice(), globe: europe() ? null : [ox, oy, k], colours: S.colours ? new Set(Object.values(S.colours)).size : 0,
       at: c => { const F = europe() ? S.base : S.world, p = F && F.at[c]; return p ? europe() ? screen(p) : ball(p) : null; } });
     const place1 = p => screen(typeof p === 'string' ? S.base.at[p] : project(...p));   // where a country's label or a [longitude, latitude] stands on the canvas
     return { set, look, home, focus, zoom, paint, report, spot: place1 };
   }
-  const api = { create, project, dots, curve, along, room, FUEL };
+  // how far a ring has grown, 0 to 1. The place can lie left of the map and be negative, and a circle cannot have a negative radius
+  const pulse = (t, x) => (((t * .0006 + x * .013) % 1) + 1) % 1;
+  const api = { pulse, create, project, dots, curve, along, room, FUEL };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.NordlLivingMap = api;
 })(typeof window === 'object' ? window : globalThis);

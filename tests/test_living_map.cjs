@@ -20,4 +20,7 @@ test('texts: none crosses another, none leaves the map', () => {
   assert.equal(put, taken.length); assert.ok(put > 20);
   for (const [i, a] of taken.entries()) { assert.ok(a[0] - 25 >= 0 && a[0] + 25 <= W && a[1] - 10 >= 0 && a[1] + 10 <= H); for (const b of taken.slice(i + 1)) assert.ok(Math.abs(a[0] - b[0]) >= 50 || Math.abs(a[1] - b[1]) >= 20); }
 });
+test('a ring never gets a negative size, also when its place lies left of the map', () => {
+  for (const x of [-2000, -485, -1, 0, 300, 5000]) for (let t = 0; t < 4000; t += 37) { const u = M.pulse(t, x); assert.ok(u >= 0 && u < 1, `${x} ${t} ${u}`); }
+});
 console.log(`PASS ${n} tests of the living map`);

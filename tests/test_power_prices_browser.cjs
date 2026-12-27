@@ -37,7 +37,14 @@ const made = (today, tomorrow) => ({ ...en, generated: '2026-12-27T09:00:00Z', e
       await p.locator('#paZone').selectOption('ES'); assert.match(await text(p, '#ppWeeksSay'), /have not kept the hours for Spain/); assert.ok(!(await p.locator('#ppCsv').isVisible()), 'no download of prices we do not keep'); await done(p); ok('the last weeks, the download, and an area we do not keep');
     }
     {
-      const p = await open('#priceModelFold'); await p.waitForSelector('#priceModelRows li'); assert.equal(await p.locator('#priceModelRows li').count(), 4); assert.match(await text(p, '#priceModelRows'), /not a forecast/); await p.locator('#paZone').selectOption('GB'); assert.match(await text(p, '#ppSay'), /no day-ahead price for Great Britain/); assert.match(await text(p, '#gbMarketIndex'), en.marketIndex ? /euro cents per kWh/ : /^We do not collect Great Britain’s price index at the moment[.]$/); await done(p);
+      const p = await open('#priceModelFold'); await p.waitForSelector('#priceModelRows li'); assert.equal(await p.locator('#priceModelRows li').count(), 4); assert.match(await text(p, '#priceModelRows'), /not a forecast/); await done(p);
+      const half = Math.floor(time / H) * H, index = { zone: 'GB', name: 'Great Britain', marketType: 'market_index', note: 'Index of short-term trades, not a day-ahead price', unit: 'GBP/MWh', source: 'Elexon', sourceUrl: 'https://bmrs.elexon.co.uk/', halfHours: [60, 40].map((gbpMwh, i) => ({ startUtc: new Date(half - (2 - i) * H / 2).toISOString(), gbpMwh })), ecb: { gbpPerEur: .8, date: new Date(time - 24 * H).toISOString().slice(0, 10) } };
+      for (const marketIndex of [index, null]) {
+        const g = await open('', {}, swap({ ...en, marketIndex })); await g.locator('#paZone').selectOption('GB'); const said = await text(g, '#ppSay'), below = (await g.locator('#gbMarketIndex').textContent()).trim();
+        if (marketIndex) { assert.match(said, /£40[.]00 per MWh from .* British time[.] That is €50[.]00, converted with the ECB rate of .*Index of short-term trades, not a day-ahead price[.] It is not in our lists or averages/); assert.match(below, /^£40[.]00 per MWh from .*Average of the last 2 half-hours: £50[.]00[.]$/); }
+        else { assert.match(said, /^We have no day-ahead price for Great Britain[.]$/); assert.equal(below, 'We do not collect Great Britain’s price index at the moment.'); }
+        await done(g);
+      }
       const q = await open('', { zone: 'America/New_York' }, x => x.route(/data[/](europe-grid|energy)[^/]*json/, r => r.fulfill({ status: 404, body: '' }))); assert.match(await text(q, '#ppGuess'), /only an example/); assert.match(await text(q, '.nl-m-lost'), /could not be loaded/); assert.match(await text(q, '#ppSay'), /could not be loaded/); assert.doesNotMatch(await text(q, 'main'), /NaN|undefined|null|Loading today/); await done(q); ok('old addresses, Great Britain, the model test, and lost files');
     }
     assert.deepEqual(errors, []); console.log(`PASS ${n} checks of the Power prices page`);

@@ -14,7 +14,7 @@ const snap = {...real, generated: new Date().toISOString(), weather: Object.from
       const ctx = await browser.newContext({viewport: {width, height: width < 700 ? 844 : 900}, reducedMotion: 'reduce', hasTouch: width < 700}), p = await ctx.newPage(), errors = [];
       p.on('pageerror', e => errors.push(String(e)));
       for (const [url, how] of Object.entries({'**/data/energy.json*': r => r.fulfill({json: snap}), '**/data/weather-demand-v1.json*': r => r.fulfill({json: sum}), ...route})) await p.route(url, how);
-      await p.goto(base + hash, {waitUntil: 'domcontentloaded'}); return {p, ctx, errors, text: s => p.locator(s).innerText()};
+      await p.goto(base + '?old=1' + hash, {waitUntil: 'domcontentloaded'}); return {p, ctx, errors, text: s => p.locator(s).innerText()};
     }
     for (const width of [1200, 390]) {
       const {p, ctx, errors, text} = await open(width); await p.locator('#waAnswer .pa-level').waitFor({timeout: 45000});

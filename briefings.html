@@ -1,40 +1,89 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><script>try{const t=localStorage.getItem('nl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Past briefings: Today in energy | Nordl Energy</title>
 <meta name="description" content="Every daily Today in energy briefing from Nordl Energy, written from published data with its sources.">
+<link rel="stylesheet" href="energy-look.css?v=3">
 <style>
-:root{color-scheme:dark}
-body{margin:0;background:#07111a;color:#e7f0f6;font:15px/1.5 Inter,system-ui,sans-serif}
+
+body{margin:0;background:var(--nl-bg);color:var(--nl-ink);font:15px/1.5 Inter,system-ui,sans-serif}
 main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
-a{color:#3ddbb0}
-.eyebrow{font-size:12px;font-weight:700;letter-spacing:.09em;color:#9fb3c2;text-transform:uppercase;margin:0}
+a{color:var(--nl-acc)}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.09em;color:var(--nl-mute);text-transform:uppercase;margin:0}
 h1{margin:4px 0 6px;font-size:30px}
-.lede{color:#9fb3c2;margin:0 0 22px;max-width:70ch}
+.lede{color:var(--nl-mute);margin:0 0 22px;max-width:70ch}
 .layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:22px}
-.days{list-style:none;margin:0;padding:0;border-top:1px solid #1b3040}
-.days a{display:block;padding:9px 4px;border-bottom:1px solid #1b3040;text-decoration:none;color:#e7f0f6}
-.days a[aria-current=true]{color:#3ddbb0;font-weight:700}
-.days small{display:block;color:#6f8797;font-size:12px;line-height:1.35}
-.story{background:#0f1d29;border:1px solid #1b3040;border-radius:14px;padding:14px 16px;margin:0 0 12px}
+.days{list-style:none;margin:0;padding:0;border-top:1px solid var(--nl-line)}
+.days a{display:block;padding:9px 4px;border-bottom:1px solid var(--nl-line);text-decoration:none;color:var(--nl-ink)}
+.days a[aria-current=true]{color:var(--nl-acc);font-weight:700}
+.days small{display:block;color:var(--nl-mute);font-size:12px;line-height:1.35}
+.story{background:var(--nl-soft);border:1px solid var(--nl-line);border-radius:14px;padding:14px 16px;margin:0 0 12px}
 .story h2{margin:2px 0 6px;font-size:19px;line-height:1.3}
 .story:first-of-type h2{font-size:23px}
-.tag{margin:0;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#9fb3c2}
-.detail{margin:0 0 6px;color:#c9d8e3}
-.src{margin:0;color:#6f8797;font-size:12.5px}
-.est{color:#f2a541}
-.fix{margin:0 0 8px;padding:8px 12px;border-left:3px solid #f2a541;background:#142634;border-radius:0 8px 8px 0;color:#e7f0f6}
+.tag{margin:0;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--nl-mute)}
+.detail{margin:0 0 6px;color:var(--nl-ink)}
+.src{margin:0;color:var(--nl-mute);font-size:12.5px}
+.est{color:var(--nl-hot)}
+.fix{margin:0 0 8px;padding:8px 12px;border-left:3px solid #f2a541;background:var(--nl-bg);border-radius:0 8px 8px 0;color:var(--nl-ink)}
 .fix p{margin:0 0 2px}
-.meta{color:#9fb3c2;margin:0 0 12px}
-.method{color:#6f8797;font-size:13px;margin-top:20px}
-@media (max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}.days{display:flex;overflow-x:auto;border:0;gap:8px}.days a{border:1px solid #1b3040;border-radius:10px;white-space:nowrap}.days small{display:none}}
+.meta{color:var(--nl-mute);margin:0 0 12px}
+.method{color:var(--nl-mute);font-size:13px;margin-top:20px}
+@media (max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}.days{display:flex;overflow-x:auto;border:0;gap:8px}.days a{border:1px solid var(--nl-line);border-radius:10px;white-space:nowrap}.days small{display:none}}
 /* a file that has not come: data-cache.js writes this in front of the part that waits */
 .nd-wait+* .meta:only-child{display:none}
-.ov2-loadnote{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px;padding:10px 14px;border:1px solid #6b5426;border-left:3px solid #f2a541;border-radius:8px;background:#1d1a12;color:#ffe3b0}
+.ov2-loadnote{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--nl-line);border-left:3px solid #f2a541;border-radius:8px;background:var(--nl-soft);color:var(--nl-ink)}
 .ov2-loadnote>span{flex:1 1 160px;min-width:0}.ov2-loadnote:focus{outline:none}
-.ov2-chip{min-height:44px;padding:8px 18px;border:1px solid #f2a541;border-radius:10px;background:transparent;color:#ffe3b0;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.ov2-chip{min-height:44px;padding:8px 18px;border:1px solid #f2a541;border-radius:10px;background:transparent;color:var(--nl-ink);font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
 .ov2-chip:focus-visible{outline:3px solid #f2a541;outline-offset:2px}
 </style></head>
-<body>
+<body class="nl-page">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="energy-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+<li><a href="map.html"><b>Infrastructure atlas</b><span>Build your own map: lines, plants, pipelines, dams</span></a><a class="nl-sub" href="map.html?map=simulated"><b>Simulated map</b><span>Plan your own grid on an empty map. Not real figures</span></a></li>
+<li><a href="internet.html"><b>Internet and mobile</b><span>Fibre, 5G, sea cables and masts</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="power-prices.html"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="power-flows.html"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="wind-solar.html"><b>Solar and wind</b><span>Every country, month by month</span></a></li>
+<li><a href="hydro.html"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="weather.html"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="power-plants.html"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="countries.html"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="gas.html"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="fuel-prices.html"><b>Fuel and pump prices</b><span>Gas, coal, carbon, petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="grid-supply.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="index.html#news"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="data-centres.html"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="grid-supply.html#companies"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply.html#demand"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="grid-supply.html#materials-trade"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="company-economics.html"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="calculators.html"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="index.html#history"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
+<li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="data.html"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<button type="button" class="nl-mode" aria-label="Light or dark colours"><svg class="nl-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg><svg class="nl-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4 8.3 8.3 0 1 0 20 14.2Z"/></svg></button>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
 <main>
 <p class="eyebrow"><a href="index.html#overview">Nordl Energy</a> / Today in energy</p>
 <h1>Past briefings</h1>
@@ -45,6 +94,7 @@ h1{margin:4px 0 6px;font-size:30px}
 </div>
 <p class="method">Sources are credited on each story; their data-use terms apply. Estimates are labelled. A source that is missing or out of date leaves its story out rather than showing zero.</p>
 </main>
+<script src="energy-menu.js?v=5" defer></script>
 <script src="data-cache.js?v=9015" defer></script>
 <script src="briefings.js?v=3" defer></script>
 </body></html>

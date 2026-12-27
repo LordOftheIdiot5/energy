@@ -1,0 +1,27 @@
+/* wind-solar.html in a browser: fits on every size, places from three sources, units, search, downloads, lost files. Run with ENERGY_TEST_URL. */
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { chromium } = require('playwright'), PAGE = 'wind-solar.html';
+const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = process.env.SHOTS, only = process.env.ONLY, time = Date.parse(JSON.parse(fs.readFileSync(path.join(__dirname, '../data/energy.json'), 'utf8')).generated) + 60000, errors = [];
+(async () => {
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const open = async (q, o = {}, before) => { const c = await browser.newContext({ viewport: { width: o.width || 1280, height: o.height || 800 }, reducedMotion: 'reduce', colorScheme: o.dark ? 'dark' : 'light', timezoneId: 'Europe/Oslo', acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => errors.push(q + ': ' + e)); await p.clock.setFixedTime(new Date(time)); if (before) await before(p); await p.goto(new URL(PAGE + q, base).href); await p.waitForFunction(() => !/Loading/.test(['#wsSay', '#wsNowSay', '#wsGbSay', '#wsAllSay'].map(q => document.querySelector(q).textContent).join()), null, { timeout: 30000 }); return p; };
+  const text = (p, q) => p.locator(q).innerText(), done = p => p.context().close(), part = async (name, f) => { if (only && !name.includes(only)) return; await f(); console.log('ok - ' + name); };
+  const look = p => p.evaluate(() => { const bad = [], shown = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; document.querySelectorAll('main *, .np-path *').forEach(e => { if (shown(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14) bad.push('small text: ' + e.textContent.slice(0, 40)); });
+    document.querySelectorAll('main button, main select, main input, main summary').forEach(e => { if (shown(e) && e.getBoundingClientRect().height < 43.5) bad.push('small target: ' + e.outerHTML.slice(0, 80)); }); if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways scroll: ' + document.documentElement.scrollWidth); if (/undefined|NaN|\[object/.test(document.querySelector('main').innerText)) bad.push('a value is written wrong'); return bad.slice(0, 8); });
+  const button = (p, box, name) => p.locator(`${box} button`, { hasText: name });
+  try {
+    for (const [width, height, dark, q] of [[1440, 900, false, ''], [2000, 900, false, '?place=DEU'], [768, 1024, true, '?place=NO3'], [390, 844, false, ''], [360, 740, true, '?place=US-TX']]) await part(`${width} px${dark ? ', dark' : ''}: fits and can be read`, async () => {
+      const p = await open(q, { width, height, dark }); await p.locator('#wsTwo').scrollIntoViewIfNeeded(); await p.locator('#wsUs .np-rank').waitFor({ timeout: 20000 }); await p.locator('#wsNo .np-rank').waitFor(); for (const s of await p.locator('main details > summary').all()) await s.click(); await p.locator('#wsChart svg').waitFor(); await p.locator('#wsGb svg').waitFor();
+      assert.deepEqual(await look(p), []); if (shots) { await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: `${shots}/wind-solar-${width}.png`, fullPage: true }); } await done(p);
+    });
+    await part('places, units, search and downloads', async () => {
+      const p = await open('?place=deu'); assert.equal(await text(p, '#wsTitle'), 'Wind and sun in Germany'); await button(p, '#wsUnit', 'Installed').click(); assert.equal(await button(p, '#wsPer', 'Years').getAttribute('aria-pressed'), 'true'); await button(p, '#wsPer', 'Months').click(); assert.equal(await p.locator('#wsUnit [aria-pressed=true]').innerText(), 'Share');
+      await p.locator('#wsPick').selectOption('US-CA'); await p.waitForFunction(() => /California/.test(document.querySelector('#wsTitle').textContent)); assert.equal(await button(p, '#wsUnit', 'Share').count(), 0, 'no total, no share'); await p.locator('#wsPick').selectOption('NO2'); await p.waitForFunction(() => /NO2/.test(document.querySelector('#wsTitle').textContent)); assert.match(await text(p, '#wsSay'), /%/);
+      await p.locator('#wsFind').fill('denm'); await p.locator('#wsAll [data-to=DNK]').click(); assert.equal(await text(p, '#wsTitle'), 'Wind and sun in Denmark'); assert.match(p.url(), /place=DNK/); const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=place]').click()]); assert.ok(fs.readFileSync(await f.path(), 'utf8').trim().split('\r\n').length > 20);
+      await p.locator('[data-map=sun]').click(); assert.doesNotMatch(await p.locator('.nl-m-stage').textContent(), /Wind and sun in the world/); await done(p);
+    });
+    await part('lost files are said, and nothing becomes zero', async () => {
+      const p = await open('', {}, p => p.route(/ember-renewables|energy[.]json|europe-grid-v1|gb-(fuel|renewable)-mix/, r => r.fulfill({ status: 404, body: '' }))); assert.match(await text(p, '#wsSay'), /could not be loaded/); assert.equal(await text(p, '#wsFigs'), ''); assert.match(await text(p, '#wsGbSay'), /could not be loaded/); assert.equal(await text(p, '#wsNowList'), ''); assert.doesNotMatch(await text(p, '.nl-m-stage'), /\b0 %/); await done(p);
+    });
+    assert.deepEqual(errors, []); console.log('Solar and wind: page, map and charts work');
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

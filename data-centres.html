@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script>try{const t=localStorage.getItem('nl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data centres | Nordl Energy</title>
+<meta name="description" content="Where the world’s data centres are, who runs them, how much power they use, and what the power plants in the same country can make.">
+<link rel="stylesheet" href="energy-look.css?v=3">
+<link rel="stylesheet" href="map-frame.css?v=4">
+<link rel="stylesheet" href="page-parts.css?v=1">
+<link rel="preload" as="script" href="data-cache.js?v=9015r">
+<link rel="preload" as="script" href="living-map.js?v=3">
+<link rel="preload" as="script" href="map-frame.js?v=4">
+<link rel="preload" as="script" href="page-parts.js?v=1">
+<link rel="preload" as="script" href="data-centres-page.js?v=1">
+<style>.dc-find{display:flex;flex-wrap:wrap;gap:14px 18px;flex:0 1 580px}.dc-find .np-field{width:min(100%,280px)}#dcTable .np-table+.np-table{margin-top:24px}</style>
+</head>
+<body class="nl-page">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="energy-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+<li><a href="map.html"><b>Infrastructure atlas</b><span>Build your own map: lines, plants, pipelines, dams</span></a><a class="nl-sub" href="map.html?map=simulated"><b>Simulated map</b><span>Plan your own grid on an empty map. Not real figures</span></a></li>
+<li><a href="internet.html"><b>Internet and mobile</b><span>Fibre, 5G, sea cables and masts</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="power-prices.html"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="power-flows.html"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="wind-solar.html"><b>Solar and wind</b><span>Every country, month by month</span></a></li>
+<li><a href="hydro.html"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="weather.html"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="power-plants.html"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="countries.html"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="gas.html"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="fuel-prices.html"><b>Fuel and pump prices</b><span>Gas, coal, carbon, petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="grid-supply.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="index.html#news"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="data-centres.html"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="grid-supply.html#companies"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply.html#demand"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="grid-supply.html#materials-trade"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="company-economics.html"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="calculators.html"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="index.html#history"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
+<li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="data.html"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<button type="button" class="nl-mode" aria-label="Light or dark colours"><svg class="nl-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg><svg class="nl-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4 8.3 8.3 0 1 0 20 14.2Z"/></svg></button>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
+<div id="top" class="nl-map"><div class="nl-m-stage"><div class="nl-m-say"><h1 class="nl-m-h1">Data centres</h1><p class="nl-m-lead">Loading the map.</p></div></div></div>
+<nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>What’s being built</span><span aria-hidden="true">/</span><span aria-current="page">Data centres</span></div></nav>
+<main>
+<section class="nl-band" id="power" aria-labelledby="dcUseTitle"><div class="nl-in">
+  <h2 id="dcUseTitle">How much power they use</h2><p class="np-big" id="dcUseSay">Loading the figures.</p><div class="np-figs" id="dcUseFigs"></div>
+  <div class="np-two"><div><h3>Share of all power used</h3><div id="dcShares"></div><p class="nl-src" id="dcShareSrc"></p></div><div><h3>Ireland, year by year</h3><div id="dcChart"></div><p class="nl-src">TWh a year, measured. Ireland counts the power of its data centres every year. Few other countries do.</p></div></div>
+  <button type="button" class="np-btn" data-save="use">Download these figures (CSV)</button>
+  <details class="np-fold" style="margin-top:20px"><summary>All these figures as tables</summary><div id="dcTable"></div></details>
+  <noscript><p class="np-note">This page needs JavaScript to read the figures. The <a href="https://www.iea.org/reports/key-questions-on-energy-and-ai">International Energy Agency</a> has the figures for the world.</p></noscript>
+</div></section>
+
+<section class="nl-band nl-soft" id="place" aria-labelledby="dcPlaceTitle"><div class="nl-in">
+  <div class="np-head"><div><h2 id="dcPlaceTitle">The power in one country</h2><p class="np-big" id="dcPlaceSay">Loading the figures.</p></div><div><label class="np-field">Country<select id="dcPick"></select></label></div></div>
+  <div class="np-figs" id="dcPlaceFigs"></div><div class="np-two"><div id="dcMix"></div><div id="dcOps"></div></div>
+  <p class="nl-src">What the plants can make at full power, not what they make now and not who they serve: the grid mixes all power. Plants: Global Energy Monitor, CC BY 4.0.</p>
+</div></section>
+
+<section class="nl-band" id="sites" aria-labelledby="dcWorldTitle"><div class="nl-in">
+  <h2 id="dcWorldTitle">Where they are, and who runs them</h2><p class="np-big" id="dcWorldSay">Loading the list.</p><div class="np-two"><div id="dcLands"></div><div id="dcFirms"></div></div>
+  <p class="nl-src">The number of sites says nothing about their size. A country with many careful mappers gets more of them.</p>
+</div></section>
+
+<section class="nl-band nl-soft" id="find" aria-labelledby="dcFindTitle"><div class="nl-in">
+  <div class="np-head"><h2 id="dcFindTitle">Find a site</h2><div class="dc-find"><label class="np-field">Country<select id="dcCountry"><option value="">All countries</option></select></label><label class="np-field">Name or company<input id="dcFind" type="search" autocomplete="off"></label></div></div>
+  <div id="dcList"><p>Loading the list.</p></div><button type="button" class="np-btn" id="dcMore" hidden>Show more sites</button> <button type="button" class="np-btn" data-save="sites">Download these sites (CSV)</button>
+</div></section>
+
+<section class="nl-band" aria-labelledby="dcSrcTitle"><div class="nl-in">
+  <h2 id="dcSrcTitle" style="margin-bottom:26px">The detailed map and the sources</h2>
+  <p><a class="nl-more" href="map.html?show=dc">Data centres beside power lines and substations</a></p><p><a class="nl-more" href="us-grid.html">Power use in the US grid, area by area</a></p><p><a class="nl-more" href="index.html#demand">What if power use grows? Demand scenarios</a></p>
+  <details class="np-fold" id="dcSources"><summary>Sources and method</summary><div><dl class="np-facts">
+    <div><dt>Sites</dt><dd>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>. Mapped by volunteers, so it is not a full list, and some are still being built. Buildings of one company within 300 metres count as one site. The mapped area is the building or the whole campus, whichever is drawn. <a href="data/world-map/data-centres-v1.json">Download all the data</a></dd></div>
+    <div><dt>Power in the world</dt><dd><a href="https://www.iea.org/reports/key-questions-on-energy-and-ai/executive-summary">International Energy Agency (2026), Key Questions on Energy and AI</a>, CC BY 4.0. An estimate for 2025 and a projection for 2030.</dd></div>
+    <div><dt>Share of the power</dt><dd><a href="https://ourworldindata.org/grapher/data-centers-share-electricity-demand">Our World in Data</a>, from the IEA and Ember, CC BY 4.0. Estimates. They cover all data centres, not only those for AI.</dd></div>
+    <div><dt>Ireland</dt><dd><a href="https://www.cso.ie/en/releasesandpublications/ep/p-dcmec/datacentresmeteredelectricityconsumption2025/keyfindings/">Central Statistics Office</a>, CC BY 4.0. Read from the meters, so it is not an estimate.</dd></div>
+    <div><dt>One site</dt><dd>We have no figure for the power use of a single site, and we do not guess one.</dd></div>
+  </dl><p class="nl-src">Read 27 December 2026. <a href="data/data-centre-power-v1.json">Download the figures for power use</a></p></div></details>
+</div></section>
+</main>
+<script src="energy-menu.js?v=5" defer></script>
+<script>
+/* The scripts named in the head (rel="preload") run one after the other, each only when the one before it is here: the map before the page that uses it.
+   One that gets lost on the way is asked for again after 1, 4 and 10 seconds; if that does not help, the page says so. */
+(async () => {
+  const again = [1000, 4000, 10000], get = src => new Promise(done => { const s = document.createElement('script'); s.src = src; s.onload = () => done(true); s.onerror = () => done(false); document.body.append(s); });
+  for (const link of document.querySelectorAll('link[rel=preload][as=script]')) {
+    const src = link.getAttribute('href'); let ok = await get(src);
+    for (let i = 0; !ok && i < again.length; i++) { await new Promise(r => setTimeout(r, again[i])); ok = await get(src + '&again=' + (i + 1)); }
+    if (ok) continue;
+    const p = document.createElement('p'), b = document.createElement('button'); p.id = 'npLost'; p.className = 'nl-in'; p.setAttribute('role', 'status'); p.append('A part of this page could not be loaded. ', b);
+    b.type = 'button'; b.className = 'np-btn'; b.textContent = 'Load the page again'; b.onclick = () => location.reload(); document.querySelector('main').prepend(p); return;
+  }
+})();
+</script>
+</body></html>
