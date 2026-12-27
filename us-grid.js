@@ -64,7 +64,7 @@ function validate(d){
   }
   function load() {
     g.NordlData.json('data/us-grid-v1.json').then(validate).then(d => { S.d = d; }).catch(() => { S.d = null; }).then(() => { draw(); document.body.dataset.ready = '1'; });
-    if (!S.plans) g.NordlData.json('data/planned-us-v1.json').then(d => { S.plans = d; dots = d.rows.filter(r => DOT[r[5]]).map(r => ({ at: [r[0], r[1]], kind: 'dot', colour: DOT[r[5]], size: Math.min(5, 1.1 + Math.sqrt(r[4] || 0) / 14), html: `<b>${esc(r[2])}</b>${esc(r[3].charAt(0).toUpperCase() + r[3].slice(1))}, ${n0(r[4])} MW` })); }).catch(() => { S.plans = null; }).then(draw);
+    if (!S.plans) g.NordlData.json('data/planned-us-v1.json').then(d => { S.plans = d; dots = d.rows.filter(r => DOT[r[5]]).map(r => ({ at: [r[0], r[1]], kind: 'spot', colour: DOT[r[5]], size: r[4] >= 600 ? 5 : r[4] >= 150 ? 4 : r[4] >= 30 ? 3 : 2.2, html: `<b>${esc(r[2])}</b>${esc(r[3].charAt(0).toUpperCase() + r[3].slice(1))}, ${n0(r[4])} MW` })); }).catch(() => { S.plans = null; }).then(draw);
   }
   $('authority').addEventListener('change', () => { S.code = $('authority').value; const u = new URL(location.href); u.searchParams.set('operator', S.code); history.replaceState(null, '', u); draw(); });
   $('usAgain').addEventListener('click', load); addEventListener('pageshow', () => { if (S.d) choices(); });

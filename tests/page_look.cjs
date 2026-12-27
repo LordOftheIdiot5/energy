@@ -11,7 +11,7 @@ async function look(p, name) {
       out: main.filter(e => { const r = e.getBoundingClientRect(); return (r.right > innerWidth + 1 || r.left < -1) && !scrolls(e) && !e.closest('.nl-sr'); }).map(id).slice(0, 5),
       finger: main.filter(e => e.matches('button,select,input,summary') && e.getBoundingClientRect().height < 43.5).map(id).slice(0, 5),
       wide: document.documentElement.scrollWidth > innerWidth + 1, words: (document.querySelector('main').innerText.match(/undefined|NaN|\[object|Invalid Date|\bnull\b/g) || []).slice(0, 3),
-      empty: [...document.querySelectorAll('select')].filter(s => seen(s) && (s.options.length < 1 || s.selectedIndex < 0)).map(id)
+      empty: [...document.querySelectorAll('select')].filter(s => seen(s) && (s.options.length < 1 || s.selectedIndex < 0 || !s.options[s.selectedIndex].text.trim())).map(id)
     };
   });
   assert.deepEqual(bad, { small: [], out: [], finger: [], wide: false, words: [], empty: [] }, name + ' ' + JSON.stringify(bad));

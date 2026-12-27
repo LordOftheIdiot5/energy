@@ -5,3 +5,6 @@ main>section,#nrOut>section{scroll-margin-top:var(--nl-bar)}.nr-form{display:fle
 .nr-group{margin-top:34px}.nr-count{color:var(--nl-mute);font-weight:400}.nr-why{margin-top:6px;color:var(--nl-mute);max-width:72ch}
 .nr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:28px 36px;margin:20px 0 0;padding:0;list-style:none}.nr-item{min-width:0;padding-top:14px;border-top:3px solid var(--c);overflow-wrap:anywhere}.nr-item h4{margin:0;font:600 17px/1.35 var(--nl-head)}.nr-item p{margin-top:6px}
 .nr-item small,.nr-note{color:var(--nl-mute);font-size:14px}.nr-tag{font-weight:600}.nr-item a{display:inline-flex;align-items:center;min-height:44px}
+/* the card on the map: the municipality instead of a country */
+.nl-m-card select,.nl-m-cardin{display:none}.nr-top label{display:block;font:600 17px/1.3 var(--nl-head)}.nr-top input,.nr-top button{box-sizing:border-box;width:100%;min-height:46px;margin-top:8px;border-radius:12px;font:400 16px/1.2 var(--nl-text)}.nr-top input{padding:0 12px;border:1px solid #c3d2e0;background:#fff;color:#0c1f33}.nr-top button{border:0;background:#0c1f33;color:#fff;font-weight:600;cursor:pointer}
+@media(max-width:1080px){.nl-m-card{order:2}}

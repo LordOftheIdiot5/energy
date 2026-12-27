@@ -48,9 +48,12 @@
   const L = k => S.list[k || S.at], recent = r => !S.sum || r[6] >= S.sum.britain.cut;
   // Great Britain: an entry nobody has changed for two years is not on the map and is listed as old
   const drawn = k => { const l = L(k); return !l ? [] : k === 'gb' ? l.rows.filter(r => recent(r) && r[4] >= 1) : l.rows; };
+  // Plain dots that keep their colour where many lie close; what is being built lies on top. On the map of Europe a dot is a very short line with round ends.
+  const UP = ['early', 'applied', 'granted', 'built', 'building'], wide = v => (v >= 600 ? 11 : v >= 150 ? 8 : v >= 30 ? 6 : 4.4);
+  const plain2 = (rows, globe, html) => { if (globe) return rows.map(r => ({ at: [r[0], r[1]], kind: 'spot', colour: COLOUR[r[5]], size: wide(r[4]) / 2, html: html(r) })); const path = r => [[r[0], r[1]], [r[0] + 4e-4, r[1]]]; return [...rows.map(r => ({ kind: 'line', path: path(r), colour: '#04101c', width: wide(r[4]) + 1.8 })), ...rows.map(r => ({ kind: 'line', path: path(r), colour: COLOUR[r[5]], width: wide(r[4]), html: html(r) }))]; };
   const made = {}; function marks() {
     const k = S.at, l = L(); if (!l) return []; const key = k + !!S.sum; if (made[key]) return made[key];
-    return made[key] = drawn(k).filter(r => COLOUR[r[5]]).map(r => ({ at: [r[0], r[1]], kind: 'dot', colour: COLOUR[r[5]], size: r[4] ? Math.min(5, 1.1 + Math.sqrt(r[4]) / 14) : 1.2, html: `<b>${esc(clean(r[2]) || 'No name given')}</b>${esc(STEP.find(s => s[0] === r[5])[1])}. ${esc(cap(r[3]))}${r[4] ? ', ' + mw(r[4]) : ''}` }));
+    return made[key] = plain2(drawn(k).filter(r => COLOUR[r[5]]).sort((a, b) => UP.indexOf(a[5]) - UP.indexOf(b[5])), k === 'us' || k === 'sea', r => `<b>${esc(clean(r[2]) || 'No name given')}</b>${esc(STEP.find(s => s[0] === r[5])[1])}. ${esc(cap(r[3]))}${r[4] ? ', ' + mw(r[4]) : ''}`);
   }
   const plural = (n, t) => n0(n) + ' ' + t, both = q => [q.power.mw ? `${gw(q.power.mw)} that makes power` : '', q.storage.mw ? `${gw(q.storage.mw)} of storage` : ''].filter(Boolean).join(' and ') || 'no sizes given';
   // the answer for each area: { h, when, big, note, figs: [[number, words, small html]], small }
@@ -58,10 +61,10 @@
     const D = S.sum, l = L(), k = S.at;
     if (k === 'no') {
       if (!D) return null; const N = D.norway, w = N.waiting, top = N.given.largest[0], n = N.notice.largest[0];
-      return { h: 'Planned water power in Norway', when: `NVE’s register on ${day(N.asOf)}`, big: `${n0(w.stations)} water power ${w.stations === 1 ? 'station waits' : 'stations wait'} for a decision.`, more: `${size(w)}.${w.largest.length ? ` The largest: ${join(w.largest.map(r => `${esc(clean(r.name))} (${n0(r.mw)} MW)`))}.` : ''}`,
+      return { h: 'Planned power and grid in Norway', when: `NVE’s register on ${day(N.asOf)}`, big: `${n0(w.stations)} water power ${w.stations === 1 ? 'station waits' : 'stations wait'} for a decision.`, more: `${size(w)}.${w.largest.length ? ` The largest: ${join(w.largest.map(r => `${esc(clean(r.name))} (${n0(r.mw)} MW)`))}.` : ''}${l ? ` For the grid, NVE has ${n0(l.d.projects.filter(x => x.of !== 'water').length)} cases and plans for lines, cables and substations. They are on the map too.` : ''}`,
         note: `<b>Planned does not mean built.</b> Some of them replace or extend an old station, so this is not all new power. ${N.building.stations ? `${many(N.building.stations, 'station is', 'stations are')} listed as being built.` : 'The register lists no station as being built.'}`,
         figs: [[n0(w.stations), 'wait for a decision', `${size(w)}.`], [n0(N.given.stations), `got permission in the last ${N.years} years`, `${size(N.given)}.${top ? ` The largest is ${esc(clean(top.name))}, ${mw(top.mw)}, on ${day(top.date)}.` : ''}`], [n0(N.notice.stations + N.draft.stations), 'early plans, no application yet', `${n0(N.notice.stations)} have sent NVE a notice, <b>${mw(N.notice.mw)}</b>${n ? `, the largest ${esc(clean(n.name))} with ${mw(n.mw)}` : ''}. ${n0(N.draft.stations)} have a draft application, <b>${mw(N.draft.mw)}</b>.`], [n0(N.givenYear.stations + N.refusedYear.stations), `decided in ${N.year}`, `${n0(N.givenYear.stations)} got permission, ${n0(N.refusedYear.stations)} ${N.refusedYear.stations === 1 ? 'was' : 'were'} refused.`]],
-        small: 'These figures count water power only, because NVE’s register behind them holds only water power. The map also shows power lines, cables and substations from NVE’s licence cases. Norway’s plans for wind and sun are not here.' };
+        small: 'The figures above count water power only, because NVE’s register behind them holds only water power. How far each grid project has come is on the map and on <a href="near.html">Near me</a>. Some that have permission may already be finished; Near me lists those apart. Norway’s plans for wind and sun are not here.' };
     }
     if (k === 'gb') {
       if (!D) return null; const B = D.britain, b = B.building, o = B.buildingOld, top = b.largest[0], since = month(B.cut);
@@ -83,11 +86,15 @@
     const a = answer(); if (!a) { const lost = S.at === 'no' || S.at === 'gb' ? S.sum === null : L() === null; return { title: 'What is planned and being built', lead: lost ? 'The figures could not be loaded.' : 'Loading the registers.' }; }
     return { title: a.h, lead: a.big + ' ' + un(plain(a.more)), fresh: a.when + '.', figs: a.figs.slice(0, 4).map(f => [f[0], '', f[1]]) };
   }
-  const LAND = { NO: 'no', GB: 'gb', US: 'us' }, at = { no: () => [...NordlLivingMap.project(16.5, 65.2), 1.75], gb: () => [...NordlLivingMap.project(-3.4, 55), 2.3] };
+  const at = { no: () => [...NordlLivingMap.project(16.5, 65.2), 1.75], gb: () => [...NordlLivingMap.project(-3.4, 55), 2.3] };
   const view = k => ({ name: AREA[k].name, layers: ['plans'], say, ...(k === 'us' ? { area: 'world', at: [-97, 38, 2.1] } : k === 'sea' ? { area: 'world', at: [10, 55, 3] } : { at: at[k]() }), note: () => S.at === 'gb' ? 'Entries nobody has updated for two years are left out here. They are in the list below.' : '' });
-  const frame = NordlMapFrame.create($('top'), { label: 'Planned projects', detail: false, start: S.at, codes: () => Object.keys(LAND), intro: () => '<p>Point at a dot to see the project. The list below has a search.</p>', country: k => { const a = LAND[k] === S.at && answer(); return { now: false, figs: a ? a.figs.slice(0, 3).map(f => [f[0], '', f[1]]) : [] }; },
+  const frame = NordlMapFrame.create($('top'), { label: 'Planned projects', detail: false, start: S.at, codes: () => [], country: () => ({ now: false }),
     views: Object.fromEntries(Object.keys(AREA).map(k => [k, view(k)])), extra: { plans: { name: 'Projects', marks, key: STEP.map(s => [COLOUR[s[0]], s[1]]), note: 'One dot a project. A larger dot is a larger project.' } },
-    lost: () => L() === null ? `<p>${esc(cap(AREA[S.at].what))} could not be loaded, so the map has no dots.</p>` : '', on: { view: k => pick(k), country: k => { if (LAND[k] && LAND[k] !== S.at) { pick(LAND[k]); frame.view(LAND[k]); } } } });
+    lost: () => L() === null ? `<p>${esc(cap(AREA[S.at].what))} could not be loaded, so the map has no dots.</p>` : '', on: { view: k => pick(k) } });
+
+  // the card on the map: the four areas instead of a country list
+  document.querySelector('.nl-m-card').insertAdjacentHTML('afterbegin', `<label class="pl-top"><span>Where</span><select id="plTop">${Object.entries(AREA).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select></label><p>Point at a dot to see the project. The list below has a search.</p>`);
+  $('plTop').addEventListener('change', () => { pick($('plTop').value); frame.view(S.at); });
 
   function why() {
     const D = S.sum; if (!D) return ''; const money = { USDm: 'USD', CADm: 'CAD', EURm: 'EUR', SEKm: 'SEK', GBPm: 'GBP', NOKm: 'NOK' }, F = D.factories.rows, paid = F.filter(r => r.amount), top = paid.find(r => money[r.amount[1]]);
@@ -98,7 +105,7 @@
   const put = (e, html) => { if (e.dataset.was !== html) { e.dataset.was = html; e.innerHTML = html; } };
   function draw() {
     const a = answer(), missing = S.at === 'no' || S.at === 'gb' ? S.sum === null : L() === null; P.choose($('plArea'), 'Area', Object.entries(AREA).map(([k, v]) => [k, v.name]), S.at, k => { pick(k); frame.view(k); });
-    $('plTitle').textContent = a ? a.h : 'Planned projects';
+    $('plTop').value = S.at; $('plTitle').textContent = a ? a.h : 'Planned projects';
     put($('plAnswer'), a ? `<p class="np-guess">${esc(a.when)}</p><p class="np-big"><b>${esc(a.big)}</b> ${a.more}</p><p class="np-note">${a.note}</p><div class="np-figs">${a.figs.map(f => `<div><b>${esc(f[0])}</b><span>${esc(f[1])}</span><small>${f[2]}</small></div>`).join('')}</div><p class="nl-src">${a.small}</p>` : missing ? '<p class="np-none"><b>The figures could not be loaded.</b> They exist, but did not reach this page.</p><button type="button" class="np-btn" data-again>Try again</button>' : '<p class="np-big">Loading the registers.</p>');
     put($('plWhy'), why()); news(); folds(); search(); frame.update();
   }
@@ -157,7 +164,7 @@
   function begin() { S.sum = undefined; for (const k in S.list) if (S.list[k] === null) delete S.list[k]; load(S.at); load('no'); get('planned-projects-v1.json').then(d => { S.sum = d && d.schema_version === 1 && d.norway && d.britain ? d : null; draw(); ready(); }); }
   for (const id in FOLD) $(id).addEventListener('toggle', folds); $('plFindFold').addEventListener('toggle', search);
   ['input', 'change'].forEach(t => ['plFind', 'plStep', 'plKind'].forEach(i => $(i).addEventListener(t, () => { S.open = 40; search(); }))); $('plForm').addEventListener('submit', e => e.preventDefault());
-  addEventListener('pageshow', () => { search(); });   // the browser can put old choices back into the menus
+  addEventListener('pageshow', () => { $('plTop').value = S.at; search(); });   // the browser can put old choices back into the menus
   document.addEventListener('click', e => { const t = e.target.closest ? e.target : null; if (!t) return; if (t.closest('[data-more]')) { S.open += 100; const y = scrollY; search(); scrollTo({ top: y, behavior: 'instant' }); } if (t.closest('[data-again]')) { begin(); draw(); }
     if (t.closest('#plSave')) { const no = S.at === 'no', names = Object.fromEntries(no ? S.sum.norway.codes.map(c => [String(c.code), c.name]) : STEP); P.csv(`nordl-planned-${S.at}.csv`, ['name', 'place', 'kind', 'mw', 'status', 'date', 'source'], S.hits.map(r => [r[2], r[7] || '', r[3], r[4], names[r[5]] || r[5], r[6] || '', { no: 'NVE, NLOD', gb: 'DESNZ REPD, OGL v3.0', us: 'EIA-860M', sea: 'EMODnet, CC BY 4.0' }[S.at]])); } });
   { const h = location.hash.slice(1); if (h === 'plRegister') { $('plFindFold').open = true; setTimeout(() => $('find').scrollIntoView({ behavior: 'instant' }), 60); } else if ($(h) && $(h).tagName === 'DETAILS') $(h).open = true; }
