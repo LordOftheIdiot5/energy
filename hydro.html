@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hydro reservoirs | Nordl Energy</title>
+<meta name="description" content="How full Norway’s reservoirs are, area by area, against normal and against the same week in every year since 1995, with snow, rain and what it could mean.">
+<link rel="stylesheet" href="energy-look.css?v=2">
+<link rel="stylesheet" href="map-frame.css?v=2">
+<link rel="stylesheet" href="page-parts.css?v=1">
+<link rel="stylesheet" href="hydro.css?v=1">
+<link rel="preload" as="script" href="data-cache.js?v=9015r">
+<link rel="preload" as="script" href="generation-now.js?v=5">
+<link rel="preload" as="script" href="overview-insights.js?v=6">
+<link rel="preload" as="script" href="hydro-answer.js?v=3">
+<link rel="preload" as="script" href="living-map.js?v=2">
+<link rel="preload" as="script" href="map-frame.js?v=2">
+<link rel="preload" as="script" href="page-parts.js?v=1">
+<link rel="preload" as="script" href="hydro.js?v=1">
+</head>
+<body class="nl-page">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="energy-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+<li><a href="map.html"><b>Infrastructure atlas</b><span>Build your own map: lines, plants, pipelines, dams</span></a><a class="nl-sub" href="map.html?map=simulated"><b>Simulated map</b><span>Plan your own grid on an empty map. Not real figures</span></a></li>
+<li><a href="internet.html"><b>Internet and mobile</b><span>Fibre, 5G, sea cables and masts</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="power-prices.html"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="power-flows.html"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="solar-wind.html"><b>Solar and wind</b><span>Growth, country by country</span></a></li>
+<li><a href="index.html#hydro"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="index.html#weather"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="power-plants.html"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="index.html#countries"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="index.html#gas"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="index.html#fuels"><b>Fuel and pump prices</b><span>Gas, coal, carbon, petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="grid-supply.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="index.html#news"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="grid-supply.html#data-centres"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="grid-supply.html#companies"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply.html#demand"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="grid-supply.html#materials-trade"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#market"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="calculators.html"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="index.html#history"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
+<li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="index.html#datasets"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
+<div id="top" class="nl-map"><div class="nl-m-stage"><div class="nl-m-say"><h1 class="nl-m-h1">Hydro reservoirs</h1><p class="nl-m-lead">Loading the map.</p></div></div></div>
+<nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>Power</span><span aria-hidden="true">/</span><span aria-current="page">Hydro reservoirs</span></div></nav>
+<main>
+<section class="nl-band" id="hydro" aria-labelledby="hyTitle"><div class="nl-in">
+  <div class="np-head"><div><h2 id="hyTitle">Norway’s reservoirs</h2><p class="np-big" id="hySay">Loading the reservoir figures.</p></div>
+    <div><label class="np-field">Area<select id="hyArea"></select></label></div></div>
+  <div class="np-figs" id="hyFigs"></div>
+  <div class="np-key"><span><i style="--c:#2b78d0"></i><span id="hyNowName">This year</span></span><span><i style="--c:#d9822b"></i>The year before</span><span><i style="--c:#71859a"></i>Normal</span><span><i style="--c:#8fb3d9"></i>Lowest and highest</span></div>
+  <div id="hyYear"></div><p class="nl-src" id="hyYearSrc"></p><button type="button" class="np-btn" data-save="year">Download these weeks (CSV)</button>
+  <noscript><p class="np-note">This page needs JavaScript to read the figures. <a href="https://www.nve.no/energi/analyser-og-statistikk/magasinstatistikk/">NVE</a> has the same figures.</p></noscript>
+</div></section>
+
+<section class="nl-band nl-soft" id="reservoirs" aria-labelledby="hyAreasTitle"><div class="nl-in">
+  <h2 id="hyAreasTitle">Area by area</h2><p class="np-big" id="hyAreasSay"></p><div class="hy-tanks" id="hyTanks"></div><p class="nl-src">The line on each tank is the normal level for the week. Choose a tank to see that area.</p><div id="hyAreasTable"></div>
+</div></section>
+
+<section class="nl-band" aria-labelledby="hySameTitle"><div class="nl-in">
+  <h2 id="hySameTitle">The same week every year</h2><p class="np-big" id="hySameSay"></p><div id="hySame"></div><p class="nl-src">Per cent full. Source: <a href="https://api.nve.no/doc/magasinstatistikk/">NVE</a>, NLOD.</p>
+</div></section>
+
+<section class="nl-band nl-soft" id="hySnow" aria-labelledby="hySnowTitle"><div class="nl-in">
+  <h2 id="hySnowTitle">Water in the snow</h2><p class="np-big">Snow that melts in spring fills the reservoirs. These are five places, not the whole country.</p><div id="hySnowPick"></div><div id="hySnowChart"></div><div id="hySnowNow"></div>
+  <p class="nl-src">Millimetres of water, worked out by a model for one square on the map. NVE and seNorge, NLOD. <a href="https://www.senorge.no/">Maps at seNorge</a>.</p><button type="button" class="np-btn" data-save="snow">Download the snow figures (CSV)</button>
+</div></section>
+
+<section class="nl-band" aria-labelledby="hyWhyTitle"><div class="nl-in">
+  <h2 id="hyWhyTitle">What belongs to it</h2><p class="np-big">These figures do not prove what moved the water level.</p><dl class="np-facts" id="hyWhy"></dl>
+</div></section>
+
+<section class="nl-band nl-soft" id="hyOwn" aria-labelledby="hyOwnTitle"><div class="nl-in">
+  <h2 id="hyOwnTitle">Who owns the most, and the largest plants</h2><div class="np-two" id="hyOwners"><p>Loading.</p></div><p class="nl-src">NVE’s register, NLOD. The whole plant is counted for its main owner, so part owners do not show. Private owners are not named.</p><p><a class="nl-more" href="power-plants.html">Look up a plant</a></p>
+</div></section>
+
+<section class="nl-band" id="hydroLab" aria-labelledby="hyMoreTitle"><div class="nl-in">
+  <h2 id="hyMoreTitle" style="margin-bottom:26px">Outlook, your own sums and sources</h2>
+  <details class="np-fold" id="hyNext"><summary>What the next week usually brings</summary><div><p>From how the same week went in earlier years. It knows nothing about the weather ahead.</p><div id="hyNextTable"></div><p class="nl-src" id="hyNextSrc"></p><h3 class="np-sub">Does adding old weather help?</h3><p id="hyTestSay"></p><div id="hyTest"></div></div></details>
+  <details class="np-fold" id="hySums"><summary>Work out a reservoir for yourself</summary><div><p>All figures you type are your own guesses. The area is the one chosen at the top.</p>
+    <h3 class="np-sub">Water in and out in one week</h3><div class="hy-form"><label class="np-field">Water in, TWh<input id="labInflow" type="number" min="0" max="100" step="any"></label><label class="np-field">Power made from storage, TWh<input id="labGeneration" type="number" min="0" max="100" step="any"></label><label class="np-field">Other in or out, TWh<input id="labOther" type="number" min="-100" max="100" step="any" value="0"></label></div><p class="np-note" id="hyBalance" role="status"></p>
+    <h3 class="np-sub">From rain and snow to power</h3><div class="hy-form"><label class="np-field">Area that drains in, km²<input id="catchArea" type="number" min="0" max="1000000" step="any"></label><label class="np-field">Rain, mm a week<input id="catchRain" type="number" min="0" max="3000" step="any"></label><label class="np-field">Water in the snow, mm<input id="catchSwe" type="number" min="0" max="10000" step="any"></label><label class="np-field">Warmth, °C times days<input id="catchPdd" type="number" min="0" max="500" step="any"></label><label class="np-field">Melting, mm per °C and day<input id="catchMelt" type="number" min="0" max="30" step="any"></label><label class="np-field">Share that reaches the plant, %<input id="catchRunoff" type="number" min="0" max="100" step="any"></label><label class="np-field">Energy, kWh per m³<input id="catchEnergy" type="number" min="0" max="10" step="any"></label></div><p class="np-note" id="hyCatch" role="status"></p><button type="button" class="np-btn" id="useInflow" disabled>Use this as water in</button><p class="nl-src">A simple sum. It leaves out delays, water in the ground, pumping and water let past the plant.</p>
+    <h3 class="np-sub">Wind and price</h3><div class="hy-form"><label class="np-field">Wind power built, MW<input id="windCapacity" type="number" min="0" max="100000" step="any"></label><label class="np-field">Share of full power, %<input id="windFactor" type="number" min="0" max="100" step="any"></label><label class="np-field">Price change, %<input id="priceShift" type="number" min="-100" max="1000" step="any" value="0"></label></div><p class="np-note" id="hyWind" role="status"></p></div></details>
+  <details class="np-fold" id="stationFold"><summary>Rivers and lakes, measured by NVE</summary><div><p id="hyRiverSay">Loading. This is a large file.</p><label class="np-field" style="margin-top:16px">Find a station<input id="hyRiverFind" type="search" autocomplete="off"></label><label class="np-field" style="margin-top:16px">Station and figure<select id="hyRiverPick"></select></label><label class="np-field" style="margin-top:16px">Month<select id="hyRiverMonth"><option value="">Newest</option></select></label><div id="hyRiver"></div><p class="nl-src" id="hyRiverSrc"></p><button type="button" class="np-btn" data-save="river">Download these figures (CSV)</button></div></details>
+  <details class="np-fold" id="hySources"><summary>Sources and method</summary><div><dl class="np-facts">
+    <div><dt>How full</dt><dd><a href="https://www.nve.no/energi/analyser-og-statistikk/magasinstatistikk/">NVE</a>, once a week, since 1995. NLOD.</dd></div>
+    <div><dt>Normal</dt><dd>NVE’s own middle value for the week over the last twenty years. The TWh above or below normal is worked out by us from the size of the reservoirs in that area.</dd></div>
+    <div><dt>High and low</dt><dd>We call a week low when it is among the lowest quarter of all years for that week, and high when it is among the highest quarter.</dd></div>
+    <div><dt>Missing</dt><dd>An empty place in a chart. Nothing missing is counted as zero.</dd></div>
+    <div><dt>Other countries</dt><dd>We have reservoir figures for Norway only.</dd></div>
+  </dl></div></details>
+  <p class="nl-src">See also: <a href="index.html#history">all weeks since 1995 as chart and table</a>, <a href="power-prices.html">power prices</a>, <a href="map.html?layers=dams">dams on the atlas</a>.</p>
+</div></section>
+</main>
+<script src="energy-menu.js?v=4" defer></script>
+<script>
+/* The scripts named in the head (rel="preload") run one after the other, each only when the one before it is here: the map before the page that uses it.
+   One that gets lost on the way is asked for again after 1, 4 and 10 seconds; if that does not help, the page says so. */
+(async () => {
+  const again = [1000, 4000, 10000], get = src => new Promise(done => { const s = document.createElement('script'); s.src = src; s.onload = () => done(true); s.onerror = () => done(false); document.body.append(s); });
+  for (const link of document.querySelectorAll('link[rel=preload][as=script]')) {
+    const src = link.getAttribute('href'); let ok = await get(src);
+    for (let i = 0; !ok && i < again.length; i++) { await new Promise(r => setTimeout(r, again[i])); ok = await get(src + '&again=' + (i + 1)); }
+    if (ok) continue;
+    const p = document.createElement('p'), b = document.createElement('button'); p.id = 'npLost'; p.className = 'nl-in'; p.setAttribute('role', 'status'); p.append('A part of this page could not be loaded. ', b);
+    b.type = 'button'; b.className = 'np-btn'; b.textContent = 'Load the page again'; b.onclick = () => location.reload(); document.querySelector('main').prepend(p); return;
+  }
+})();
+</script>
+</body></html>

@@ -57,6 +57,7 @@
   }
   const api = { AREA, place, placeText, area, snow, use, monday, median };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
+  g.NordlHydroRules = api;   // hydro.html has its own page and uses only what is above
 
   /* ---------- the page ---------- */
   const $ = id => document.getElementById(id), box = $('hydroNow'); if (!box) return;

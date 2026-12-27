@@ -1,0 +1,25 @@
+/* hydro.html in a browser: fits on every size, areas follow the address and the tanks, the sums, lost files. Run with ENERGY_TEST_URL. */
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { chromium } = require('playwright'), PAGE = 'hydro.html';
+const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', shots = process.env.SHOTS, only = process.env.ONLY, time = Date.parse(JSON.parse(fs.readFileSync(path.join(__dirname, '../data/energy.json'), 'utf8')).generated) + 60000, errors = [];
+(async () => {
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const open = async (q, o = {}, before) => { const c = await browser.newContext({ viewport: { width: o.width || 1280, height: o.height || 800 }, reducedMotion: 'reduce', colorScheme: o.dark ? 'dark' : 'light', timezoneId: 'Europe/Oslo', acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => errors.push(q + ': ' + e)); await p.clock.setFixedTime(new Date(time)); if (before) await before(p); await p.goto(new URL(PAGE + q, base).href); await p.waitForFunction(() => document.querySelector('#hyWhy div') && !/Loading/.test(['#hySay', '#hySnowNow', '#hyWhy', '#hyAreasSay'].map(q => document.querySelector(q).textContent).join()), null, { timeout: 30000 }); return p; };
+  const text = (p, q) => p.locator(q).innerText(), done = p => p.context().close(), part = async (name, f) => { if (only && !name.includes(only)) return; await f(); console.log('ok - ' + name); };
+  const look = p => p.evaluate(() => { const bad = [], shown = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; document.querySelectorAll('main *, .np-path *').forEach(e => { if (shown(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14) bad.push('small text: ' + e.textContent.slice(0, 40)); });
+    document.querySelectorAll('main button, main select, main input, main summary').forEach(e => { if (shown(e) && e.getBoundingClientRect().height < 43.5) bad.push('small target: ' + e.outerHTML.slice(0, 80)); }); if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways scroll: ' + document.documentElement.scrollWidth); if (/undefined|NaN|\[object/.test(document.querySelector('main').innerText)) bad.push('a value is written wrong'); return bad.slice(0, 8); });
+  try {
+    for (const [width, height, dark, k] of [[1440, 900, false, 'NO'], [2000, 900, false, 'NO1'], [768, 1024, true, 'NO'], [390, 844, false, 'NO'], [360, 740, true, 'NO4']]) await part(`${width} px${dark ? ', dark' : ''}: fits and can be read`, async () => {
+      const p = await open('?area=' + k, { width, height, dark }); await p.locator('#hyOwn').scrollIntoViewIfNeeded(); await p.locator('#hyOwners .np-rank').first().waitFor({ timeout: 20000 }); for (const s of await p.locator('main details > summary').all()) await s.click(); await p.locator('#hyTest table').waitFor(); await p.locator('#hyRiver svg').waitFor({ timeout: 25000 });
+      assert.deepEqual(await look(p), []); if (shots) { await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: `${shots}/hydro-${width}.png`, fullPage: true }); } await done(p);
+    });
+    await part('areas, sums and downloads', async () => {
+      const p = await open('?area=no2'); assert.match(await text(p, '#hyTitle'), /^Kristiansand.*NO2.* is [0-9]+/); await p.locator('#hyTanks [data-area=NO5]').click(); assert.equal(await p.locator('#hyArea').inputValue(), 'NO5'); assert.match(p.url(), /area=NO5/);
+      await p.locator('#hySums > summary').click(); await p.locator('#labInflow').fill('1'); await p.locator('#labGeneration').fill('2'); assert.match(await text(p, '#hyBalance'), /would go from/); const v = { catchArea: 100, catchRain: 50, catchSwe: 100, catchPdd: 10, catchMelt: 4, catchRunoff: 80, catchEnergy: 1 }; for (const [k, x] of Object.entries(v)) await p.locator('#' + k).fill(String(x)); assert.match(await text(p, '#hyCatch'), /0[.]0072.TWh/); await p.locator('#useInflow').click(); assert.equal(await p.locator('#labInflow').inputValue(), '0.0072');
+      const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=year]').click()]); assert.equal(fs.readFileSync(await f.path(), 'utf8').trim().split('\r\n').length, 53); await done(p);
+    });
+    await part('lost files are said, and nothing becomes zero', async () => {
+      const p = await open('', {}, p => p.route(/hydro-v1[.]json|hydro-normal|snow-water|energy[.]json|europe-grid-v1/, r => r.fulfill({ status: 404, body: '' }))); assert.match(await text(p, '#hySay'), /could not be loaded/); assert.equal(await text(p, '#hyFigs'), ''); assert.match(await text(p, '#hySnowNow'), /could not be loaded/); assert.doesNotMatch(await text(p, '.nl-m-stage'), /\b0 %/); await done(p);
+    });
+    assert.deepEqual(errors, []); console.log('Hydro: page, map and sums work');
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

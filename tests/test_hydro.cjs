@@ -1,0 +1,8 @@
+/* Rules of hydro.html, without a browser: a year of weeks, next week from earlier years, the two sums. Missing stays missing. */
+const a = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), H = require('../hydro.js'), read = f => JSON.parse(fs.readFileSync(path.join(__dirname, '../data', f), 'utf8')), hist = read('hydro-v1.json'), norm = read('hydro-normal-v1.json');
+for (const k of ['NO', 'NO1', 'NO2', 'NO3', 'NO4', 'NO5']) { const y = H.year(k, hist, norm), w = y.A.week - 1; if (w < 52) a.equal(y.now[w], y.A.fill, k); a.equal(y.now.length, 52); a.ok(y.now.slice(w + 1).every(v => v === null), 'weeks to come are empty, not zero'); a.equal(y.same[y.same.length - 1][0], y.A.year); a.ok(y.full > 1 && y.full < 100, k + ' room ' + y.full); a.ok(y.normal.every((v, i) => v >= y.lo[i] && v <= y.hi[i])); }
+a.equal(H.year('NO1', null, null), null); a.equal(H.year('NO1', hist, null).gap, null, 'no normal, no difference');
+const V = read('hydro-validation-v1.json').zones, A = H.year('NO1', hist, norm).A, q = H.next(hist.rows, 'NO1', A.year, A.week, A.fill); if (V.NO1.origin_week === A.week) a.ok(Math.abs(q.mid - V.NO1.baseline_pct) < .3, `${q.mid} and ${V.NO1.baseline_pct}`); a.ok(q.lo <= q.mid && q.mid <= q.hi); a.equal(H.next([], 'NO1', 2026, 5, 50), null);
+a.deepEqual(H.balance(50, 10, 1, 2, 0), { raw: 40, fill: 40, change: -10 }); a.equal(H.balance(5, 10, 0, 2, 0).fill, 0); a.equal(H.balance(50, 10, NaN, 1, 0), null); a.equal(H.balance(50, null, 1, 1, 0), null);
+a.deepEqual(H.catchment(10, 20, 100, 5, 4, 50, 1), { melt: 20, water: 200000, twh: .0002 }); a.equal(H.catchment(10, 20, 100, 5, 4, 120, 1), null); a.equal(H.catchment(10, 20, 100, 5, 4, 50, NaN), null);
+console.log('Hydro: weeks, outlook and sums are right');
