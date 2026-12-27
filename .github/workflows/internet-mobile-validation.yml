@@ -1,4 +1,4 @@
-name: Internet and mobile data
+name: Internet and mobile
 # Tests only. No schedule and no collection.
 on:
   pull_request:
@@ -8,6 +8,17 @@ on:
       - 'scripts/broadband_coverage.py'
       - 'tests/test_internet_mobile.py'
       - 'data/internet/**'
+      - 'internet.html'
+      - 'internet.js'
+      - 'tests/test_internet_page.cjs'
+      - 'tests/test_internet_page_browser.cjs'
+      - 'living-map.js'
+      - 'map-frame.js'
+      - 'map-frame.css'
+      - 'page-parts.js'
+      - 'page-parts.css'
+      - 'energy-look.css'
+      - 'scripts/build_public_site.py'
       - '.github/workflows/internet-mobile-validation.yml'
 permissions:
   contents: read
@@ -23,3 +34,25 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_internet_mobile.py -v
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node tests/test_internet_page.cjs
+      - run: python3 scripts/build_public_site.py --out "$RUNNER_TEMP/energy-public"
+      - run: npm install --no-save --no-package-lock playwright@1.56.1 && npx playwright install chromium
+      - name: The page in a browser
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/http.log 2>&1 &
+          sleep 1
+          SHOTS="$RUNNER_TEMP/shots" ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_internet_page_browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: internet-page-pictures
+          path: ${{ runner.temp }}/shots
+          retention-days: 3
