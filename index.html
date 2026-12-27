@@ -995,7 +995,7 @@ fetch("data/energy.json?cb=" + Date.now(),{cache:"no-cache",signal:controller.si
     const gb=d.marketIndex;
     d.europe=(d.europe||[]).filter(x=>x.zone!=="GB");
     const g=$("gbMarketIndex");if(g)g.textContent=gb&&window.NordlBritain?NordlBritain.say(d,Date.now()):"We do not collect Great Britain’s price index at the moment.";
-    if(g&&d.publication&&!gb){const a=document.createElement("a");a.href="https://bmrs.elexon.co.uk/";a.textContent="Open Elexon official market data";g.append(" ",a);}
+    if(g&&d.publication){const a=document.createElement("a");a.href="https://bmrs.elexon.co.uk/";a.textContent="Open Elexon official market data";g.append(" ",a);}
     if(DATA&&d.generated===DATA.generated){renderStamp(DATA);return;}
     if(DATA&&Date.parse(d.generated)<Date.parse(DATA.generated)){renderStamp(DATA);return;}
     if(!Number.isFinite(Date.parse(d.generated))||!Array.isArray(d.zones)||!Array.isArray(d.europe))throw Error("Invalid snapshot");
