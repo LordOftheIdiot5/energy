@@ -573,14 +573,14 @@
     if (list !== (el.parentElement === $('#wmPanel'))) { if (list) $('#wmPanel').prepend(el); else $('#wmStatus').after(el); }
     if (!box || list || !el.firstElementChild) return;
     const me = el.getBoundingClientRect(), rect = q => [...box.querySelectorAll(q)].map(k => k.getBoundingClientRect());
-    if (phone.matches) { const c = rect('.maplibregl-ctrl-attrib, .wm-sat').filter(k => k.width && k.left < me.right).sort((a, b) => a.top - b.top)[0]; if (c && c.top < me.bottom + 6 && c.top - 6 - me.height > 110) el.style.bottom = `${Math.ceil(innerHeight - c.top + 6)}px`;
+    if (phone.matches) { const c = rect('.maplibregl-ctrl-attrib, .wm-sat').filter(k => k.width && k.left < me.right).sort((a, b) => a.top - b.top)[0]; if (c && c.top < me.bottom + 6 && c.top - 6 - me.height > 110 + el.parentElement.getBoundingClientRect().top) el.style.bottom = `${Math.ceil(innerHeight - c.top + 6)}px`;
       const now = el.getBoundingClientRect(); if (rect('.cut-onmap, .large-onmap, .hist-onmap').some(k => k.width && k.bottom > now.top && k.top < now.bottom)) el.style.visibility = 'hidden'; return; }
     const right = Math.max(0, ...rect('.cut-onmap, .large-onmap').filter(k => k.top < me.bottom + 60 && k.right > me.left).map(k => k.right));
     const info = $('#wmInfo').getBoundingClientRect(), from = right ? Math.ceil(right + 8) : me.left, room = (info.width ? info.left - 8 : innerWidth - 12) - from;
     if (right) el.style.left = `${from}px`; el.style.maxWidth = `${Math.min(440, Math.floor(room))}px`; if (room < 200) el.style.visibility = 'hidden';      // too narrow to read beside open details
   };
   // the details end above the zoom and compass buttons, wherever the credits and the time bar have put those
-  const spareButtons = box => { const b = box.querySelector('.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group'), i = $('#wmInfo'), high = phone.matches || !b ? '' : `${Math.max(120, Math.floor(b.getBoundingClientRect().top - 70))}px`; if (i.style.maxHeight !== high) i.style.maxHeight = high; };
+  const spareButtons = box => { const b = box.querySelector('.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group'), i = $('#wmInfo'), high = phone.matches || !b ? '' : `${Math.max(120, Math.floor(b.getBoundingClientRect().top - i.parentElement.getBoundingClientRect().top - 70))}px`; if (i.style.maxHeight !== high) i.style.maxHeight = high; };
   const tidy = () => { placeLost(); const box = map && map.getContainer(), line = box && box.querySelector('.maplibregl-ctrl-attrib'); if (!line) return; spareButtons(box);
     // on a wide screen the satellite note stands above the credits, however many lines they have
     { const n = $('#wmSat'), up = Math.ceil(box.getBoundingClientRect().bottom - line.getBoundingClientRect().top + 6), low = !phone.matches && up > (document.body.classList.contains('wm-timed') ? 100 : 44) ? `${up}px` : ''; if (n.style.bottom !== low) n.style.bottom = low; }
