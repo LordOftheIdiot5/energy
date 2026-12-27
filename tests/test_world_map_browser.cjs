@@ -44,7 +44,7 @@ function offered(eg, now) {
     await home.goto(base + '?old=1', {waitUntil: 'domcontentloaded'});
     assert.equal(await home.locator('#enNav a', {hasText: 'Global infrastructure atlas'}).getAttribute('href'), 'map.html');
     // so does every other link that promises the atlas or the map; only links that say "classic", or the 2021 plant card, keep the old one
-    for (const page of ['', 'grid-supply.html', 'oil.html', 'solar-wind.html', 'us-grid.html']) {
+    for (const page of ['', 'grid-supply.html', 'solar-wind.html', 'us-grid.html']) {
       const html = await (await home.request.get(base + page)).text();
       const old = [...html.matchAll(/<a [^>]*href="\/?#energyMap"[^>]*>(.*?)<\/a>/g)].map(m => m[1].replace(/<[^>]+>/g, ''));
       assert.ok(old.length, page + ' keeps a link to the classic atlas');

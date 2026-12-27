@@ -1,204 +1,165 @@
-(()=>{'use strict';
-const $=id=>document.getElementById(id);
-const E=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined&&text!==null)el.textContent=text;if(cls)el.className=cls;return el;};
-const NS='http://www.w3.org/2000/svg',S=(tag,attrs)=>{const el=document.createElementNS(NS,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);return el;};
-const names=(()=>{try{return new Intl.DisplayNames(['en'],{type:'region'});}catch{return null;}})();
-const areaName=a=>{try{return names?.of(a)||a;}catch{return a;}};
-const fmt=(v,d=0)=>v===null||v===undefined?'Not reported':v.toLocaleString('en-GB',{maximumFractionDigits:d});
-const QUALITY={'1':'Comparable','2':'Use with caution','3':'Not assessed'};
-const MONTH=p=>{const [y,m]=p.split('-').map(Number);return new Date(Date.UTC(y,m-1,1)).toLocaleDateString('en-GB',{month:'short',year:'numeric',timeZone:'UTC'});};
-const DAY=p=>new Date(p+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-const SHORT={crude_production_kbd:'Crude production',refinery_intake_kbd:'Refinery intake',crude_imports_kbd:'Crude imports',crude_exports_kbd:'Crude exports',crude_stocks_kbbl:'Crude stocks',refinery_output_kbd:'Refinery output',product_demand_kbd:'Product demand',product_stocks_kbbl:'Product stocks'};
-const unit=m=>m.endsWith('_kbbl')?'thousand barrels':'thousand barrels/day';
+/* Oil (oil.html): the price beside what may move it, producers, refining, stocks and straits. The first part works on the figures alone and is tested in node
+ * (tests/test_oil_page.cjs); the second part draws. What is said about the ship count in Hormuz is decided in ship-count.js, not here.
+ * Missing is said in words and is never zero. Drivers stand side by side: no cause and no forecast. */
+(function (g) {
+  'use strict';
+  const Ships = typeof module === 'object' && module.exports ? require('./ship-count.js') : g.ShipCount;
+  const ok = v => typeof v === 'number' && isFinite(v), sum = a => a.reduce((x, y) => x + y, 0), n0 = v => fix(v, 0);
+  function fix(v, d) { return v.toLocaleString('en-GB', { maximumFractionDigits: d }).replace(/^-/, '−').replace(/^−0$/, '0'); }
+  const when = (d, o) => new Date(d.length === 7 ? d + '-15T12:00:00Z' : d + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', ...o }), day = d => when(d, { day: 'numeric', month: 'long', year: 'numeric' }), month = d => when(d, { month: 'long', year: 'numeric' }), short = d => when(d, { month: 'short', year: 'numeric' });
+  const shift = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }, yearBack = d => { const x = new Date(d + 'T00:00:00Z'); x.setUTCFullYear(x.getUTCFullYear() - 1); return x.toISOString().slice(0, 10); };
+  const THE = { US: 'the ', NL: 'the ', PH: 'the ' }, big = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const M = { crude_production_kbd: 'Crude production', refinery_intake_kbd: 'Refinery intake', crude_imports_kbd: 'Crude imports', crude_exports_kbd: 'Crude exports', crude_stocks_kbbl: 'Crude stocks', refinery_output_kbd: 'Refinery output', product_demand_kbd: 'Product demand', product_stocks_kbbl: 'Product stocks' };
+  const unit = m => m === 'days' ? 'days' : m.endsWith('_kbbl') ? 'thousand barrels' : 'thousand barrels a day', QUALITY = { 1: 'comparable', 2: 'use with caution', 3: 'not assessed' }, quality = q => QUALITY[q] || 'not stated';
 
-function chart(points,label,unitText,dateFmt){
-  // points: [[period,value|null],...] - gaps stay gaps
-  const box=E('figure',null,'oil-chart');box.append(E('figcaption',`${label} · ${unitText}`));
-  const vals=points.filter(p=>p[1]!==null);
-  if(vals.length<2){box.append(E('p','Not enough reported values to draw a chart.','oil-note'));return box;}
-  const W=640,H=180,P=36;const xs=points.length-1||1;
-  let lo=Math.min(...vals.map(p=>p[1])),hi=Math.max(...vals.map(p=>p[1]));if(lo===hi){lo-=1;hi+=1;}
-  const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
-  const x=i=>P+(W-P-8)*i/xs,y=v=>8+(H-8-22)*(1-(v-lo)/(hi-lo));
-  const svg=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':`${label}, ${dateFmt(vals[0][0])} to ${dateFmt(vals[vals.length-1][0])}`});
-  for(const t of [lo+pad,(lo+hi)/2,hi-pad]){svg.append(S('line',{x1:P,x2:W-8,y1:y(t),y2:y(t),class:'oil-grid'}));const tx=S('text',{x:P-4,y:y(t)+4,'text-anchor':'end',class:'oil-axis'});tx.textContent=Math.abs(t)>=1000?Math.round(t/1000)+'k':Math.round(t);svg.append(tx);}
-  let d='',pen=false;points.forEach((p,i)=>{if(p[1]===null){pen=false;return;}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(p[1]).toFixed(1);pen=true;});
-  svg.append(S('path',{d,class:'oil-line'}));
-  const last=points.length-1;const lv=[...points].reverse().find(p=>p[1]!==null);const li=points.lastIndexOf(lv);
-  svg.append(S('circle',{cx:x(li),cy:y(lv[1]),r:4,class:'oil-dot'}));
-  for(const [i,anchor] of [[0,'start'],[last,'end']]){const tx=S('text',{x:x(i),y:H-4,'text-anchor':anchor,class:'oil-axis'});tx.textContent=dateFmt(points[i][0]);svg.append(tx);}
-  box.append(svg);
-  const det=E('details');det.append(E('summary','Show values'));const tb=E('table','', 'oil-table');const body=E('tbody');
-  for(const p of points){const tr=E('tr');tr.append(E('td',dateFmt(p[0])),E('td',fmt(p[1],1)));body.append(tr);}tb.append(body);det.append(tb);box.append(det);
-  return box;
-}
-function kpi(label,value,sub){const a=E('article');a.append(E('small',label),E('strong',value));if(sub)a.append(E('span',sub,'oil-sub'));return a;}
-
-function renderUS(us){
-  const k=$('us-kpis'),c=$('us-charts');k.replaceChildren();c.replaceChildren();
-  const series=us?.series||{};const ids=Object.keys(series);
-  if(!ids.length){$('us-status').textContent='Weekly US series are not published yet.';return;}
-  const order=['WCSSTUS1','WCESTUS1','WPULEUS3','WCRRIUS2','WCRIMUS2','WCREXUS2','WGTSTUS1','WDISTUS1'].filter(id=>series[id]);
-  let newest='';
-  for(const id of order){const s=series[id],pts=s.points;const last=pts[pts.length-1],prev=pts.length>4?pts[pts.length-5]:null;
-    newest=last[0]>newest?last[0]:newest;
-    const ch=prev?last[1]-prev[1]:null;const sub=`Week to ${DAY(last[0])}`+(ch===null?'':` · ${ch>=0?'+':'−'}${fmt(Math.abs(ch),1)} vs 4 weeks earlier`)+(s.retained?' · kept from an earlier run':'');
-    k.append(kpi(s.label,`${fmt(last[1],s.unit==='percent'?1:0)} ${s.unit==='percent'?'%':s.unit}`,sub));
-    if(['WCSSTUS1','WCESTUS1','WPULEUS3','WCRIMUS2'].includes(id))c.append(chart(pts.slice(-52),s.label,s.unit,DAY));}
-  $('us-status').textContent=`Latest reported week ends ${DAY(newest)}. Updated weekly, usually on Wednesday.`;
-}
-
-let J=null;
-function renderCountry(){
-  const area=$('oil-country').value,c=J.countries.find(x=>x.area===area);if(!c)return;
-  const k=$('oil-kpis');k.replaceChildren();
-  for(const m of Object.keys(SHORT)){const l=c.latest[m];k.append(kpi(SHORT[m],l?`${fmt(l.value)} ${m.endsWith('_kbbl')?'kb':'kb/d'}`:'Not reported',l?`${MONTH(l.period)} · ${QUALITY[l.quality]||'Quality not stated'}`:null));}
-  k.append(kpi('Days of cover',c.days_of_cover?`${fmt(c.days_of_cover.days,1)} days`:'Not available',c.days_of_cover?`${MONTH(c.days_of_cover.period)} · Nordl calculation`:'Needs stocks and demand for the same month'));
-  const sel=$('oil-metric'),keep=sel.value;sel.replaceChildren();
-  for(const m of Object.keys(SHORT))if(c.series[m]){const o=E('option',SHORT[m]);o.value=m;sel.append(o);}
-  if([...sel.options].some(o=>o.value===keep))sel.value=keep;sel.disabled=!sel.options.length;
-  drawCountryChart(c);
-  const qs=new Set(Object.values(c.latest).map(l=>l.quality));
-  $('oil-quality').textContent=qs.has('3')||qs.has('2')?'Some figures are marked by JODI as not assessed or to be used with caution. Compare them across countries with care.':'';
-}
-function drawCountryChart(c){
-  const m=$('oil-metric').value,box=$('oil-chart');box.replaceChildren();if(!m||!c.series[m])return;
-  const byP=new Map(c.series[m].map(p=>[p[0],p[1]]));
-  box.append(chart(J.months.map(p=>[p,byP.has(p)?byP.get(p):null]),SHORT[m],unit(m),MONTH));
-}
-function renderRank(){
-  const m=$('rank-metric').value,rows=[];let old=0;
-  // Leave out reports more than six months older than the newest month, so stale figures are not ranked against fresh ones.
-  const newest=J.months[J.months.length-1],cutoff=(()=>{const [y,mo]=newest.split('-').map(Number);const d=new Date(Date.UTC(y,mo-1-6,1));return d.toISOString().slice(0,7);})();
-  const add=(area,v,p,q)=>{if(p<cutoff){old++;return;}rows.push([area,v,p,q]);};
-  for(const c of J.countries){if(m==='days'){if(c.days_of_cover)add(c.area,c.days_of_cover.days,c.days_of_cover.period,null);}
-    else{const l=c.latest[m];if(l&&l.value!==null)add(c.area,l.value,l.period,l.quality);}}
-  $('rank-old').textContent=old?`${old} ${old===1?'country is':'countries are'} left out because the latest report is from before ${MONTH(cutoff)}.`:'';
-  rows.sort((a,b)=>b[1]-a[1]);
-  $('rank-head').textContent=m==='days'?'Days of cover':`${SHORT[m]} (${m.endsWith('_kbbl')?'thousand barrels':'thousand barrels/day'})`;
-  const body=$('rank-rows');body.replaceChildren();
-  rows.slice(0,30).forEach((r,i)=>{const tr=E('tr');tr.append(E('td',String(i+1)),E('td',areaName(r[0])),E('td',fmt(r[1],m==='days'?1:0)),E('td',MONTH(r[2])),E('td',r[3]?QUALITY[r[3]]||r[3]:'Nordl calculation'));body.append(tr);});
-  if(!rows.length){const tr=E('tr');const td=E('td','No reported values.');td.colSpan=5;tr.append(td);body.append(tr);}
-}
-
-// ---- IMF PortWatch: chokepoints and bypass terminals ----
-const OIL_CHOKES=['Strait of Hormuz','Bab el-Mandeb Strait','Suez Canal','Cape of Good Hope','Malacca Strait','Bosporus Strait'];
-const shiftYear=d=>{const x=new Date(d+'T00:00:00Z');x.setUTCFullYear(x.getUTCFullYear()-1);return x.toISOString().slice(0,10);};
-const shiftDays=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
-function windowAvg(days,idx,end,len){const start=shiftDays(end,-(len-1));const v=days.filter(r=>r[0]>=start&&r[0]<=end&&r[idx]!==null).map(r=>r[idx]);return v.length>=Math.ceil(len*.7)?v.reduce((a,b)=>a+b,0)/v.length:null;}
-function rolling(days,idx,len=7){return days.map((r,i)=>{const w=days.slice(Math.max(0,i-len+1),i+1).map(x=>x[idx]).filter(v=>v!==null);return [r[0],w.length>=Math.ceil(len*.7)?w.reduce((a,b)=>a+b,0)/w.length:null];});}
-function monthly(days,idx){const m=new Map();for(const r of days){if(r[idx]===null)continue;const k=r[0].slice(0,7);const a=m.get(k)||[0,0];a[0]+=r[idx];a[1]++;m.set(k,a);}return new Map([...m].map(([k,[s,n]])=>[k,{avg:s/n,n}]));}
-let PW=null;
-function renderPW(pw,doc){
-  const HZ=window.ShipCount?.hormuz(doc),note=window.ShipCount?.say(HZ);$('pw-note').hidden=!note;$('pw-note').textContent=note||'';
-  if(!pw?.chokepoints?.length){$('pw-status').textContent='Shipping data is not published yet.';return;}
-  PW=pw;const latest=pw.latest;
-  $('pw-status').textContent=`Latest day reported: ${DAY(latest)}. Cards show the 7-day average of tankers counted per day, compared with the same 7 days a year earlier.`;
-  const k=$('pw-kpis');k.replaceChildren();
-  for(const name of OIL_CHOKES){const c=pw.chokepoints.find(x=>x.name===name);if(!c)continue;
-    const now=windowAvg(c.days,1,latest,7),then=windowAvg(c.days,1,shiftYear(latest),7);
-    let sub='Year-earlier comparison not available';if(now!==null&&then!==null&&then>0){const pct=(now-then)/then*100;sub=`${pct>=0?'+':'−'}${fmt(Math.abs(pct))}% vs ${fmt(then,1)} a year earlier`;}
-    k.append(kpi(name,now===null?'Not reported':`${fmt(now,1)} tankers counted/day`,note&&name==='Strait of Hormuz'?sub+' · not the same as no traffic, see the note':sub));}
-  const sel=$('pw-choke');sel.replaceChildren();for(const c of pw.chokepoints){const o=E('option',c.name);o.value=c.name;sel.append(o);}
-  sel.disabled=false;$('pw-measure').disabled=false;
-  sel.addEventListener('change',drawPW);$('pw-measure').addEventListener('change',drawPW);drawPW();
-  // monthly comparison: Hormuz transits vs bypass outlets' exports
-  const hormuz=pw.chokepoints.find(c=>c.name==='Strait of Hormuz');
-  const cols=[['Hormuz, tankers counted/day',hormuz?monthly(hormuz.days,1):new Map(),1]];
-  for(const id of ['port570','port362','port2129']){const p=pw.ports.find(x=>x.id===id);if(p)cols.push([`${p.name.replace(/ \(.*\)$/,'')} exports, t/day`,monthly(p.days,2),0]);}
-  const gulf=pw.ports.filter(p=>p.group==='Inside the Gulf');
-  if(gulf.length){const sum=new Map();for(const p of gulf)for(const [m,v] of monthly(p.days,2)){sum.set(m,(sum.get(m)||0)+v.avg);}cols.push([`${gulf.length} Gulf terminals, exports, t/day`,new Map([...sum].map(([m,v])=>[m,{avg:v}])),0]);}
-  if(HZ)cols.splice(1,0,['Kuwait, reported crude exports, thousand barrels/day (JODI)',new Map(Object.entries(HZ.exports).map(([m,v])=>[m,{avg:v}])),0]);
-  const head=$('pw-month-head');head.replaceChildren();const hr=E('tr');hr.append(E('th','Month'));for(const c of cols)hr.append(E('th',c[0]));head.append(hr);
-  const months=[...new Set(cols.flatMap(c=>[...c[1].keys()]))].filter(m=>!hormuz||m>=hormuz.days[0][0].slice(0,7)).sort().slice(-13);
-  const body=$('pw-month-rows');body.replaceChildren();
-  for(const m of months){const tr=E('tr');tr.append(E('td',MONTH(m)+(m===latest.slice(0,7)?' (to date)':'')));for(const c of cols){const v=c[1].get(m);tr.append(E('td',v?fmt(v.avg,c[2]):'Not reported'));}body.append(tr);}
-  // terminals, last 30 days vs a year earlier
-  const pb=$('pw-port-rows');pb.replaceChildren();
-  const order={'Inside the Gulf':0,'Bypass outlet':1,'Red Sea to Mediterranean':2};
-  for(const p of [...pw.ports].sort((a,b)=>order[a.group]-order[b.group]||a.name.localeCompare(b.name))){
-    const end=p.days.length?p.days[p.days.length-1][0]:latest;
-    const calls=p.days.filter(r=>r[0]>shiftDays(end,-30)&&r[1]!==null).reduce((a,r)=>a+r[1],0);
-    const ex=windowAvg(p.days,2,end,30),exThen=windowAvg(p.days,2,shiftYear(end),30);
-    const tr=E('tr');const td=E('td');td.append(E('strong',p.name),E('br'),E('span',p.note,'oil-sub'));
-    tr.append(td,E('td',p.group),E('td',fmt(calls)),E('td',ex===null?'Not reported':fmt(ex)),E('td',exThen===null?'Not available':fmt(exThen)));pb.append(tr);}
-}
-function drawPW(){
-  const c=PW.chokepoints.find(x=>x.name===$('pw-choke').value),idx=Number($('pw-measure').value),box=$('pw-chart');box.replaceChildren();if(!c)return;
-  const label=idx===1?`${c.name}: tankers per day, 7-day average`:`${c.name}: tanker capacity per day, 7-day average`;
-  box.append(chart(rolling(c.days,idx),label,idx===1?'tankers':'deadweight tonnes',DAY));
-}
-
-// ---- Price drivers: Brent next to the physical drivers, one shared 12-month timeline ----
-function timeChart(points,label,unitText,start,end){
-  const box=E('figure',null,'oil-chart');box.append(E('figcaption',`${label} · ${unitText}`));
-  const pts=points.filter(p=>p[0]>=start&&p[0]<=end);const vals=pts.filter(p=>p[1]!==null);
-  if(vals.length<2){box.append(E('p','Not enough reported values in this period.','oil-note'));return box;}
-  const W=640,H=160,P=40,t=d=>Date.parse(d+'T00:00:00Z'),t0=t(start),t1=t(end);
-  let lo=Math.min(...vals.map(p=>p[1])),hi=Math.max(...vals.map(p=>p[1]));if(lo===hi){lo-=1;hi+=1;}const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
-  const x=d=>P+(W-P-8)*(t(d)-t0)/(t1-t0||1),y=v=>8+(H-8-22)*(1-(v-lo)/(hi-lo));
-  const svg=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':`${label}, ${DAY(start)} to ${DAY(end)}`});
-  for(const v of [lo+pad,hi-pad]){svg.append(S('line',{x1:P,x2:W-8,y1:y(v),y2:y(v),class:'oil-grid'}));const tx=S('text',{x:P-4,y:y(v)+4,'text-anchor':'end',class:'oil-axis'});tx.textContent=Math.abs(v)>=1000?Math.round(v/1000)+'k':(Math.abs(v)<100?v.toFixed(0):Math.round(v));svg.append(tx);}
-  let d='',pen=false;for(const p of pts){if(p[1]===null){pen=false;continue;}d+=(pen?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1);pen=true;}
-  svg.append(S('path',{d,class:'oil-line'}));const lv=vals[vals.length-1];svg.append(S('circle',{cx:x(lv[0]),cy:y(lv[1]),r:4,class:'oil-dot'}));
-  for(const [dd,a] of [[start,'start'],[end,'end']]){const tx=S('text',{x:x(dd),y:H-4,'text-anchor':a,class:'oil-axis'});tx.textContent=DAY(dd);svg.append(tx);}
-  box.append(svg);return box;
-}
-function valueAt(points,date){let v=null;for(const p of points){if(p[0]>date)break;if(p[1]!==null)v=p;}return v;}
-function renderDrivers(d){
-  const pr=d.prices?.series||{},us=d.us_weekly?.series||{},pw=d.portwatch;
-  const hz=pw?.chokepoints?.find(c=>c.name==='Strait of Hormuz');
-  const yanbu=pw?.ports?.find(p=>p.id==='port570'),fuj=pw?.ports?.find(p=>p.id==='port362');
-  const cape=pw?.chokepoints?.find(c=>c.name==='Cape of Good Hope');
-  // Each driver: [label, points (daily or weekly, already smoothed), unit, decimals, what a rise usually means]
-  const drivers=[];
-  if(pr.RBRTE)drivers.push(['Brent crude price',rolling(pr.RBRTE.points,1,5),'US$ per barrel, 5-day average',2,'—']);
-  if(hz)drivers.push(['Tankers counted in Hormuz',rolling(hz.days,1),'tankers per day, 7-day average',1,window.ShipCount?.hormuz(d)?.disagree?'Unsure now: the count and reported exports disagree, see Chokepoints':'More oil reaching the market; usually eases prices']);
-  if(yanbu||fuj){const map=new Map();for(const p of [yanbu,fuj].filter(Boolean))for(const [day,v] of rolling(p.days,2))if(v!==null)map.set(day,(map.get(day)||0)+v);
-    drivers.push(['Exports from bypass outlets (Yanbu + Fujairah)',[...map].sort((a,b)=>a[0]<b[0]?-1:1),'tonnes per day, 7-day average',0,'Oil rerouted around Hormuz; usually eases prices']);}
-  if(cape)drivers.push(['Tankers rounding the Cape of Good Hope',rolling(cape.days,1),'tankers per day, 7-day average',1,'Longer voyages tie up tankers and raise delivered costs']);
-  if(us.WCSSTUS1)drivers.push(['US Strategic Petroleum Reserve',us.WCSSTUS1.points,'thousand barrels',0,'Refilling adds demand; releases (a fall) add supply']);
-  if(us.WCESTUS1)drivers.push(['US commercial crude stocks',us.WCESTUS1.points,'thousand barrels',0,'Looser market; usually eases prices']);
-  if(us.WPULEUS3)drivers.push(['US refinery utilisation',us.WPULEUS3.points,'percent',1,'Refiners buying more crude; usually supports prices']);
-  if(!drivers.length){$('drv-status').textContent='Driver data is not published yet.';return;}
-  const end=drivers.map(x=>x[1].filter(p=>p[1]!==null).pop()?.[0]).filter(Boolean).sort().pop();
-  const start=shiftYear(end);
-  $('drv-status').textContent=`12 months to ${DAY(end)}. Each source has its own lag; the latest point of each line is marked.`+(pr.RBRTE?'':' Brent prices appear after the next collection run.');
-  const k=$('drv-kpis');k.replaceChildren();
-  if(pr.RBRTE){const b=pr.RBRTE.points,last=b[b.length-1],yr=valueAt(b,shiftYear(last[0]));k.append(kpi('Brent crude',`$${fmt(last[1],2)}`,`${DAY(last[0])}`+(yr?` · ${last[1]>=yr[1]?'+':'−'}${fmt(Math.abs((last[1]-yr[1])/yr[1]*100))}% on a year earlier`:'')));}
-  if(pr.RWTC){const w=pr.RWTC.points,last=w[w.length-1];const b=pr.RBRTE?valueAt(pr.RBRTE.points,last[0]):null;k.append(kpi('WTI crude',`$${fmt(last[1],2)}`,DAY(last[0])+(b&&b[0]===last[0]?` · Brent premium $${fmt(b[1]-last[1],2)}`:'')));}
-  const rows=$('drv-rows');rows.replaceChildren();const charts=$('drv-charts');charts.replaceChildren();
-  for(const [label,pts,u,dec,meaning] of drivers){
-    const last=pts.filter(p=>p[1]!==null).pop();const then=last?valueAt(pts,shiftDays(last[0],-91)):null;
-    let ch='Not available';if(last&&then&&then[1]!==0){const pct=(last[1]-then[1])/Math.abs(then[1])*100;ch=Math.abs(pct)<0.05?'No change':`${pct>=0?'+':'−'}${fmt(Math.abs(pct),Math.abs(pct)<10?1:0)}%`;}
-    const tr=E('tr');const td=E('td');td.append(E('strong',label),E('br'),E('span',u,'oil-sub'));
-    tr.append(td,E('td',last?`${fmt(last[1],dec)} (${DAY(last[0])})`:'Not reported'),E('td',ch),E('td',meaning));rows.append(tr);
-    charts.append(timeChart(pts,label,u,start,end));
+  /* ---------- countries: JODI ---------- */
+  const country = (J, k) => J && J.countries.find(c => c.area === k) || null;
+  const cutoff = J => { const [y, m] = J.months[J.months.length - 1].split('-').map(Number); return new Date(Date.UTC(y, m - 7, 1)).toISOString().slice(0, 7); };
+  // { v, month, q } or null; m can be 'days' (our own sum)
+  function latest(c, m) { if (!c) return null; if (m === 'days') { const d = c.days_of_cover; return d && ok(d.days) ? { v: d.days, month: d.period, q: null } : null; } const l = c.latest[m]; return l && ok(l.value) ? { v: l.value, month: l.period, q: l.quality } : null; }
+  // largest first; reports from before the cutoff (six months before the newest month) are left out and counted
+  function ranking(J, m) { const from = cutoff(J), all = J.countries.map(c => ({ k: c.area, ...latest(c, m) })).filter(r => ok(r.v)); return { rows: all.filter(r => r.month >= from).sort((a, b) => b.v - a.v), old: all.filter(r => r.month < from).map(r => r.k), from }; }
+  const middle = a => { const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+  const line = (J, k, m) => { const c = country(J, k), by = new Map(((c && c.series[m]) || []).map(p => [p[0], ok(p[1]) ? p[1] : null])); return J.months.map(x => by.has(x) ? by.get(x) : null); };
+  function countrySays(J, k, name) {
+    const c = country(J, k), who = (THE[k] || '') + name; if (!c) return `JODI has no figures for ${who}. That does not mean that it has no oil.`;
+    const p = latest(c, 'crude_production_kbd'), r = latest(c, 'refinery_intake_kbd'), d = latest(c, 'days'), kb = x => n0(x.v) + ' thousand barrels a day';
+    return [p && !p.v ? `${big(who)} reported no crude production in ${month(p.month)}.` : p ? `${big(who)} produced ${kb(p)} of crude oil in ${month(p.month)}.` : `${big(who)} has not reported any crude production.`, r && !r.v ? 'No crude oil went into refineries.' : r ? `Its refineries took in ${kb(r)}${p && r.month === p.month ? '' : ` in ${month(r.month)}`}.` : '', d ? `Its stocks were enough for ${n0(d.v)} days of use${p && d.month === p.month ? '' : ` in ${month(d.month)}`} (our calculation).` : ''].filter(Boolean).join(' ');
   }
-}
 
-async function load(){
-  let d;
-  try{const r=await fetch('data/oil-flow-v1.json',{cache:'no-cache'});if(!r.ok)throw Error(r.status);d=await r.json();}
-  catch{$('oil-status').textContent='Country statistics could not be loaded.';$('us-status').textContent='Weekly series could not be loaded.';return;}
-  if(d.status==='awaiting_first_publication'||d.schemaVersion!==1){$('oil-status').textContent='Awaiting the first publication.';$('us-status').textContent='Awaiting the first publication.';return;}
-  renderUS(d.us_weekly);
-  renderPW(d.portwatch,d);
-  try{renderDrivers(d);}catch(e){$('drv-status').textContent='Price drivers could not be drawn.';}
-  J=d.jodi;
-  if(!J?.countries?.length){$('oil-status').textContent='Country statistics are not published yet.';return;}
-  const sel=$('oil-country');
-  const sorted=[...J.countries].sort((a,b)=>areaName(a.area).localeCompare(areaName(b.area)));
-  for(const c of sorted){const o=E('option',areaName(c.area));o.value=c.area;sel.append(o);}
-  const want=new URLSearchParams(location.search).get('country');
-  sel.value=J.countries.some(c=>c.area===want)?want:(J.countries.some(c=>c.area==='US')?'US':sorted[0].area);
-  sel.disabled=false;$('rank-metric').disabled=false;
-  $('oil-status').textContent=`${J.countries.length} countries and economies · months ${MONTH(J.months[0])} to ${MONTH(J.months[J.months.length-1])}.`;
-  $('oil-stamp').textContent=`Published ${new Date(d.generated).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}`;
-  sel.addEventListener('change',()=>{const u=new URL(location.href);u.searchParams.set('country',sel.value);history.replaceState(null,'',u);renderCountry();});
-  $('oil-metric').addEventListener('change',()=>drawCountryChart(J.countries.find(x=>x.area===sel.value)));
-  $('rank-metric').addEventListener('change',renderRank);
-  renderCountry();renderRank();
-}
-load();
-})();
+  /* ---------- straits: IMF PortWatch ---------- */
+  // the mean over len days up to end, only when at least 70 % of them have a figure
+  function mean(days, i, end, len) { const from = shift(end, 1 - len), v = days.filter(r => r[0] >= from && r[0] <= end && ok(r[i])).map(r => r[i]); return v.length >= Math.ceil(len * .7) ? sum(v) / v.length : null; }
+  const rolling = (days, i, len = 7) => days.map((r, x) => { const w = days.slice(Math.max(0, x - len + 1), x + 1).map(q => q[i]).filter(ok); return [r[0], w.length >= Math.ceil(len * .7) ? sum(w) / w.length : null]; });
+  const straits = P => P.chokepoints.map(c => { const now = mean(c.days, 1, P.latest, 7), then = mean(c.days, 1, yearBack(P.latest), 7); return { name: c.name, at: [c.position[1], c.position[0]], now, then, size: mean(c.days, 2, P.latest, 7), pct: ok(now) && ok(then) && then > 0 ? (now - then) / then * 100 : null }; });
+  const monthly = (days, i) => { const m = {}; days.forEach(r => { if (ok(r[i])) (m[r[0].slice(0, 7)] = m[r[0].slice(0, 7)] || []).push(r[i]); }); return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, sum(v) / v.length])); };
+  // Hormuz beside the ways around it. { heads, rows: [[month, figure or null, ...]], digits }
+  function around(P, H) {
+    const hz = P.chokepoints.find(c => c.name === 'Strait of Hormuz'), C = [['Hormuz, tankers counted a day', hz ? monthly(hz.days, 1) : {}, 1]]; if (H) C.push(['Kuwait, reported crude exports, thousand barrels a day', H.exports, 0]);
+    ['port570', 'port362', 'port2129'].forEach(id => { const p = P.ports.find(x => x.id === id); if (p) C.push([`${p.name.replace(/ \(.*\)$/, '')} exports, tonnes a day`, monthly(p.days, 2), 0]); });
+    const gulf = P.ports.filter(p => p.group === 'Inside the Gulf').map(p => monthly(p.days, 2)); if (gulf.length) { const all = {}; gulf.forEach(m => Object.keys(m).forEach(k => { all[k] = null; })); Object.keys(all).forEach(k => { all[k] = gulf.every(m => ok(m[k])) ? sum(gulf.map(m => m[k])) : null; }); C.push([`${gulf.length} Gulf terminals, exports, tonnes a day`, all, 0]); }
+    const months = [...new Set(C.flatMap(c => Object.keys(c[1])))].filter(m => !hz || m >= hz.days[0][0].slice(0, 7)).sort().slice(-13); return { heads: C.map(c => c[0]), digits: C.map(c => c[2]), rows: months.map(m => [m, ...C.map(c => ok(c[1][m]) ? c[1][m] : null)]) };
+  }
+  const ORDER = ['Inside the Gulf', 'Bypass outlet', 'Red Sea to Mediterranean'];
+  const terminals = P => [...P.ports].sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || a.name.localeCompare(b.name)).map(p => { const end = p.days.length ? p.days[p.days.length - 1][0] : P.latest, c = p.days.filter(r => r[0] > shift(end, -30) && ok(r[1])).map(r => r[1]); return { name: p.name, note: p.note, group: p.group, end, calls: c.length ? sum(c) : null, now: mean(p.days, 2, end, 30), then: mean(p.days, 2, yearBack(end), 30) }; });
+
+  /* ---------- the price beside what may move it ---------- */
+  const last = pts => { for (let i = pts.length - 1; i >= 0; i--) if (ok(pts[i][1])) return pts[i]; return null; };
+  // the newest figure on that day or up to `back` days before it
+  const at = (pts, d, back = 10) => { let v = null; for (const p of pts) { if (p[0] > d) break; if (ok(p[1])) v = p; } return v && v[0] >= shift(d, -back) ? v : null; };
+  function drivers(doc) {
+    const pr = (doc.prices && doc.prices.series) || {}, us = (doc.us_weekly && doc.us_weekly.series) || {}, P = doc.portwatch, strait = n => P && P.chokepoints.find(c => c.name === n), port = id => P && P.ports.find(p => p.id === id), L = [], H = Ships.hormuz(doc);
+    if (pr.RBRTE) L.push(['brent', 'Brent crude price', rolling(pr.RBRTE.points, 1, 5), 'US dollars a barrel, 5-day average', 2, 'This is the price itself']);
+    if (strait('Strait of Hormuz')) L.push(['hormuz', 'Tankers counted in Hormuz', rolling(strait('Strait of Hormuz').days, 1), 'tankers a day, 7-day average', 1, H && H.disagree ? 'Unsure now: the count and reported exports disagree, see Straits' : 'More oil reaching the market; usually eases prices']);
+    const out = [port('port570'), port('port362')].filter(Boolean).map(p => rolling(p.days, 2)); if (out.length === 2) { const b = new Map(out[1]); L.push(['bypass', 'Exports from Yanbu and Fujairah', out[0].map(([d, v]) => [d, ok(v) && ok(b.get(d)) ? v + b.get(d) : null]), 'tonnes a day, 7-day average', 0, 'Oil rerouted around Hormuz; usually eases prices']); }
+    if (strait('Cape of Good Hope')) L.push(['cape', 'Tankers rounding the Cape of Good Hope', rolling(strait('Cape of Good Hope').days, 1), 'tankers a day, 7-day average', 1, 'Longer voyages tie up tankers and raise delivered costs']);
+    if (us.WCSSTUS1) L.push(['reserve', 'US Strategic Petroleum Reserve', us.WCSSTUS1.points, 'thousand barrels', 0, 'Refilling adds demand; releases (a fall) add supply']);
+    if (us.WCESTUS1) L.push(['stocks', 'US commercial crude stocks', us.WCESTUS1.points, 'thousand barrels', 0, 'Looser market; usually eases prices']);
+    if (us.WPULEUS3) L.push(['runs', 'US refinery utilisation', us.WPULEUS3.points, 'percent', 1, 'Refiners buying more crude; usually supports prices']);
+    return L.map(([key, name, pts, u, digits, meaning]) => { const z = last(pts), a = z && at(pts, shift(z[0], -91)); return { key, name, pts, u, digits, meaning, last: z, change: a && a[1] ? (z[1] - a[1]) / Math.abs(a[1]) * 100 : null }; });
+  }
+  // the ends of 53 weeks up to the newest day any driver has; both charts stand on them
+  const weeks = L => { const end = L.map(d => d.last && d.last[0]).filter(Boolean).sort().pop(); return end ? Array.from({ length: 53 }, (_, i) => shift(end, (i - 52) * 7)) : []; };
+  const signed = (v, d = 1) => v == null ? 'Not available' : Math.abs(v) < .05 ? 'No change' : `${v > 0 ? '+' : '−'}${fix(Math.abs(v), Math.abs(v) < 10 ? d : 0)}%`, dollars = v => '$' + v.toFixed(2);
+  function price(doc) { const s = (doc.prices && doc.prices.series) || {}, b = s.RBRTE && last(s.RBRTE.points), w = s.RWTC && last(s.RWTC.points), y = b && at(s.RBRTE.points, yearBack(b[0])), same = w && s.RBRTE && at(s.RBRTE.points, w[0], 0); return { b, w, year: b && y && y[1] ? (b[1] - y[1]) / y[1] * 100 : null, over: same ? same[1] - w[1] : null }; }
+  const priceSays = p => !p.b ? 'There is no Brent price in the file now.' : `A barrel of Brent crude cost ${dollars(p.b[1])} on ${day(p.b[0])}.${p.year == null ? '' : Math.abs(p.year) < .5 ? ' That is about the same as a year before.' : ` That is ${n0(Math.abs(p.year))}% ${p.year < 0 ? 'less' : 'more'} than a year before.`}`;
+
+  /* ---------- United States, week by week: EIA ---------- */
+  const US = { WCSSTUS1: 'Strategic reserve', WCESTUS1: 'Commercial crude stocks', WPULEUS3: 'Refinery utilisation', WCRRIUS2: 'Crude into refineries', WCRIMUS2: 'Crude imports', WCREXUS2: 'Crude exports', WGTSTUS1: 'Petrol stocks', WDISTUS1: 'Diesel and heating oil stocks' };
+  const usRows = u => Object.keys(US).filter(id => u && u.series && u.series[id] && last(u.series[id].points)).map(id => { const s = u.series[id], z = last(s.points), a = at(s.points, shift(z[0], -28), 3); return { id, name: US[id], u: s.unit.replace('/day', ' a day'), v: z[1], day: z[0], change: a ? z[1] - a[1] : null, kept: !!s.retained }; });
+
+  // figures of five digits do not fit beside a chart on a phone: a thousand times smaller, and the unit says so
+  const scaled = (v, u) => { const most = Math.max(0, ...v.filter(ok)); return most < 5e3 ? { v, u } : { v: v.map(x => ok(x) ? x / 1000 : null), u: u.startsWith('thousand ') ? 'million ' + u.slice(9) : 'thousand ' + u }; };
+
+  const pure = { scaled, country, middle, cutoff, latest, ranking, line, countrySays, mean, rolling, straits, monthly, around, terminals, last, at, drivers, weeks, signed, price, priceSays, usRows, fix, day, month, unit };
+  if (typeof module === 'object' && module.exports) { module.exports = pure; return; }
+
+  /* ================================================ drawing ================================================ */
+  const N = g.NordlParts, F = g.NordlMapFrame, $ = id => document.getElementById(id), esc = N.esc, put = (id, html) => { const e = $(id); if (e.innerHTML !== html) e.innerHTML = html; }, nameOf = F.nameOf, withThe = k => (THE[k] || '') + nameOf(k);
+  const FILE = 'data/oil-flow-v1.json', PLANTS = 'data/world-map/refineries-v1.json', S = { k: 'US', m: 'crude_production_kbd', rank: 'crude_production_kbd', drv: 'reserve', us: 'WCSSTUS1', strait: 'Strait of Hormuz', idx: '1' }; let D = null, J = null, P = null, H = null, note = '', Str = [], Drv = [], gone = false, R = null, noR = false;
+  const again = '<button type="button" class="np-btn" data-load-again>Try again</button>', wait = () => gone ? `The figures could not be loaded. ${again}` : 'Loading the figures.', BLUE = '#2b78d0', RED = '#d0572f', no = v => v == null ? 'No figure' : v;
+  const q0 = new URLSearchParams(location.search), START = ['refining', 'straits', 'cover'].includes(q0.get('map')) ? q0.get('map') : 'producers'; let asked = (q0.get('country') || '').toUpperCase();
+  const top = m => J ? ranking(J, m) : { rows: [], old: [] }, value = m => k => { const r = J && top(m).rows.find(x => x.k === k); return r ? r.v : null; }, mb = v => v >= 1000 ? [fix(v / 1000, 1), 'million'] : [n0(v), 'thousand'];
+  const codes = () => J ? J.countries.map(c => c.area) : [], BIGNONE = ['RU', 'SA', 'IQ', 'IR', 'AE'], list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  function sayTop(m, verb, what) {
+    const { rows } = top(m); if (!rows.length) return { title: what, lead: gone ? 'The figures could not be loaded.' : D ? 'No country has a recent report.' : 'Loading the figures.' }; const a = rows[0], miss = m === 'crude_production_kbd' ? BIGNONE.filter(k => !rows.some(r => r.k === k)).map(withThe) : [];
+    return { title: `${big(withThe(a.k))} ${verb}`, lead: `Of the ${rows.length} countries with a recent report.${miss.length ? ` There is no recent figure for ${list(miss)}.` : ''}`, figs: rows.slice(0, 3).map(r => [...(m === 'days' ? [n0(r.v), 'days'] : mb(r.v)), `${m === 'days' ? '' : 'barrels a day, '}${nameOf(r.k)}, ${month(r.month)}`]) };
+  }
+  let Dots = null, Pits = null;   // the same objects each time, so that the map need not work them out again
+  const strMarks = () => Dots || (!P ? [] : Dots = Str.map(s => ({ at: s.at, kind: 'dot', size: 5 + Math.sqrt(s.now || 0), colour: s.now == null ? '#93a3b5' : '#ffb454', html: `<b>${esc(s.name)}</b><br>${s.now == null ? 'No figure' : `${fix(s.now, 1)} tankers counted a day`}, 7 days to ${day(P.latest)}${s.name === 'Strait of Hormuz' && note ? '<br>This does not mean no traffic: the count and reported exports disagree.' : ''}` })));
+  function pitMarks() { if (Pits) return Pits; if (!R) { if (!R && !pitMarks.asked) { pitMarks.asked = true; const got = d => { if (d) { R = d; noR = false; } else if (!R) noR = true; frame.update(); sources(); }; NordlData.load(PLANTS, got).then(got); } return []; }
+    return Pits = R.rows.map(r => ({ at: [r[0], r[1]], kind: 'dot', size: 2 + Math.sqrt((r[6] || 0) / 1e6) * 5, colour: '#ff9a4d', html: `<b>${esc(r[2])}</b><br>${r[6] ? `Capacity ${n0(r[6])} barrels a day` : 'Capacity not reported'}` })); }
+  let frame = null;   // the frame asks for the headline while it is being made
+  frame = F.create($('top'), {
+    label: 'Map of oil in the world', name: nameOf, codes, detail: false, start: START, area: 'world',
+    views: {
+      producers: { name: 'Producers', area: 'world', at: [-40, 30, 1], layers: [], scale: 'barrels', value: value('crude_production_kbd'), means: 'Crude oil each country produces, in thousand barrels a day (kb/d).', note: 'Newest month for each country. Grey: no recent report. Source: JODI.', say: () => sayTop('crude_production_kbd', 'produces the most crude oil', 'Who produces the crude oil') },
+      refining: { name: 'Refining', area: 'world', at: [20, 35, 1], layers: ['refineries'], scale: 'barrels', value: value('refinery_intake_kbd'), means: 'Crude oil that goes into each country’s refineries, in thousand barrels a day (kb/d).', note: 'Newest month for each country. Grey: no recent report. Source: JODI.', say: () => sayTop('refinery_intake_kbd', 'refines the most crude oil', 'Who refines the crude oil') },
+      straits: { name: 'Straits', area: 'world', at: [55, 22, 1.2], layers: ['straits'], say: () => { const a = [...Str].filter(s => s.now != null).sort((x, y) => y.now - x.now); return a.length ? { title: `Most tankers are counted in the ${a[0].name}`, lead: `Average of the 7 days to ${day(P.latest)}.${note ? ' Few are counted in Hormuz, but that does not mean no traffic. Read the note under the map.' : ''} We do not show routes, because we have none.`, figs: a.slice(0, 3).map(s => [fix(s.now, 1), 'a day', s.name]) } : { title: 'Tankers in the straits', lead: gone ? 'The figures could not be loaded.' : D ? 'There are no shipping figures now.' : 'Loading the figures.' }; } },
+      cover: { name: 'Stocks', area: 'world', at: [20, 35, 1], layers: [], scale: { b: [0, 30, 60, 90, 150], c: F.SCALES.ren.c, a: 'Under 30 days', z: '150 days or more', s: v => n0(v), u: 'days of use that the stocks cover, our calculation', m: 'How many days of use a country’s oil stocks would cover. Our own calculation.' }, value: value('days'), note: 'Newest month with both stocks and use. Grey: cannot be calculated. Source: JODI, calculated by Nordl.', say: () => { const { rows } = top('days'), t = sayTop('days', '', 'How long the stocks last'); return rows.length ? { title: `Half of the countries have oil for ${n0(middle(rows.map(r => r.v)))} days or more`, lead: `Of ${rows.length} countries where stocks and use can be compared. A very high number can also mean that a country reports its use too low.`, figs: t.figs } : t; } }
+    },
+    extra: {
+      refineries: { name: 'Refineries', marks: pitMarks, key: [['#ff9a4d', 'Refinery, larger dot for more capacity']], get note() { return noR ? 'The refineries could not be loaded.' : 'Refineries: Climate TRACE (CC BY 4.0). It does not say whether one is open or closed.'; } },
+      straits: { name: 'Straits', marks: strMarks, key: [['#ffb454', 'Tankers counted a day, larger dot for more']], note: 'Counted from ship position signals. Ships that send none are not counted. Source: IMF PortWatch.' }
+    },
+    country: k => { const c = country(J, k), a = m => latest(c, m), p = a('crude_production_kbd'), d = a('days'), f = (x, t) => x ? [...mb(x.v), `barrels a day ${t}, ${month(x.month)}`] : null, L = ['crude_imports_kbd', 'crude_exports_kbd', 'crude_stocks_kbbl', 'product_demand_kbd'].filter(a).map(m => [M[m], `${n0(a(m).v)} ${unit(m)}, ${month(a(m).month)}`]);
+      return { now: false, figs: [f(p, 'produced') || ['–', '', 'production not reported'], f(a('refinery_intake_kbd'), 'refined'), d ? [n0(d.v), 'days', `of cover, ${month(d.month)}`] : null].filter(Boolean), lists: L.length ? [['Trade, stocks and use', L]] : [], notes: caution(c) ? [caution(c)] : [] }; },
+    on: { country: k => { if (k) choose(k, true); }, view: v => { const u = new URL(location.href); if (v === 'producers') u.searchParams.delete('map'); else u.searchParams.set('map', v); history.replaceState(null, '', u); } },
+    lost: () => gone ? `<p>The oil figures could not be loaded. ${again}</p>` : ''
+  });
+  function caution(c) { return c && Object.values(c.latest).some(l => l && (l.quality === '2' || l.quality === '3')) ? 'JODI marks some of these figures as not assessed, or to be used with caution. Compare them with other countries with care.' : ''; }
+  const fig = (v, t, s) => `<div><b>${v == null ? '–' : v}</b><span>${t}</span><small>${s}</small></div>`, some = (n, k) => i => i % Math.max(1, Math.ceil(n / k)) === 0;
+  const plot = (id, X, v, colour, title, u, tick, say) => { const Z = scaled(v, u), label = `${title}, ${Z.u}`; if ($(id + '-name')) $(id + '-name').textContent = label; N.plot($(id), { n: X.length, series: [{ v: Z.v, c: colour }], ticks: X.map((x, i) => [i, tick(x)]).filter((t, i) => some(X.length, 6)(i)), label, start: v.reduce((a, x, i) => ok(x) ? i : a, 0), say: i => `<b>${X[i].length === 7 ? month(X[i]) : day(X[i])}</b>: ${v[i] == null ? 'no figure' : say(v[i])}.` }); };
+
+  function first() {
+    if (!D) { put('drv-status', wait()); return; } const p = price(D), X = weeks(Drv), two = Drv.filter(d => d.key !== 'brent'); put('drv-status', esc(priceSays(p)));
+    put('drv-kpis', fig(p.b && dollars(p.b[1]), 'Brent, a barrel', p.b ? day(p.b[0]) : 'No figure.') + fig(p.year == null ? null : signed(p.year), 'Brent in one year', p.year == null ? 'No figure.' : 'against the same day a year before') + fig(p.w && dollars(p.w[1]), 'WTI, a barrel', p.w ? day(p.w[0]) : 'No figure.') + fig(p.over == null ? null : (p.over < 0 ? '−' : '') + dollars(Math.abs(p.over)), 'Brent over WTI', p.over == null ? 'No figure.' : 'a barrel, the same day'));
+    if (!two.length || !X.length) { put('drv-rows', '<p>No figures.</p>'); return; } if (!two.some(d => d.key === S.drv)) S.drv = two[0].key; const sel = $('drv-pick'); if (sel.options.length !== two.length) sel.innerHTML = two.map(d => `<option value="${d.key}">${esc(d.name)}</option>`).join(''); sel.value = S.drv;
+    const draw = (id, d, c) => plot(id, X, X.map(x => { const a = d && at(d.pts, x); return a ? a[1] : null; }), c, d ? d.name : 'Brent crude price', d ? d.u : 'US dollars a barrel', short, v => d.key === 'brent' ? dollars(v) + ' a barrel' : `${fix(v, d.digits)} ${d.u}`), b = Drv.find(d => d.key === 'brent'), o = two.find(d => d.key === S.drv); draw('drv-brent', b, BLUE); draw('drv-chart', o, RED);
+    put('drv-rows', N.table('Price and drivers, newest figure and change over three months', ['What', 'Newest', 'Change in 3 months', 'What a rise usually means'], Drv.map(d => [`${esc(d.name)}<br><span style="font-size:14px;font-weight:400">${esc(d.u)}</span>`, d.last ? `${d.key === 'brent' ? dollars(d.last[1]) : fix(d.last[1], d.digits)}<br><span style="font-size:14px;font-weight:400">${day(d.last[0])}</span>` : 'No figure', signed(d.change), esc(d.meaning)])));
+  }
+  function us() {
+    if (!D) { put('us-status', wait()); return; } const L = usRows(D.us_weekly); if (!L.length) { put('us-status', 'There are no weekly figures now.'); put('us-kpis', ''); return; } const f = r => r.u === 'percent' ? fix(r.v, 1) + '%' : fix(r.v / 1000, 1) + ' million', per = r => r.u === 'percent' ? 'of capacity' : r.u.replace('thousand ', ''), r0 = L[0];
+    const ch = r => r.change == null ? 'No figure' : Math.abs(r.change) < .05 ? 'No change' : `${r.change > 0 ? '+' : '−'}${fix(Math.abs(r.change), 1)}${r.u === 'percent' ? ' points' : ''}`; put('us-status', esc(r0.id === 'WCSSTUS1' ? `The strategic reserve held ${f(r0)} barrels in the week to ${day(r0.day)}${r0.change == null ? '' : `, ${n0(Math.abs(r0.change) / 1000 * 10) === '0' ? 'the same as' : `${fix(Math.abs(r0.change) / 1000, 1)} million ${r0.change < 0 ? 'less' : 'more'} than`} four weeks before`}.` : `Figures for the week to ${day(r0.day)}.`));
+    put('us-kpis', L.slice(0, 4).map(r => fig(f(r), r.name, `${per(r)}, week to ${day(r.day)}`)).join('')); N.choose($('us-pick'), 'Figure in the chart', L.map(r => [r.id, r.name]), S.us, k => { S.us = k; us(); }); const s = D.us_weekly.series[S.us] || D.us_weekly.series[L[0].id], pts = s.points.slice(-53), r = L.find(x => x.id === S.us) || L[0];
+    plot('us-charts', pts.map(p => p[0]), pts.map(p => ok(p[1]) ? p[1] : null), BLUE, r.name, r.u, short, v => `${fix(v, 1)} ${r.u}`);
+    put('us-rows', N.table('United States, newest week', ['Figure', 'Newest', 'Unit', 'Change in 4 weeks', 'Week to'], L.map(r => [esc(r.name), fix(r.v, 1), r.u, ch(r), day(r.day) + (r.kept ? ' (kept from an earlier run)' : '')])));
+  }
+  function land() {
+    if (!J) { put('oil-status', D ? 'There are no country figures now.' : wait()); return; } const c = country(J, S.k); $('oil-title').textContent = `${big(withThe(S.k))}: oil balance`; put('oil-status', esc(countrySays(J, S.k, nameOf(S.k)))); const a = m => latest(c, m), b = m => { const x = a(m); return fig(x && (m === 'days' ? n0(x.v) : mb(x.v)[0] + (x.v >= 1000 ? ' million' : ' thousand')), m === 'days' ? 'Days of cover' : M[m], x ? `${m === 'days' ? 'our calculation' : 'barrels a day'}, ${month(x.month)}` : m === 'days' ? 'Needs stocks and use for the same month.' : 'Not reported.'); };
+    put('oil-kpis', ['crude_production_kbd', 'refinery_intake_kbd', 'crude_exports_kbd', 'days'].map(b).join('')); const has = Object.keys(M).filter(m => c && c.series[m]); if (has.length && !has.includes(S.m)) S.m = has[0]; N.choose($('oil-pick'), 'Figure in the chart', has.map(m => [m, M[m]]), S.m, m => { S.m = m; land(); });
+    plot('oil-chart', J.months, line(J, S.k, S.m), BLUE, `${M[S.m]} in ${withThe(S.k)}`, unit(S.m), short, v => `${fix(v, 1)} ${unit(S.m)}`); put('oil-rows', N.table(`${big(withThe(S.k))}: newest reported figures`, ['Figure', 'Amount', 'Unit', 'Month', 'Quality, says JODI'], Object.keys(M).map(m => { const x = a(m); return [M[m], x ? fix(x.v, 1) : 'Not reported', x ? unit(m) : '', x ? month(x.month) : '', x ? quality(x.q) : '']; }))); put('oil-quality', esc(caution(c)));
+  }
+  function ranks() {
+    if (!J) { put('rank-say', D ? 'There are no country figures now.' : wait()); return; } const m = S.rank, { rows, old, from } = ranking(J, m), name = m === 'days' ? 'Days of cover' : M[m]; $('rank-metric').value = m; put('rank-say', esc(rows.length ? `${big(withThe(rows[0].k))} is first of ${rows.length}, with ${n0(rows[0].v)} ${unit(m)} in ${month(rows[0].month)}.` : 'No country has a recent report.'));
+    const bars = rows.length ? N.rank(rows.slice(0, 20).map(r => [nameOf(r.k), r.v, `${n0(r.v)}${m === 'days' ? ' days' : ''}`, r.k === S.k ? RED : '', month(r.month)])).match(/<li>.*?<[/]li>/g) : [], h = Math.ceil(bars.length / 2); put('rank-bars', [bars.slice(0, h), bars.slice(h)].map(a => `<ol class="np-rank" style="align-content:start">${a.join('')}</ol>`).join(''));
+    put('rank-rows', N.table(`${name}, ${unit(m)}`, ['Country', 'Place', name, 'Month', 'Quality, says JODI'], rows.map((r, i) => [esc(nameOf(r.k)), i + 1, fix(r.v, m === 'days' ? 1 : 0), month(r.month), r.q ? quality(r.q) : 'Our calculation']))); put('rank-old', esc(`${name}, in ${unit(m)}.${m === 'days' ? ' A very high number can also mean that a country reports its use too low.' : ''}${old.length ? ` ${old.length} ${old.length === 1 ? 'country is' : 'countries are'} left out, because the newest report is from before ${month(from)}: ${list(old.map(nameOf))}.` : ''}`));
+  }
+  function sea() {
+    $('pw-note').hidden = !note; $('pw-note').textContent = note; if (!P) { put('pw-status', D ? 'There are no shipping figures now.' : wait()); return; }
+    put('pw-status', esc(`About ${fix(sum(Str.map(s => s.now || 0)), 0)} tankers a day were counted in the ${Str.length} straits together, on average over the 7 days to ${day(P.latest)}. A ship that passes two straits is counted twice.`)); const by = [...Str].sort((a, b) => (b.name === 'Strait of Hormuz') - (a.name === 'Strait of Hormuz') || (b.now || 0) - (a.now || 0));
+    const card = s => fig(s.now == null ? null : fix(s.now, 1), s.name, s.now == null ? 'No figure.' : `tankers counted a day; ${s.pct == null ? 'no figure a year before' : `${fix(s.then, 1)} a year before`}${s.name === 'Strait of Hormuz' && note ? '; not the same as no traffic, see the note' : ''}`); put('pw-kpis', by.slice(0, 4).map(card).join(''));
+    put('pw-rows', N.table(`Tankers counted a day, average of the 7 days to ${day(P.latest)}`, ['Strait or canal', 'Tankers a day', 'A year before', 'Change', 'Capacity a day, deadweight tonnes'], by.map(s => [esc(s.name) + (s.name === 'Strait of Hormuz' && note ? '<br><span style="font-size:14px;font-weight:400">Not the same as no traffic, see the note</span>' : ''), no(s.now == null ? null : fix(s.now, 1)), no(s.then == null ? null : fix(s.then, 1)), s.pct == null ? 'Not available' : signed(s.pct), no(s.size == null ? null : n0(s.size))])));
+    const sel = $('pw-choke'); if (sel.options.length !== Str.length) sel.innerHTML = Str.map(s => `<option>${esc(s.name)}</option>`).join(''); sel.value = S.strait; const c = P.chokepoints.find(x => x.name === sel.value), i = +S.idx, w = c ? rolling(c.days, i) : []; N.choose($('pw-measure'), 'Tankers or capacity', [['1', 'Tankers'], ['2', 'Capacity in tonnes']], S.idx, k => { S.idx = k; sea(); });
+    plot('pw-chart', w.map(p => p[0]), w.map(p => p[1]), BLUE, S.strait, i === 1 ? 'tankers a day, 7-day average' : 'deadweight tonnes a day, 7-day average', short, v => i === 1 ? `${fix(v, 1)} tankers counted a day, 7-day average` : `${n0(v)} deadweight tonnes a day, 7-day average`); put('pw-same', S.strait === 'Strait of Hormuz' && note ? 'Few ships counted does not mean no traffic. Read the note above.' : '');
+    const A = around(P, H); put('pw-month', N.table('Hormuz and the ways around it, average a day in each month', ['Month', ...A.heads], A.rows.map(r => [month(r[0]) + (r[0] === P.latest.slice(0, 7) ? ' (so far)' : ''), ...r.slice(1).map((v, i) => no(v == null ? null : fix(v, A.digits[i])))]))); $('pw-month').querySelector('thead').id = 'pw-month-head'; $('pw-month').querySelector('tbody').id = 'pw-month-rows';
+    put('pw-ports', N.table('Gulf terminals and the outlets that avoid Hormuz, last 30 days reported', ['Terminal', 'Where', 'Tanker calls', 'Exports, tonnes a day', 'A year before', '30 days to'], terminals(P).map(t => [`${esc(t.name)}<br><span style="font-size:14px;font-weight:400">${esc(t.note)}</span>`, esc(t.group), no(t.calls == null ? null : n0(t.calls)), no(t.now == null ? null : n0(t.now)), no(t.then == null ? null : n0(t.then)), day(t.end)])));
+  }
+  function sources() { put('oil-plants', R ? `${n0(R.refineries)} refineries in ${R.countries} countries. ${n0(R.withCapacity)} have a capacity, together ${fix(R.capacityBarrelsPerDay / 1e6, 1)} million barrels a day. ` : noR ? 'The list could not be loaded. ' : ''); if (D) put('oil-stamp', `The file was published on ${day(D.generated.slice(0, 10))}.`); }
+  function choose(k, fromMap) { if (!country(J, k)) return; S.k = k; $('oil-country').value = k; const u = new URL(location.href); u.searchParams.set('country', k); history.replaceState(null, '', u); if (!fromMap) frame.country(k); land(); ranks(); }
+  function all() {
+    if (D && !all.once) { all.once = true; J = D.jodi && D.jodi.countries && D.jodi.countries.length ? D.jodi : null; P = D.portwatch && D.portwatch.chokepoints && D.portwatch.chokepoints.length ? D.portwatch : null; H = Ships.hormuz(D); note = Ships.say(H); Str = P ? straits(P) : []; Drv = drivers(D);
+      if (J) { $('oil-country').innerHTML = J.countries.map(c => [c.area, nameOf(c.area)]).sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''); if (!country(J, S.k)) S.k = J.countries[0].area; if (country(J, asked)) S.k = asked; $('oil-country').value = S.k; } }
+    if (!frame) return; frame.update(); if (J && asked && S.k === asked) { frame.country(asked); asked = ''; } first(); us(); land(); ranks(); sea(); sources();
+  }
+  $('rank-metric').innerHTML = ['crude_production_kbd', 'refinery_intake_kbd', 'crude_imports_kbd', 'crude_exports_kbd', 'crude_stocks_kbbl', 'days'].map(m => `<option value="${m}">${m === 'days' ? 'Days of cover' : M[m]}</option>`).join('');
+  $('rank-metric').addEventListener('change', e => { S.rank = e.target.value; ranks(); }); $('oil-country').addEventListener('change', e => choose(e.target.value)); $('drv-pick').addEventListener('change', e => { S.drv = e.target.value; first(); }); $('pw-choke').addEventListener('change', e => { S.strait = e.target.value; sea(); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-save]'); if (!b || !D) return; const w = b.dataset.save;
+    if (w === 'countries' && J) N.csv('nordl-oil-countries.csv', ['country', 'code', 'figure', 'month', 'value', 'unit', 'quality', 'source'], J.countries.flatMap(c => [...Object.keys(M).flatMap(m => (c.series[m] || []).map(p => [nameOf(c.area), c.area, M[m], p[0], p[1], unit(m), quality(p[2]), J.attribution])), ...(c.days_of_cover ? [[nameOf(c.area), c.area, 'Days of cover', c.days_of_cover.period, c.days_of_cover.days, 'days', 'calculated by Nordl', J.attribution]] : [])]));
+    if (w === 'straits' && P) N.csv('nordl-oil-straits.csv', ['place', 'kind', 'day', 'tankers', 'tonnes', 'what_tonnes_means', 'source'], [...P.chokepoints.flatMap(c => c.days.map(r => [c.name, 'strait', r[0], r[1], r[2], 'capacity, deadweight', P.attribution])), ...P.ports.flatMap(p => p.days.map(r => [p.name, 'terminal', r[0], r[1], r[2], 'estimated exports, metric', P.attribution]))]);
+    if (w === 'us') N.csv('nordl-oil-prices-and-us.csv', ['figure', 'day_or_week_to', 'value', 'unit', 'source'], [D.prices, D.us_weekly].filter(Boolean).flatMap(x => Object.values(x.series).flatMap(s => s.points.map(p => [s.label, p[0], p[1], s.unit, x.attribution || 'U.S. Energy Information Administration']))));
+  });
+  function unfold() { const e = location.hash.length > 1 && $(location.hash.slice(1)); if (!e) return; if (e.matches('details')) e.open = true; requestAnimationFrame(() => e.scrollIntoView({ behavior: 'instant' })); }
+  addEventListener('hashchange', unfold); all(); let seen = false; const got = d => { if (d && d.schemaVersion === 1 && d.status !== 'awaiting_first_publication') { D = d; gone = false; } else if (!D) gone = true; all(); if (D && !seen) { seen = true; unfold(); } }; NordlData.load(FILE, got).then(got);
+})(typeof window === 'undefined' ? globalThis : window);
