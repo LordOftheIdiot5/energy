@@ -89,6 +89,15 @@ const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
       await p.locator('#paZone').selectOption('GB'); assert.match(await text('#paAnswer'), /no day-ahead price for Great Britain/);
       assert.deepEqual(errors, []); await ctx.close();
     }
+    { // Ukraine and Moldova in their own money: credit beside the figure, no euro figure, and the file says the same
+      const own = (name, unit, source, licence) => ({name, unit, currency: unit.slice(0, 3), timezone: 'Europe/Kyiv', source, sourceUrl: 'https://example.com/', licence, days: [{date: 'x', startUtc: new Date(start).toISOString(), prices: T.map((_, i) => 5000 + i), retrievedAt: new Date(NOW).toISOString()}]});
+      const {p, ctx, errors, text} = await open(360, doc({localPrices: {UA: own('Ukraine', 'UAH/MWh', 'Operator A', 'We found no licence.'), MD: own('Moldova', 'MDL/MWh', 'Operator B', 'We found no licence.')}}));
+      await p.locator('#localPrices button').waitFor();
+      const say = await text('#localPrices'); assert.match(say, /Ukraine: 5,0\d\d UAH\/MWh now.*Source: Operator A\. We found no licence\..*Moldova: 5,0\d\d MDL\/MWh now.*Source: Operator B/s); assert.doesNotMatch(say, /EUR|€/);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.ok(!/Ukraine|Moldova/.test(await p.locator('#zones').textContent()));
+      const [file] = await Promise.all([p.waitForEvent('download'), p.locator('#localPrices button').click()]), csv = require('node:fs').readFileSync(await file.path(), 'utf8');
+      assert.match(csv, /"Ukraine",.*"UAH\/MWh","Operator A".*"We found no licence\."/); assert.deepEqual(errors, []); await ctx.close();
+    }
     { // old file: its age is said; the old address of the hour chart still leads to it
       const {p, ctx, errors, text} = await open(1200, doc({generated: new Date(NOW - 5 * HOUR).toISOString()}), {hash: '#day', tz: 'Europe/Stockholm'});
       await p.locator('#priceNow .pa-big').waitFor(); assert.equal(await p.locator('#paZone').inputValue(), 'SE3'); assert.match(await text('#paAnswer'), /data file is from 5 h ago/); assert.match(await text('.pa-level'), /^About the same all day/);

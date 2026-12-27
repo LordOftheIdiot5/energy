@@ -827,6 +827,13 @@ def collect_weather() -> dict:
     return zones
 
 
+def collect_local_prices(previous) -> dict:
+    """Ukraine and Moldova in hryvnia and lei (local_prices.py); a few requests a day."""
+    import local_prices
+    print("\nUkraine and Moldova, local money")
+    return local_prices.collect(previous)
+
+
 def main() -> int:
     try:
         previous = json.loads(OUT.read_text(encoding="utf-8"))
@@ -840,6 +847,7 @@ def main() -> int:
     print("\nthe rest of Europe")
     europe = collect_europe()
     gb = None
+    local = collect_local_prices(previous.get("localPrices"))
     market = {}
     print("\ngas storage")
     gas = collect_gas_storage()
@@ -958,6 +966,7 @@ def main() -> int:
         "reservoirs": reservoirs,
         "europe": europe,
         "marketIndex":gb,
+        "localPrices": local,
         "market": market,
         "grid": grid,
         "gasStorage": gas,

@@ -38,7 +38,7 @@ class CollectorRegressionTests(unittest.TestCase):
                 "collect_europe": prices, "collect_market": {},
                 "collect_gas_storage": {}, "collect_fuel": {},
                 "collect_france": {}, "collect_grid": {},
-                "collect_weather": {}, "collect_commodities": [],
+                "collect_weather": {}, "collect_commodities": [], "collect_local_prices": {},
             }.items():
                 stack.enter_context(patch.object(fetch, name, return_value=value))
             for target in (

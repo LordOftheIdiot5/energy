@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from live_mix import DENMARK
 from price_rights import displayable
+from local_prices import project as project_local_prices
 from shared_energy import validate_shared
 
 DAY_FIELDS=("date","complete","intervalSeconds","startsUtc","cents","min","max","mean","priceSource","licenseInfo","rightsBasis","sourceUrl","retrievedAt")
@@ -168,6 +169,7 @@ def project_fuel(f):
     return model
 
 def project_snapshot(d):
+    local=project_local_prices(d.get("localPrices"))   # Ukraine and Moldova in their own money, never among the euro prices
     prices=[]
     for r in d.get("europe",[]):
         if r.get("marketType")=="day_ahead" and r.get("complete") is True and displayable(r.get("zone"),r) and r.get("unit")=="eurocent/kWh":
@@ -180,12 +182,13 @@ def project_snapshot(d):
     gas=d.get("gasStorage") or {}
     # Retain the supported renderer schema, not unapproved values or derivatives.
     return {"generated":d["generated"],"zones":reference_zones(d.get("zones",[])),"europe":prices,
+        **({"localPrices":local} if local else {}),
         "marketIndex":None,"market":{},"grid":project_grid(d.get("grid")),"fuel":project_fuel(d.get("fuel")),"france":{},
         "commodities":[],"news":[],
         "reservoirs":fields(d.get("reservoirs") or {},("year","week","zones","national","stale")),
         "weather":{z:fields(w,WEATHER_FIELDS) for z,w in d.get("weather",{}).items() if z in SHARED_ZONES and isinstance(w,dict) and w.get("sourceUpdatedAt")},
         "gasStorage":{"source":"GIE AGSI","countries":[fields(r,GAS_FIELDS) for r in gas.get("countries",[])] if gas.get("source")=="GIE AGSI" else [],"status":gas.get("status","unavailable") if gas.get("source")=="GIE AGSI" else "unavailable"},
-        "publication":{"policy":"v90.1_open_projection","sources":{"reservoirs":"NVE / NLOD","weather":"MET Norway / CC BY 4.0","gasStorage":"GIE AGSI / attribution required","grid":"Statnett driftsdata / open operational data",**({"gridDenmark":"Energinet / Energi Data Service, free reuse with credit"} if (d.get("grid") or {}).get("denmark") else {}),"nordicPrices":"Provider-authorized public reference display; upstream commercial dataset rights pending"},"unavailable":{"marketIndex":"https://bmrs.elexon.co.uk/","market":"https://finance.yahoo.com/","commodities":"https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm"}}}
+        "publication":{"policy":"v90.1_open_projection","sources":{"reservoirs":"NVE / NLOD","weather":"MET Norway / CC BY 4.0","gasStorage":"GIE AGSI / attribution required","grid":"Statnett driftsdata / open operational data",**({"gridDenmark":"Energinet / Energi Data Service, free reuse with credit"} if (d.get("grid") or {}).get("denmark") else {}),"nordicPrices":"Provider-authorized public reference display; upstream commercial dataset rights pending",**({"localPrices":"; ".join(p["source"]+": "+p["licence"] for p in local.values())} if local else {})},"unavailable":{"marketIndex":"https://bmrs.elexon.co.uk/","market":"https://finance.yahoo.com/","commodities":"https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm"}}}
 def project_economic(d):
     if {r.get('key') for r in d.get('series',[])} != EIA_KEYS:
         from nordl_eia_policy import project

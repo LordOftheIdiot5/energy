@@ -173,6 +173,7 @@ addEventListener('load',()=>{if(!lost)try{sessionStorage.removeItem(KEY);}catch{
         <p class="sub">Available bidding-zone observations from Troms&oslash; to northern Italy on one axis, in <span class="hint" tabindex="0" data-tip="The currency power actually clears in. A Norwegian krone and a Swedish krona are not the same ruler, and a German &euro;/MWh is not a Norwegian &oslash;re/kWh, so everything is converted rather than laid side by side.">euro cents per kWh</span>. <span class="hint" tabindex="0" data-tip="An isolated grid with no day-ahead market, so there is no price to publish rather than a source we failed to find.">Iceland is absent</span>.</p>
     <details class="pa-fold" id="priceZonesFold"><summary>All price zones, cheapest first</summary><div class="en-zone-controls"><label for="enZoneSearch">Filter zones</label><input id="enZoneSearch" type="search" placeholder="e.g. NO2, Germany"><span id="enZoneCount" role="status"></span></div><div id="zones"></div>
     <div class="axis" id="zoneAxis"></div></details><article class="terminal-chart"><h3>Great Britain — separate wholesale market index</h3><div id="gbMarketIndex">Awaiting published reference.</div><p class="sub">Elexon APXMIDP index, not a day-ahead auction or necessarily a complete delivery day. Excluded from cross-zone rankings.</p></article><details class="pa-fold" id="priceModelFold"><summary>Research: how well a price model did in NO2</summary><article class="terminal-chart" id="priceModelResearch"><h3>NO2 historical price model evaluation</h3><div id="priceModelRows">Loading research benchmark…</div></article></details>
+    <article class="terminal-chart"><h3>Ukraine and Moldova — in local money</h3><div id="localPrices">Loading…</div><p class="sub">Day-ahead prices in hryvnia and lei. The European Central Bank has no rate for either, so there is no euro figure, and they are not in the lists or averages.</p></article>
   </section>
 
   <section class="panel" id="grid" aria-labelledby="gaTitle">
@@ -297,6 +298,7 @@ addEventListener('load',()=>{if(!lost)try{sessionStorage.removeItem(KEY);}catch{
   <p>Contact Nordl: <a href="mailto:vidar@nordl.dev">Email</a> · <a href="https://t.me/NordlOfficial" rel="noopener noreferrer">Telegram</a> · <a href="https://github.com/LordOftheIdiot5" rel="noopener noreferrer">GitHub</a></p></footer>
 </main></div></div>
 <script src="data-cache.js?v=9015r"></script><script>if(!window.NordlData)document.write('<script src="data-cache.js?v=9015r&again=1"><\/script>')</script><script src="kit/nordl-cards.js?v=2.1" defer></script><script src="workspace.js?v=k23" defer></script>
+<script src="local-prices.js?v=1"></script>
 <script src="portal.js?v=pf9" defer></script>
 <script src="energy-land.js?v=36" defer></script>
 <script src="map-navigation.js?v=71" defer></script>
@@ -979,6 +981,7 @@ fetch("data/energy.json?cb=" + Date.now(),{cache:"no-cache",signal:controller.si
   .then(d => {
     const gb=d.marketIndex||(d.europe||[]).find(x=>x.zone==="GB");
     d.europe=(d.europe||[]).filter(x=>x.zone!=="GB");
+    if(window.NordlLocalPrices)NordlLocalPrices.show($("localPrices"),d,Date.now());
     const g=$("gbMarketIndex");if(g)g.textContent=gb&&Number.isFinite(gb.mean)?gb.mean.toFixed(2)+" EUR cents/kWh · "+gb.points+" reported intervals · "+(gb.date||"Date unavailable")+(gb.stale?" · last known":""):"No validated market-index observation.";
     if(g&&d.publication&&!gb){const a=document.createElement("a");a.href="https://bmrs.elexon.co.uk/";a.textContent="Open Elexon official market data";g.replaceChildren(a);}
     if(DATA&&d.generated===DATA.generated){renderStamp(DATA);return;}
