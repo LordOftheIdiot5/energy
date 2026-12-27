@@ -94,6 +94,7 @@
   }
   const api = { C, ERR, parts, readings, borders, picture, against, madeText, netText, gw, fits };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
+  g.NordlGrid = api;   // power-flows.html has its own page and uses only what is above
 
   /* ---------- the page ---------- */
   const $ = id => document.getElementById(id), box = $('grid'), sel = $('gaCountry'); if (!box || !sel) return;

@@ -1,0 +1,46 @@
+/* power-flows.html in a browser: the answer for each kind of country, the map and the content together, the hours, old addresses, lost files, phones.
+ * The clock stands at the time the figures were collected, so the test does not depend on how old the file is. */
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { chromium } = require('playwright');
+const ROOT = path.join(__dirname, '..'), base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8848/', shots = process.env.SHOTS, read = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+const FL = require('../power-flows.js'), eg = read('data/europe-grid-v1.json'), time = Date.parse(eg.backup && eg.backup.checkedAt || eg.collectedAt), live = FL.borders(eg, time), ok = t => console.log('ok - ' + t); let n = 0;
+(async () => {
+  const browser = await chromium.launch(), errors = [];
+  const open = async (q, o = {}, before) => { const c = await browser.newContext({ viewport: { width: o.width || 1280, height: o.height || 800 }, reducedMotion: 'reduce', colorScheme: o.dark ? 'dark' : 'light', timezoneId: o.zone || 'Europe/Oslo', acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => errors.push(q + ': ' + e)); await p.clock.setFixedTime(new Date(time)); if (before) await before(p); await p.goto(new URL('power-flows.html' + q, base).href);
+    await p.waitForFunction(() => !/Loading/.test(document.querySelector('#pfSay').textContent + document.querySelector('#pfHoursSay').textContent + document.querySelector('.nl-m-lead').textContent), null, { timeout: 30000 }); return p; };
+  const text = (p, q) => p.locator(q).innerText(), done = async p => p.context().close();
+  try {
+    for (const [width, height, dark] of [[1280, 800, false], [1280, 800, true], [390, 844, false], [360, 740, true]]) {
+      const p = await open('?country=NO', { width, height, dark }); await p.evaluate(() => document.querySelectorAll('main details').forEach(d => { d.open = true; })); await p.waitForFunction(() => document.querySelector('#pfFinland svg') && document.querySelector('#pfOld svg') && document.querySelector('#pfNordic li'));
+      const seen = await p.evaluate(() => { const bad = [], shown = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; document.querySelectorAll('main *, .np-path *').forEach(e => { if (!shown(e)) return; if ([...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14) bad.push('small text: ' + e.textContent.slice(0, 40)); });
+        document.querySelectorAll('main button, main select, main input, main summary').forEach(e => { if (shown(e) && e.getBoundingClientRect().height < 43.5) bad.push('small target: ' + e.outerHTML.slice(0, 80)); }); if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways scroll: ' + document.documentElement.scrollWidth); return bad; });
+      assert.deepEqual(seen, []); if (shots) await p.screenshot({ path: `${shots}/flows-${width}${dark ? '-dark' : ''}.png`, fullPage: true }); await done(p); n++; ok(`${width} px${dark ? ', dark' : ''}: fits and can be read`);
+    }
+    {
+      const p = await open('?country=NO'); assert.match(await text(p, '#pfTitle'), /^Norway/); assert.equal(await p.locator('.nl-m-card select').inputValue(), 'NO', 'the address chooses on the map too');
+      await p.locator('.nl-m-card select').selectOption('SE'); assert.match(await text(p, '#pfTitle'), /^Sweden/, 'the map changes the content'); assert.match(p.url(), /country=SE/);
+      await p.locator('#pfCountry').selectOption('PT'); assert.equal(await p.locator('.nl-m-card select').inputValue(), 'PT', 'and the other way round'); assert.match(await text(p, '#pfHoursTitle'), /^Portugal/);
+      if (live.length) {
+        const f = live[0], name = await p.evaluate(k => NordlGrid.C[k][0], f.from); assert.ok((await text(p, '.nl-m-h1')).toLowerCase().includes(name.toLowerCase())); assert.ok((await text(p, '#pfTop li:first-child')).startsWith(name));
+        const chart = p.locator('#pfChart svg'); await chart.focus(); await p.keyboard.press('Home'); const first = await text(p, '#pfChart .np-read'); await p.keyboard.press('ArrowRight'); assert.notEqual(await text(p, '#pfChart .np-read'), first, 'the chart can be read with the keyboard');
+        assert.equal(await p.locator('#pfBorders button[aria-pressed=true]').count(), 1); const slide = p.locator('.nl-m-play input'); assert.ok(+(await slide.getAttribute('max')) > 5); await slide.focus(); await p.keyboard.press('Home'); assert.match(await text(p, '.nl-m-play output'), /UTC/);
+      }
+      n++; ok('the map and the content follow each other; the hours can be read');
+      await p.locator('#gridMix summary').click(); await p.locator('#pfFind').fill('zzz'); assert.match(await text(p, '#pfAll'), live.length ? /No border with that name/ : /No border/); await p.locator('#pfFind').fill('');
+      const [file] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=all]').click()]); assert.equal(file.suggestedFilename(), 'nordl-power-flows.csv'); assert.equal(fs.readFileSync(await file.path(), 'utf8').trim().split('\r\n').length, live.length + 1); await done(p); n++; ok('every border, search and download');
+    }
+    {   // production missing, borders known: the flows are shown and the gap is said. Made from the real file by taking the production away
+      const gone = JSON.parse(JSON.stringify(eg)), all = require('../generation-now.js').flows(eg), k = Object.keys(all).find(c => ['CH', 'NL', 'BG', 'GR', 'RS'].includes(c) && time - Date.parse(all[c].latest.timeUtc) < FL.LIMIT);
+      if (k) { [gone.countries, gone.backup && gone.backup.countries].forEach(c => { if (c) delete c[k]; }); const p = await open('?country=' + k, {}, q => q.route('**/europe-grid-v1.json*', r => r.fulfill({ json: gone })));
+        assert.match(await text(p, '#pfSay'), /production figure is missing/i); assert.match(await text(p, '#pfFigs'), /Production is missing/); assert.ok(await p.locator('#pfLists li').count() > 1, 'its borders are shown'); assert.ok(await p.locator('#pfChart svg').count()); assert.doesNotMatch(await text(p, '#pfFigs'), /\b0 MW/); if (shots) await p.screenshot({ path: shots + '/flows-missing.png', fullPage: true }); await done(p); }
+      n++; ok('production missing' + (k ? ': ' + k : ', not tried: no such country in the file'));
+    }
+    {
+      const p = await open('#gridFinland'); await p.waitForSelector('#pfFinland svg'); assert.ok(await p.locator('#gridFinland').evaluate(e => e.open)); await p.locator('#pfFinlandPick button').nth(1).click(); assert.equal(await p.locator('#pfFinlandPick button[aria-pressed=true]').count(), 1);
+      await p.evaluate(() => { location.hash = '#gridHistory'; }); await p.waitForSelector('#pfOld svg'); assert.equal(await p.locator('#pfOldPick option').count(), read('data/entsoe-open.json').series.filter(s => s.status === 'ok' && s.points.length).length, 'every row of the old block'); await p.locator('#pfOldPick').selectOption({ index: 1 }); await done(p); n++; ok('old names of parts open them; Finland and the ENTSO-E rows');
+    }
+    {
+      const p = await open('?country=XX', { zone: 'America/New_York' }, q => q.route(/data\/(europe-grid|energy|gb-fuel)/, r => r.fulfill({ status: 404, body: '' }))); assert.match(await text(p, '#pfGuess'), /only an example/); assert.match(await text(p, '.nl-m-lost'), /could not be loaded/); assert.doesNotMatch(await text(p, 'main'), /NaN|undefined|null/); await done(p); n++; ok('lost files are said');
+    }
+    assert.deepEqual(errors, []); console.log(`PASS ${n} checks of the flow page`);
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

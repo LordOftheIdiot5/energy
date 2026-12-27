@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generation and flows | Nordl Energy</title>
+<meta name="description" content="What each European country makes its power from, and how much power goes between countries, hour by hour, with sources and downloads.">
+<link rel="stylesheet" href="energy-look.css?v=1">
+<link rel="stylesheet" href="map-frame.css?v=1">
+<link rel="stylesheet" href="page-parts.css?v=1">
+</head>
+<body class="nl-page">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="power-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#prices"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="index.html#grid"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="solar-wind.html"><b>Solar and wind</b><span>Growth, country by country</span></a></li>
+<li><a href="index.html#hydro"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="index.html#weather"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="index.html#plants"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="index.html#countries"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="index.html#demand"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="index.html#gas"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="index.html#fuels"><b>Fuel and pump prices</b><span>Gas, coal, carbon, petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="grid-supply.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="index.html#news"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="grid-supply.html#data-centres"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="grid-supply.html#companies"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply.html#demand"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="grid-supply.html#materials-trade"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="index.html#market"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="index.html#calculators"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="index.html#history"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
+<li><a href="index.html#analyst"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="index.html#datasets"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
+<div id="top"></div>
+<nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>Power</span><span aria-hidden="true">/</span><span aria-current="page">Generation and flows</span></div></nav>
+<main>
+<section class="nl-band" id="grid" aria-labelledby="pfTitle"><div class="nl-in">
+  <div class="np-head"><div><h2 id="pfTitle">Made, used and sent</h2><p class="np-big" id="pfSay">Loading the newest figures.</p></div>
+    <div><label class="np-field">Country<select id="pfCountry"></select></label></div></div>
+  <p class="np-guess" id="pfGuess"></p>
+  <div class="np-figs" id="pfFigs"></div>
+  <div class="np-two" id="pfLists"></div>
+  <div id="pfNote"></div>
+  <button type="button" class="np-btn" data-share>Copy a link to this country</button> <span id="pfShared" role="status"></span>
+  <noscript><p class="np-note">This page needs JavaScript to read the figures. <a href="https://transparency.entsoe.eu/">ENTSO-E</a> and <a href="https://energy-charts.info/">Energy-Charts</a> have the same figures as text.</p></noscript>
+</div></section>
+
+<section class="nl-band nl-soft" aria-labelledby="pfHoursTitle"><div class="nl-in">
+  <h2 id="pfHoursTitle">Hour by hour</h2><p class="np-big" id="pfHoursSay"></p>
+  <div id="pfBorders"></div><div class="np-key" id="pfKey" hidden></div><div id="pfChart"></div>
+  <p class="nl-src" id="pfHoursSrc"></p><button type="button" class="np-btn" data-save="hours">Download these hours (CSV)</button>
+</div></section>
+
+<section class="nl-band" id="pfWhy" aria-labelledby="pfWhyTitle" hidden><div class="nl-in">
+  <h2 id="pfWhyTitle">Wind, sun and use in the same hours</h2><dl class="np-facts" id="pfWhyList"></dl><p class="nl-src" id="pfWhySrc"></p>
+  <p><a class="nl-more" href="index.html#prices">See the prices</a></p>
+</div></section>
+
+<section class="nl-band nl-soft" aria-labelledby="pfTopTitle"><div class="nl-in">
+  <h2 id="pfTopTitle">The busiest borders in Europe</h2><p class="np-big" id="pfTopSay"></p><div class="np-sub" id="pfTop"></div><p class="nl-src" id="pfTopSrc"></p>
+</div></section>
+
+<section class="nl-band" id="pfNets" aria-labelledby="pfNetsTitle" hidden><div class="nl-in">
+  <h2 id="pfNetsTitle">Who takes in and who sends out</h2><p class="np-big">All borders of each country together, in the newest hour.</p><div class="np-two" id="pfNetsLists"></div><p class="nl-src" id="pfNetsSrc"></p>
+</div></section>
+
+<section class="nl-band nl-soft" aria-labelledby="pfMoreTitle"><div class="nl-in">
+  <h2 id="pfMoreTitle" style="margin-bottom:26px">All the figures</h2>
+  <details class="np-fold" id="gridMix"><summary>Every border in Europe</summary><div><label class="np-field">Find a country<input id="pfFind" type="search" autocomplete="off"></label><div id="pfAll"></div><button type="button" class="np-btn" data-save="all">Download all borders (CSV)</button></div></details>
+  <details class="np-fold" id="gridDay"><summary><span>The last 24 hours: <span id="pfDayName"></span></span></summary><div id="pfDay"></div></details>
+  <details class="np-fold" id="gridNordic"><summary>The Nordic and Baltic countries together</summary><div id="pfNordic"></div></details>
+  <details class="np-fold" id="gridFinland"><summary>Finland, every three minutes</summary><div><p id="pfFinlandSay"></p><div id="pfFinlandPick"></div><label class="np-field" hidden style="margin-top:16px">Month<select id="pfFinlandMonth"></select></label><div id="pfFinland"></div>
+    <p class="nl-src">GW, Finnish time. Measured by Fingrid and fetched every hour. Source: Fingrid / data.fingrid.fi, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><button type="button" class="np-btn" data-save="finland">Download these figures (CSV)</button></div></details>
+  <details class="np-fold" id="gridHistory"><summary>What the grid companies expected, and older border figures</summary><div><p id="pfOldSay"></p><label class="np-field" style="margin-top:16px">Choose a row<select id="pfOldPick"></select></label><div id="pfOld"></div><p class="nl-src" id="pfOldSrc"></p><button type="button" class="np-btn" data-save="old">Download these figures (CSV)</button></div></details>
+  <details class="np-fold" id="gridSources"><summary>Sources and method</summary><div><dl class="np-facts">
+    <div><dt>Measured</dt><dd>Reported by the grid companies. For Norway, Sweden, Finland and the Baltic countries we read <a href="https://driftsdata.statnett.no/">Statnett</a>, for Denmark <a href="https://www.energidataservice.dk/tso-electricity/PowerSystemRightNow">Energinet</a>, for Great Britain <a href="https://bmrs.elexon.co.uk/generation-by-fuel-type">Elexon</a>. Other countries come from <a href="https://energy-charts.info/">Energy-Charts</a>, or from <a href="https://transparency.entsoe.eu/">ENTSO-E</a> while Energy-Charts is behind. In or out is the sum of the borders.</dd></div>
+    <div><dt>Estimated</dt><dd>When we have no border figures, we take what a country used minus what it made. We compared this with reported figures from 20 to 24 December 2026. We only name a direction when the gap is larger than the usual error for that country. Tested that way, the direction was wrong in 3 of 765 hours. The size is rougher.</dd></div>
+    <div><dt>Missing</dt><dd>We say so. Nothing missing is counted as zero, and figures older than 7 hours are never shown as now. When one border has no figure, the country gets no total.</dd></div>
+    <div><dt>Lines on the map</dt><dd>They join countries. They are not the real route of a power line.</dd></div>
+    <div><dt>Great Britain</dt><dd>The source only shows cables that bring power in, so we do not know the total. Small solar and wind plants are not in the figure. Contains BMRS data &copy; Elexon Limited copyright and database right.</dd></div>
+    <div><dt>France</dt><dd>The French grid company shows its own figures at <a href="https://www.rte-france.com/en/eco2mix">RTE eco2mix</a>.</dd></div>
+  </dl></div></details>
+  <p class="nl-src">See also: <a href="map.html?layers=flows">flows on the map with all layers</a>, <a href="index.html#prices">power prices</a>, <a href="index.html#energyMap">classic atlas</a>.</p>
+</div></section>
+</main>
+<script src="energy-menu.js?v=1" defer></script>
+<script src="data-cache.js?v=9015r" defer></script>
+<script src="generation-now.js?v=4" defer></script>
+<script src="overview-insights.js?v=6" defer></script>
+<script src="grid-answer.js?v=6" defer></script>
+<script src="living-map.js?v=1" defer></script>
+<script src="map-frame.js?v=1" defer></script>
+<script src="page-parts.js?v=1" defer></script>
+<script src="power-flows.js?v=1" defer></script>
+</body></html>
