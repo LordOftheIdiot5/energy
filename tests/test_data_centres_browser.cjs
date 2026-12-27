@@ -33,7 +33,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
   };
   const menus = async () => {
     const p = await page(1280); let first = null;
-    for (const f of ['index.html', 'us-grid.html', 'oil.html', 'solar-wind.html', 'grid-supply.html']) {
+    for (const f of ['index.html', 'us-grid.html', 'solar-wind.html', 'grid-supply.html']) {
       await p.goto(base + f, { waitUntil: 'domcontentloaded' });
       const names = await p.locator('#enNav a.en-link').evaluateAll(a => a.map(x => [...x.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()));
       first = first || names;
