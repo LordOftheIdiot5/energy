@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict'), { chromium } = require('playwright'), base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', only = process.env.ONLY, errors = [];
 const PAGES = {
   'data-centres.html': { files: /data-centres-v1|data-centre-power|region-power/, old: ['grid-supply.html#data-centres'], views: 3 },
+  'grid-supply-chains.html': { files: /grid-supply-v1/, old: ['grid-supply.html#demand'], views: 2 },
   'manufacturing.html': { files: /grid-manufacturing-projects|grid-supply-v1/, old: ['grid-supply.html#companies', 'grid-supply.html#supply-chain'], views: 2 }
 };
 const look = () => {   // text under 14 px, targets under 44 px, sideways scroll
@@ -39,6 +40,10 @@ const look = () => {   // text under 14 px, targets under 44 px, sideways scroll
     await part('manufacturing.html: filters, makers and download', async () => {
       const p = await open('manufacturing.html'); await ready(p); assert.equal(await p.locator('#mfList article').count(), 8); await p.locator('#mfKind button', { hasText: 'Cables' }).click(); assert.equal(await p.locator('#mfList article').count(), 2); await p.locator('#mfLand button', { hasText: 'Sweden' }).click(); assert.match(await text(p, '#mfList'), /Karlskrona/);
       const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=projects]').click()]); assert.equal(f.suggestedFilename(), 'nordl-grid-factories.csv'); await p.locator('#mfMake button', { hasText: 'Cables' }).click(); assert.match(await text(p, '#mfWho'), /Prysmian/); assert.equal(await p.locator('#mfNews dt').count(), 7); await done(p);
+    });
+    await part('grid-supply-chains.html: places and download', async () => {
+      const p = await open('grid-supply-chains.html'); await ready(p); assert.match(await text(p, '#gsEuSay'), /2,820 new transformers/); assert.equal(await p.locator('#gsSteps li').count(), 4); await p.locator('#gsPlace button', { hasText: 'India' }).click(); assert.match(await text(p, '#gsPlaces'), /139,000 km are to be added/);
+      const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=needs]').click()]); assert.equal(f.suggestedFilename(), 'nordl-grid-needs.csv'); await done(p);
     });
     assert.deepEqual(errors, []); console.log('PASS the pages about what is being built');
   } finally { await browser.close(); }
