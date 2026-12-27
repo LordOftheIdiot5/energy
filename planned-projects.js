@@ -83,11 +83,11 @@
     const a = answer(); if (!a) { const lost = S.at === 'no' || S.at === 'gb' ? S.sum === null : L() === null; return { title: 'What is planned and being built', lead: lost ? 'The figures could not be loaded.' : 'Loading the registers.' }; }
     return { title: a.h, lead: a.big + ' ' + un(plain(a.more)), fresh: a.when + '.', figs: a.figs.slice(0, 4).map(f => [f[0], '', f[1]]) };
   }
-  const at = { no: () => [...NordlLivingMap.project(16.5, 65.2), 1.75], gb: () => [...NordlLivingMap.project(-3.4, 55), 2.3] };
+  const LAND = { NO: 'no', GB: 'gb', US: 'us' }, at = { no: () => [...NordlLivingMap.project(16.5, 65.2), 1.75], gb: () => [...NordlLivingMap.project(-3.4, 55), 2.3] };
   const view = k => ({ name: AREA[k].name, layers: ['plans'], say, ...(k === 'us' ? { area: 'world', at: [-97, 38, 2.1] } : k === 'sea' ? { area: 'world', at: [10, 55, 3] } : { at: at[k]() }), note: () => S.at === 'gb' ? 'Entries nobody has updated for two years are left out here. They are in the list below.' : '' });
-  const frame = NordlMapFrame.create($('top'), { label: 'Planned projects', detail: false, start: S.at, codes: () => [], intro: () => '<p>Point at a dot to see the project. The list below has a search.</p>', country: () => ({ now: false }),
+  const frame = NordlMapFrame.create($('top'), { label: 'Planned projects', detail: false, start: S.at, codes: () => Object.keys(LAND), intro: () => '<p>Point at a dot to see the project. The list below has a search.</p>', country: k => { const a = LAND[k] === S.at && answer(); return { now: false, figs: a ? a.figs.slice(0, 3).map(f => [f[0], '', f[1]]) : [] }; },
     views: Object.fromEntries(Object.keys(AREA).map(k => [k, view(k)])), extra: { plans: { name: 'Projects', marks, key: STEP.map(s => [COLOUR[s[0]], s[1]]), note: 'One dot a project. A larger dot is a larger project.' } },
-    lost: () => L() === null ? `<p>${esc(cap(AREA[S.at].what))} could not be loaded, so the map has no dots.</p>` : '', on: { view: k => pick(k, true) } });
+    lost: () => L() === null ? `<p>${esc(cap(AREA[S.at].what))} could not be loaded, so the map has no dots.</p>` : '', on: { view: k => pick(k), country: k => { if (LAND[k] && LAND[k] !== S.at) { pick(LAND[k]); frame.view(LAND[k]); } } } });
 
   function why() {
     const D = S.sum; if (!D) return ''; const money = { USDm: 'USD', CADm: 'CAD', EURm: 'EUR', SEKm: 'SEK', GBPm: 'GBP', NOKm: 'NOK' }, F = D.factories.rows, paid = F.filter(r => r.amount), top = paid.find(r => money[r.amount[1]]);
@@ -151,9 +151,10 @@
   };
   function folds() { for (const id in FOLD) { const d = $(id); if (d.open) put(d.querySelector('div'), S.sum ? FOLD[id](S.sum) : S.sum === null ? '<p>These figures could not be loaded.</p>' : '<p>Loading.</p>'); } }
 
-  function load(k) { if (S.list[k] !== undefined) return; S.list[k] = undefined; get(AREA[k].file).then(d => { const rows = d && (k === 'no' ? Array.isArray(d.projects) && norwayRows(d) : d.rows); S.list[k] = rows ? { d, rows, sums: sums(rows) } : null; draw(); }); }
+  const ready = () => { if (S.sum !== undefined && L() !== undefined) document.body.dataset.ready = '1'; };
+  function load(k) { if (S.list[k] !== undefined) return; S.list[k] = undefined; get(AREA[k].file).then(d => { const rows = d && (k === 'no' ? Array.isArray(d.projects) && norwayRows(d) : d.rows); S.list[k] = rows ? { d, rows, sums: sums(rows) } : null; draw(); ready(); }); }
   function pick(k) { if (!AREA[k]) return; S.at = k; S.open = 40; try { localStorage.setItem('energy-planned-country', { no: 'NO', gb: 'GB' }[k] || k); } catch { /* private window */ } const u = new URL(location.href); u.searchParams.set('area', k); history.replaceState(null, '', u); load(k); draw(); }
-  function begin() { S.sum = undefined; for (const k in S.list) if (S.list[k] === null) delete S.list[k]; load(S.at); load('no'); get('planned-projects-v1.json').then(d => { S.sum = d && d.schema_version === 1 && d.norway && d.britain ? d : null; draw(); document.body.dataset.ready = '1'; }); }
+  function begin() { S.sum = undefined; for (const k in S.list) if (S.list[k] === null) delete S.list[k]; load(S.at); load('no'); get('planned-projects-v1.json').then(d => { S.sum = d && d.schema_version === 1 && d.norway && d.britain ? d : null; draw(); ready(); }); }
   for (const id in FOLD) $(id).addEventListener('toggle', folds); $('plFindFold').addEventListener('toggle', search);
   ['input', 'change'].forEach(t => ['plFind', 'plStep', 'plKind'].forEach(i => $(i).addEventListener(t, () => { S.open = 40; search(); }))); $('plForm').addEventListener('submit', e => e.preventDefault());
   addEventListener('pageshow', () => { search(); });   // the browser can put old choices back into the menus

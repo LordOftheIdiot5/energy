@@ -69,7 +69,7 @@
     frame.update(); if (!S.d) { if (S.d === null) for (const id of ['ouYears', 'ouShare', 'ouSlow', 'ouAll']) $(id).innerHTML = '<p class="np-none">The figures could not be loaded. <button type="button" class="np-btn" data-again>Try again</button></p>'; return; }
     $('ouYears').innerHTML = `<dl class="np-facts">${YEARS.map(([y, f]) => `<div><dt>${y}</dt><dd>${f()}</dd></div>`).join('')}</dl>`;
     const rows = Object.keys(ADDED).map(id => S.row[id]).filter(Boolean).map(r => [r, share(r)]).sort((a, b) => b[1] - a[1]);
-    $('ouShare').innerHTML = P.rank(rows.map(([r, s]) => { const w = words(r); return [`${w.place}: ${w.what.charAt(0).toLowerCase() + w.what.slice(1)}`, s, `${s} more for each 100 today`, 'var(--nl-acc)', `${w.value}. ${w.more}`]; }));
+    $('ouShare').innerHTML = P.rank(rows.map(([r, s]) => { const w = words(r); return [`${w.place}: ${w.what.charAt(0).toLowerCase() + w.what.slice(1)}`, s, `+${s} %`, 'var(--nl-acc)', `${w.value}. ${w.more}`]; }));
     const L = says('us-lead'), C = says('world-price'); $('ouSlow').innerHTML = `<dl class="np-facts">
 <div><dt>Waiting time</dt><dd>${L.what} in the United States: <b>${L.value}</b>.<small>${L.more} ${src(S.row['us-lead'])}</small></dd></div>
 <div><dt>Price</dt><dd>${C.what} in the world: <b>${C.value}</b>.<small>${C.more} ${src(S.row['world-price'])}</small></dd></div>
