@@ -6,36 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "0bae44c14f6d669545381c38ba5b304948252a6481deb0e2259d9a9a0a9a60ae",
- "collectedAt": "2026-12-27T04:26:37.954050+00:00",
- "latestSourceTime": "2026-12-27T03:30:00Z",
+ "sourceSha256": "e8351a7ee7a8d5f0ed2434af0ca7ff610b9109889978cbf0799d0dc177d4dc99",
+ "collectedAt": "2026-12-27T04:47:53.675676+00:00",
+ "latestSourceTime": "2026-12-27T04:00:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
- "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero). Half-hours before 2026-12-26T04:30:00Z are kept from earlier answers; sourceSha256 is of the newest answer.",
+ "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero). Half-hours before 2026-12-26T05:00:00Z are kept from earlier answers; sourceSha256 is of the newest answer.",
  "rows": [
-  {
-   "startUtc": "2026-12-25T16:00:00Z",
-   "settlementPeriod": 33,
-   "fuels": {
-    "BIOMASS": 752,
-    "CCGT": 2043,
-    "COAL": 0,
-    "INTELEC": 996,
-    "INTFR": 1500,
-    "INTIFA2": 994,
-    "INTNED": 962,
-    "INTNEM": 998,
-    "INTVKL": 1272,
-    "NPSHYD": 917,
-    "NUCLEAR": 5363,
-    "OCGT": 0,
-    "OIL": 0,
-    "OTHER": 443,
-    "PS": 1506,
-    "WIND": 14041
-   }
-  },
   {
    "startUtc": "2026-12-25T16:30:00Z",
    "settlementPeriod": 34,
@@ -1408,6 +1386,25 @@
     "OIL": 0,
     "OTHER": 156,
     "WIND": 17126
+   }
+  },
+  {
+   "startUtc": "2026-12-27T04:00:00Z",
+   "settlementPeriod": 9,
+   "fuels": {
+    "BIOMASS": 554,
+    "CCGT": 2250,
+    "COAL": 0,
+    "INTELEC": 300,
+    "INTIFA2": 152,
+    "INTNED": 306,
+    "INTVKL": 1428,
+    "NPSHYD": 529,
+    "NUCLEAR": 5356,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 146,
+    "WIND": 17084
    }
   }
  ]
