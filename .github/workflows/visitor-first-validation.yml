@@ -201,6 +201,7 @@ on:
       - tests/test_late_figures_browser.cjs
       - tests/test_front_switch_browser.cjs
       - living-map.js
+      - map-extras.js
       - calculators.html
       - calculators.js
       - calculators.css
@@ -249,6 +250,7 @@ on:
       - tests/test_map_places.cjs
       - tests/test_map_places_browser.cjs
       - data/living-map-world-v1.json
+      - data/living-map-lines-v1.json
       - data/living-map-shapes-v1.json
       - tests/test_map_frame_browser.cjs
       - data/living-map-v1.json
@@ -256,6 +258,7 @@ on:
       - scripts/build_living_map.py
       - tests/test_living_map.py
       - tests/test_living_map.cjs
+      - tests/test_map_extras.cjs
       - data/europe-large-plants-v1.json
       - overview-v2.css
       - overview-world.js
@@ -317,6 +320,7 @@ jobs:
           node tests/test_overview_insights.cjs
           node tests/test_front_text.cjs
           node tests/test_living_map.cjs
+          node tests/test_map_extras.cjs
           python3 tests/test_living_map.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_frame_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_flows.cjs

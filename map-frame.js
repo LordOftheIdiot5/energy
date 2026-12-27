@@ -21,14 +21,14 @@
  *   written(code) the text on the map for a country that is written in another way than the scale does it, or nothing
  *   parts(code)   [[lon, lat, figure], ...]: a country with several figures (price areas), each shown where it belongs when there is room
  *   value(code)   the figure a country is coloured by, or null (grey, never zero)          least(code)   true: "at least" this much
- *   choices   { label, now: () => key, items: [[key, name]], pick(key) }: a small second choice
+ *   choices   { label, now: () => key, items: [[key, name]], pick(key) }: a small second choice. more(): { label, now, items } or null, a third row under it, same pick
  * THE PAGE (each of these can also stand in a view, where it then counts):
  *   flows()       [{ from, to, mw }] now or for the hour shown; [] when there are no figures      flowNote(count)  what is said about them
  *   country(code) the card: { figs: [[number, unit, text]], mix: [[name, share, colour]], mixTitle, mixNote, notes: [text], in, out: [[name, MW]],
- *                 lists: [[title, [[name, text]]]], noFlows: text, now: false for an earlier hour, more: [[title, html]], html }. Everything can be left out; plants, data centres and outages come by themselves
+ *                 lists: [[title, [[name, text]]]], noFlows: text, now: false for an earlier hour, more: [[title, html]], html, foot: html at the end }. Everything can be left out; plants, data centres and outages come by themselves
  *   intro()       [title, html] that opens in the card when no country is chosen, or html          name(code)   the page's own country names
- *   extra         { key: { name, marks: frame => [{ at: [lon, lat], kind: 'dot' | 'ring' | 'arrow', size, deg, colour, html }], key: [[colour, text]], note } }
- *                 and { kind: 'line' | 'area', path: [[lon, lat], …], colour, width, html }; give the same objects each time, then the map need not work them out again
+ *   extra         { key: { name, marks: frame => [{ at: [lon, lat], kind: 'dot' (a light) | 'spot' (plain) | 'ring' | 'arrow', size, deg, colour, text (a few letters beside it), html }], key: [[colour, text]], note } }
+ *                 (frame.deep is true when the visitor has zoomed in, so a page can show more then) and { kind: 'line' | 'area', path: [[lon, lat], …], colour, width, html }; give the same objects each time, then the map need not work them out again
  *   time          { count, now(): hour number or null, text(), set(i or null), playing(), play(), note() } or NordlMapFrame.clock(…); left out: no playback
  *   lost()        html about files that could not be loaded           small: true   a lower map, for pages where the tool comes first
  *   codes()       the countries that can be chosen; left out: all of Europe
@@ -105,7 +105,7 @@
     const $ = q => el.querySelector(q), canvas = $('.nl-m-canvas'), tip = $('.nl-m-tip'), list = $('.nl-m-card select'), bar = $('[data-row=views]'), row = $('[data-row=places]'), slide = $('.nl-m-play input'), go = $('.nl-m-play button'), text = (q, t0) => { const e = $(q), t = tie(t0); if (e.textContent !== t) e.textContent = t; };
     const put = (e, html0, after) => { const html = tie(html0); if (e.dataset.is === html) return; e.dataset.is = html; e.innerHTML = html; if (after) after(); };
 
-    el.nordlFrame = F; const map = F.map = M.create(canvas, { still, foot: () => { const b = canvas.getBoundingClientRect().bottom; return Math.max(0, ...[bar, row].map(r => r.getBoundingClientRect()).filter(r => r.height).map(r => b - r.top + 6)); }, pick: k => choose(k && k !== sel ? k : ''),
+    el.nordlFrame = F; const map = F.map = M.create(canvas, { still, foot: () => { const b = canvas.getBoundingClientRect().bottom; return Math.max(0, ...[bar, row].map(r => r.getBoundingClientRect()).filter(r => r.height).map(r => b - r.top + 6)); }, deep: d => { F.deep = d; if (Object.keys(extra).some(k => on.has(k))) update('hour'); }, pick: k => choose(k && k !== sel ? k : ''),
       about: k => { const L = scale(), v = L ? ask('value', k) : null; return `<b>${esc(called(k))}</b>${!L ? 'Click for all its figures' : v == null ? 'No figure' : (ask('least', k) ? 'At least ' : '') + esc(L.s(v))}`; },
       tip: (html, x, y) => { tip.hidden = !html; if (html) { tip.innerHTML = html; tip.style.left = Math.max(8, Math.min(g.innerWidth - 262, x + 14)) + 'px'; tip.style.top = Math.max(8, Math.min(g.innerHeight - tip.offsetHeight - 8, y + 14)) + 'px'; } } });
     // a row wider than its room ends in an arrow, until its last button is reached
@@ -174,7 +174,7 @@
     }
     function key(L, flows, past) {   // what the colours and marks mean, what is missing, and whose data it is
       const K = [], notes = [], E = eu(), dots = a => `<div>${a.map(([x, t]) => `<span><i style="--c:${x}"></i>${esc(t)}</span>`).join('')}</div>`, p = t => { if (t) notes.push(`<p>${esc(t)}</p>`); }, now = t => { if (t) K.push(`<p>${esc(t)}</p>`); }, Q = has('choices');
-      if (Q) K.push(`<div class="nl-m-seg" role="group" aria-label="${esc(Q.label || 'What the map shows')}">${Q.items.map(([k, t]) => `<button type="button" data-pick="${esc(k)}" aria-pressed="${k === Q.now()}">${esc(t)}</button>`).join('')}</div>`);
+      [Q, Q && Q.more && Q.more()].forEach(q => { if (q) K.push(`<div class="nl-m-seg" role="group" aria-label="${esc(q.label || 'What the map shows')}">${q.items.map(([k, t]) => `<button type="button" data-pick="${esc(k)}" aria-pressed="${k === q.now()}">${esc(t)}</button>`).join('')}</div>`); });
       if (L) { K.push(`<div class="nl-m-ramp"><span>${esc(L.a)}</span><b>${L.c.map(x => `<i style="background:${x}"></i>`).join('')}</b><span>${esc(L.z)}</span><span><i style="--c:#5d6b7a"></i>Grey: no figure</span></div>`); p(ask('note')); } else p(ask('note'));
       { const bare = has('numbers') === 'flows', many = bare || !!sel, N = [L && L.u && E && !(bare && flows.length) ? `In the countries: ${L.u}.` : L && L.u && !E ? `Colours: ${L.u}.` : '', flows.length ? `On the lines: power between countries, in GW or MW.${many ? bare && !sel ? ' Zoom in to see them all.' : '' : ' Numbers on the largest flows only.'}` : ''].filter(Boolean); if (N.length) K.push(`<p class="nl-m-nums">${esc(N.join(' '))}</p>`); }
       if (!E && on.has('plants') && F.layers) p(`Plants of ${F.layers.sources.plants.smallest} MW or more, from the ${F.layers.sources.plants.year} list.`);
@@ -199,7 +199,7 @@
       const mix = (x.mix || []).filter(q => q[1] > 0).sort((a, b) => b[1] - a[1]), all = mix.reduce((a, q) => a + q[1], 0), say = q => esc(q[0]) + ' ' + pct(q[1] / all * 100);
       if (all) H.push(`<h2>${esc(x.mixTitle || 'Produced')}</h2><div class="nl-m-mix" role="img" aria-label="${mix.map(say).join(', ')}">${mix.map(q => `<i style="flex:${Math.round(q[1] / all * 1000)};background:${q[2]}"></i>`).join('')}</div><p>${mix.slice(0, 3).map(say).join(', ')}.${x.mixNote ? ' ' + esc(x.mixNote) : ''}</p>`);
       (x.lists || []).forEach(([t, a]) => { if (a.length) H.push(`<h2>${esc(t)}</h2><dl>${a.map(([n, v]) => `<dt>${esc(n)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`); }); (x.notes || []).forEach(t => { if (t) H.push(`<p>${esc(t)}</p>`); }); H.push(part('Power coming in from', x.in) + part('Power going out to', x.out) || (x.noFlows ? `<h2>Across its borders</h2><p>${esc(x.noFlows)}</p>` : ''));
-      if (now) H.push(stands(sel)); (x.more || []).forEach(a => H.push(fold(a))); show(H.join(''));
+      if (now) H.push(stands(sel)); (x.more || []).forEach(a => H.push(fold(a))); if (x.foot) H.push(x.foot); show(H.join(''));
     }
     function stands(k) {
       const N = F.layers, H = [], T = N && N.totals; if (!N) H.push(`<p>${F.wait === '–' ? 'Plants and data centres could not be loaded.' : 'Loading plants and data centres…'}</p>`);
@@ -221,5 +221,7 @@
   const PLACES = { world: { name: 'World', area: 'world', at: [12, 30, 1] }, europe: { name: 'Europe', area: 'europe' }, 'north-america': { name: 'North America', area: 'world', at: [-97, 40, 1.9], part: 'North America' }, 'south-america': { name: 'South America', area: 'world', at: [-60, -18, 1.6], part: 'South America' },
     asia: { name: 'Asia', area: 'world', at: [95, 28, 1.6], part: 'Asia' }, china: { name: 'China', area: 'world', at: [104, 34, 2.6], codes: ['CN'] } };
   const places = (...k) => Object.fromEntries((k.length ? k : Object.keys(PLACES)).map(q => [q, { ...PLACES[q] }]));
-  g.NordlMapFrame = { create, clock, places, SCALES, LAYERS, AREAS, priceMeans, cents, money, power, watts, nameOf };
+  // why a country has no hourly price: the reasons stand in prices-answer.js, for the pages that load it. '' when there is none
+  const noPrice = k => (g.NordlPriceRules && g.NordlPriceRules.NONE && g.NordlPriceRules.NONE[k]) || '';
+  g.NordlMapFrame = { create, noPrice, clock, places, SCALES, LAYERS, AREAS, priceMeans, cents, money, power, watts, nameOf };
 })(window);

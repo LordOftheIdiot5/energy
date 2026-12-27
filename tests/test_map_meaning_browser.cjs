@@ -11,7 +11,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
     for (const [w, h] of [[1440, 900], [1920, 1000], [2560, 1300], [390, 844]]) {
       const p = await browser.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(e.message + (e.stack || '').split('\n').slice(1, 3).join(' '))); await p.addInitScript(spy);
       await p.goto(base + 'index.html', { waitUntil: 'domcontentloaded' }); await p.locator('.nl-m-views [data-map=prices]').waitFor({ timeout: 60000 }); await p.locator('.nl-m-figs .nl-m-num').first().waitFor({ timeout: 60000 });
-      const text = q => p.locator(q).innerText(), views = await p.locator('.nl-m-views [data-map]').evaluateAll(a => a.map(b => b.dataset.map)); assert.equal(views.length, 11);
+      const text = q => p.locator(q).innerText(), views = await p.locator('.nl-m-views [data-map]').evaluateAll(a => a.map(b => b.dataset.map)); assert.equal(views.length, 12);
       for (const v of views) {
         await p.locator(`.nl-m-views [data-map=${v}]`).click(); await p.waitForTimeout(300); const at = `${v} ${w}`, colours = await p.locator('.nl-m-ramp').count(), flows = await p.evaluate(() => document.querySelector('.nl-m-ly input[value=flows]').checked);
         if (colours) { assert.ok((await text('.nl-m-means')).length > 20, at + ': the figure is explained'); assert.match(await text('.nl-m-nums'), /In the countries: |Colours: |On the lines: /, at); }
@@ -21,18 +21,21 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
         assert.ok(box.over <= 0, at + ': no sideways scroll'); assert.ok(box.top >= 0, at + ': the headline is inside the map area ' + JSON.stringify(box));
         if (w > 1300) { assert.ok(box.key >= -1, at + ': the text ends above the buttons ' + JSON.stringify(box)); assert.ok(Math.abs(box.mid - .55) < .01, at + ': the buttons are under the map ' + JSON.stringify(box)); }
       }
-      ok(`each of the 11 views says what its numbers are ${w}`);
+      ok(`each of the 12 views says what its numbers are ${w}`);
       await p.locator('.nl-m-views [data-map=prices]').click(); assert.match(await text('.nl-m-means'), /Market price this hour, euro per MWh\. €100 per MWh is 10 cents per kWh\. Without tax and grid fees\./);
       const list = p.locator('.nl-m-card select'), card = () => text('.nl-m-card');
       if (await p.evaluate(() => /per MWh, /.test(document.querySelector('.nl-m-figs').innerText))) {   // there are prices for this hour
         assert.match(await text('.nl-m-ramp'), /per MWh/); await p.evaluate(() => TEXTS.clear()); await list.selectOption('NO'); await p.waitForTimeout(500);
-        const zones = await p.locator('.nl-m-card dl').first().locator('dd').allInnerTexts(), seen = await p.evaluate(() => [...TEXTS]);
+        const zones = await p.locator('.nl-m-card dl').first().locator('dd').allInnerTexts();
+        await p.waitForFunction(z => { const t = [...TEXTS]; return z.filter(x => t.includes(x)).length >= 2 || t.some(x => x.startsWith('average €')); }, zones, {timeout: 15000}).catch(() => {});   // a slow machine may not have drawn the map again yet
+        const seen = await p.evaluate(() => [...TEXTS]);
         if (/Price in each zone/.test(await card())) { assert.equal(zones.length, 5, 'the five areas of Norway'); assert.match(await card(), /per MWh is .+ cents per kWh/); assert.ok(zones.filter(z => seen.includes(z)).length >= 2 || seen.some(t => t.startsWith('average €')), 'areas or average: ' + seen.join(' | ')); }
       }
       ok(`price areas ${w}`);
       await p.locator('.nl-m-views [data-map=flows]').click();
       for (const k of ['GB', 'UA', 'TR']) { await list.selectOption(k); assert.match(await card(), /Missing now: .*Our sources have no figures? for that/, k); }
-      await p.evaluate(() => TEXTS.clear()); await list.selectOption('GB'); await p.waitForTimeout(500); const rows = await p.locator('.nl-m-card dl dd').allInnerTexts(), all = await p.evaluate(() => [...TEXTS]);
+      await p.evaluate(() => TEXTS.clear()); await list.selectOption('GB'); await p.waitForTimeout(500); const rows = await p.locator('.nl-m-card dl dd').allInnerTexts();
+      if (rows.length) await p.waitForFunction(r => r.some(x => TEXTS.has(x.replace(String.fromCharCode(160), ' '))), rows, { timeout: 15000 }).catch(() => {}); const all = await p.evaluate(() => [...TEXTS]);
       if (rows.length) assert.ok(rows.some(r => all.includes(r.replace(String.fromCharCode(160), ' '))), `the numbers of Great Britain stand on the map: ${rows} / ${all}`);
       ok(`Great Britain, Ukraine and Turkey ${w}`); assert.deepEqual(errors, []); await p.close();
     }
@@ -44,7 +47,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
       await p.route('**/data/energy.json*', async r => { const d = data('energy'); d.marketIndex = on ? index : null; await r.fulfill({ json: d }); }); const seen = [];
       for (on of [false, true]) {
         await p.goto('about:blank'); await p.goto(base + page, { waitUntil: 'domcontentloaded' }); await p.locator(`.nl-m-views [data-map=${view}]`).waitFor({ timeout: 60000 }); await p.locator(`.nl-m-views [data-map=${view}]`).click(); await p.waitForFunction(() => /MWh/.test(document.querySelector('.nl-m-say').innerText), null, { timeout: 60000 }); await p.waitForTimeout(1500);
-        seen.push(await p.locator('.nl-m-lead').innerText() + await p.locator('.nl-m-figs').innerText()); await p.evaluate(() => TEXTS.clear()); await p.locator('.nl-m-card select').selectOption('GB'); await p.waitForTimeout(600);
+        seen.push(await p.locator('.nl-m-lead').innerText() + await p.locator('.nl-m-figs').innerText()); await p.evaluate(() => TEXTS.clear()); await p.locator('.nl-m-card select').selectOption('GB'); await p.waitForTimeout(600); if (on) await p.waitForFunction(() => TEXTS.has('£40 (€50) index'), null, { timeout: 15000 }).catch(() => {});
         const card = await p.locator('.nl-m-card').innerText(), drawn = await p.evaluate(() => [...TEXTS]);
         if (on) { assert.ok(card.indexOf('£40') >= 0 && card.indexOf('£40') < card.indexOf('€50'), page + ': pounds first'); assert.match(card, /converted with the ECB rate of/); assert.match(card, /Index of short-term trades, not a day-ahead price/); assert.ok(drawn.includes('£40 (€50) index'), page + ': ' + drawn.join(' | ')); }
         else assert.doesNotMatch(card, /£/, page);

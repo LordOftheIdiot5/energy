@@ -48,8 +48,8 @@
   const NVE_KV = [['#ff3131', '400–525 kV'], ['#1e6fdc', '200–399 kV'], ['#00a884', '100–199 kV'], ['#a87000', '32–99 kV']];   // the colours in NVE's own legend
   const KVCOL = ['match', ['get', 'band'], ...KV.flatMap(([k, c]) => [k, c]), '#6b7a8c'];
   const KVW = ['match', ['get', 'band'], '500+', 2.6, '300-499', 2.1, '200-299', 1.6, '100-199', 1.2, '50-99', 0.9, 0.7];
-  const TYPES = [['solar', '#ffd166', 'Solar'], ['wind', '#4cc9f0', 'Wind'], ['hydro', '#3a86ff', 'Hydro'], ['gas', '#ff8a3d', 'Oil and gas'],
-    ['coal', '#a1887f', 'Coal'], ['nuclear', '#c77dff', 'Nuclear'], ['bioenergy', '#7bd88f', 'Bioenergy'], ['geothermal', '#ef476f', 'Geothermal']];
+  const TYPES = [['solar', '#ffd84d', 'Solar'], ['wind', '#4fe3c1', 'Wind'], ['hydro', '#4aa8ff', 'Hydro'], ['gas', '#ff9a4d', 'Oil and gas'],   // as on the other maps (living-map.js)
+    ['coal', '#c98a6a', 'Coal'], ['nuclear', '#ff6fc4', 'Nuclear'], ['bioenergy', '#9ad35a', 'Bioenergy'], ['geothermal', '#ef476f', 'Geothermal']];
   const TYPECOL = ['match', ['get', 'type'], ...TYPES.flatMap(([k, c]) => [k, c]), '#9aa8ba'];
   const STATUSES = [['operating', 'Operating'], ['construction', 'Under construction'], ['planned', 'Planned'], ['retired', 'Retired'],
     ['other', 'Shelved, cancelled or mothballed']];
@@ -131,10 +131,10 @@
   const AREAS = { DE: ['Germany', 10.2, 51.15], DK: ['Denmark', 10, 56], NO: ['Norway', 9.5, 61.5], SE: ['Sweden', 16, 61.5], IT: ['Italy', 12.5, 42.8], PT: ['Portugal', -8, 39.6], IE: ['Ireland', -8, 53.2],
     LU: ['Luxembourg', 6.1, 49.75], CZ: ['Czechia', 15.4, 49.8], SK: ['Slovakia', 19.5, 48.7], HU: ['Hungary', 19.4, 47.2], SI: ['Slovenia', 14.8, 46.1], HR: ['Croatia', 16.4, 45.4], BA: ['Bosnia and Herzegovina', 17.8, 44.2],
     RS: ['Serbia', 20.8, 44.2], ME: ['Montenegro', 19.3, 42.8], XK: ['Kosovo', 20.9, 42.6], MK: ['North Macedonia', 21.7, 41.6], AL: ['Albania', 20.1, 41.1], GR: ['Greece', 22.5, 39.4], BG: ['Bulgaria', 25.3, 42.7], RO: ['Romania', 25, 45.9],
-    MD: ['Moldova', 28.5, 47.2], UA: ['Ukraine', 31.2, 48.8], TR: ['Türkiye', 35, 39.1], RU: ['Russia', 37.6, 55.7], BY: ['Belarus', 28, 53.5], MT: ['Malta', 14.4, 35.9] };
+    MD: ['Moldova', 28.5, 47.2], UA: ['Ukraine', 31.2, 48.8], TR: ['Türkiye', 35, 39.1], RU: ['Russia', 37.6, 55.7], BY: ['Belarus', 28, 53.5], MT: ['Malta', 14.4, 35.9], CY: ['Cyprus', 33.1, 35.1] };
   const AREA_NAMES = { GB: 'Great Britain', NL: 'Netherlands', BE: 'Belgium', FR: 'France', AT: 'Austria', CH: 'Switzerland', ES: 'Spain', PL: 'Poland', EE: 'Estonia', LT: 'Lithuania', LV: 'Latvia', FI: 'Finland' };
   const areaAt = k => AREAS[k] ? AREAS[k].slice(1) : ZONES[k], areaName = k => AREAS[k] ? AREAS[k][0] : AREA_NAMES[k] || k;
-  const ONE_ZONE = ['PT', 'IE-SEM', 'CZ', 'SK', 'HU', 'SI', 'HR', 'RS', 'ME', 'MK', 'AL', 'GR', 'BG', 'RO'], priceAt = k => ZONES[k] || areaAt(k === 'IE-SEM' ? 'IE' : k);
+  const ONE_ZONE = ['PT', 'IE-SEM', 'CZ', 'SK', 'HU', 'SI', 'HR', 'RS', 'ME', 'MK', 'AL', 'GR', 'BG', 'RO', 'XK', 'CY'], priceAt = k => ZONES[k] || areaAt(k === 'IE-SEM' ? 'IE' : k);
   // Reservoir circles sit in each zone's hydro country, clear of the price dots
   const HYDRO_AT = { NO1: [9.3, 61.2], NO2: [7.5, 59.2], NO3: [9.2, 62.5], NO4: [15.3, 66.8], NO5: [6.9, 60.8] };
   const FLOW_MAX_AGE = 72 * 3600e3;   // the same limit as the overview map: older measurements are not drawn
@@ -322,25 +322,32 @@
     }
     if (plants && !map.getLayer('plants')) {
       const r = ['sqrt', ['max', ['coalesce', ['get', 'mw'], 1], 1]];
+      // a light around each plant from afar; close in, only the plain circle
+      add({ id: 'plants-glow', type: 'circle', source: 'plants', 'source-layer': 'plants', maxzoom: 9, filter: plantFilter(), paint: { 'circle-color': TYPECOL, 'circle-blur': 1,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['min', 14, ['+', 1.5, ['*', r, 0.13]]], 5, ['min', 30, ['+', 3.5, ['*', r, 0.36]]], 9, ['min', 50, ['+', 6, ['*', r, 0.7]]]],
+        'circle-opacity': ['interpolate', ['linear'], ['zoom'], 0, ['match', ['get', 'status'], 'operating', 0.55, 0.08], 7, ['match', ['get', 'status'], 'operating', 0.4, 0.06], 9, 0] } });
       add({ id: 'plants', type: 'circle', source: 'plants', 'source-layer': 'plants', filter: plantFilter(),
         paint: { 'circle-color': TYPECOL,
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['min', 9, ['*', r, 0.08]], 5, ['min', 18, ['+', 1.5, ['*', r, 0.22]]], 10, ['min', 34, ['+', 3, ['*', r, 0.5]]]],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['min', 6, ['+', 0.4, ['*', r, 0.045]]], 5, ['min', 14, ['+', 1.2, ['*', r, 0.15]]], 10, ['min', 34, ['+', 3, ['*', r, 0.5]]]],
           'circle-opacity': ['match', ['get', 'status'], 'operating', 0.82, 'construction', 0.55, 0.3],
           'circle-stroke-color': TYPECOL, 'circle-stroke-width': ['match', ['get', 'status'], 'operating', 0, 1.2], 'circle-stroke-opacity': 0.9 } });
     }
   }
   function addOverlays() {
     if (!map.getSource('dem')) map.addSource('dem', DEM);
+    // lines and plants lie under the names of the background map, so that the names can be read
+    const ground = () => map.getStyle().layers.map(l => l.id), first = ground().find(id => /^(place|label)_/.test(id));
     if (st.base === 'relief' || st.base === 'satellite') {
-      if (!map.getLayer('hill')) map.addLayer({ id: 'hill', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': st.base === 'satellite' ? 0.25 : 0.45, 'hillshade-shadow-color': '#0b1620' } });
+      if (!map.getLayer('hill')) map.addLayer({ id: 'hill', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': st.base === 'satellite' ? 0.25 : 0.45, 'hillshade-shadow-color': '#0b1620' } }, first);
     }
-    under = map.getStyle().layers.map(l => l.id).pop(); addTiles();
+    { const L = ground(), i = first ? L.indexOf(first) : L.length; under = L[i - 1]; } addTiles();
     Object.keys(st.json).forEach(addJsonLayer);
     RASTERS.forEach(id => { if (st.on.has(id)) addRaster(id); });
     if (SIM) SIM.add();
     if (window.NordlMap3D) NordlMap3D.add();
     applyVisibility();
   }
+  const sift = () => ['plants', 'plants-glow'].forEach(l => map.getLayer(l) && map.setFilter(l, plantFilter()));
   function gridFilter(cls) {
     const f = ['all'];
     if (cls) f.push(cls === 'cable' ? ['==', ['get', 'cls'], 'cable'] : ['!=', ['get', 'cls'], 'cable']);
@@ -549,7 +556,7 @@
     if (!viewOn(v)) return new Set([...kept, ...v.layers]);
     const rest = [...st.on].filter(id => !v.layers.includes(id) || st.own.has(id)); return new Set(v.layers.every(id => rest.includes(id)) ? rest.filter(id => !v.layers.includes(id)) : rest);
   }
-  const LAYER_IDS = { flows: ['flows-case', 'flows-unsure', 'flows', 'flows-arrow', 'flows-label'], reservoirs: ['reservoirs', 'reservoirs-label'], grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants'], price: ['price', 'price-label'],
+  const LAYER_IDS = { flows: ['flows-case', 'flows-unsure', 'flows', 'flows-arrow', 'flows-label'], reservoirs: ['reservoirs', 'reservoirs-label'], grid: ['grid', 'grid-cable', 'grid-glow'], stations: ['stations'], plants: ['plants', 'plants-glow'], price: ['price', 'price-label'],
     weather: ['weather', 'weather-arrow', 'weather-label'], snow: ['snow', 'snow-label'], catchments: ['catchments', 'catchments-edge'], magasin: ['magasin', 'magasin-edge'], outages: (window.NordlOutages || {}).LAYERS || [], large: (window.NordlLargeOutages || {}).LAYERS || [], cuthistory: (window.NordlOutageHistory || {}).LAYERS || [], nvegrid: ['nvegrid-credit', 'nve-grid-national-image', 'nve-published-grid-overlay'] };
   // the visitor's own choice: remembered on this device only
   async function setLayers(next) {
@@ -665,7 +672,7 @@
     owed = false; cutKey();
     const counts = id => OUT[id] && st.json[id] && !OUT[id].usable(st.json[id].cuts) ? '' : st.json[id] ? ` <span class="wm-n">${fmt(st.json[id].count)}</span>` : gone.has(id) && st.on.has(id) ? ' <span class="wm-n">not loaded</span>' : '';
     const tileOk = it => it.kind !== 'tiles' || tileUrl(it.file);
-    const wait = tilesWait(), can = it => tileOk(it) || gone.has(TILES), sw = it => `<span class="wm-sw" style="--c:${esc(it.color || (it.id === 'plants' ? '#ffd166' : '#ff8a3d'))}"></span>`;
+    const wait = tilesWait(), can = it => tileOk(it) || gone.has(TILES), sw = it => `<span class="wm-sw" style="--c:${esc(it.color || (it.id === 'plants' ? '#ffd84d' : '#ff8a3d'))}"></span>`;
     const chosen = CAT.flatMap(g => g.items).filter(it => st.on.has(it.id)), held = document.activeElement && document.activeElement.closest('#wmLayers') ? document.activeElement : null;
     const back = held && ['layer', 'view', 'remove', 'kv', 'mw', 'nve', 'type', 'status', 'hist', 'histgo'].filter(k => k in held.dataset).map(k => `[data-${k}${held.dataset[k] ? `="${held.dataset[k]}"` : ''}]`)[0];
     const extra = it => `
@@ -714,10 +721,10 @@
     $('#wmLayers').querySelectorAll('[data-hist]').forEach(s => s.onchange = () => { st.json.cuthistory = NordlOutageHistory.set(s.dataset.hist, s.value); if (st.info === 'cuthistory') closeInfo(); showData('cuthistory'); renderPanel(); });
     $('#wmLayers').querySelectorAll('[data-histgo]').forEach(b => b.onclick = () => { const c = NordlOutageHistory.SHOWN.find(x => x.country === b.dataset.histgo); map.flyTo({ center: phone.matches ? c.at : c.wide || c.at, zoom: phone.matches ? c.z - .8 : c.z, essential: false }); });
     const nve = $('#wmLayers [data-nve]'); if (nve) nve.onchange = () => { st.nveGrid = nve.value; addRaster('nvegrid'); };
-    const mw = $('#wmLayers [data-mw]'); if (mw) mw.onchange = () => { st.minMw = +mw.value; if (map.getLayer('plants')) map.setFilter('plants', plantFilter()); };
+    const mw = $('#wmLayers [data-mw]'); if (mw) mw.onchange = () => { st.minMw = +mw.value; sift(); };
     $('#wmLayers').querySelectorAll('[data-type],[data-status]').forEach(b => b.onclick = () => {
       const set = b.dataset.type ? st.types : st.statuses, k = b.dataset.type || b.dataset.status; set.has(k) ? set.delete(k) : set.add(k);
-      if (map.getLayer('plants')) map.setFilter('plants', plantFilter()); renderPanel();
+      sift(); renderPanel();
     });
   }
 
@@ -801,9 +808,32 @@
   // ------------------------------------------------------------------ start
   // Countries, states, cities and seas in Latin letters only. The background map writes each of them twice, in local
   // letters too, which made the first view fetch fonts for a dozen alphabets. Streets and small places keep local names.
+  // The dark map gets the colours of the other maps: dark blue sea, blue land. Names have room around them, so that none touches another;
+  // states and provinces come when the visitor is close, and small towns after the large ones.
+  const NAMES_FROM = { place_state: 6, place_city: 4.6, place_city_large: 3.2, place_town: 7.5, label_state: 6, label_city: 4.6, label_town: 7.5 }, SEA = '#0d2338', LAND = '#1b4264';
+  function named(l) {
+    if (l.type !== 'symbol' || !/^(place|label)_/.test(l.id)) return l; const n = { ...l, layout: { ...l.layout, 'text-padding': 9 } }, from = NAMES_FROM[l.id]; if (from) n.minzoom = Math.max(from, l.minzoom || 0);
+    if (/country|state|city/.test(l.id)) n.layout['text-size'] = /state/.test(l.id) ? 12 : 14;
+    return n;
+  }
+  function blue(l) {
+    const p = l.paint || {}, set = more => ({ ...l, paint: { ...p, ...more } });
+    if (l.type === 'background') return set({ 'background-color': LAND }); if (l.type === 'symbol') return l.layout && l.layout['text-field'] ? set({ 'text-color': /country|city_large/.test(l.id) ? '#dbe8f4' : '#a9bfd4', 'text-halo-color': SEA, 'text-halo-width': 1.4 }) : l;
+    if (l.type === 'fill') return /water/.test(l.id) ? set({ 'fill-color': SEA }) : set({ 'fill-color': /building/.test(l.id) ? '#2a5478' : '#1f4a6e' });
+    if (l.type === 'line') return /water/.test(l.id) ? set({ 'line-color': '#0c2136' }) : /boundary/.test(l.id) ? set({ 'line-color': /country|_2/.test(l.id) ? '#5b7fa3' : '#2c4f70' }) : set({ 'line-color': /casing/.test(l.id) ? '#102a42' : '#23476a' });
+    return l;
+  }
+  // The soft blue rim of the globe, as in living-map.js. It lies behind the map, so the sphere's edge is worked out from the camera: the sphere touches the middle
+  // of the view and lies behind it.
+  function rim() {
+    const box = map.getContainer(), z = map.getZoom(); if (st.proj !== 'globe' || z > 6) { if (box.style.backgroundImage) box.style.backgroundImage = ''; return; }
+    const c = map.getCenter(), far = box.clientHeight / 2 / Math.tan((map.getVerticalFieldOfView ? map.getVerticalFieldOfView() : 36.87) * Math.PI / 360), r = 512 * 2 ** z / (2 * Math.PI) / Math.cos(c.lat * Math.PI / 180);
+    const tilt = map.getPitch() * Math.PI / 180, deep = far + r * Math.cos(tilt), at = map.project(c), k = far * r / Math.sqrt(Math.max(1, deep * deep - r * r)), y = at.y + far * r * Math.sin(tilt) / deep, px = n => n.toFixed(1) + 'px';
+    box.style.backgroundImage = `radial-gradient(circle ${px(k * 1.13)} at ${px(at.x)} ${px(y)}, #3aa0d899 0, #3aa0d899 88%, #3aa0d83d 92%, #3aa0d800 100%)`;
+  }
   function latin(before, style) {
     const name = ['coalesce', ['get', 'name_en'], ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']];
-    return { ...style, layers: style.layers.map(l => l.type === 'symbol' && /country|state|city|water_name/.test(l.id) && /name/.test(JSON.stringify(l.layout && l.layout['text-field'] || '')) ? { ...l, layout: { ...l.layout, 'text-field': name } } : l) };
+    return { ...style, ...(st.base === 'relief' ? {} : { sky: { 'atmosphere-blend': 0 } }), layers: style.layers.map(l => named(st.base === 'dark' ? blue(l) : l)).map(l => l.type === 'symbol' && /country|state|city|water_name/.test(l.id) && /name/.test(JSON.stringify(l.layout && l.layout['text-field'] || '')) ? { ...l, layout: { ...l.layout, 'text-field': name } } : l) };
   }
   function setBase(b) {
     st.base = b; s2Calm(); s2.seen = s2.slow = false; s2.miss = 0;
@@ -832,7 +862,7 @@
     const s = n.querySelector('span'); if (s.textContent !== t) s.textContent = t; n.querySelector('button').hidden = z < soft; n.querySelector('small').hidden = !(sharp && s2.seen && t && z < end); if (n.hidden !== !t) { n.hidden = !t; tidy(); }
   }
   function setProj(p) {
-    st.proj = p;
+    st.proj = p; setTimeout(rim);
     document.querySelectorAll('[data-proj]').forEach(x => { const on = x.dataset.proj === p; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
     // isStyleLoaded() is false while tiles still load, so a click then was ignored; apply now, or on the next style.load
     try { map.setProjection({ type: p }); } catch { /* style not parsed yet: the style.load handler applies st.proj */ }
@@ -867,7 +897,7 @@
     if (q && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(q)) {
       const m = await get(q + 'manifest.json'); if (m) { Object.entries(m.files).forEach(([n, f]) => { f.url = q + n; }); st.tiles = m; }
     }
-    map = new maplibregl.Map({ container: 'wmMap', center: [14, 32], zoom: !phone.matches ? 2.15 : innerHeight > 500 ? 1.15 : 0.75, hash: 'map', attributionControl: { compact: true }, maxPitch: 70, canvasContextAttributes: { antialias: !phone.matches } });
+    map = new maplibregl.Map({ container: 'wmMap', center: [14, 32], zoom: !phone.matches ? 2.5 : innerHeight > 500 ? 1.4 : 0.75, hash: 'map', attributionControl: { compact: true }, maxPitch: 70, canvasContextAttributes: { antialias: !phone.matches } });
     window.__wm = map;
     if (window.NordlMap3D) NordlMap3D.attach(map, { get, onChange: n => { $('#wm3dNote').hidden = !n; } });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
@@ -885,7 +915,7 @@
       map.on('sourcedata', seen); }
     if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
     map.setStyle(BASES.dark, { transformStyle: latin });
-    map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); });
+    map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); rim(); }); map.on('move', rim); map.on('resize', rim);
     // The browser may take the graphics away (little memory, a computer that slept) and give them back empty: build the map again, or it stays blank
     if (window.NordlMapLost) NordlMapLost.watch(map, () => map.setStyle(baseStyle(), { diff: false, transformStyle: latin }));
     map.getContainer().append($('#wmSat')); $('#wmSat button').onclick = () => setBase('relief'); watchS2();
