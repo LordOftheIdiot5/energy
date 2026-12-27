@@ -108,6 +108,7 @@
   }
   const api = { Z, levelText, LINES, nextTo, hoursOf, level, ends, view, neighbours, generation, guess, forChart, clock, dayOf, ago };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
+  g.NordlPriceRules = api;   // power-prices.html and power-flows.html have their own pages and use only what is above
 
   /* ---------- the page ---------- */
   const $ = id => document.getElementById(id), box = $('priceNow'); if (!box) return;
