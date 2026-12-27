@@ -48,6 +48,6 @@ assert.match(out, /We have no source for internet outages that we may use\./); a
 const build = text('scripts/build_public_site.py'), list = n => new RegExp(n + '="([^"]*)"').exec(build)[1].split(' ');
 const files = [...page.matchAll(/(?:src|href)="([\w./-]+\.(?:js|css))\?/g)].map(m => m[1]), data = [...text('internet.js').matchAll(/'data\/([\w./-]+\.json)'/g)].map(m => m[1]); assert.ok(files.length > 7); assert.equal(data.length, 3);
 for (const f of ['internet.html', ...files]) assert.ok(list('SITE').includes(f), f + ' is on the public site');
-for (const f of data) assert.ok(list('DATA').includes(f), f + ' is on the public site');
+for (const f of [...data, 'living-map-v1.json', 'living-map-world-v1.json']) assert.ok(list('DATA').includes(f), f + ' is on the public site');
 assert.match(page, /share of homes that can get the service/); assert.match(page, /ODbL/);
 console.log('PASS the page Internet and mobile: words, gaps, squares and cables');
