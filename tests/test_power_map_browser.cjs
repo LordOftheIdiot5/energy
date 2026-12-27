@@ -13,8 +13,8 @@ const REGIONS = { world: 'World', europe: 'Europe', 'north-america': 'North Amer
   const hrefs = await home.evaluate(() => [...document.querySelectorAll('#enNav a[href^="power-map.html"]')].map(a => [a.textContent.trim(), a.getAttribute('href')]));
   assert.deepStrictEqual(hrefs.map(h => h[1]), Object.keys(REGIONS).map(k => 'power-map.html?region=' + k), 'menu links: ' + JSON.stringify(hrefs));
   assert.strictEqual(await home.locator('#enNav [data-overview-nav]').count(), 0, 'no region link still opens the Overview');
-  await home.locator('#enNav a[href="power-map.html?old=1&region=south-america"]').click();
-  await home.waitForURL('**/power-map.html?old=1&region=south-america');
+  await home.locator('#enNav a[href="power-map.html?region=south-america"]').click();
+  await home.waitForURL('**/energy-map.html?region=south-america');
   await home.close();
   // 2) every region page
   for (const [key, name] of Object.entries(REGIONS)) for (const width of [1440, 390]) {
