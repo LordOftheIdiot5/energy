@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Internet and mobile | Nordl Energy</title>
-<meta name="description" content="How many homes can get fibre and 5G in each European country, in towns and in rural areas, with sea cables and masts on a map, sources and downloads.">
+<meta name="description" content="How many homes can get fibre and 5G in each European country, in towns and in rural areas, and in every municipality in Norway, with sea cables and masts on a map, sources and downloads.">
 <link rel="stylesheet" href="energy-look.css?v=1">
 <link rel="stylesheet" href="map-frame.css?v=2">
 <link rel="stylesheet" href="page-parts.css?v=1">
@@ -66,6 +66,7 @@
     <div><label class="np-field">Country<select id="imCountry"></select></label></div></div>
   <p class="np-guess" id="imGuess"></p>
   <div class="np-figs" id="imFigs"></div>
+  <p class="nl-src" id="imNear" hidden><a href="#norway">See every county and municipality in Norway</a></p>
   <button type="button" class="np-btn" data-share>Copy a link to this country</button> <span id="imShared" role="status"></span>
   <noscript><p class="np-note">This page needs JavaScript to read the figures. <a href="https://ec.europa.eu/eurostat/databrowser/view/isoc_cbt/default/table">Eurostat</a> has the same figures.</p></noscript>
 </div></section>
@@ -80,26 +81,36 @@
   <div id="imGapPick"></div><div class="np-two" id="imGapLists"></div><p class="nl-src" id="imGapSrc"></p>
 </div></section>
 
-<section class="nl-band nl-soft" id="outages" aria-labelledby="imOutTitle"><div class="nl-in">
+<section class="nl-band nl-soft" id="norway" aria-labelledby="imNoTitle"><div class="nl-in">
+  <div class="np-head"><div><h2 id="imNoTitle">Norway, place by place</h2><p class="np-big" id="imNoSay">Loading the figures.</p></div>
+    <div><label class="np-field">County or municipality<select id="imNoPlace"></select></label></div></div>
+  <div class="np-figs" id="imNoFigs"></div>
+  <h3 class="np-sub" id="imNoSub">By county</h3>
+  <div id="imNoPick"></div><div class="np-two" id="imNoList" style="margin-top:26px"></div><p class="nl-src" id="imNoSrc"></p>
+</div></section>
+
+<section class="nl-band" id="outages" aria-labelledby="imOutTitle"><div class="nl-in">
   <h2 id="imOutTitle">Internet and mobile outages</h2>
   <p class="np-big"><b>We have no source for internet outages that we may use.</b></p>
   <p class="np-big">We found no source that clearly lets us show its figures. We found no open source for mobile outages. When we have a source, this part will show places where the power and the internet are out at the same time.</p>
 </div></section>
 
-<section class="nl-band" aria-labelledby="imCompareTitle"><div class="nl-in">
+<section class="nl-band nl-soft" aria-labelledby="imCompareTitle"><div class="nl-in">
   <h2 id="imCompareTitle">Compare two countries</h2>
   <div class="np-pick"><label class="np-field">First<select id="imA"></select></label><label class="np-field">Second<select id="imB"></select></label></div>
   <div id="imCompare"></div>
 </div></section>
 
-<section class="nl-band nl-soft" aria-labelledby="imMoreTitle"><div class="nl-in">
+<section class="nl-band" aria-labelledby="imMoreTitle"><div class="nl-in">
   <h2 id="imMoreTitle" style="margin-bottom:26px">All the figures</h2>
   <details class="np-fold" id="imTable"><summary>Every country</summary><div><div class="np-pick"><label class="np-field">Find a country<input id="imFind" type="search" autocomplete="off"></label><label class="np-field">Sort by<select id="imSort"></select></label></div><div id="imAll"></div><button type="button" class="np-btn" data-save="all">Download all years (CSV)</button></div></details>
+  <details class="np-fold" id="imTowns"><summary>Every municipality in Norway</summary><div><div class="np-pick"><label class="np-field">Find a municipality or county<input id="imTownFind" type="search" autocomplete="off"></label><label class="np-field">Sort by<select id="imTownSort"></select></label></div><div id="imTownList"></div><p class="nl-src" id="imTownSrc"></p><button type="button" class="np-btn" data-save="norway">Download Norway (CSV)</button></div></details>
   <details class="np-fold" id="imCables"><summary>The sea cables that have a name on the map</summary><div><p>The map is incomplete. A cable that is not here can still exist.</p><label class="np-field" style="margin-top:16px">Find a cable<input id="imCableFind" type="search" autocomplete="off"></label><div id="imCableList"></div><button type="button" class="np-btn" data-save="cables">Download all lines (CSV)</button> <span id="imCableTold" role="status"></span></div></details>
   <details class="np-fold" id="imMasts"><summary>Masts, square by square</summary><div><p>The number of mapped masts in each square of half a degree, for the whole world. The figures say as much about where volunteers map as about where masts stand, so we do not compare countries with them.</p><button type="button" class="np-btn" data-save="masts">Download the squares (CSV)</button> <span id="imMastTold" role="status"></span></div></details>
   <details class="np-fold" id="imSources"><summary>Sources and method</summary><div><dl class="np-facts">
     <div><dt>Fibre and 5G</dt><dd>Source: <a href="https://ec.europa.eu/eurostat/databrowser/view/isoc_cbt/default/table">Eurostat (isoc_cbt)</a>. The figures are the share of homes that can get the service. They do not say how many have it, or how fast it is. The service is fibre all the way to the home.<span id="imDate"></span></dd></div>
-    <div><dt>Rural areas</dt><dd>Eurostat gives figures for whole countries and for their rural areas, not for municipalities. The gap is the whole country minus its rural areas.</dd></div>
+    <div><dt>Rural areas</dt><dd>Eurostat gives figures for whole countries and for their rural areas, not for municipalities. For Norway, Nkom has them. The gap is the whole country minus its rural areas.</dd></div>
+    <div><dt>Norway, place by place</dt><dd>Source: <a href="https://nkom.no/statistikk/nedlasting-av-datasett">Nkom, the Norwegian Communications Authority</a>, coverage survey 2025. The figures are for the end of 2025. The mobile figures are calculated by the operators and do not promise a signal indoors or in every spot. Nkom and Eurostat do not get exactly the same share for Norway, so we never put them in one list. One operator changed its method in 2025, so mobile figures from earlier years are not comparable. We found no licence text with the files: ask Nkom before you publish them yourself. The spelling of the municipalities is from Kartverket (CC BY 4.0).</dd></div>
     <div><dt>Sea cables</dt><dd>&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>, read through QLever. The lines are simplified and are not exact positions.<span id="imMapDate"></span></dd></div>
     <div><dt>Well-known cables</dt><dd><span id="imFound">We looked for 30 by name. The list appears when the cable file has been read.</span></dd></div>
     <div><dt>Masts</dt><dd>&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>, read through QLever. Communication masts and towers that volunteers have mapped, counted in squares. On the globe, four squares are joined to one.</dd></div>
