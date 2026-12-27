@@ -5,7 +5,7 @@ const base=process.env.ENERGY_TEST_URL||'http://127.0.0.1:8783/',out=process.env
 (async()=>{const b=await chromium.launch();try{fs.mkdirSync(out,{recursive:true});
  for(const width of [1440,390]){
   const p=await b.newPage({viewport:{width,height:900}}),errors=[];p.on('pageerror',e=>errors.push(String(e)));
-  await p.goto(base+'?scope=country:GBR#overview');
+  await p.goto(base+'?old=1&scope=country:GBR#overview');
   const gb=p.locator('#roomGbSystem');await gb.locator('.gb-mix-bar').waitFor({timeout:30000});
   assert.ok(await gb.isVisible());
   const text=await gb.innerText();
@@ -14,7 +14,7 @@ const base=process.env.ENERGY_TEST_URL||'http://127.0.0.1:8783/',out=process.env
   assert.ok(await gb.locator('.gb-mix-bar i').count()>=3);
   const overflow=await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);assert.ok(overflow<=1,'horizontal overflow '+overflow);
   await gb.scrollIntoViewIfNeeded();await p.screenshot({path:`${out}/uk-${width}.png`});
-  await p.goto(base+'?scope=country:SWE#overview');await p.waitForTimeout(2500);
+  await p.goto(base+'?old=1&scope=country:SWE#overview');await p.waitForTimeout(2500);
   assert.equal(await p.locator('#roomGbSystem').isVisible(),false,'GB panel hidden outside the UK');
   const price=p.locator('#roomPriceNow');if(await price.isVisible()){const t=await price.innerText();assert.ok(t.includes('SE3'),'SE3 in Sweden price strip');}
   await p.screenshot({path:`${out}/sweden-${width}.png`});

@@ -12,7 +12,7 @@ fs.mkdirSync('visitor-live',{recursive:true});
    const errors=[],http=[];
    page.on('pageerror',e=>errors.push(e.message));
    page.on('response',r=>{if(new URL(r.url()).origin===new URL(base).origin&&/\/(data\/energy\.json|data\/fingrid-v1\.json)(\?|$)/.test(new URL(r.url()).pathname+new URL(r.url()).search)&&!r.ok())http.push({url:r.url(),status:r.status()});});
-   await page.goto(base,{waitUntil:'domcontentloaded',timeout:60000});
+   await page.goto(base+'?old=1',{waitUntil:'domcontentloaded',timeout:60000});
    await page.waitForFunction(()=>document.querySelector('#enKpis .en-kpi')?.textContent?.includes('NO3 day-ahead average'),null,{timeout:30000});
    await page.waitForFunction(()=>document.querySelector('#visualStamp')?.textContent?.startsWith('Snapshot'),null,{timeout:30000});
    await page.waitForFunction(()=>!document.querySelector('#monitorFingrid')?.textContent?.includes('Loading published measurements'),null,{timeout:30000});

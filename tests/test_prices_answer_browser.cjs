@@ -25,7 +25,7 @@ const dayIn = t => new Intl.DateTimeFormat('sv-SE', {timeZone: OSLO}).format(t);
       await p.clock.setFixedTime(NOW);
       p.on('pageerror', e => errors.push(String(e)));
       await p.route('**/data/energy.json*', r => { const x = typeof d === 'function' ? d() : d; return x ? r.fulfill({json: x}) : r.abort(); });
-      await p.goto(base + (opt.hash || '#prices'), {waitUntil: 'domcontentloaded'});
+      await p.goto(base + '?old=1' + (opt.hash || '#prices'), {waitUntil: 'domcontentloaded'});
       return {p, ctx, errors, text: s => p.locator(s).innerText()};
     }
     const i = Math.floor((NOW - start) / HOUR), left = T.length - i;
