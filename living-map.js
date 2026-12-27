@@ -16,7 +16,7 @@
  *               closes. They lie on the still map, areas below lines and both below dots. On the globe a line stops at the edge, and an area with a corner
  *               behind is left out. The map keeps what it has worked out as long as a mark is the same object
  *     show      Set of 'plants', 'pipes', 'centres', 'flows'
- *   Where the map stands: Europe [x, y, zoom] in map units, the globe [longitude, latitude, zoom]. Flows are drawn on Europe only.
+ *   Where the map stands: Europe [x, y, zoom] in map units, or 'all' for the whole continent between the top and the buttons (foot(): how much they cover); the globe [longitude, latitude, zoom]. Flows are drawn on Europe only.
  *   map.look([x, y, zoom]), map.home(), map.zoom(factor), map.focus(code), map.report()
  *
  * Two canvases: the still map is drawn again only when it moves or changes; dots and outage rings are drawn each frame, and only while
@@ -24,7 +24,7 @@
 (function (g) {
   'use strict';
   const SEA = '#07121e', FUEL = ['#4fe3c1', '#ffd84d', '#4aa8ff', '#ff6fc4', '#ff9a4d', '#c98a6a', '#e0604a', '#9ad35a', '#b9c6d6'], GREY = '#22303f', PLAIN = '#14304a', OUTSIDE = '#122234';
-  const ORDER = ['NO', 'SE', 'FI', 'FR', 'ES', 'DE', 'PL', 'IT', 'RO', 'IE', 'GB', 'GR', 'PT', 'AT', 'BG', 'CZ', 'HU', 'LT', 'DK', 'CH', 'NL', 'BE', 'SK', 'HR', 'RS', 'EE', 'LV', 'SI', 'BA', 'AL', 'MK', 'ME', 'UA', 'TR', 'MD', 'LU'], NARROW = 1080, MOST = 14, LEAST = .7;
+  const ORDER = ['NO', 'SE', 'FI', 'FR', 'ES', 'DE', 'PL', 'IT', 'RO', 'IE', 'GB', 'GR', 'PT', 'AT', 'BG', 'CZ', 'HU', 'LT', 'DK', 'CH', 'NL', 'BE', 'SK', 'HR', 'RS', 'EE', 'LV', 'SI', 'BA', 'AL', 'MK', 'ME', 'UA', 'TR', 'MD', 'LU'], NARROW = 1080, EUROPE = [28, 92, 750, 990], MOST = 14, LEAST = .7;
   // the same sum as project() in scripts/build_living_map.py (tests/test_living_map.cjs compares them)
   function project(lon, lat) {
     const R = Math.PI / 180, l = (lon - 13) * R, p = lat * R, o = 53 * R, k = Math.sqrt(2 / (1 + Math.sin(o) * Math.sin(p) + Math.cos(o) * Math.cos(p) * Math.cos(l))) * 1450;
@@ -62,11 +62,15 @@
       paint();
     }
     /* ---------- where the map stands ---------- */
+    const text = () => Math.max(W * .03, 18) + (W > 1600 ? Math.min(640, Math.max(440, W * .27)) : Math.min(440, W * .31));   // where the text ends: .nl-m-say in map-frame.css
     // Europe: k is pixels for a map unit. The globe: k is its radius in pixels, ox and oy its middle
     function place() {
-      const n = narrow(); if (europe()) { k = Math.max(.05, (n ? Math.min(W / 740, H / 800) : Math.min((W - 700) / 760, (H - 60) / 900) * 1.1 * (W > 1600 ? 1 + Math.min(.15, Math.max(0, W / H - 1.9) * .2) : 1)) * cam[2]); ox = (n ? W / 2 : W * .53) - cam[0] * k; oy = H * (n ? .5 : .48) - cam[1] * k; return; }
+      const n = narrow(); if (europe()) { if (n) { k = Math.max(.05, Math.min(W / 740, H / 800) * cam[2]); ox = W / 2 - cam[0] * k; oy = H * .5 - cam[1] * k; return; }
+        // zoom 1: all of EUROPE between the top and the buttons. The height decides the size; the middle is half-way between the text and the card
+        const foot = (on.foot ? on.foot() : 0) || 20, one = Math.min((H - foot - 14) / (EUROPE[3] - EUROPE[1]), (W - text() - 40) / (EUROPE[2] - EUROPE[0])), half = (EUROPE[2] - EUROPE[0]) / 2 * one;
+        k = Math.max(.05, one * cam[2]); ox = Math.max(W * .55, text() + 16 + half) - cam[0] * k; oy = (H - foot + 14) / 2 - cam[1] * k; return; }
       // the globe stands to the right of the text (its width: .nl-m-say in map-frame.css)
-      const text = Math.max(W * .03, 18) + (W > 1600 ? Math.min(640, Math.max(440, W * .27)) : Math.min(440, W * .31)), one = n ? Math.min(W, H) * .46 : Math.min((W - text - 70) * .5, H * .44); k = Math.max(20, one * cam[2]); ox = n ? W / 2 : Math.max(W * .5 + 60, text + 50 + one); oy = H * (n ? .5 : .47); sin = Math.sin(cam[1] * RAD); cos = Math.cos(cam[1] * RAD);
+      const one = n ? Math.min(W, H) * .46 : Math.min((W - text() - 70) * .5, H * .44); k = Math.max(20, one * cam[2]); ox = n ? W / 2 : Math.max(W * .5 + 60, text() + 50 + one); oy = H * (n ? .5 : .47); sin = Math.sin(cam[1] * RAD); cos = Math.cos(cam[1] * RAD);
     }
     const RAD = Math.PI / 180; let sin = 0, cos = 1;
     // a place on the globe: [x, y, how far it is turned towards us]; below 0 it is behind
@@ -77,7 +81,7 @@
     const near1 = z => narrow() ? europe() ? Math.max(1, z * .85) : z : z;   // phones start closer in
     function look(to) { if (!europe()) { const d = ((to[0] - cam[0]) % 360 + 540) % 360 - 180; cam[0] = to[0] - d; }   // the short way around
       goal = [to[0], to[1], near1(to[2])]; if (calm()) { cam = goal; goal = null; } paint(); }
-    const start = { europe: [430, 500, 1], world: [12, 30, 1] }; const first = () => near1(start[S.area][2]); function home(to) { if (to) start[S.area] = to; look(start[S.area]); }
+    const start = { europe: 'all', world: [12, 30, 1] }, begin = () => (start[S.area] !== 'all' ? start[S.area] : narrow() ? [430, 500, 1] : [(EUROPE[0] + EUROPE[2]) / 2, (EUROPE[1] + EUROPE[3]) / 2, 1]); const first = () => near1(begin()[2]); function home(to) { if (to) start[S.area] = to; look(begin()); }
     function focus(code) { const F = europe() ? S.base : S.world, p = F && F.at[code]; if (p) look([p[0], p[1], europe() ? 1.9 : Math.max(2, Math.min(cam[2], 4))]); }
     function zoom(f, sx = W / 2, sy = H / 2) {
       const c = goal || cam, z = Math.max(LEAST, Math.min(MOST, c[2] * f)); goal = null; if (!europe()) { const p = under(sx, sy); cam = turned(cam[0], cam[1], z); place(); const q = p && under(sx, sy); if (q) { const d = ((p[0] - q[0]) % 360 + 540) % 360 - 180; cam = turned(cam[0] + Math.max(-20, Math.min(20, d)), cam[1] + p[1] - q[1], z); } paint(); return; }
@@ -202,7 +206,8 @@
     // for tests: what is on the map now, and how often it was drawn
     const report = () => ({ area: S.area, zoom: cam[2], moving: !!goal, frames, stills, running, lines: europe() && S.show.has('flows') ? lines.length : 0, bright: lines.filter(bright).length, rings: rings.length, marks: marks.length, ways: ways.length, areas: areas.length, texts: put, shapes: europe() ? land.length : S.world ? Object.keys(S.world.land).length : 0, at0: cam.slice(), globe: europe() ? null : [ox, oy, k], colours: S.colours ? new Set(Object.values(S.colours)).size : 0,
       at: c => { const F = europe() ? S.base : S.world, p = F && F.at[c]; return p ? europe() ? screen(p) : ball(p) : null; } });
-    return { set, look, home, focus, zoom, paint, report };
+    const place1 = p => screen(typeof p === 'string' ? S.base.at[p] : project(...p));   // where a country's label or a [longitude, latitude] stands on the canvas
+    return { set, look, home, focus, zoom, paint, report, spot: place1 };
   }
   const api = { create, project, dots, curve, along, room, FUEL };
   if (typeof module === 'object' && module.exports) module.exports = api; else g.NordlLivingMap = api;
