@@ -16,7 +16,11 @@ const HOUR = 3600e3, whole = Math.floor(Date.now() / HOUR) * HOUR, at = back => 
     const codes = ['DE', 'SE', 'FR', 'ES', 'IT', 'PL', 'CH', 'AT'], countries = {}, backup = {};
     codes.forEach(k => { countries[k] = {name: k, ecCode: k.toLowerCase(), ...row(12, 10000, old)}; });
     ['DE', 'SE'].forEach(k => { backup[k] = row(1, 12000, fresh, {source: 'ENTSO-E', since: at(5), ...(k === 'DE' ? {area: 'Germany and Luxembourg together'} : {})}); });
-    const cases = {backup: {...grid, countries, backup: {provider: 'ENTSO-E Transparency Platform', countries: backup}}, none: {...grid, countries, backup: undefined}};
+    // flows: Germany from ENTSO-E in the backup case; France is 12 hours old in both and is not shown next to newer borders
+    const link = (back, o, mw, more) => ({intervalMinutes: 60, neighbours: [{id: o, code: o}], latest: {timeUtc: at(back), netImportMw: mw, byNeighbourMw: {[o]: mw}},
+      hourly: Array.from({length: 24}, (_, i) => [at(back + 23 - i), mw]), ...more});
+    grid.flows = {DE: link(12, 'CZ', 1111), FR: link(12, 'ES', 2222)}; const flows = {DE: link(1, 'CZ', 3333, {source: 'ENTSO-E', missing: []})};
+    const cases = {backup: {...grid, countries, backup: {provider: 'ENTSO-E Transparency Platform', countries: backup, flows}}, none: {...grid, countries, backup: undefined}};
     for (const width of [1200, 390]) for (const [name, doc] of Object.entries(cases)) {
       const p = await browser.newPage({viewport: {width, height: 900}, reducedMotion: 'reduce'}), errors = [], label = width + ' ' + name;
       p.on('pageerror', e => errors.push(String(e)));
@@ -41,6 +45,9 @@ const HOUR = 3600e3, whole = Math.floor(Date.now() / HOUR) * HOUR, at = back => 
       assert.ok(!(await legend()).includes('hours behind'), label + ': prices have their own sources');
       const all = await p.locator('#ov2').evaluate(n => n.textContent);
       assert.equal(all.includes('Generation and demand from ENTSO-E Transparency Platform now, because Energy-Charts is hours behind: Germany, Sweden'), on, label);
+      assert.equal(all.includes('Flows from ENTSO-E Transparency Platform now, because Energy-Charts is hours behind'), on, label);
+      const F2 = await p.evaluate(async () => Object.values(NordlGeneration.links(await (await fetch('data/europe-grid-v1.json')).json())).map(f => [f.from, f.to, f.mw, f.src].join(' ')).sort());
+      assert.deepEqual(F2, on ? ['CZ DE 3333 ENTSO-E'] : ['CZ DE 1111 Energy-Charts', 'ES FR 2222 Energy-Charts'], label);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), label + ': sideways scroll');
       assert.deepEqual(errors, [], label);
       if (shots) { await p.locator('#ov2 [data-layer=ren]').click(); await p.locator('#ov2 .ov2-mapcard').screenshot({path: `${shots}/grid-${width}-${name}.png`}); }

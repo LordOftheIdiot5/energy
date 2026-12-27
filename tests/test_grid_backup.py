@@ -40,7 +40,106 @@ def main_row(back):
 
 
 def choose(main, previous=None, doc=None, now=NOW):
-    return b.choose(main, previous, doc, GROUPS, g.HOURLY_FIELDS, now)
+    return b.choose(main, (previous or {}).get("countries"), doc, b.COUNTRIES, lambda d, c: b.project(d, c, GROUPS, g.HOURLY_FIELDS, now), now)
+
+
+def with_flows(doc, newest=2, **own):
+    """Every border: 300 MW from the first area to the second, the other direction not reported. own: "FR>BE" as FR_BE."""
+    hours = [hour(n) for n in range(newest + 23, newest - 1, -1)]
+    doc["flows"] = {x: {"from": x.split(">")[0], "to": x.split(">")[1], "aToB": {"hourly": [[h, 300.0] for h in hours]},
+                        "bToA": {"hourly": []}} for v in b.LINKS.values() for x in v}
+    for name, change in own.items():
+        doc["flows"][name.replace("_", ">")].update(change)
+    return doc
+
+
+class FlowTests(unittest.TestCase):
+    def test_import_is_positive_on_both_sides_and_links_of_a_border_are_added(self):
+        d = with_flows(document())
+        se, no, de, at = (b.project_flows(d, c, NOW)["latest"] for c in ("SE", "NO", "DE", "AT"))
+        self.assertEqual(no["byNeighbourMw"]["SE"], -600)    # SE3>NO1 in, three links out
+        self.assertEqual(se["byNeighbourMw"]["NO"], 600)
+        self.assertEqual(de["byNeighbourMw"]["AT"], -300)    # DE-LU is Germany
+        self.assertEqual(at["byNeighbourMw"]["DE"], 300)
+        self.assertEqual(at["netImportMw"], round(sum(at["byNeighbourMw"].values()), 1))
+
+    def test_both_directions_are_netted(self):
+        d = with_flows(document(), CH_AT={"bToA": {"hourly": [[hour(2), 1000.0]]}})
+        self.assertEqual(b.project_flows(d, "AT", NOW)["latest"]["byNeighbourMw"]["CH"], -700)
+
+    def test_a_missing_border_is_named_and_net_import_is_not_known(self):
+        d = with_flows(document())
+        fr = b.project_flows(d, "FR", NOW)
+        self.assertEqual((fr["missing"], fr["latest"]["netImportMw"]), (["GB"], None))
+        d["flows"]["FR>ES"]["aToB"]["hourly"] = []
+        fr = b.project_flows(d, "FR", NOW)
+        self.assertEqual(fr["missing"], ["ES", "GB"])
+        self.assertNotIn("ES", fr["latest"]["byNeighbourMw"])
+        self.assertIsNone(fr["hourly"][-1][1 + [n["code"] for n in fr["neighbours"]].index("ES")])
+
+    def test_one_missing_link_makes_the_whole_border_unknown(self):
+        d = with_flows(document())
+        d["flows"]["NO4>SE1"]["aToB"]["hourly"].pop()
+        self.assertEqual(b.border_hours(d, "SE", "NO-SE", NOW).get(hour(2)), None)
+        self.assertEqual(b.border_hours(d, "SE", "NO-SE", NOW)[hour(3)], 600)
+
+    def test_a_lone_zero_is_not_a_figure(self):
+        d = with_flows(document(), CH_AT={"aToB": {"hourly": [[hour(2), 0.0]]}})
+        self.assertEqual(b.project_flows(d, "AT", NOW)["missing"], ["CH"])
+        d["flows"]["CH>AT"]["bToA"] = {"hourly": [[hour(2), 0.0]]}
+        self.assertEqual(b.project_flows(d, "AT", NOW)["latest"]["byNeighbourMw"]["CH"], 0)
+
+    def test_the_hour_with_most_borders_is_shown(self):
+        d = with_flows(document())
+        d["flows"]["AT>IT"]["aToB"]["hourly"].append([hour(1), 300.0])    # one border is an hour ahead of the rest
+        at = b.project_flows(d, "AT", NOW)
+        self.assertEqual((at["latest"]["timeUtc"], at["hourly"][-1][0], at["missing"]), (hour(2), hour(2), []))
+
+    def test_no_country_of_an_unlisted_border_claims_a_net_import(self):
+        d = with_flows(document())
+        for code in b.UNSEEN:
+            self.assertIsNone(b.project_flows(d, code, NOW)["latest"]["netImportMw"], code)
+
+    def test_every_border_energy_charts_lists_is_known_or_named_as_missing(self):
+        # the neighbours in Energy-Charts' files, 20-24 Dec 2026
+        listed = """DE AT BE CZ DK FR LU NL NO PL SE CH|FR BE DE IT ES CH GB|ES FR PT|IT AT FR GR MT ME SI CH|PL CZ DE LT SK SE UA
+            |NL BE DK DE NO GB|BE FR DE LU NL GB|AT CZ DE HU IT SI CH|CH AT FR DE IT|CZ AT DE PL SK|DK DE NL NO SE GB|SE DK FI DE LT NO PL
+            |NO DK FI DE NL SE GB|FI EE NO RU SE|PT ES|GR AL BG IT MK TR|RO BG HU MD RS UA|HU AT HR RO RS SK SI UA|BG GR MK RO RS TR
+            |SK CZ HU PL UA|SI AT HR HU IT|HR BA HU RS SI|EE FI LV|LV EE LT|LT LV PL SE|RS BA BG HR HU XK ME MK RO|BA HR ME RS
+            |ME AL BA IT XK RS|MK BG GR XK RS"""
+        accepted = {("DE", "LU"), ("BE", "LU"), ("FI", "RU")}   # Luxembourg is counted with Germany; Finland-Russia is closed
+        rows = [r.split() for r in listed.split("|")]
+        self.assertEqual({r[0] for r in rows}, set(b.BORDERS))
+        for code, *others in rows:
+            ours = {o for o, _ in b.BORDERS[code]} | set(b.UNSEEN.get(code, []))
+            self.assertEqual({(code, o) for o in set(others) - ours} - accepted, set())
+
+    def test_spain_names_morocco_which_neither_source_has(self):
+        es = b.project_flows(with_flows(document()), "ES", NOW)
+        self.assertEqual((es["missing"], es["latest"]["netImportMw"]), (["MA"], None))
+        self.assertEqual(set(es["latest"]["byNeighbourMw"]), {"FR", "PT"})
+
+    def test_taken_over_country_by_country_and_given_back(self):
+        d = with_flows(document())
+        s = lambda flows, before=None: b.section({}, flows, before, GROUPS, g.HOURLY_FIELDS, NOW, lambda: d)
+        first = s({"FR": main_row(4), "AT": main_row(12)})
+        self.assertNotIn("FR", first["flows"])
+        self.assertIn("AT", first["flows"])
+        self.assertTrue(b.validate(first, GROUPS, g.HOURLY_FIELDS, NOW))
+        self.assertIn("AT", s({"AT": main_row(4)}, first)["flows"])
+        self.assertNotIn("AT", s({"AT": main_row(3)}, first)["flows"])
+
+    def test_a_sum_over_missing_borders_is_refused(self):
+        s = b.section({}, {}, None, GROUPS, g.HOURLY_FIELDS, NOW, lambda: with_flows(document()))
+        s["flows"]["FR"]["latest"]["netImportMw"] = 12.0
+        with self.assertRaises(ValueError):
+            b.validate(s, GROUPS, g.HOURLY_FIELDS, NOW)
+
+    def test_a_file_without_flows_or_with_negative_flows_gives_none(self):
+        for d in (document(), with_flows(document(), CH_AT={"aToB": {"hourly": [[hour(2), -5.0]]}})):
+            s = b.section({}, {}, None, GROUPS, g.HOURLY_FIELDS, NOW, lambda: d)
+            self.assertNotIn("AT", s["flows"])
+            self.assertIn("AT", s["countries"])
 
 
 class ProjectTests(unittest.TestCase):
@@ -165,7 +264,7 @@ class ChoiceTests(unittest.TestCase):
             self.assertNotIn(code, b.COUNTRIES)
 
     def test_foreign_file_is_refused(self):
-        s = b.section({}, None, GROUPS, g.HOURLY_FIELDS, NOW, lambda: {**document(), "source": "someone else"})
+        s = b.section({}, {}, None, GROUPS, g.HOURLY_FIELDS, NOW, lambda: {**document(), "source": "someone else"})
         self.assertEqual((s["status"], s["countries"]), ("unavailable", {}))
 
 
@@ -186,6 +285,7 @@ class RefreshTests(unittest.TestCase):
             d = self.run_refresh(tmp, self.down(calls), document)
             self.assertEqual(set(d["backup"]["countries"]), set(b.COUNTRIES))
             self.assertEqual(d["countries"], {})
+            self.assertEqual(d["backup"]["flows"], {})
             for endpoint in ("public_power", "cbpf"):
                 self.assertEqual(sum(c.startswith(endpoint) for c in calls), g.GIVE_UP_AFTER)
             self.assertTrue(g.validate(json.loads((Path(tmp) / g.NAME).read_text(encoding="utf-8")), NOW))

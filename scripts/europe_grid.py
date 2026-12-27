@@ -758,8 +758,8 @@ def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, b
     budget = budget if budget is not None else float(os.environ.get("EUROPE_GRID_SECONDS") or BUDGET_SECONDS)
     fresh, report = collect(previous, now, get=get, clock=clock, sleep=sleep, budget=budget)
     doc = merge(previous, fresh, now)
-    doc["backup"] = grid_backup.section(doc["countries"], previous.get("backup"), list(GROUPS), HOURLY_FIELDS, now,
-                                        backup or grid_backup.fetch)
+    doc["backup"] = grid_backup.section(doc["countries"], doc["flows"], previous.get("backup"), list(GROUPS),
+                                        HOURLY_FIELDS, now, backup or grid_backup.fetch)
     for code, row in doc["countries"].items():   # no new answer in this run, and not shown from ENTSO-E either
         if code not in fresh["countries"] and code not in doc["backup"]["countries"]:
             doc["countries"][code] = recheck(row)
@@ -767,14 +767,15 @@ def refresh(root, get=fetch, now=None, clock=time.monotonic, sleep=time.sleep, b
     doc["corrections"] = {code: grid_corrections.verdict(s) for code, s in record.items()}
     if not report["ok"]:
         print("EUROPE_GRID " + json.dumps(report))
-        if doc["backup"]["status"] != "ok" or not doc["backup"]["countries"]:
+        if doc["backup"]["status"] != "ok" or not (doc["backup"]["countries"] or doc["backup"]["flows"]):
             raise RuntimeError("europe grid: nothing collected; previous file kept")
         doc["collectedAt"] = previous.get("collectedAt") or doc["collectedAt"]   # nothing new from Energy-Charts
     validate(doc, now)
     write(path, doc)
     print("EUROPE_GRID " + json.dumps({**report, "countries": len(doc["countries"]), "flows": len(doc["flows"]),
                                        "frequency": bool(doc["frequency"]), "installed": len(doc["installed"]),
-                                       "backup": sorted(doc["backup"]["countries"])}))
+                                       "backup": sorted(doc["backup"]["countries"]),
+                                       "backupFlows": sorted(doc["backup"]["flows"])}))
     return doc
 
 
