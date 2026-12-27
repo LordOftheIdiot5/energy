@@ -34,6 +34,7 @@
   const label = n => LONG[n] || n.replace(/ \(the\b[^)]*\)$/, '');
   const api = { twh, share, change, fell, month, label };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
+  g.NordlWindSunRules = api;   // wind-solar.html has its own page and uses only what is above
 
   /* ---------- the page ---------- */
   const $ = id => document.getElementById(id), sel = $('swPlace'); if (!sel) return;
