@@ -44,6 +44,7 @@ ZONES = [
     ("SK", "Slovakia", "SK"), ("HR", "Croatia", "HR"), ("RO", "Romania", "RO"),
     ("BG", "Bulgaria", "BG"), ("GR", "Greece", "GR"), ("RS", "Serbia", "RS"),
     ("ME", "Montenegro", "ME"), ("MK", "North Macedonia", "MK"), ("AL", "Albania", "AL"),
+    ("XK", "Kosovo", "XK"), ("CY", "Cyprus", "CY"),
     ("IT-Centre-North", "Italy centre-north", "IT"), ("IT-Centre-South", "Italy centre-south", "IT"),
     ("IT-South", "Italy south", "IT"), ("IT-Calabria", "Calabria", "IT"),
     ("IT-Sicily", "Sicily", "IT"), ("IT-Sardinia", "Sardinia", "IT"),
@@ -202,7 +203,7 @@ class Entsoe:
         try:
             first, step = datetime.fromisoformat(got["startUtc"].replace("Z", "+00:00")), got["resolutionMinutes"] * 60
             stamps = [int(first.timestamp()) + i * step for i in range(len(got["prices"]))]
-            row = european_day({"unix_seconds": stamps, "price": got["prices"]}, day)
+            row = european_day({"unix_seconds": stamps, "price": got["prices"]}, day, zone)
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             print(f"  ! {zone} {day}: ENTSO-E {e}")
             return None

@@ -19,14 +19,23 @@
     'IT-Sicily': ['Sicily', 'IT', 'Europe/Rome'], 'IT-Sardinia': ['Sardinia', 'IT', 'Europe/Rome'],
     LV: ['Latvia', 'LV', 'Europe/Riga'], LT: ['Lithuania', 'LT', 'Europe/Vilnius'], ME: ['Montenegro', 'ME', 'Europe/Podgorica'], NL: ['Netherlands', 'NL', 'Europe/Amsterdam'],
     MK: ['North Macedonia', 'MK', 'Europe/Skopje'], PL: ['Poland', 'PL', 'Europe/Warsaw'], PT: ['Portugal', 'PT', 'Europe/Lisbon'], RO: ['Romania', 'RO', 'Europe/Bucharest'],
-    RS: ['Serbia', 'RS', 'Europe/Belgrade'], SK: ['Slovakia', 'SK', 'Europe/Bratislava'], SI: ['Slovenia', 'SI', 'Europe/Ljubljana'], ES: ['Spain', 'ES', 'Europe/Madrid'], CH: ['Switzerland', 'CH', 'Europe/Zurich']
+    RS: ['Serbia', 'RS', 'Europe/Belgrade'], SK: ['Slovakia', 'SK', 'Europe/Bratislava'], SI: ['Slovenia', 'SI', 'Europe/Ljubljana'], ES: ['Spain', 'ES', 'Europe/Madrid'], CH: ['Switzerland', 'CH', 'Europe/Zurich'],
+    XK: ['Kosovo', 'XK', 'Europe/Belgrade'], CY: ['Cyprus', 'CY', 'Asia/Nicosia']
+  };
+  // Countries we show no hourly price for, and why (looked up 27 Dec 2026). For the country cards; Great Britain has a price index of its own.
+  const NONE = {
+    UA: 'Ukraine\u2019s market operator shows hourly prices in hryvnia, but we have found no terms that let us show them.',
+    MD: 'Moldova\u2019s market operator shows hourly prices in lei, but we have found no terms that let us show them.',
+    TR: 'Turkey\u2019s power exchange gives hourly prices only to registered users.',
+    IS: 'Iceland\u2019s power exchange does not allow others to show its prices without written permission.',
+    BA: 'We have found no hourly market price for Bosnia and Herzegovina.', BY: 'We have found no hourly market price for Belarus.', MT: 'We have found no hourly market price for Malta.'
   };
   const LAND = { NO: 'Norway', SE: 'Sweden', DK: 'Denmark', IT: 'Italy', DE: 'Germany', IE: 'Ireland' }, land = c => LAND[c] || (Z[c] || [c])[0];
   // Zones with a power line between them, each pair once
   const LINES = ('NO1-NO2 NO1-NO3 NO1-NO5 NO1-SE3 NO2-NO5 NO2-DK1 NO2-DE-LU NO2-NL NO3-NO4 NO3-NO5 NO3-SE2 NO4-SE1 NO4-SE2 SE1-SE2 SE1-FI SE2-SE3 SE3-SE4 SE3-DK1 SE3-FI ' +
     'SE4-DK2 SE4-DE-LU SE4-PL SE4-LT DK1-DK2 DK1-DE-LU DK1-NL DK2-DE-LU FI-EE EE-LV LV-LT LT-PL PL-DE-LU PL-CZ PL-SK DE-LU-NL DE-LU-BE DE-LU-FR DE-LU-CH DE-LU-AT DE-LU-CZ ' +
     'NL-BE BE-FR FR-CH FR-IT-North FR-ES ES-PT AT-CH AT-CZ AT-HU AT-SI AT-IT-North CH-IT-North CZ-SK SK-HU HU-SI HU-HR HU-RO HU-RS SI-HR SI-IT-North HR-RS RO-BG RO-RS ' +
-    'BG-GR BG-RS BG-MK GR-MK GR-AL GR-IT-South RS-ME RS-MK RS-AL ME-AL ME-IT-Centre-South IT-North-IT-Centre-North IT-Centre-North-IT-Centre-South IT-Centre-South-IT-South ' +
+    'BG-GR BG-RS BG-MK GR-MK GR-AL GR-IT-South RS-ME RS-MK RS-AL XK-AL XK-ME XK-MK XK-RS ME-AL ME-IT-Centre-South IT-North-IT-Centre-North IT-Centre-North-IT-Centre-South IT-Centre-South-IT-South ' +
     'IT-South-IT-Calabria IT-Calabria-IT-Sicily IT-Sardinia-IT-Centre-South IT-Sardinia-IT-Centre-North').split(' ')
     .map(p => { const a = Object.keys(Z).find(k => p.startsWith(k + '-') && Z[p.slice(k.length + 1)]); return [a, p.slice(a.length + 1)]; });
   const nextTo = z => LINES.filter(p => p.includes(z)).map(p => (p[0] === z ? p[1] : p[0]));
@@ -106,7 +115,7 @@
       : `<b>${{ cheap: 'Cheap for today', dear: 'Dear for today', middle: 'In the middle for today' }[L.kind]}</b> It is ${place} of today\u2019s ${L.n} hours. Today\u2019s average is ${n1(L.avg)} EUR/MWh.`;
     return `<p class="pa-level pa-${L.kind}">${text}</p>`;
   }
-  const api = { Z, levelText, LINES, nextTo, hoursOf, level, ends, view, neighbours, generation, guess, forChart, clock, dayOf, ago };
+  const api = { Z, NONE, levelText, LINES, nextTo, hoursOf, level, ends, view, neighbours, generation, guess, forChart, clock, dayOf, ago };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   g.NordlPriceRules = api;   // power-prices.html and power-flows.html have their own pages and use only what is above
 
@@ -131,10 +140,10 @@
     if (S.gone && !S.d) return where + '<p class="pa-miss"><b>The prices could not be loaded.</b> The figures exist, but did not reach this page.</p><button type="button" class="pa-again" data-pa-again>Try again</button>';
     if (!S.d) return where + '<p class="sub">Loading today\u2019s prices…</p>';
     if (z === 'GB') return where + '<p class="pa-miss"><b>We have no day-ahead price for Great Britain.</b> The Elexon market index stands further down when it is published.</p>';
-    const h = V.hour, tz = V.tz, src = h || V.today[V.today.length - 1], file = now - Date.parse(S.d.generated), got = src ? now - Date.parse(src.at) : NaN, parts = [];
+    const h = V.hour, tz = V.tz, src = h || V.today[V.today.length - 1], file = now - Date.parse(S.d.generated), got = src ? now - Date.parse(src.at) : NaN, parts = [], part = h && h.q && h.q.length === 2 ? 'half' : 'quarter';
     if (h) parts.push(`<p class="pa-when">Now, ${span(h.t, tz)} local time</p><p class="pa-big"><b>${n1(h.eur)}</b> <span>EUR/MWh</span></p>
 <p class="pa-kwh"><b>${(h.eur / 10).toFixed(2).replace(/^-/, '\u2212')}</b> euro cents per kWh${h.local != null ? ` · <b>${h.local.toFixed(2).replace(/^-/, '\u2212')}</b> ${esc(h.cur)} per kWh` : ''}<small>The market price, without tax, grid fee and support. Not what your bill says.</small></p>${levelText(V.level)}
-${V.quarter ? `<p class="pa-small">This quarter-hour, ${span(V.quarter.t, tz, V.quarter.len)}: ${n1(V.quarter.eur)} EUR/MWh. The hour is the average of its ${h.q.length} quarter-hours.</p>` : ''}`);
+${V.quarter ? `<p class="pa-small">This ${part}-hour, ${span(V.quarter.t, tz, V.quarter.len)}: ${n1(V.quarter.eur)} EUR/MWh. The hour is the average of its ${h.q.length} ${part}-hours.</p>` : ''}`);
     else parts.push(`<p class="pa-miss"><b>We have no price for this hour.</b> ${V.hours.length ? `The newest we have is for ${esc(new Date(V.hours[V.hours.length - 1].t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: tz }))}, ${span(V.hours[V.hours.length - 1].t, tz)}.` : 'No prices for this zone have reached us.'}</p>`);
     const cards = [], E = V.ends, F = V.ends2;
     if (E.cheap.length) cards.push(`<div class="pa-card"><h3>Cheapest left today</h3>${li(E.cheap, V)}</div><div class="pa-card"><h3>Dearest left today</h3>${li(E.dear, V)}</div>`);
