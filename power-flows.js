@@ -38,7 +38,14 @@
     if (!R || !d) return null; const all = Object.keys(R.Z).filter(z => R.Z[z][1] === k), got = all.map(z => R.view(d, z, now).hour).filter(Boolean); if (!got.length) return null;
     const v = got.map(h => h.eur); return { lo: Math.min(...v), hi: Math.max(...v), n: got.length, of: all.length, src: [...new Set(got.map(h => h.src))] };
   }
-  const api = { price, borderHours, byHour, borders, nets, even, LIMIT };
+  // Great Britain's CO2 for each kWh, from its grid operator: { now: the newest finished half-hour or null when it is too old, rows, lo, hi }.
+  // Only what the operator gives after the half-hour ("actual"); its forecasts are never shown
+  function carbon(d, now) {
+    const rows = ((d && d.units === 'gCO2/kWh' && d.rows) || []).map(r => ({ t: Date.parse(r.fromUtc), end: Date.parse(r.toUtc), g: r.actual })).filter(r => num(r.g) && r.g >= 0 && r.end <= now && now - r.t <= 24 * HOUR + LIMIT).sort((a, b) => a.t - b.t);
+    if (!rows.length) return null; const last = rows[rows.length - 1], v = rows.map(r => r.g);
+    return { now: now - last.end <= LIMIT ? last : null, last, rows, lo: Math.min(...v), hi: Math.max(...v) };
+  }
+  const api = { price, borderHours, byHour, borders, nets, even, carbon, LIMIT };
   if (node) { module.exports = api; return; }
   g.NordlFlows = api;
 
@@ -194,7 +201,19 @@
     if (!C[k]) return; if (k !== S.k) S.border = ''; S.k = k; S.guess = ''; $('pfCountry').value = k; try { localStorage.setItem(KEY, k); } catch { /* private window */ }
     const u = new URL(location.href); u.searchParams.set('country', k); history.replaceState(null, '', u); if (!fromMap) frame.country(k); one();
   }
-  function one() { put('pfGuess', S.guess); country(); hoursOf(); behind(); }
+  /* ---------- Great Britain only: CO2 for each kWh, fetched when it is chosen ---------- */
+  const CO = { doc: undefined };
+  function co2() {
+    const box = $('pfCarbon'); box.hidden = S.k !== 'GB'; if (box.hidden) return;
+    if (CO.doc === undefined) { CO.doc = null; CO.wait = true; const got = d => { if (d) CO.doc = d; CO.wait = false; co2(); }; NordlData.load('data/gb-carbon-intensity-v1.json', got).then(got); }
+    const now = Date.now(), tz = 'Europe/London', G = carbon(CO.doc, now), plot = $('pfCarbonPlot');
+    if (!G) { put('pfCarbonSay', CO.doc ? 'We don’t know right now: the grid operator has given no finished half-hour lately.' : CO.wait ? 'Loading the figures.' : 'The figures could not be loaded.'); plot.replaceChildren(); put('pfCarbonSrc', ''); return; }
+    put('pfCarbonSay', `${G.now ? `<b>${G.now.g} grams</b> of CO₂ for each kWh, ${stamp(G.now, tz, now)}.` : `We don’t know right now. The newest figure is ${G.last.g} grams, ${stamp(G.last, tz, now)}.`} In the half-hours below it went from ${G.lo} to ${G.hi} grams.`);
+    const from = G.rows[0].t, step = HOUR / 2, v = even(G.rows.map(r => ({ t: r.t, v: r.g })), from, G.last.end, step), at = i => from + i * step;
+    N.plot(plot, { n: v.length, series: [{ v, c: '#71859a', w: 2.2 }], ticks: v.map((_, i) => [i, clock(at(i), tz)]).filter((q, i) => i % 8 === 0), label: 'Great Britain, grams of CO₂ for each kWh, by half-hour', say: i => `<b>${day(at(i), tz)}, ${span(at(i), at(i) + step, tz)}</b>: ${v[i] == null ? 'no figure' : `${v[i]} grams`}.` });
+    put('pfCarbonSrc', `Grams for each kWh, British time. An empty place means no figure. This is the grid operator’s own estimate and counts imported power too, so do not compare it with our estimates for other countries. Source: <a href="https://carbonintensity.org.uk/">Carbon Intensity API, NESO</a> (CC BY 4.0).`);
+  }
+  function one() { put('pfGuess', S.guess); country(); co2(); hoursOf(); behind(); }
   function data() {
     const eg = S.eg || null, now = Date.now(); S.H = eg ? byHour(eg) : {}; S.B = eg ? Object.fromEntries(Object.keys(RULE.flows(eg)).map(k => [k, borderHours(eg, k)])) : {}; S.list = eg ? borders(eg, now) : []; S.net = eg ? nets(eg, now) : [];
     const h = Object.keys(S.H).filter(q => now - Date.parse(q + ':00:00Z') <= 36 * HOUR).sort().slice(-24); if (T.now() != null && h.join() !== S.hours.join()) T.set(null); S.hours = h; T.count = Math.max(1, h.length); all();

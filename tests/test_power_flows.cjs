@@ -14,4 +14,8 @@ const real = JSON.parse(require('node:fs').readFileSync(require('node:path').joi
 // prices: the hour that runs now, lowest and highest zone, null when there is none
 const R = require('../prices-answer.js'), hr = ['2026-12-27T02:00:00Z'], z = (zone, eur) => ({ zone, today: { hourStartsUtc: hr, eur: [eur] } }), d = { zones: [z('NO1', .06), z('NO4', -.002)] };
 const q = F.price(R, d, 'NO', now + 6e5); assert.deepEqual([q.lo, q.hi, q.n, q.of], [-2, 60, 2, 5]); assert.equal(F.price(R, d, 'NO', now + 36e5), null); assert.equal(F.price(R, d, 'SE', now), null); assert.equal(F.price(null, d, 'NO', now), null);
+// Britain's CO2: only finished half-hours the operator has reported, never its forecast, and "now" only while it is fresh
+const c = (h, actual, forecast = 99) => ({ fromUtc: `2026-12-27T${h}:00Z`, toUtc: `2026-12-27T${h}:30Z`, actual, forecast }), cd = rows => ({ units: 'gCO2/kWh', rows }), at = h => Date.parse(`2026-12-27T${h}:45:00Z`);
+const cg = F.carbon(cd([c('00', 41), c('01', 0), c('02', null), c('03', 50)]), at('02')); assert.deepEqual([cg.now.g, cg.lo, cg.hi, cg.rows.length], [0, 0, 41, 2], 'zero is a figure, a missing one is not'); assert.equal(F.carbon(cd([c('00', 41)]), at('09')).now, null); assert.equal(F.carbon(cd([c('00', 41)]), at('09')).last.g, 41);
+assert.equal(F.carbon(cd([c('02', null)]), at('02')), null); assert.equal(F.carbon(null, at('02')), null); assert.equal(F.carbon({ units: 'x', rows: [c('00', 41)] }, at('02')), null);
 console.log('PASS rules of the flow page');
