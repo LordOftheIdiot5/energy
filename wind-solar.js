@@ -37,7 +37,15 @@
     const q = (o.find || '').trim().toLowerCase(), all = (rows || []).filter(r => r && r.name && (r.technology === 'Wind' || r.technology === 'Solar'));
     return all.filter(r => (o.every || !o.home || r.status === o.home) && (!o.kind || r.technology === o.kind) && (!q || r.name.toLowerCase().includes(q))).sort((x, y) => (val(y.mw) == null ? -1 : y.mw) - (val(x.mw) == null ? -1 : x.mw) || x.name.localeCompare(y.name));
   }
-  const api = { ember, norway, state, twelve, season, table, fill, plants, LISTS, TWO };
+  // Denmark's newest 24 whole hours in one price area (Energinet). null for a file we cannot trust; a missing hour or kind stays null
+  const DK = [['OffshoreWindPower', 'sea'], ['OnshoreWindPower', 'land'], ['SolarPower', 'sun']];
+  function danish(d, area, now) {
+    const H = 3600e3; if (!d || d.schema_version !== 1 || d.provider !== 'energinet' || !Array.isArray(d.rows) || DK.some(([k]) => !d.units || d.units[k] !== 'MWh') || !(Date.parse(d.generated) <= now + 12e4)) return null;
+    const by = new Map(); for (const r of d.rows) { if (r.id !== area) continue; const t = Date.parse(r.time); if (!isFinite(t) || t % H || Date.parse(r.endTime) - t !== H || t + H > now + 12e4 || by.has(t)) return null; by.set(t, r); }
+    if (!by.size) return null; const last = Math.max(...by.keys());
+    return Array.from({ length: 24 }, (_, i) => { const t = last - (23 - i) * H, r = by.get(t) || {}, o = { t }; for (const [k, n] of DK) o[n] = val(r[k]); return o; });
+  }
+  const api = { danish, ember, norway, state, twelve, season, table, fill, plants, LISTS, TWO };
   if (node) { module.exports = api; return; }
 
   /* ---------- the page ---------- */
@@ -119,6 +127,19 @@
     put('wsPlantTable', a.length ? N.table('Full power in MW. It is not what the plant makes now', ['Name', 'Kind', 'Full power, MW', ...(many ? ['Said by the source'] : []), 'On the map'], a.slice(0, PL.show).map(r => [esc(r.name), r.technology === 'Wind' ? 'Wind' : 'Sun', num(r.mw) ? dec(r.mw) : 'not given', ...(many ? [esc(r.status.replace(/_/g, ' '))] : []), Array.isArray(r.coordinates) && r.coordinates.every(num) ? `<a href="map.html?layers=plants#map=12/${r.coordinates[1]}/${r.coordinates[0]}" aria-label="${esc(r.name)} on the map">See it</a>` : 'no place'])) : '');
     $('wsPlantMore').hidden = a.length <= PL.show; put('wsPlantSrc', `List from ${esc(x.release)}. <a href="${esc(x.source)}">${esc(x.attribution.replace(/[.]$/, ""))}</a>. <a href="${esc(x.rights)}">Terms</a>.`);
   }
+  const DA = { doc: undefined };
+  async function danishPart() {
+    if (!$('wsDk').open) return;
+    if (DA.doc === undefined) { DA.doc = null; try { DA.doc = await g.NordlData.json('data/energinet-v1.json'); } catch { DA.doc = undefined; $('wsDkSay').textContent = 'The Danish figures could not be loaded. Close and open this part to try again.'; $('wsDkChart').innerHTML = $('wsDkTable').innerHTML = ''; return; } }
+    if (!DA.doc) return; const area = $('wsDkAt').value, L = danish(DA.doc, area, Date.now()), name = area === 'DK1' ? 'western Denmark' : 'eastern Denmark';
+    if (!L) { $('wsDkSay').textContent = 'We have no Danish figures we can trust right now.'; $('wsDkChart').innerHTML = $('wsDkTable').innerHTML = ''; return; }
+    const tz = { timeZone: 'Europe/Copenhagen' }, at = t => new Date(t).toLocaleTimeString('en-GB', { ...tz, hour: '2-digit', minute: '2-digit' }), day = t => new Date(t).toLocaleDateString('en-GB', { ...tz, day: 'numeric', month: 'short' }), mw = v => (v == null ? 'no figure' : Math.round(v).toLocaleString('en-GB') + ' MW'), z = L[23], old = Math.floor((Date.now() - z.t - 3600e3) / 3600e3);
+    $('wsDkSay').innerHTML = `<b>In ${name}, ${day(z.t)}, ${at(z.t)}–${at(z.t + 3600e3)}: ${mw(z.sea)} from wind at sea, ${mw(z.land)} from wind on land and ${mw(z.sun)} from the sun.</b>${old > 7 ? ` This is ${old} hours ago. We have nothing newer.` : ''}`;
+    N.plot($('wsDkChart'), { n: 24, start: 23, series: [{ v: L.map(r => r.sea), c: 'var(--nl-hydro)', w: 3 }, { v: L.map(r => r.land), c: W, w: 3 }, { v: L.map(r => r.sun), c: Q, w: 3 }], ticks: L.map((r, i) => [i, at(r.t)]).filter((q, i) => i % (innerWidth < 620 ? 6 : 3) === 0), label: `Wind at sea, wind on land and sun in ${name}, hour by hour, MW`, say: i => `<b>${day(L[i].t)}, ${at(L[i].t)}–${at(L[i].t + 3600e3)}</b>: sea ${mw(L[i].sea)}, land ${mw(L[i].land)}, sun ${mw(L[i].sun)}.` });
+    $('wsDkTable').innerHTML = N.table(`${name[0].toUpperCase() + name.slice(1)}, average MW in the hour, local time`, ['Hour from', 'Wind at sea', 'Wind on land', 'Sun'], L.slice().reverse().map(r => [`${day(r.t)}, ${at(r.t)}`, ...[r.sea, r.land, r.sun].map(v => (v == null ? 'no figure' : Math.round(v).toLocaleString('en-GB')))]));
+  }
+  $('wsDk').addEventListener('toggle', danishPart); $('wsDkAt').addEventListener('change', danishPart);
+  if (location.hash === '#wsDk') { $('wsDk').open = true; requestAnimationFrame(() => $('wsDk').scrollIntoView({ behavior: 'instant' })); }
   $('wsPlants').addEventListener('toggle', plantPart); ['wsPlantAt', 'wsPlantKind', 'wsPlantAll'].forEach(i => $(i).addEventListener('change', () => { PL.show = 25; plantPart(); })); $('wsPlantFind').addEventListener('input', () => { PL.show = 25; plantPart(); }); $('wsPlantMore').addEventListener('click', () => { PL.show += 50; plantPart(); });
   if (location.hash === '#wsPlants') { $('wsPlants').open = true; requestAnimationFrame(() => $('wsPlants').scrollIntoView({ behavior: 'instant' })); }
   options(); $('wsPick').addEventListener('change', e => choose(e.target.value)); $('wsFind').addEventListener('input', all); $('wsMore').addEventListener('click', () => { S.more = true; all(); });

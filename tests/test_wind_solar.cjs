@@ -12,3 +12,9 @@ console.log('Solar and wind: three sources, sums and shares are right');
   const n = o => W.plants(L, { home: 'operating', ...o }).map(r => r.name).join(); if (n({}) !== 'Dd,Aa,Cc' || n({ every: true }) !== 'Bb,Dd,Aa,Cc' || n({ kind: 'Wind' }) !== 'Aa,Cc' || n({ find: ' dD ' }) !== 'Dd' || W.plants(null, {}).length) throw Error('single plants: ' + n({}));
   console.log('PASS single plants');
 }
+{ // Denmark by the hour: the last 24 hours, a hole stays a hole, and a file with a wrong unit or a double hour is not used
+  const W = require('../wind-solar.js'), H = 3600e3, end = Date.UTC(2026, 11, 28, 8), row = i => ({ id: 'DK1', time: new Date(end - i * H).toISOString(), endTime: new Date(end - (i - 1) * H).toISOString(), OffshoreWindPower: 100 + i, OnshoreWindPower: 50, SolarPower: i === 2 ? null : 0 });
+  const d = { schema_version: 1, provider: 'energinet', generated: new Date(end + H).toISOString(), units: { OffshoreWindPower: 'MWh', OnshoreWindPower: 'MWh', SolarPower: 'MWh' }, rows: Array.from({ length: 30 }, (_, i) => row(i)).filter((r, i) => i !== 5) }, now = end + 2 * H, L = W.danish(d, 'DK1', now);
+  a.equal(L.length, 24); a.equal(L[23].sea, 100); a.equal(L[23].sun, 0); a.equal(L[21].sun, null); a.equal(L[18].sea, null); a.equal(W.danish(d, 'DK2', now), null); a.equal(W.danish({ ...d, rows: [...d.rows, row(1)] }, 'DK1', now), null); a.equal(W.danish({ ...d, units: {} }, 'DK1', now), null); a.equal(W.danish(null, 'DK1', now), null);
+  console.log('PASS Denmark by the hour');
+}

@@ -11,7 +11,7 @@
 <link rel="preload" as="script" href="living-map.js?v=5">
 <link rel="preload" as="script" href="map-frame.js?v=4">
 <link rel="preload" as="script" href="page-parts.js?v=1">
-<link rel="preload" as="script" href="wind-solar.js?v=3">
+<link rel="preload" as="script" href="wind-solar.js?v=4">
 </head>
 <body class="nl-page">
 <!-- energy-menu -->
@@ -100,7 +100,9 @@
 
 <section class="nl-band" aria-labelledby="wsMoreTitle"><div class="nl-in">
   <h2 id="wsMoreTitle" style="margin-bottom:26px">Plants, hourly figures and sources</h2>
-  <p><a class="nl-more" href="solar-wind.html#renew-generation">Hour by hour in Denmark, Finland and US grid areas</a></p>
+  <p><a class="nl-more" href="power-flows.html">Wind and sun by the hour in a European country</a></p>
+  <p><a class="nl-more" href="us-grid.html#wind">Wind and sun by the hour in the US, operator by operator</a></p>
+  <details class="np-fold" id="wsDk"><summary>Denmark by the hour: west and east, land and sea</summary><div><label class="np-field">Part of Denmark<select id="wsDkAt"><option value="DK1">West: Jutland and Funen</option><option value="DK2">East: Zealand and Bornholm</option></select></label><p id="wsDkSay" role="status" style="margin-top:16px">Loading the figures.</p><p class="np-key"><span><i style="background:var(--nl-hydro)"></i>Wind at sea</span><span><i style="background:#1a9a7a"></i>Wind on land</span><span><i style="background:#d99a12"></i>Sun</span></p><div id="wsDkChart"></div><div id="wsDkTable"></div><p class="nl-src">First figures. They can be changed later. Source: <a href="https://www.energidataservice.dk/tso-electricity/GenerationProdTypeExchange">Energinet, Energi Data Service</a>, CC BY 4.0.</p></div></details>
   <details class="np-fold" id="wsPlants"><summary>Find a wind or solar plant</summary><div><p id="wsPlantSay" role="status">Loading the lists.</p><label class="np-field" style="margin-top:16px">Country or state<select id="wsPlantAt"></select></label><label class="np-field" style="margin-top:16px">Wind or sun<select id="wsPlantKind"><option value="">Both</option><option value="Wind">Wind</option><option value="Solar">Sun</option></select></label><label class="np-field" style="margin-top:16px">Name<input id="wsPlantFind" type="search" autocomplete="off"></label><p id="wsPlantEvery" hidden><label><input type="checkbox" id="wsPlantAll"> Also show planned, stopped and closed ones</label></p><div id="wsPlantTable"></div><button type="button" class="np-btn" id="wsPlantMore" hidden>Show more</button><p class="nl-src" id="wsPlantSrc"></p></div></details>
   <details class="np-fold" id="wsSources"><summary>Sources and method</summary><div><dl class="np-facts">
     <div><dt>Countries and regions</dt><dd>Ember, <a href="https://ember-energy.org/data/yearly-electricity-data/">yearly</a> and <a href="https://ember-energy.org/data/monthly-electricity-data/">monthly</a> figures, CC BY 4.0. They can be estimates and can be changed later. A region is never added to its countries.</dd></div>
