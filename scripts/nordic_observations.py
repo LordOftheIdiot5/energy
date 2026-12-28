@@ -89,6 +89,57 @@ def fg_rows(d,dataset):
         if (datetime.fromisoformat(z)-datetime.fromisoformat(a)).total_seconds()!=180:continue
         result.append({"id":str(dataset),"datasetId":dataset,"name":NAMES[dataset],"unit":"MW","time":a,"endTime":z,"value":r["value"]})
     return result
+
+def wind_window(root, group, stamp):
+    """Retain the 24 completed UTC hours plus up to 19 newer wind readings."""
+    from fingrid_projection import FIELDS, STEP, revision
+
+    cutoff = datetime.fromisoformat(utc(stamp))
+    known = [r for r in group if datetime.fromisoformat(utc(r["endTime"]))
+             <= datetime.fromisoformat(utc(r["retrievedAt"])) <= cutoff]
+    if not known:
+        return []
+    end = max(datetime.fromisoformat(utc(r["endTime"])) for r in known)
+    start = end.replace(minute=0, second=0, microsecond=0) - timedelta(hours=24)
+    current = [r for r in known if datetime.fromisoformat(utc(r["time"])) >= start]
+    samples = {r["time"]: r for r in validate_expanded(current, 181, start, end)}
+
+    # A first run or legacy rolling snapshot may lack the beginning of the
+    # first hour. Only those displaced slots can use archived observations.
+    overlap = int((end - start - timedelta(hours=24)) / STEP)
+    missing = {(start + i*STEP).isoformat() for i in range(overlap)} - samples.keys()
+    if missing:
+        month = start.strftime("%Y-%m")
+        try:
+            doc = read(root/(month+".json"), {})
+        except (OSError, ValueError):
+            doc = {}
+        envelope = dict(base("fingrid"), month=month)
+        if (isinstance(doc, dict) and isinstance(doc.get("rows"), list)
+                and all(doc.get(k)==v for k,v in envelope.items() if k!="notice")):
+            revisions = {}
+            for row in doc.get("rows", []):
+                if (not isinstance(row, dict) or row.get("id") != "181"
+                        or not isinstance(row.get("time"), str) or row["time"] not in missing):
+                    continue
+                try:
+                    raw = {key:row[key] for key in FIELDS}
+                    if set(row) != FIELDS | {"revision","firstRetrievedAt"} or revision(raw) != row["revision"]:
+                        continue
+                    validate_expanded([raw], 181, start, end)
+                    seen = datetime.fromisoformat(row["firstRetrievedAt"])
+                    if seen.utcoffset() != timedelta(0) or not datetime.fromisoformat(raw["endTime"]) <= seen <= cutoff:
+                        continue
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    continue
+                versions = revisions.setdefault(row["time"], {}).setdefault(seen, {})
+                versions[row["revision"]] = dict(raw, retrievedAt=row["firstRetrievedAt"])
+            for slot, versions in revisions.items():
+                latest = versions[max(versions)]
+                if len(latest)==1:
+                    samples[slot] = next(iter(latest.values()))
+    return [samples[t] for t in sorted(samples)]
+
 def store(directory,provider,rows,stamp,archive_only=False):
     root=Path(directory)/"observations"/provider;root.mkdir(parents=True,exist_ok=True)
     groups={}
@@ -110,7 +161,12 @@ def store(directory,provider,rows,stamp,archive_only=False):
     for r in rows:combined[(r["id"],r["time"]) ]={**r,"retrievedAt":stamp}
     by={}
     for r in combined.values():by.setdefault(r["id"],[]).append(r)
-    recent=[r for group in by.values() for r in sorted(group,key=lambda x:x["time"])[-480:]]
+    recent=[]
+    for series,group in by.items():
+        if provider=="fingrid" and series=="181":
+            recent.extend(wind_window(root, group, stamp))
+        else:
+            recent.extend(sorted(group,key=lambda x:x["time"])[-480:])
     write_json(path,{**base(provider),"generated":stamp,"rows":recent})
     print(provider, len(rows),"observations received;",len(recent),"recent observations retained")
 def refresh_hydapi(directory,key,get=request):
