@@ -306,7 +306,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [overview, map-layers, map-use, building]
+        part: [overview, answers, map-layers, map-use, building]
     steps:
       - uses: actions/checkout@v7
       - name: GB control-room source helpers
@@ -381,6 +381,11 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_gas_use_browser.cjs
           python3 -m unittest discover -s tests -p test_region_power.py
           python3 -m unittest discover -s tests -p test_norway_wind.py
+      - name: The overview's answers, late figures and lost files
+        if: matrix.part == 'answers'
+        run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-answers-http.log 2>&1 &
+          sleep 1
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_overview_v2_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_briefing_corrections_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_briefings_width_browser.cjs
@@ -479,7 +484,7 @@ jobs:
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_sim_labels_browser.cjs
       # in the shortest part for now: the map parts are close to the time limit
       - name: Simulated map on a phone on its side
-        if: matrix.part == 'overview'
+        if: matrix.part == 'answers'
         run: |
           python3 -m http.server 8767 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/energy-sideways-http.log 2>&1 &
           sleep 1
