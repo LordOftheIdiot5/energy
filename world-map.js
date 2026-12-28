@@ -68,7 +68,7 @@
     { group: 'Electricity grid', items: [
       { id: 'grid', name: 'Power lines', on: true, kind: 'tiles', file: 'grid.pmtiles', note: 'Overhead lines and cables, coloured by voltage', legend: KV.map(k => [k[1], k[2]]) },
       { id: 'stations', name: 'Substations', kind: 'tiles', file: 'grid.pmtiles', note: 'Shown from zoom 4 (largest first)' },
-      ...(window.NordlOutages ? [{ id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, read every 15 minutes. No live source elsewhere' }] : []),
+      ...(window.NordlOutages ? [{ id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, and most of Trøndelag in Norway by municipality, read every 15 minutes. No live source elsewhere' }] : []),
       ...(window.NordlLargeOutages ? [{ id: 'large', name: 'Large outages in Europe', kind: 'json', url: NordlLargeOutages.URL, color: NordlLargeOutages.COLORS.live, live: true, note: 'What companies report to ENTSO-E, read about every hour' }] : []),
       ...(window.NordlOutageHistory ? [{ id: 'cuthistory', mb: 0.3, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden, Norway (2025) and the United States, per area, from the authorities. No figures for other places' }] : [])] },
     { group: 'Power plants', items: [
@@ -116,7 +116,7 @@
     { id: 'market', name: 'Prices and flows', layers: ['grid', 'flows', 'price'], area: [-11, 35, 32, 71], at: [11, 53], z: 3.3 },
     { id: 'water', name: 'Water', layers: ['dams', 'canals', 'waterworks'] },
     { id: 'oil', name: 'Oil and gas', layers: ['pipes', 'refineries', 'nacei'] },
-    { id: 'outages', name: 'Power outages (UK)', layers: ['grid', 'outages'], area: [-9, 49, 3, 61.5], at: [-2.6, 54.2], z: 4.9 },
+    { id: 'outages', name: 'Power outages (UK, Norway)', layers: ['grid', 'outages'], area: [-9, 49, 3, 61.5], at: [-2.6, 54.2], z: 4.9 },
     { id: 'large', name: 'Large outages (Europe)', layers: ['large'], area: [-11, 35, 32, 71], at: [13, 51], z: 3.4 },
     { id: 'weather', name: 'Nordic weather', layers: ['weather', 'snow', 'price'], area: [4, 54, 31, 72], at: [15, 63], z: 3.9 }];
   // layers with a file that runs out: when it is too old they say that we don't know
@@ -768,16 +768,16 @@
   const SRC = { grid: () => st.tiles.grid.attribution, stations: () => st.tiles.grid.attribution, plants: () => st.tiles.plants.attribution, canals: () => st.tiles.water.attribution, towers: () => st.tiles.water.attribution };
   const rowsOf = (id, p) => (ROWS[id] || ROWS._)(p).filter(r => r[1] != null && r[1] !== '');
   const listOf = rows => `<dl>${rows.map(r => { const w = Array.isArray(r[1]) ? ' class="wm-wide"' : ''; return `<dt${w}>${esc(r[0])}</dt>${[].concat(r[1]).map(v => `<dd${w}>${esc(v)}</dd>`).join('')}`; }).join('')}</dl>`;
-  // the country around a smaller area, folded, with its own source
-  const below = f => `<details class="wm-also" data-also="large"><summary>${esc(ITEMS.large.name)}: ${esc(f.properties.name)}</summary>${listOf(rowsOf('large', f.properties))}<p class="wm-src">Source: ${esc(st.json.large.attribution)}</p></details>`;
-  function showInfo(f, country) {
+  // the larger areas around a smaller one, folded, each with its own source
+  const below = ({ id, f }) => `<details class="wm-also" data-also="${id}"><summary>${esc(ITEMS[id].name)}: ${esc(f.properties.name)}</summary>${listOf(rowsOf(id, f.properties))}<p class="wm-src">Source: ${esc(st.json[id].attribution)}</p></details>`;
+  function showInfo(f, around = []) {
     const id = f.layer.id.replace(/-(label|cable|arrow|case|area|cover|gap|unsure)$/, ''), p = f.properties || {}, rows = rowsOf(id, p);
     const name = p.name || (id === 'grid' ? (p.kv ? fmt(p.kv) + ' kV ' : '') + (p.cls === 'cable' ? 'cable' : 'power line') : id === 'stations' ? 'Substation' : ITEMS[id] ? ITEMS[id].one ? ITEMS[id].one + ' (no name mapped)' : ITEMS[id].name : 'Feature');
     st.info = id; const src = SRC[id] ? SRC[id]() : st.json[id] ? st.json[id].attribution : '';
     $('#wmInfo').innerHTML = `<button type="button" class="wm-x" aria-label="Close details">×</button><p class="wm-kicker">${esc(ITEMS[id] ? ITEMS[id].name : '')}</p><h2>${esc(name)}</h2>
       ${listOf(rows)}
       ${p.wiki && /^https:\/\/www\.gem\.wiki\//.test(p.wiki) ? `<p><a href="${esc(p.wiki)}" target="_blank" rel="noopener">GEM wiki page</a></p>` : ''}
-      <p class="wm-src">Source: ${esc(src)}</p>${country ? below(country) : ''}`;
+      <p class="wm-src">Source: ${esc(src)}</p>${around.map(below).join('')}`;
     $('#wmInfo').hidden = false; $('#wmInfo .wm-x').onclick = closeInfo;
     document.body.classList.add('wm-detail'); document.body.classList.remove('wm-open'); panelState();   // one sheet at a time on a phone
     if (phone.matches) document.querySelectorAll('.maplibregl-ctrl-attrib').forEach(a => a.classList.remove('maplibregl-compact-show'));   // room for the map; the i button opens the credits again
@@ -923,11 +923,12 @@
     map.on('moveend', () => { cutKey(); map.once('render', cutKey); });      // the key follows the country in view
     setInterval(refreshLive, 600000);
     const clickable = () => ['plants', 'towers', 'canals', 'stations', 'grid', 'grid-cable', 'price', 'price-label', 'flows-arrow', 'flows-unsure', 'weather-label', 'snow-label', 'outages-area', 'outages-cover', 'outages-gap', 'large-cover', 'large-gap', ...Object.keys(st.json)].filter(l => map.getLayer(l));
-    // What a press opens: a mark or line near the finger, else the area under it. A whole country comes last, and stays reachable below the smaller area's details.
-    const whole = f => ['large-cover', 'large-gap'].includes(f.layer.id), sure = f => !whole(f);
-    // the country at a place, from the outlines themselves: its cover can be drawn seconds later than the smaller areas
+    // What a press opens: a mark or line near the finger, else the area under it. Then come the area of a grid company
+    // (Power outages now) and last a whole country; both stay reachable below the smaller area's details.
+    const whole = f => ['large-cover', 'large-gap'].includes(f.layer.id), firm = f => ['outages-cover', 'outages-gap'].includes(f.layer.id), sure = f => !whole(f) && !firm(f), smallest = a => a.find(sure) || a.find(firm) || a[0];
+    // the country or grid company at a place, from the outlines themselves: they can be drawn seconds later than the smaller areas
     const inRing = (ring, x, y) => ring.reduce((n, [a, b], i) => { const [c, d] = ring[(i || ring.length) - 1]; return (b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a ? !n : n; }, false);
-    const countryAt = ({ lng, lat }) => st.on.has('large') && st.json.large ? st.json.large.data.features.find(f => f.properties.is === 'cover' && (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).some(([out, ...holes]) => inRing(out, lng, lat) && !holes.some(h => inRing(h, lng, lat)))) : null;
+    const coverAt = (id, { lng, lat }) => st.on.has(id) && st.json[id] ? st.json[id].data.features.find(f => f.properties.is === 'cover' && (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).some(([out, ...holes]) => inRing(out, lng, lat) && !holes.some(h => inRing(h, lng, lat)))) : null;
     // For a moment after the map has moved, MapLibre still answers with the places where the marks stood before. So a power cut or a large plant is
     // looked up in its own data, where it stands now; and an answer with a mark that is no longer there is not used.
     const off = (at, q) => { const c = map.project(at); return Math.hypot(c.x - q.x, c.y - q.y); }, isMark = f => !!OUT[f.layer.id];
@@ -947,9 +948,10 @@
     const press = e => {
       const solid = window.NordlMap3D && NordlMap3D.hit(e.point); if (solid) { showInfo(solid); return; }
       const layers = clickable(), ask = where => map.queryRenderedFeatures(where, { layers }).filter(f => !isMark(f) || off(f.geometry.coordinates, e.point) < 40), near = ask([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]]);
-      let f = near.find(sure), country = null; if (!f || !onTop(f)) f = markAt(e) || f;
-      if (!f || f.layer.type === 'fill') { const at = ask(e.point); f = at.find(sure) || at[0] || f || near[0]; if (f && sure(f)) country = countryAt(e.lngLat.wrap()); }
-      if (f) showInfo(f, country);
+      let f = near.find(sure), around = []; if (!f || !onTop(f)) f = markAt(e) || f;
+      if (!f || f.layer.type === 'fill') { const at = ask(e.point); f = smallest(at) || f || smallest(near);
+        if (f && !whole(f)) around = (f.layer.id.startsWith('outages') ? ['large'] : ['outages', 'large']).map(id => ({ id, f: coverAt(id, e.lngLat.wrap()) })).filter(x => x.f); }
+      if (f) showInfo(f, around);
     };
     map.on('mousemove', e => { if (simulated()) return; let on = false; try { on = map.queryRenderedFeatures(e.point, { layers: clickable() }).length > 0; } catch (x) { if (!swapping(x)) throw x; } map.getCanvas().style.cursor = on || (window.NordlMap3D && NordlMap3D.hit(e.point)) ? 'pointer' : ''; });
     const tilt = document.querySelector('[data-tilt]');

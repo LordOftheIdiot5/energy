@@ -7,3 +7,8 @@ const t = W.state(U, 'TX'), raw = U.annual.areas.TX.slice(-1)[0]; a.equal(t.name
 const m = Array.from({ length: 24 }, (_, i) => ({ p: `${2025 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`, w: 1, s: i === 20 ? null : 2 })); a.equal(W.twelve(m, 'w'), 12); a.equal(W.twelve(m, 's'), null, 'a missing month is not zero'); a.equal(W.twelve(m, 's', 12), 24); a.equal(W.twelve(m.slice(0, 9), 'w'), null); a.deepEqual(W.season(m)[0], [1, 2]); a.deepEqual(W.season(m)[8], [1, null]);
 const T = W.table(E); a.ok(T.length > 150); a.ok(T.every((r, i) => !i || T[i - 1].both >= r.both)); a.ok(!T.some(r => r.name === 'The world')); a.equal(T.find(r => r.id === 'NOR').k, 'NO'); const lost = T.filter(r => !r.k).map(r => r.name); a.ok(lost.length < 8, 'not on the map: ' + lost.join());
 console.log('Solar and wind: three sources, sums and shares are right');
+{ // single plants: only those in use unless every one is asked for; largest first; no size is never zero
+  const W = require('../wind-solar.js'), p = (name, technology, status, mw) => ({ id: name, name, technology, status, mw }), L = [p('Aa', 'Wind', 'operating', 5), p('Bb', 'Solar', 'planned', 90), p('Cc', 'Wind', 'operating', null), p('Dd', 'Solar', 'operating', 7), p('Ee', 'Water', 'operating', 9)];
+  const n = o => W.plants(L, { home: 'operating', ...o }).map(r => r.name).join(); if (n({}) !== 'Dd,Aa,Cc' || n({ every: true }) !== 'Bb,Dd,Aa,Cc' || n({ kind: 'Wind' }) !== 'Aa,Cc' || n({ find: ' dD ' }) !== 'Dd' || W.plants(null, {}).length) throw Error('single plants: ' + n({}));
+  console.log('PASS single plants');
+}

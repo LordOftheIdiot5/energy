@@ -11,7 +11,7 @@
 <link rel="preload" as="script" href="living-map.js?v=5">
 <link rel="preload" as="script" href="map-frame.js?v=4">
 <link rel="preload" as="script" href="page-parts.js?v=1">
-<link rel="preload" as="script" href="wind-solar.js?v=2">
+<link rel="preload" as="script" href="wind-solar.js?v=3">
 </head>
 <body class="nl-page">
 <!-- energy-menu -->
@@ -100,7 +100,8 @@
 
 <section class="nl-band" aria-labelledby="wsMoreTitle"><div class="nl-in">
   <h2 id="wsMoreTitle" style="margin-bottom:26px">Plants, hourly figures and sources</h2>
-  <p><a class="nl-more" href="solar-wind.html#renew-inventory">Lists of wind and solar plants</a></p><p><a class="nl-more" href="solar-wind.html#renew-generation">Hour by hour in Denmark, Finland and US grid areas</a></p>
+  <p><a class="nl-more" href="solar-wind.html#renew-generation">Hour by hour in Denmark, Finland and US grid areas</a></p>
+  <details class="np-fold" id="wsPlants"><summary>Find a wind or solar plant</summary><div><p id="wsPlantSay" role="status">Loading the lists.</p><label class="np-field" style="margin-top:16px">Country or state<select id="wsPlantAt"></select></label><label class="np-field" style="margin-top:16px">Wind or sun<select id="wsPlantKind"><option value="">Both</option><option value="Wind">Wind</option><option value="Solar">Sun</option></select></label><label class="np-field" style="margin-top:16px">Name<input id="wsPlantFind" type="search" autocomplete="off"></label><p id="wsPlantEvery" hidden><label><input type="checkbox" id="wsPlantAll"> Also show planned, stopped and closed ones</label></p><div id="wsPlantTable"></div><button type="button" class="np-btn" id="wsPlantMore" hidden>Show more</button><p class="nl-src" id="wsPlantSrc"></p></div></details>
   <details class="np-fold" id="wsSources"><summary>Sources and method</summary><div><dl class="np-facts">
     <div><dt>Countries and regions</dt><dd>Ember, <a href="https://ember-energy.org/data/yearly-electricity-data/">yearly</a> and <a href="https://ember-energy.org/data/monthly-electricity-data/">monthly</a> figures, CC BY 4.0. They can be estimates and can be changed later. A region is never added to its countries.</dd></div>
     <div><dt>Norway’s areas</dt><dd><a href="https://www.ssb.no/en/statbank1/table/14093">Statistics Norway, table 14093</a>. It counts sun only when the power reaches the grid, so it is lower than Ember’s figure. We never compare the two.</dd></div>

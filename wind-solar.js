@@ -31,7 +31,13 @@
   function season(m) { return Array.from({ length: 12 }, (_, i) => ['w', 's'].map(k => { const v = m.slice(-36).filter(r => +r.p.slice(5) === i + 1 && num(r[k])).map(r => r[k]); return v.length >= 2 ? v.reduce((a, b) => a + b, 0) / v.length : null; })); }
   // every country with its newest year that has a share; the two are added only when both are there, else the one is shown alone
   function table(E) { return ((E && E.yearly && E.yearly.geographies) || []).filter(q => emberId(q) === q.code).map(q => { const r = q.rows.filter(x => (x.wind && num(x.wind.share)) || (x.solar && num(x.solar.share))).pop(); if (!r) return null; const w = r.wind ? val(r.wind.share) : null, s = r.solar ? val(r.solar.share) : null; return { id: q.code, k: TWO[q.code] || null, name: R.label(q.name), year: r.period, w, s, both: (w || 0) + (s || 0), one: w == null || s == null }; }).filter(Boolean).sort((a, b) => b.both - a.both); }
-  const api = { ember, norway, state, twelve, season, table, fill, TWO };
+  // Single plants of one list: by default only those the source calls in use (home), by name, id and kind; largest first, no size last
+  const LISTS = { wri: ['The world', 'Built after 2020 is missing, and some may have closed since.'], eia: ['United States', 'One line is one unit, so a large plant can have several.'], repd: ['Great Britain', 'A register of projects. Some stand in it twice.'] };
+  function plants(rows, o) {
+    const q = (o.find || '').trim().toLowerCase(), all = (rows || []).filter(r => r && r.name && (r.technology === 'Wind' || r.technology === 'Solar'));
+    return all.filter(r => (o.every || !o.home || r.status === o.home) && (!o.kind || r.technology === o.kind) && (!q || r.name.toLowerCase().includes(q))).sort((x, y) => (val(y.mw) == null ? -1 : y.mw) - (val(x.mw) == null ? -1 : x.mw) || x.name.localeCompare(y.name));
+  }
+  const api = { ember, norway, state, twelve, season, table, fill, plants, LISTS, TWO };
   if (node) { module.exports = api; return; }
 
   /* ---------- the page ---------- */
@@ -95,6 +101,26 @@
   function choose(id, map) { S.id = id; $('wsPick').value = id; try { localStorage.setItem(KEY, id); } catch { /* private window */ } const u = new URL(location.href); u.searchParams.set('place', id); history.replaceState(null, '', u); need(from(id)); one(); if (!map && S.T.some(r => r.id === id && r.k)) frame.country(S.T.find(r => r.id === id).k); }
   function draw() { if (S.em && !S.T.length) { S.T = table(S.em); S.pop = new Set(S.em.yearly.geographies.filter(q => { const r = q.rows[q.rows.length - 1], w = r && r.wind, s = r && r.solar; return (w && w.twh >= 5) || (s && s.twh >= 5); }).map(q => q.code)); options(); } frame.update(); one(); all(); areas(); }
   { let saved = null; try { saved = localStorage.getItem(KEY); } catch { /* private window */ } const u = new URLSearchParams(location.search).get('place'), id = u && (/^R:/.test(u) ? u : u.toUpperCase()); S.id = id || saved || 'NOR'; }
+  /* ---------- single plants: two files, fetched when the part is opened and a place is chosen ---------- */
+  const PL = { doc: undefined, path: '', rows: null, lost: false, show: 25 };
+  async function plantPart() {
+    if (!$('wsPlants').open) return;
+    if (PL.doc === undefined) {
+      PL.doc = null; try { const d = await NordlData.json('data/solar-wind-v1.json'); if (d.schema_version === 1 && Array.isArray(d.sources)) PL.doc = d.sources.filter(x => LISTS[x.id]); } catch { /* said below */ }
+      if (!PL.doc) { PL.doc = undefined; return words('wsPlantSay', 'The lists could not be loaded. Close and open this part to try again.'); }
+      const named = (x, r) => (x.id === 'eia' && STATE[r] ? STATE[r] : r);
+      $('wsPlantAt').innerHTML = '<option value="">Choose a place</option>' + ['wri', 'repd', 'eia'].map(id => PL.doc.find(x => x.id === id)).filter(Boolean).map(x => `<optgroup label="${esc(LISTS[x.id][0])}, list from ${esc(x.release.split(' ')[0])}">${x.geographies.map(q => [named(x, q.region), q]).sort((m, n) => m[0].localeCompare(n[0])).map(([n, q]) => `<option value="${esc(q.path)}">${esc(n)}</option>`).join('')}</optgroup>`).join('');
+      words('wsPlantSay', 'Choose a place to see its plants, largest first.');
+    }
+    const path = $('wsPlantAt').value; if (!path) { PL.path = ''; ['wsPlantTable', 'wsPlantSrc'].forEach(i => put(i, '')); $('wsPlantMore').hidden = true; if (PL.doc) words('wsPlantSay', 'Choose a place to see its plants, largest first.'); return; }
+    if (path !== PL.path) { PL.path = path; PL.rows = null; PL.show = 25; words('wsPlantSay', 'Loading the plants.'); put('wsPlantTable', ''); put('wsPlantSrc', ''); $('wsPlantMore').hidden = true; let d = null; try { d = await NordlData.json(path); } catch { /* said below */ } if (PL.path !== path) return; if (!d || !Array.isArray(d.rows)) { PL.path = ''; return words('wsPlantSay', 'This list could not be loaded. Choose the place again to try once more.'); } PL.rows = d.rows; }
+    if (!PL.rows) return; const x = PL.doc.find(q => q.geographies.some(p => p.path === path)), a = plants(PL.rows, { find: $('wsPlantFind').value, kind: $('wsPlantKind').value, every: $('wsPlantAll').checked, home: x.default_status }), many = x.id !== 'wri';
+    $('wsPlantEvery').hidden = !many; words('wsPlantSay', a.length ? `${n0(a.length)} ${a.length === 1 ? 'line' : 'lines'} in the list. ${LISTS[x.id][1]}` : 'Nothing in the list for this choice.');
+    put('wsPlantTable', a.length ? N.table('Full power in MW. It is not what the plant makes now', ['Name', 'Kind', 'Full power, MW', ...(many ? ['Said by the source'] : []), 'On the map'], a.slice(0, PL.show).map(r => [esc(r.name), r.technology === 'Wind' ? 'Wind' : 'Sun', num(r.mw) ? dec(r.mw) : 'not given', ...(many ? [esc(r.status.replace(/_/g, ' '))] : []), Array.isArray(r.coordinates) && r.coordinates.every(num) ? `<a href="map.html?layers=plants#map=12/${r.coordinates[1]}/${r.coordinates[0]}" aria-label="${esc(r.name)} on the map">See it</a>` : 'no place'])) : '');
+    $('wsPlantMore').hidden = a.length <= PL.show; put('wsPlantSrc', `List from ${esc(x.release)}. <a href="${esc(x.source)}">${esc(x.attribution.replace(/[.]$/, ""))}</a>. <a href="${esc(x.rights)}">Terms</a>.`);
+  }
+  $('wsPlants').addEventListener('toggle', plantPart); ['wsPlantAt', 'wsPlantKind', 'wsPlantAll'].forEach(i => $(i).addEventListener('change', () => { PL.show = 25; plantPart(); })); $('wsPlantFind').addEventListener('input', () => { PL.show = 25; plantPart(); }); $('wsPlantMore').addEventListener('click', () => { PL.show += 50; plantPart(); });
+  if (location.hash === '#wsPlants') { $('wsPlants').open = true; requestAnimationFrame(() => $('wsPlants').scrollIntoView({ behavior: 'instant' })); }
   options(); $('wsPick').addEventListener('change', e => choose(e.target.value)); $('wsFind').addEventListener('input', all); $('wsMore').addEventListener('click', () => { S.more = true; all(); });
   document.addEventListener('click', e => { const to = e.target.closest('[data-to]'), b = e.target.closest('[data-save]'); if (e.target.closest('[data-again]')) { S[from(S.id)] = undefined; need(from(S.id)); one(); }
     if (to && !(e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); choose(to.dataset.to); $('wsPick').focus({ preventScroll: true }); $('wsPlace').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); } if (!b) return;
