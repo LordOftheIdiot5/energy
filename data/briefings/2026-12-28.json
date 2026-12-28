@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "date": "2026-12-28",
- "generated": "2026-12-28T06:26:41Z",
+ "generated": "2026-12-28T12:56:42Z",
  "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
  "stories": [
   {
@@ -118,7 +118,7 @@
    "source": "GIE AGSI",
    "sourceUrl": "https://agsi.gie.eu/",
    "asOf": "2026-12-27",
-   "ageNote": "as of 27 Dec · 30 h ago",
+   "ageNote": "as of 27 Dec · 36 h ago",
    "estimate": false,
    "link": {
     "href": "#overview",
@@ -174,18 +174,29 @@
    "type": "tomorrow",
    "topic": "tomorrow",
    "score": 0.0,
-   "title": "Tomorrow's prices come after the noon auction",
-   "detail": "Day-ahead prices for 29 Dec are published around 12:45 CET; this briefing adds them at 12:50 UTC.",
-   "source": "Nord Pool day-ahead auction",
-   "sourceUrl": null,
-   "asOf": null,
+   "title": "Tomorrow in Norway and Sweden: €32/MWh to €148/MWh",
+   "detail": "Day-ahead averages for 29 Dec run from Norway NO4 at €32/MWh to Norway NO5 at €148/MWh, whose dearest hour is €155/MWh at 11:00 UTC; across these 9 zones that is 29% above today.",
+   "source": "Day-ahead prices: Hva koster strømmen (Nord Pool)",
+   "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2026/12-29_NO5.json",
+   "asOf": "2026-12-29",
    "ageNote": null,
    "estimate": false,
    "link": {
     "href": "#day",
     "label": "Hourly prices"
    },
-   "pending": true,
+   "zones": [
+    "NO1",
+    "NO2",
+    "NO3",
+    "NO4",
+    "NO5",
+    "SE1",
+    "SE2",
+    "SE3",
+    "SE4"
+   ],
+   "value": 148.31,
    "rank": 5
   }
  ],
