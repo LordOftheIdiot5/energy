@@ -19,6 +19,55 @@ def saved(ident):
     return {name: (SAMPLES / f"{ident}-{name}.txt").read_text(encoding="utf-8") for name in po.SOURCES[ident]["ask"]}
 
 
+def tensio_answers(now=(), planned=()):
+    base = {"num_ab": 20, "num_ab_regained": 0, "starttime": 1798041600000, "timelimit": 1798052400000, "municipal_txt": "INDRE FOSEN", "reason_txt": None, "type_txt": "Driftsforstyrrelse"}
+    page = lambda rows: json.dumps({"features": [{"attributes": {**base, **r}} for r in rows]})
+    return {"ts-now": page(now), "ts-planned": page(planned), "tn-now": page([]), "tn-planned": page([])}
+
+
+class Norway(unittest.TestCase):
+    """Tensio: by municipality only. The rows are made here; no real cut is kept in the tests."""
+    SEEN = "2026-12-23T16:30:00Z"
+
+    def test_asks_only_for_what_is_shown(self):
+        self.assertEqual(len(po.NORWAY["ask"]), 4)
+        for url in po.NORWAY["ask"].values():
+            self.assertIn("returnGeometry=false", url)
+            for never in ("eventid", "original_wkt", "user", "customer_web_text", "outFields=*", "/1/", "/3/"):
+                self.assertNotIn(never, url)
+
+    def test_rows(self):
+        later = {"num_ab": 0, "starttime": 1798441200000, "timelimit": 1798455600000, "type_txt": "Utkobling", "municipal_txt": "Rennebu", "reason_txt": "Reparasjon"}
+        now, planned = po.tensio(tensio_answers([{}, {"num_ab": 3, "reason_txt": "Hos Ola Nordmann"}, {"num_ab": 0, "num_ab_regained": 40}, {"municipal_txt": None}], [later]), self.SEEN)
+        self.assertEqual([o["customers"] for o in now].count(20), 2)
+        few = [o for o in now if o["few"]]
+        self.assertEqual([(o["customers"], o["cause"]) for o in few], [(None, None)], "fewer than five is not a number, and free text is not kept")
+        self.assertEqual({o["municipality"] for o in now}, {"Indre Fosen", None})
+        self.assertEqual(planned, [{"kind": "planned", "municipality": "Rennebu", "customers": None, "few": False, "start": "2026-12-28T07:00:00Z", "expectedEnd": "2026-12-28T11:00:00Z", "cause": "repair"}])
+
+    def test_file(self):
+        doc = po.collect(lambda i: tensio_answers([{}], []) if i == "tensio" else saved(i), NOW)
+        po.validate(doc)
+        self.assertEqual((doc["norway"]["status"], len(doc["norway"]["now"]), doc["norway"]["readAt"]), ("ok", 1, self.SEEN))
+        for change in ({"customers": 3}, {"lon": 10.4}, {"municipality": "Street 4"}, {"cause": "Hos Ola"}):
+            bad = copy.deepcopy(doc)
+            bad["norway"]["now"][0].update(change)
+            with self.assertRaises(ValueError):
+                po.validate(bad)
+
+    def test_a_refusal_or_an_error_is_not_no_cuts(self):
+        def refused(i):
+            if i == "tensio":
+                raise OSError("403")
+            return saved(i)
+        broken = lambda i: {**tensio_answers(), "tn-now": '{"error":{"code":500}}'} if i == "tensio" else saved(i)
+        for answers in (refused, broken):
+            doc = po.collect(answers, NOW)
+            po.validate(doc)
+            self.assertEqual((doc["norway"]["status"], doc["norway"]["readAt"]), ("failed", None))
+            self.assertTrue(all(s["status"] == "ok" for s in doc["sources"]), "the UK is not touched")
+
+
 class Helpers(unittest.TestCase):
     def test_districts_never_a_full_postcode(self):
         self.assertEqual(po.districts(["TN18 4AB", "TN17 2", "TN17", "SW1P 2AA", "nonsense", None]), "SW1P, TN17, TN18")
@@ -105,8 +154,8 @@ class California(unittest.TestCase):
 
     def test_it_is_off_and_not_even_asked(self):
         asked = []
-        doc = po.collect(lambda ident: asked.append(ident) or saved(ident), NOW)
-        self.assertEqual(asked, ["ukpn", "npg", "nged", "ssen"])
+        doc = po.collect(lambda ident: asked.append(ident) or (tensio_answers() if ident == "tensio" else saved(ident)), NOW)
+        self.assertEqual(asked, ["ukpn", "npg", "nged", "ssen", "tensio"])
         for d in (doc, json.loads(FILE.read_text(encoding="utf-8"))):
             self.assertEqual({s["country"] for s in d["sources"]}, {"GB"})
             self.assertFalse([o for o in d["outages"] if o["source"] == "caloes"])
