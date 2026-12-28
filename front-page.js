@@ -69,7 +69,7 @@
     Object.assign(views.internet, { time: null, least: null, written: null, parts: null, scale: () => FIBRE, codes: () => { const d = fibre(); return d ? E.have(d).map(r => r.code) : Object.keys(st.geo.europe.anchors); }, value: k => { const d = fibre(); return d ? E.reach(d, k) : null; },
       note: () => 'Fibre: Eurostat, share of homes that can get it. We show no internet outages, because we have no source with clear terms.', means: () => 'Homes that can get fibre, as a share of all homes.', country: k => online(c, k), intro: () => ONLINE });
     const play = { get count() { return H().length; }, now: () => st.hour, playing: () => !!st.timer, set: i => c.hour(i), play: () => c.play(),
-      text: () => st.hour != null ? c.wl(H()[st.hour]) + ' UTC' : (last.old ? 'Latest figures, around ' + last.old.at : 'Latest figures') + (st.timer ? '' : `.\nPress play for ${H().length} hours`),
+      text: () => st.hour != null ? c.wl(H()[st.hour]) + ' UTC' : (frame && price() && last.Z.length ? 'Prices: this hour.\nPower flows: latest figures' + (last.old ? ', around ' + last.old.at : '') : last.old ? 'Latest figures, around ' + last.old.at : 'Latest figures') + (st.timer ? '' : `.\nPress play for ${H().length} hours`),
       note() { if (st.timer) return ''; if (st.left && st.hour == null) return c.leftText(); const m = st.hour != null && (st.marks || []).find(x => x.i === st.hour); return m ? m.detail + '.' : europe() && frame && price() ? c.priceNote().replace(/<[^>]+>/g, '').replace(/&[^;]+;/g, ' ') : ''; } };
     frame = api.frame = M.create($(c, '.fp-map'), { label: 'Europe’s energy now', views, codes: () => Object.keys(st.geo.europe.anchors).concat(BESIDE.filter(k => !st.geo.europe.anchors[k])), name: c.nameOf, load: c.load, still: c.reduceMotion, lost: c.lostFiles, time: play,
       flows: () => links(c, st.hour).F, flowNote: n => { const most = links(c, st.hour).most; return n && n >= .9 * most ? '' : W.flows(n, most, st.hour != null).replace('Lines: power between countries. ', ''); },
@@ -112,7 +112,7 @@
     if (V === 'plants') return { ...W.plants(year), figs: [[count(() => true), '', 'power plants'], [L ? n0(L.plants.reduce((a, p) => a + p[2], 0) / 1000) : wait, L ? 'GW' : '', `capacity in the ${year} list, not today’s production`], [count(p => p[3] === 0), '', 'wind farms'], [count(p => p[3] === 3), '', 'nuclear plants']] };
     if (V === 'flows') { const { F, most } = links(c, null), N = F.map(f => ({ ...f, from: c.nameOf(f.from), to: c.nameOf(f.to) })).sort((a, b) => b.mw - a.mw);
       return { ...W.moving(N, most), figs: N.slice(0, 3).map(f => [...M.power(f.mw), `${f.from} to ${f.to}`]).concat(N.length ? [[N.length, '', 'links with power moving']] : []) }; }
-    if (V === 'prices') return { ...W.prices(Z, nz), figs: ends(Z).map(z => [W.eur(z.eur), '', `per MWh, ${z.name}`]) };
+    if (V === 'prices') return { ...W.prices(Z, nz, !!britain(c)), figs: ends(Z).map(z => [W.eur(z.eur), '', `per MWh, ${z.name}`]) };
     if (V === 'ren') { const R = rows('ren'); return { ...W.renewables(R), figs: ends(R.filter((r, i) => i < 2 || !r.least)).map(fig('%')) }; }
     if (V === 'demand') { const R = rows('demand'); return { ...W.demand(R.map(r => ({ ...r, v: r.v * 1000 })), codes.length), figs: R.slice(0, 4).map(r => [...M.power(r.v * 1000), r.name]) }; }
     if (V === 'co2') { const R = rows('co2'); return { ...W.co2(R), figs: ends(R).reverse().map(fig('g')) }; }

@@ -43,9 +43,11 @@
   }
   // the zones that share the lowest or the highest price (as it is written): by name when they are few, else by number
   const tied = (Z, z) => { const a = Z.filter(q => eur(q.eur) === eur(z.eur)).map(q => q.name); return a.length > 3 ? `${a.length} price zones` : list(a); };
+  // a price that rounds to zero is seldom exactly zero, and may be just below it: say "about"
+  const about = (Z, z) => (Math.round(z.eur) === 0 && Z.some(q => Math.round(q.eur) === 0 && Math.abs(q.eur) >= .005) ? 'about ' : '') + eur(z.eur);
   function ends(Z, all) {
     const a = Z[0], b = Z[Z.length - 1]; if (!a || eur(a.eur) === eur(b.eur)) return '';
-    return `${Z.length < all ? `Among the ${Z.length} of ${all} price zones with a price this hour, power` : 'This hour, power'} is cheapest in ${tied(Z, a)} (${eur(a.eur)} per MWh) and dearest in ${tied(Z, b)} (${eur(b.eur)}).`;
+    return `${Z.length < all ? `Among the ${Z.length} of ${all} price zones with a price this hour, power` : 'This hour, power'} is cheapest in ${tied(Z, a)} (${about(Z, a)} per MWh) and dearest in ${tied(Z, b)} (${eur(b.eur)}).`;
   }
   function lead(f) {
     const out = [], Z = f.zones || [];
@@ -107,10 +109,11 @@
     const R = byMost(rows), title = 'How clean is the power?', what = 'CO₂ for each kWh made, our estimate from the fuels in use.'; if (R.length < 3) return { title, lead: what };
     const a = R[R.length - 1], b = R[0]; return { title, lead: `${what} Lowest in ${the(a.name)} (${n0(a.v)} g), highest in ${the(b.name)} (${n0(b.v)} g).` };
   }
-  function prices(Z, all) {
+  // index: true when Great Britain's index of short-term trades is on the same map; it is not a day-ahead price, so it is never ranked with the zones
+  function prices(Z, all, index) {
     if (!Z.length) return { title: 'What does power cost?', lead: 'We have no prices for this hour.' };
     const a = tied(Z, Z[0]), one = Z.filter(z => eur(z.eur) === eur(Z[0].eur)).length === 1;
-    return { title: one && Z.length > 1 ? `Power is cheapest in ${a}` : 'What does power cost?', lead: ends(Z, all) || `The price is ${eur(Z[0].eur)} per MWh in ${tied(Z, Z[0])}.` };
+    return { title: one && Z.length > 1 ? `Power is cheapest in ${a}` : 'What does power cost?', lead: (ends(Z, all) || `The price is ${eur(Z[0].eur)} per MWh in ${tied(Z, Z[0])}.`) + (index ? ' Great Britain is not compared here: its figure is an index of short-term trades.' : '') };
   }
   // F: the lines drawn, [{ from, to, mw }] with names; most: how many borders there could be
   function moving(F, most) {

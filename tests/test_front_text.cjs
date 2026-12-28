@@ -90,6 +90,8 @@ test('demand, CO₂ and prices', () => {
   assert.match(T.demand(R(['Netherlands', 60000], ['France', 50000], ['Spain', 12000]), 3).title, /^The Netherlands uses/); assert.equal(T.demand(R(['Germany', 60010], ['France', 60000], ['Spain', 1]), 3).title, 'How much power is used?');
   assert.match(T.co2(R(['Poland', 600], ['Norway', 20], ['Spain', 100])).lead, /our estimate .* Lowest in Norway \(20 g\), highest in Poland \(600 g\)\.$/);
   assert.equal(T.prices(zones(-5, 40), 2).title, 'Power is cheapest in Zone 0'); assert.equal(T.prices(zones(1, 1, 40), 3).title, 'What does power cost?'); assert.match(T.prices([], 44).lead, /no prices for this hour/); assert.match(T.prices(zones(50), 44).lead, /^The price is €50 per MWh in Zone 0/);
+  assert.match(T.prices(zones(-0.11, 0.43, 40), 3, true).lead, /cheapest in Zone 0 and Zone 1 \(about €0 per MWh\) .* Great Britain is not compared here: its figure is an index of short-term trades\.$/);
+  assert.match(T.prices(zones(0, 40), 2).lead, /cheapest in Zone 0 \(€0 per MWh\)/); assert.doesNotMatch(T.prices(zones(3, 40), 2).lead, /Great Britain|about/);
 });
 test('flows between countries, and none', () => {
   const F = [{ from: 'France', to: 'Spain', mw: 3000 }, { from: 'Germany', to: 'Netherlands', mw: 3800 }]; assert.equal(T.moving(F, 2).title, 'The largest flow goes from Germany to the Netherlands'); assert.match(T.moving(F, 50).lead, /Only 2 of 50 borders/);
