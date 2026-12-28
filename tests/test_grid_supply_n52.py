@@ -26,5 +26,5 @@ class GridSupply(unittest.TestCase):
   for v in ("2,820","119","34,000","12–30","KONČAR","Hammond Power Solutions","Cleveland-Cliffs","not commissioned capacity"):
    self.assertIn(v,s)
   self.assertIn('href="grid-supply.html"',(ROOT/"index.html").read_text())
-  self.assertIn('href="grid-supply.html"',(ROOT/"us-grid.html").read_text())
+  self.assertIn('href="grid-supply-chains.html"',(ROOT/"us-grid.html").read_text())
 if __name__=="__main__":unittest.main()
