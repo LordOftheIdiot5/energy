@@ -24,7 +24,21 @@ function validate(d){
   const REGION = { CAL: 'California', CAR: 'The Carolinas', CENT: 'Central', FLA: 'Florida', MIDA: 'Mid-Atlantic', MIDW: 'Midwest', NE: 'New England', NW: 'Northwest', NY: 'New York', SE: 'Southeast', SW: 'Southwest', TEN: 'Tennessee', TEX: 'Texas' };
   // how far the use was from the forecast of the day before, or null when the forecast has holes
   const miss = r => (!fin(r.forecastErrorMWh) || !(r.forecastMWh > 0) ? null : { gwh: gwh(Math.abs(r.forecastErrorMWh)), text: `${(Math.abs(r.forecastErrorMWh) / r.forecastMWh * 100).toFixed(1)} % ${r.forecastErrorMWh < 0 ? 'less' : 'more'} than` });
-  const api = { validate, gw, gwh, miss, label, REGION };
+  // wind and sun by hour for one operator, or null. A kind the operator does not report stays null, never zero; an hour with a hole stays a hole
+  const KINDS = { wind: ['windWithoutStorageMW', 'windWithStorageMW'], sun: ['solarWithoutStorageMW', 'solarWithStorageMW'] };
+  function windSun(d, r) {
+    const p = d.renewableGeneration, a = p && p.schemaVersion === 1 && p.dataStatus === 'preliminary_reported_values' && p.units === 'MW' && p.date === d.date && p.sourceSha256 === d.sourceSha256 && Array.isArray(p.authorities) ? p.authorities.find(x => x.code === r.code) : null;
+    if (!a || !Array.isArray(a.hourly) || a.hourly.length !== 24 || a.hourly.some((h, i) => h.hourEndingUtc !== r.hourly[i].hourEndingUtc)) return null;
+    const one = keys => { const told = keys.filter(k => a.hourly.some(h => fin(h[k]))); if (!told.length) return null;
+      const v = a.hourly.map(h => (told.every(k => fin(h[k])) ? told.reduce((q, k) => q + h[k], 0) : null)), whole = v.every(fin), sum = whole ? v.reduce((q, x) => q + x, 0) : null;
+      return { v, sum, share: whole && r.generationMWh > 0 ? sum / r.generationMWh * 100 : null, store: told.includes(keys[1]) }; };
+    const o = { wind: one(KINDS.wind), sun: one(KINDS.sun) }; return o.wind || o.sun ? o : null;
+  }
+  function windSunText(o) {
+    const part = (q, w) => (!q ? `The operator reports no figure for ${w}.` : q.sum == null ? `Some hours have no figure for ${w}, so there is no sum for the day.` : q.v.every(x => x === 0) ? `The operator reports zero ${w} for the whole day.` : `${w === 'wind' ? 'Wind' : 'Sun'} made ${gwh(q.sum)}${q.share == null ? '' : `, ${q.share > 0 && q.share < 1 ? 'less than 1' : Math.round(q.share)} % of what was made in the area`}.`);
+    return `${part(o.wind, 'wind')} ${part(o.sun, 'sun')}`;
+  }
+  const api = { validate, gw, gwh, miss, label, REGION, windSun, windSunText };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
 
   /* ---------- the page ---------- */
@@ -49,13 +63,18 @@ function validate(d){
     const opt = r => `<option value="${esc(r.code)}">${esc(label(r))}</option>`; if (s.options.length !== l.length) s.innerHTML = `<optgroup label="The seven large markets">${l.filter(r => r.coreMarket).map(opt).join('')}</optgroup><optgroup label="Other operators">${l.filter(r => !r.coreMarket).map(opt).join('')}</optgroup>`; s.disabled = false; s.value = S.code;
   }
   function draw() {
-    frame.update(); if (!S.d) { if (S.d === null) { $('status').textContent = 'No approved figures for the US grid are here right now. We show nothing instead of a guess. EIA has its own page, linked at the bottom.'; for (const i of ['usAnswer', 'usHours', 'usDays', 'usTop', 'usTable', 'usAll']) $(i).innerHTML = ''; $('authority').disabled = true; $('authority').innerHTML = '<option>Not available</option>'; $('usAgain').hidden = false; } return; }
+    frame.update(); if (!S.d) { if (S.d === null) { $('status').textContent = 'No approved figures for the US grid are here right now. We show nothing instead of a guess. EIA has its own page, linked at the bottom.'; for (const i of ['usAnswer', 'usHours', 'usWind', 'usWindSay', 'usWindSrc', 'usDays', 'usTop', 'usTable', 'usAll']) $(i).innerHTML = ''; $('authority').disabled = true; $('authority').innerHTML = '<option>Not available</option>'; $('usAgain').hidden = false; } return; }
     choices(); $('usAgain').hidden = true; const r = now(), h = r.hourly, off = miss(r);
     $('usAnswer').innerHTML = `<p class="np-big"><b>${esc(label(r))} used ${gwh(r.demandMWh)} on ${day(S.d.date)}.</b> ${off ? `That was ${off.text} the operator had expected the day before.` : 'The operator gave no complete forecast for the day.'}</p><div class="np-figs"><div><b>${gw(r.peakDemandMW)}</b><span>highest use</span><small>In the hour that ended at ${clock(r.peakHourEndingUtc)} UTC.</small></div><div><b>${gwh(r.demandMWh)}</b><span>used in 24 hours</span></div><div><b>${gwh(r.generationMWh)}</b><span>made in the area</span><small>The difference is traded with neighbours. The figures do not always add up.</small></div>${off ? `<div><b>${off.gwh}</b><span>away from the forecast</span><small>This is not a lack of power.</small></div>` : ''}</div>`;
     P.plot($('usHours'), { n: 24, label: `${label(r)}: power by the hour, GW`, start: h.findIndex(x => x.hourEndingUtc === r.peakHourEndingUtc), series: [{ v: h.map(x => x.demandMW / 1000), c: C.use, w: 3 }, { v: h.map(x => x.generationMW / 1000), c: C.made }, { v: h.map(x => (fin(x.forecastMW) ? x.forecastMW / 1000 : null)), c: C.plan, d: '7 5' }], ticks: h.map((x, i) => [i, clock(x.hourEndingUtc)]).filter((q, i) => i % 6 === 5 || !i),
       say: i => `<b>The hour to ${clock(h[i].hourEndingUtc)} UTC</b>: used ${gw(h[i].demandMW)}, made ${gw(h[i].generationMW)}, forecast ${fin(h[i].forecastMW) ? gw(h[i].forecastMW) : 'not given'}.` });
+    const W = windSun(S.d, r), mw = (q, i) => (q && fin(q.v[i]) ? gw(q.v[i]) : 'not given'); $('usWindKey').hidden = !W;
+    $('usWindSay').innerHTML = W ? `<b>${esc(windSunText(W))}</b>` : 'We have no wind or sun figures for this operator that day.';
+    if (W) P.plot($('usWind'), { n: 24, label: `${label(r)}: wind and sun by the hour, GW`, start: 23, series: [W.wind && { v: W.wind.v.map(x => (x == null ? null : x / 1000)), c: C.use, w: 3 }, W.sun && { v: W.sun.v.map(x => (x == null ? null : x / 1000)), c: C.plan, w: 3 }].filter(Boolean), ticks: h.map((x, i) => [i, clock(x.hourEndingUtc)]).filter((q, i) => i % 6 === 5 || !i),
+      say: i => `<b>The hour to ${clock(h[i].hourEndingUtc)} UTC</b>: wind ${mw(W.wind, i)}, sun ${mw(W.sun, i)}.` }); else $('usWind').innerHTML = '';
+    $('usWindSrc').textContent = `GW, as the operator reports it.${W && ((W.sun && W.sun.store) || (W.wind && W.wind.store)) ? ' Plants built together with batteries are counted in. Their figure can go below zero while the batteries charge.' : ''} Small solar panels on roofs are normally not in these figures.`;
     const D = r.daily; P.plot($('usDays'), { n: D.length, label: `${label(r)}: power by the day, GWh`, start: D.length - 1, series: [{ v: D.map(x => x.demandMWh / 1000), c: C.use, bars: true }, { v: D.map(x => x.generationMWh / 1000), c: C.made }], ticks: D.map((x, i) => [i, short(x.date)]).filter((q, i) => i % 3 === 0), say: i => `<b>${day(D[i].date)}</b>: used ${gwh(D[i].demandMWh)}, made ${gwh(D[i].generationMWh)}.` });
-    $('usTable').innerHTML = P.table(`${esc(label(r))}, ${day(S.d.date)}, MW`, ['Hour to, UTC', 'Used', 'Forecast', 'Made', 'Exchange, as EIA gives it'], h.map(x => [clock(x.hourEndingUtc), x.demandMW, x.forecastMW, x.generationMW, x.interchangeMW].map((v, i) => (i ? fin(v) ? n0(v) : 'not given' : v))));
+    $('usTable').innerHTML = P.table(`${esc(label(r))}, ${day(S.d.date)}, MW`, ['Hour to, UTC', 'Used', 'Forecast', 'Made', 'Wind', 'Sun', 'Exchange, as EIA gives it'], h.map((x, i) => [clock(x.hourEndingUtc), x.demandMW, x.forecastMW, x.generationMW, W && W.wind && W.wind.v[i], W && W.sun && W.sun.v[i], x.interchangeMW].map((v, i) => (i ? fin(v) ? n0(v) : 'not given' : v))));
     const l = S.d.authorities.slice().sort((a, b) => b.peakDemandMW - a.peakDemandMW); $('usTop').innerHTML = P.rank(l.slice(0, 10).map(q => [label(q), q.peakDemandMW, gw(q.peakDemandMW), q.code === r.code ? 'var(--nl-sun)' : C.use]));
     $('usAll').innerHTML = P.table(`All ${l.length} operators with complete figures, ${day(S.d.date)}`, ['Operator', 'Part of the country', 'Highest use, GW', 'Used, GWh', 'Made, GWh'], l.map(q => [esc(label(q)), esc(REGION[q.region] || q.region), n1(q.peakDemandMW / 1000), n0(q.demandMWh / 1000), n0(q.generationMWh / 1000)]));
     const age = (Date.now() - Date.parse(S.d.date + 'T00:00:00Z')) / 864e5, hours = Math.max(0, Math.floor((Date.now() - Date.parse(S.d.retrievedAt)) / 36e5));
@@ -68,6 +87,6 @@ function validate(d){
   }
   $('authority').addEventListener('change', () => { S.code = $('authority').value; const u = new URL(location.href); u.searchParams.set('operator', S.code); history.replaceState(null, '', u); draw(); });
   $('usAgain').addEventListener('click', load); addEventListener('pageshow', () => { if (S.d) choices(); });
-  $('usSave').addEventListener('click', () => { const r = now(); if (r) P.csv(`nordl-us-grid-${r.code}-${S.d.date}.csv`, ['hour_ending_utc', 'demand_mw', 'forecast_mw', 'generation_mw', 'interchange_mw_as_reported', 'source'], r.hourly.map(x => [x.hourEndingUtc, x.demandMW, x.forecastMW, x.generationMW, x.interchangeMW, 'EIA-930, preliminary'])); });
+  $('usSave').addEventListener('click', () => { const r = now(), W = r && windSun(S.d, r); if (r) P.csv(`nordl-us-grid-${r.code}-${S.d.date}.csv`, ['hour_ending_utc', 'demand_mw', 'forecast_mw', 'generation_mw', 'interchange_mw_as_reported', 'wind_mw', 'solar_mw', 'source'], r.hourly.map((x, i) => [x.hourEndingUtc, x.demandMW, x.forecastMW, x.generationMW, x.interchangeMW, W && W.wind ? W.wind.v[i] : null, W && W.sun ? W.sun.v[i] : null, 'EIA-930, preliminary'])); });
   load();
 })(typeof window === 'object' ? window : globalThis);
