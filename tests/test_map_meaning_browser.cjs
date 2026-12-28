@@ -55,7 +55,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
         if (on) { assert.ok(card.indexOf('£40') >= 0 && card.indexOf('£40') < card.indexOf('€50'), page + ': pounds first'); assert.match(card, /converted with the ECB rate of/); assert.match(card, /Index of short-term trades, not a day-ahead price/); assert.ok(drawn.includes('£40 (€50) index'), page + ': ' + drawn.join(' | ')); }
         else assert.doesNotMatch(card, /£/, page);
       }
-      assert.equal(seen[0], seen[1], page + ': the lists and averages are the same with and without the index'); assert.deepEqual(errors, [], page); await p.close();
+      const LEFT = ' Great Britain is not compared here: its figure is an index of short-term trades.', bare = seen.map(x => x.replace(LEFT, '')), told = seen.filter(x => x.includes(LEFT)).length; assert.equal(told, page.startsWith('index.html') ? 1 : 0, page + ': the front page says that the index is not compared, only when it is shown'); assert.equal(bare[0], bare[1], page + ': the lists and averages are the same with and without the index'); assert.deepEqual(errors, [], page); await p.close();
     } ok('Great Britain’s index');
     // borders of countries we have no other figures for are drawn, and their cards say what is known and what is missing
     { const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }), errors = []; p.on('pageerror', e => errors.push(e.message + (e.stack || '').split('\n').slice(1, 3).join(' '))); const at = new Date(Date.now() - 90 * 6e4).toISOString(), far = [['HU', 'UA'], ['BG', 'TR'], ['RO', 'MD'], ['ME', 'XK'], ['IT', 'MT']];
