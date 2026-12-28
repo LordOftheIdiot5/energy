@@ -24,7 +24,7 @@
 (function (g) {
   'use strict';
   const SEA = '#07121e', FUEL = ['#4fe3c1', '#ffd84d', '#4aa8ff', '#ff6fc4', '#ff9a4d', '#c98a6a', '#e0604a', '#9ad35a', '#b9c6d6'], GREY = '#22303f', PLAIN = '#14304a', OUTSIDE = '#122234';
-  const ORDER = ['NO', 'SE', 'FI', 'FR', 'ES', 'DE', 'PL', 'IT', 'RO', 'IE', 'GB', 'GR', 'PT', 'AT', 'BG', 'CZ', 'HU', 'LT', 'DK', 'CH', 'NL', 'BE', 'SK', 'HR', 'RS', 'EE', 'LV', 'SI', 'BA', 'AL', 'MK', 'ME', 'UA', 'TR', 'MD', 'LU'], NARROW = 1080, EUROPE = [28, 92, 750, 990], MOST = 14, LEAST = .7;
+  const ORDER = ['NO', 'SE', 'FI', 'FR', 'ES', 'DE', 'PL', 'IT', 'RO', 'IE', 'GB', 'GR', 'PT', 'AT', 'BG', 'CZ', 'HU', 'LT', 'DK', 'CH', 'NL', 'BE', 'SK', 'HR', 'RS', 'EE', 'LV', 'SI', 'BA', 'AL', 'MK', 'ME', 'UA', 'TR', 'MD', 'LU', 'XK', 'CY', 'MT'], ISLE = { CY: [900, 971, 878, 922], MT: [510, 994, 506, 514] }, NARROW = 1080, EUROPE = [28, 92, 750, 990], MOST = 14, LEAST = .7;
   // the same sum as project() in scripts/build_living_map.py (tests/test_living_map.cjs compares them)
   function project(lon, lat) {
     const R = Math.PI / 180, l = (lon - 13) * R, p = lat * R, o = 53 * R, k = Math.sqrt(2 / (1 + Math.sin(o) * Math.sin(p) + Math.cos(o) * Math.cos(p) * Math.cos(l))) * 1450;
@@ -174,10 +174,13 @@
       const mine = taken.slice(), at = P.at.map(q => [screen(project(q[0], q[1])), q[2]]).filter(([p]) => p[0] > 24 && p[1] > 12 && p[0] < W - 24 && p[1] < H - 12); if (at.length < 2 || !at.every(([p, s]) => room(mine, p[0], p[1], x.measureText(s).width, 18, W, H))) return false;
       taken.push(...mine.slice(taken.length)); at.forEach(([p, s]) => { x.strokeText(s, ...p); x.fillText(s, ...p); put++; }); return true;
     }
+    function beside(i, w) {   // a small island: its text stands in the sea, under it, to the left or to the right
+      const [u, v] = screen([i[0], i[1]]), l = screen([i[2], i[1]])[0], r = screen([i[3], i[1]])[0], up = 14 * k; return [[u, v + 11], [l - w / 2 - 5, v - up], [r + w / 2 + 5, v - up]];
+    }
     function texts(flows) {   // a whole continent on a phone: fewer texts, with air around them
       const taken = written.slice(), font = getComputedStyle(canvas).fontFamily, n = narrow(), few = n && cam[2] <= 1.3; put = 0; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
       if (europe() && S.colours && S.base) { x.font = `600 ${n ? 14 : 15}px ${font}`; x.lineWidth = 4; x.strokeStyle = '#07121ee6'; x.fillStyle = '#fff';
-        for (const c of ORDER) { const P = S.parts && S.parts[c], at = S.base.at[c], s = P ? P.all : S.labels[c]; if (P && !(flows && S.selected && c !== S.selected) && several(P, taken)) continue; if (s == null || !at || (flows && S.selected && c !== S.selected)) continue; const p = screen(at); if (flows) p[1] += 16; if (!room(taken, p[0], p[1], x.measureText(s).width + (few ? 14 : 0), few ? 34 : 18, W, H)) continue; x.strokeText(s, ...p); x.fillText(s, ...p); put++; } }
+        for (const c of ORDER) { const P = S.parts && S.parts[c], at = S.base.at[c], s = P ? P.all : S.labels[c]; if (P && !(flows && S.selected && c !== S.selected) && several(P, taken)) continue; if (s == null || !at || (flows && S.selected && c !== S.selected)) continue; const w = x.measureText(s).width, p = (ISLE[c] ? beside(ISLE[c], w) : [screen(at)]).find(q => { if (flows && !ISLE[c]) q[1] += 16; return room(taken, q[0], q[1], w + (few ? 14 : 0), few ? 34 : 18, W, H); }); if (!p) continue; x.strokeText(s, ...p); x.fillText(s, ...p); put++; } }
       if (!flows || (few && put && !S.selected)) return; const every = S.numbers === 'all' || cam[2] >= 2.6; x.font = `600 14px ${font}`;
       for (const f of bySize) { if (!(S.selected ? bright(f) : every || f.mw >= (cam[2] > 1.15 && !n ? 900 : 1900))) continue; const w = x.measureText(f.text).width + 14;
         for (const u of [.5, .38, .62, .28, .72, .2, .8]) { const p = screen(along(f, u)); if (!room(taken, p[0], p[1], w, 24, W, H)) continue; x.fillStyle = '#04101cf2'; x.beginPath(); x.roundRect(p[0] - w / 2, p[1] - 12, w, 24, 8); x.fill(); x.fillStyle = '#e8fbff'; x.fillText(f.text, p[0], p[1] + 1); put++; break; } }

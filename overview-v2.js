@@ -486,7 +486,7 @@ ${rest.length ? `<div class="ov2-brief-cards">${cards.map(card).join('')}</div>`
     tips = [];
     // Without the Europe file only a few countries are left, and without energy.json at most a few stored prices:
     // no European total, line or cheapest zone is made from them
-    const isEU = st.view === 'europe', noEU = isEU && lost('eg'), Z = lost('en') ? [] : st.d.zones, S = noEU ? [] : st.d.series, T = europeNow();
+    const isEU = st.view === 'europe', noEU = isEU && lost('eg'), onMap = st.geo.europe.zones || {}, Z = lost('en') ? [] : st.d.zones.filter(z => onMap[z.zone]), S = noEU ? [] : st.d.series, T = europeNow();
     if (noEU) T.ren = T.co2 = null;
     const cheap = Z[0], dear = Z[Z.length - 1];
     const X = window.OvInsights, euCodes = Object.keys(st.geo.europe.anchors), times = {};

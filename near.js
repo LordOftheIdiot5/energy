@@ -72,52 +72,87 @@
     if (!live) return own();
     const mine = await Promise.race([own(), late(8000)]).catch(() => null); return mine && age(mine) < age(live) ? mine : live;
   }
-  let data = null, places = [], here = null, all = new Set();      // here: { at, name, own }: own when it is the visitor's own position
-  const label = p => `${p[0]}, ${p[1]}`;
-  const link = x => x.page === false ? `<small>Case number ${esc(x.case)} at NVE, without a page of its own.</small>` : x.page === null ? `<a href="https://www.nve.no/konsesjon/konsesjonssaker/" target="_blank" rel="noopener">NVE's list of cases ↗</a> <small>Case number ${esc(x.case)}</small>` : /^https:\/\/(www|plannett)\.nve\.no\//.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${x.of === 'plan' ? 'Find the plan at NVE' : 'See the case at NVE'} ↗</a> <small>${x.of === 'plan' ? 'Plan' : 'Case'} number ${esc(x.case || x.id.slice(1))}</small>` : '';
-  const card = r => `<li class="nr-item"><h4 lang="no">${esc(r.x.name)}</h4><p class="nr-tags"><span class="nr-tag">${r.group === 'building' ? '' : 'Planned · '}${esc(r.x.status)}</span>${r.x.since ? ` <small>${r.x.of === 'plan' ? 'updated' : 'since'} ${date(r.x.since)}</small>` : ''}</p>
+  let data = null, places = [], here = null, all = new Set(), lost = false;      // here: { at, name, own }: own when it is the visitor's own position
+  const label = p => `${p[0]}, ${p[1]}`, reach = () => +$('#nrFar').value;
+
+  /* ---------- the map: every project in the list, coloured by how far it has come, and a ring around the chosen place ---------- */
+  const project = NordlLivingMap.project, COLOUR = { building: '#59e5bd', granted: '#ffd36b', decided: '#c9a6ff', applied: '#7fb8ff', early: '#a9bfd6', stands: '#7d8ea1' }, NORWAY = [...project(16.5, 65.2), 1.75];
+  const LAYERS = ['stands', 'early', 'applied', 'decided', 'granted', 'building'];   // what is being built lies on top
+  let marks = [], ring = [];
+  const group = x => stands(x) ? 'stands' : x.step, title = Object.fromEntries(STEPS.map(s => [s[0], s[1]]));
+  const tip = x => `<b>${esc(x.name)}</b>${esc(title[group(x)])}${x.of === 'water' ? `. Water power${x.mw ? `, ${x.mw} MW` : ''}` : x.kv.length ? `. ${x.kv.join(' and ')} kV` : ''}`;
+  const pairs = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i] / 1000, a[i + 1] / 1000]); return o; };
+  function draws(x) {      // a plan's area is drawn as its outline: nobody has said where inside it something will stand
+    const colour = COLOUR[group(x)], html = tip(x), dot = at => { const path = [at, [at[0] + 4e-4, at[1]]]; return [{ kind: 'line', path, colour: '#04101c', width: 6.4, html: '', back: true }, { kind: 'line', path, colour, width: 4.6, html }]; };   // a very short line with round ends: a plain dot that keeps its colour where many lie close
+    return (x.area || x.at).flatMap(a => { const p = pairs(a); return p.length < 2 ? dot(p[0]) : [{ kind: 'line', path: x.area ? [...p, p[0]] : p, colour, width: x.area ? .8 : 1.4, html }, ...(x.area ? [] : dot(p[p.length >> 1]))]; });
+  }
+  function circle(at, km) { const p = []; for (let i = 0; i <= 72; i++) { const a = i / 36 * Math.PI, lat = at[1] + km * Math.cos(a) / 110.57; p.push([at[0] + km * Math.sin(a) / (111.32 * Math.cos(lat * Math.PI / 180)), lat]); } return p; }
+  const inReach = () => here && inNorway(here.at);
+  const spot = () => inReach() ? [...project(...here.at), { 10: 14, 25: 11, 50: 6.5 }[reach()] || 8] : NORWAY;
+  const counts = rows => { const n = s => rows.filter(r => s.includes(r.group)).length; return [[n(['building']), 'being built'], [n(['granted', 'decided']), 'have permission, or were decided after an appeal'], [n(['applied', 'early']), 'applied for or early plans'], [n(['stands']), 'may already be finished']].filter(q => q[0]).map(([k, t]) => [k.toLocaleString('en-GB'), '', t]); };
+  function say() {
+    const T = 'What is being built near you'; if (!data) return { title: T, lead: lost ? 'The list of projects did not load.' : 'Loading the projects.' };
+    const rows = inReach() ? near(data.projects, here.at, reach()) : data.projects.map(x => ({ x, group: group(x) })), grid = rows.filter(r => r.x.of !== 'water');
+    if (inReach()) return { title: T, lead: answer(rows, reach(), here.own ? 'where you are' : 'the middle of ' + here.name), figs: counts(grid), fresh: grid.length ? 'The figures count power lines and substations. From NVE, ' + date(data.generated) + '.' : '' };
+    return { title: T, lead: `In all of Norway the list has ${many(grid.length, 'grid project')} and ${many(rows.length - grid.length, 'planned water power station')}. Choose a place to see what is close to you.`, figs: counts(grid), fresh: 'The figures count power lines and substations. From NVE, ' + date(data.generated) + '.' };
+  }
+  const frame = NordlMapFrame.create(document.getElementById('top'), { label: 'Projects near a place in Norway', detail: false, codes: () => [],
+    views: { near: { name: 'Projects', layers: ['projects'], at: NORWAY, say } },
+    extra: { projects: { name: 'Projects', marks: () => [...marks, ...ring], key: STEPS.map(s => [COLOUR[s[0]], s[1]]), note: 'A line is a power line or the outline of a plan. A dot is a station, or stands on a line so that it can be found. Several lines for one project can be routes to choose between.' } },
+    country: () => ({ now: false }), lost: () => lost ? '<p>The list of projects did not load.</p>' : '' });
+  // the card on the map: the page is about Norway only, so it asks for the municipality and not for a country
+  $('.nl-m-card').insertAdjacentHTML('afterbegin', '<form class="nr-top" id="nrTopForm"><label for="nrTop">Choose your municipality</label><input id="nrTop" list="nrPlaces" autocomplete="off" placeholder="For example Sogndal"><button type="submit">Show it on the map</button><p id="nrTopSay" role="status">The list covers Norway only.</p></form>');
+  function toMap() { ring = inReach() ? [{ kind: 'line', path: circle(here.at, reach()), colour: '#ffffff', width: 2, html: '' }, { at: here.at, kind: 'dot', size: 3, colour: '#ffffff', html: `<b>${here.own ? 'Where you are' : esc(here.name)}</b>` }] : []; frame.update(); if (frame.map) frame.map.look(spot()); }
+
+  /* ---------- the lists ---------- */
+  const link = x => x.page === false ? `<small>Case number ${esc(x.case)} at NVE, without a page of its own.</small>` : x.page === null ? `<a href="https://www.nve.no/konsesjon/konsesjonssaker/" target="_blank" rel="noopener">NVE's list of cases</a> <small>Case number ${esc(x.case)}</small>` : /^https:\/\/(www|plannett)\.nve\.no\//.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${x.of === 'plan' ? 'Find the plan at NVE' : 'See the case at NVE'}</a> <small>${x.of === 'plan' ? 'Plan' : 'Case'} number ${esc(x.case || x.id.slice(1))}</small>` : '';
+  const card = r => `<li class="nr-item" style="--c:${COLOUR[r.group]}"><h4 lang="no">${esc(r.x.name)}</h4><p class="nr-tags"><span class="nr-tag">${r.group === 'building' ? '' : 'Planned · '}${esc(r.x.status)}</span>${r.x.since ? ` <small>${r.x.of === 'plan' ? 'updated' : 'since'} ${date(r.x.since)}</small>` : ''}</p>
     <p>${facts(r).map(esc).join(' · ')}</p>${r.x.owner ? `<p>Owner: ${esc(r.x.owner)}</p>` : '<p>Owner: not shown, since it is not clearly a company</p>'}${years(r.x) ? `<p>${esc(years(r.x))}</p>` : ''}${notes(r.x).map(n => `<p class="nr-note">${esc(n)}</p>`).join('')}<p>${link(r.x)}</p></li>`;
   function groups(rows, id) {
-    return STEPS.map(([step, title, why]) => { const mine = rows.filter(r => r.group === step); if (!mine.length) return ''; const key = id + step, open = all.has(key), list = `<p class="nr-why">${why}</p><ul class="nr-list">${(open ? mine : mine.slice(0, FIRST)).map(card).join('')}</ul>${mine.length > FIRST ? `<button type="button" class="en-button" data-all="${key}" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${mine.length}`}</button>` : ''}`;
-      return step === 'stands' ? `<details class="nr-group" ${open ? 'open' : ''}><summary>${title} <span>${mine.length}</span></summary>${list}</details>` : `<div class="nr-group"><h3>${title} <span>${mine.length}</span></h3>${list}</div>`; }).join('');
+    return STEPS.map(([step, title, why]) => { const mine = rows.filter(r => r.group === step); if (!mine.length) return ''; const key = id + step, open = all.has(key), list = `<p class="nr-why">${why}</p><ul class="nr-list">${(open ? mine : mine.slice(0, FIRST)).map(card).join('')}</ul>${mine.length > FIRST ? `<button type="button" class="np-btn" data-all="${key}" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${mine.length}`}</button>` : ''}`;
+      return step === 'stands' ? `<details class="nr-group np-fold" ${open ? 'open' : ''}><summary><span>${title} <span class="nr-count">${mine.length}</span></span></summary><div>${list}</div></details>` : `<div class="nr-group"><h3>${title} <span class="nr-count">${mine.length}</span></h3>${list}</div>`; }).join('');
   }
   function draw() {
-    const box = $('#nrOut'), km = +$('#nrFar').value; if (!data) return; $('#nrMore').textContent = '';
+    const box = $('#nrOut'); if (!data) return; toMap(); $('#nrMore').textContent = ''; $('#nrSave').hidden = true;
     if (!here) { box.innerHTML = ''; $('#nrSay').textContent = 'Choose a place to see the list.'; return; }
     if (!inNorway(here.at)) { box.innerHTML = ''; $('#nrSay').textContent = 'This list covers Norway only. Choose a municipality in Norway.'; return; }
-    const rows = near(data.projects, here.at, km), grid = rows.filter(r => r.x.of !== 'water'), water = rows.filter(r => r.x.of === 'water');
-    $('#nrSay').textContent = answer(rows, km, here.own ? 'where you are' : 'the middle of ' + here.name); $('#nrMore').textContent = steps(rows);
+    const rows = near(data.projects, here.at, reach()), grid = rows.filter(r => r.x.of !== 'water'), water = rows.filter(r => r.x.of === 'water');
+    $('#nrSay').textContent = answer(rows, reach(), here.own ? 'where you are' : 'the middle of ' + here.name); $('#nrMore').textContent = steps(rows); $('#nrSave').hidden = !rows.length;
     const none = (what, why) => `<p>We found no ${what} here. That does not prove that nothing is planned${why}. Try a longer distance.</p>`;
-    box.innerHTML = `<section class="panel" id="grid"><h2>Power lines and substations</h2>${grid.length ? groups(grid, 'g') : none('grid projects', ': small local lines do not need a case at NVE')}</section><section class="panel" id="water"><h2>Water power stations</h2><p>Planned, not built. The same stations are counted on <a href="/#news">Planned projects</a>, so do not add the two numbers.</p>${water.length ? groups(water, 'w') : none('water power plans', '')}</section>`;
+    box.innerHTML = `<section class="nl-band nl-soft" id="grid"><div class="nl-in"><h2>Power lines and substations</h2>${grid.length ? groups(grid, 'g') : none('grid projects', ': small local lines do not need a case at NVE')}</div></section><section class="nl-band" id="water"><div class="nl-in"><h2>Water power stations</h2><p>Planned, not built. The same stations are counted on <a href="planned-projects.html">Planned projects</a>, so do not add the two numbers.</p>${water.length ? groups(water, 'w') : none('water power plans', '')}</div></section>`;
   }
-  function choose(next) { here = next; all = new Set(); const u = new URL(location); u.searchParams.delete('place'); if (next && !next.own) u.searchParams.set('place', next.name); u.searchParams.set('km', $('#nrFar').value); history.replaceState(null, '', u); draw(); }
+  function choose(next) { here = next; $('#nrTop').value = next && !next.own ? next.name : ''; $('#nrTopSay').textContent = 'The list is below the map.'; all = new Set(); const u = new URL(location); u.searchParams.delete('place'); if (next && !next.own) u.searchParams.set('place', next.name); u.searchParams.set('km', $('#nrFar').value); history.replaceState(null, '', u); draw(); }
   function typed(loud) {
     const v = $('#nrPlace').value.trim().toLowerCase(), hits = places.filter(p => label(p).toLowerCase() === v || p[0].toLowerCase() === v), some = hits.length ? hits : v.length > 2 ? places.filter(p => p[0].toLowerCase().startsWith(v)) : [];
     if (some.length === 1) { $('#nrPlace').value = label(some[0]); choose({ at: [some[0][2], some[0][3]], name: label(some[0]) }); return; }
-    if (loud) $('#nrSay').textContent = some.length > 1 ? `More than one municipality fits: ${some.slice(0, 6).map(label).join('; ')}. Choose one from the list.` : 'We do not know that municipality. Choose one from the list.';
+    if (loud) $('#nrSay').textContent = some.length > 1 ? `More than one municipality fits: ${some.slice(0, 6).map(label).join('; ')}. Choose one from the list.` : 'We do not know that municipality. Choose one from the list.', $('#nrTopSay').textContent = $('#nrSay').textContent;
   }
   function mine() {
     if (!navigator.geolocation) { $('#nrSay').textContent = 'This browser cannot say where you are. Choose a municipality.'; return; }
     $('#nrSay').textContent = 'Asking the browser where you are…';
     navigator.geolocation.getCurrentPosition(g => { $('#nrPlace').value = ''; choose({ at: [g.coords.longitude, g.coords.latitude], name: '', own: true }); }, () => { $('#nrSay').textContent = 'The browser did not say where you are. Choose a municipality.'; }, { timeout: 15000, maximumAge: 600000 });
   }
+  function save() {      // no position in the file, only the distances
+    NordlParts.csv('nordl-projects-near-me.csv', ['name', 'kind', 'step', 'status', 'since', 'owner', 'kv', 'mw', 'km_away', 'case', 'source'], near(data.projects, here.at, reach()).map(r => [r.x.name, { grid: 'grid', plan: 'grid plan', water: 'water power' }[r.x.of], title[r.group], r.x.status, r.x.since || '', r.x.owner || '', r.x.kv.join(' '), r.x.mw == null ? null : r.x.mw, Math.round(r.km * 10) / 10, r.x.case || r.x.id.slice(1), 'NVE, NLOD 1.0']));
+  }
   async function start() {
-    if (!window.NordlData) return;      // data-cache.js did not arrive; near.html has said so
     const q = new URLSearchParams(location.search), km = q.get('km'); if ([...$('#nrFar').options].some(o => o.value === km)) $('#nrFar').value = km;
-    $('#nrSay').textContent = 'Loading the projects…'; $('#nrAgain').hidden = true;
+    $('#nrSay').textContent = 'Loading the projects…'; $('#nrAgain').hidden = true; lost = false;
     try {
       const [d, p] = await Promise.all([list(), NordlData.json('data/norway-places-v1.json', { part: 'nrSay', what: 'the municipalities' })]);
-      data = d; places = p.places; $('#nrPlaces').innerHTML = places.map(x => `<option value="${esc(label(x))}"></option>`).join('');
-      const days = Math.floor(age(d)), when = date(d.generated); $('#nrStamp').textContent = 'From NVE, ' + when;
+      data = d; places = p.places; marks = LAYERS.flatMap(s => d.projects.filter(x => group(x) === s)).flatMap(draws); marks = [...marks.filter(m => m.back), ...marks.filter(m => !m.back)]; $('#nrPlaces').innerHTML = places.map(x => `<option value="${esc(label(x))}"></option>`).join('');
+      const days = Math.floor(age(d)), when = date(d.generated);
       $('#nrWhen').textContent = `From NVE's own lists, read on ${when}.${days > 3 ? ` That is ${days} days ago: newer projects are missing.` : ''}`; $('#nrWhen').hidden = false;
-      $('#nrSource').innerHTML = `Source: ${esc(d.source)}, <a href="https://data.norge.no/nlod/no/1.0" target="_blank" rel="noopener">${esc(d.license)} ↗</a>. ${esc(d.changed)} Municipalities: ${esc(p.source)}, ${esc(p.license)}.`;
+      $('#nrSource').innerHTML = `Source: ${esc(d.source)}, <a href="https://data.norge.no/nlod/no/1.0" target="_blank" rel="noopener">${esc(d.license)}</a>. ${esc(d.changed)} Municipalities: ${esc(p.source)}, ${esc(p.license)}. Map: Natural Earth.`;
       $('#nrLeft').innerHTML = Object.entries(d.leftOut).map(([k, n]) => `<li>${n.toLocaleString('en-GB')} ${esc(k)}</li>`).join('');
-      if (q.get('place')) $('#nrPlace').value = q.get('place'); if ($('#nrPlace').value) typed(true); else draw();
-    } catch { $('#nrSay').textContent = 'The list did not load.'; $('#nrAgain').hidden = false; }
+      if (q.get('place')) $('#nrPlace').value = q.get('place'); if ($('#nrPlace').value) { typed(true); if (!here) toMap(); } else draw();
+    } catch { lost = true; frame.update(); $('#nrSay').textContent = 'The list did not load.'; $('#nrAgain').hidden = false; }
   }
   $('#nrPlace').addEventListener('change', () => typed(true)); $('#nrPlace').addEventListener('input', () => { if (places.some(p => label(p) === $('#nrPlace').value)) typed(false); });
-  $('#nrForm').addEventListener('submit', e => { e.preventDefault(); typed(true); }); $('#nrMine').addEventListener('click', mine); $('#nrAgain').addEventListener('click', start);
+  const top = loud => { $('#nrPlace').value = $('#nrTop').value; typed(loud); };
+  $('#nrTopForm').addEventListener('submit', e => { e.preventDefault(); top(true); }); $('#nrTop').addEventListener('change', () => top(true)); $('#nrTop').addEventListener('input', () => { if (places.some(p => label(p) === $('#nrTop').value)) top(false); });
+  $('#nrForm').addEventListener('submit', e => { e.preventDefault(); typed(true); }); $('#nrMine').addEventListener('click', mine); $('#nrAgain').addEventListener('click', start); $('#nrSave').addEventListener('click', save);
   $('#nrFar').addEventListener('change', () => { if (here) choose(here); });
-  $('#nrOut').addEventListener('click', e => { const b = e.target.closest('[data-all]'); if (!b) return; const k = b.dataset.all; all.has(k) ? all.delete(k) : all.add(k); draw(); const again = document.querySelector(`[data-all="${k}"]`); if (again) again.focus(); });
-  start();
+  $('#nrOut').addEventListener('click', e => { const b = e.target.closest('[data-all]'); if (!b) return; const k = b.dataset.all; all.has(k) ? all.delete(k) : all.add(k); const y = scrollY; draw(); scrollTo({ top: y, behavior: 'instant' }); const again = document.querySelector(`[data-all="${k}"]`); if (again) again.focus({ preventScroll: true }); });
+  start().then(() => { document.body.dataset.ready = '1'; });
 })();

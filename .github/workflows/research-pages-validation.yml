@@ -1,0 +1,32 @@
+name: History and charts, Demand scenarios, Research assistant
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - history.*
+      - demand-scenarios.*
+      - research-assistant.*
+      - research-pages.css
+      - page-parts.*
+      - prices-answer.js
+      - generation-now.js
+      - index.html
+      - scripts/build_public_site.py
+      - tests/test_research_pages*
+      - .github/workflows/research-pages-validation.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: node tests/test_research_pages.cjs
+      - run: python3 scripts/build_public_site.py --out "$RUNNER_TEMP/energy-public"
+      - run: npm install --no-save --no-package-lock playwright@1.56.1 && npx playwright install chromium
+      - run: |
+          python3 -m http.server 8848 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/dev/null 2>&1 &
+          sleep 1
+          node tests/test_research_pages_browser.cjs

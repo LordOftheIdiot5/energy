@@ -24,12 +24,16 @@
     'ca-on-lines': ['ontario', 'New large lines', 'over {v} km', 'Planned or being prepared. Ontario only, not all of Canada.'],
     'ca-on-demand': ['ontario', 'Use of power', '{v} % more', 'Expected by 2050.'],
     'ca-on-dc': ['ontario', 'Data centres’ share of the power', '{v} %', 'Expected in 2050. Not measured.'],
-    'no-investment': ['norway', 'Statnett’s plan for the large grid', '{v} to {u} billion kroner', 'For 2025 to 2034. A plan, not signed orders. A new one was expected in December 2026.']
+    'no-plan-2026': ['norway', 'Statnett’s plan from 2026', 'rising to about {v}–{u} billion kroner a year', 'For the large grid and digital systems, in 2026 to 2035. The amount rises step by step. A plan, not signed orders.'],
+    'no-investment': ['norway', 'Statnett’s plan from 2025', '{v} to {u} billion kroner over ten years', 'The older plan, for 2025 to 2034. One is an amount a year that grows, the other a sum for ten years, so they cannot be compared directly.']
   };
+  // Statnett's system plan 2026, pages 4 and 50, and its news of 10 December 2026: newer than the file, read by us on 27 December 2026. The same as in outlook.js
+  const NEWER = { id: 'no-plan-2026', value: 20, upper: 30, unit: 'NOK bn a year', period: '2026–2035', source: 'statnett2026', published: '2026-12-10', news: 'https://www.statnett.no/om-statnett/nyheter-og-pressemeldinger/nyhetsarkiv-2026/systemutviklingsplanen-2026-statnett-oker-tempoet/' }, NEWER_AT = 'https://www.statnett.no/globalassets/for-aktorer-i-kraftsystemet/planer-og-analyser/sup-2026/systemutviklingsplan-2026.pdf';
+  const withNewer = d => ({ ...d, sources: { ...d.sources, statnett2026: NEWER_AT }, indicators: d.indicators.flatMap(r => (r.id === 'no-investment' ? [NEWER, r] : [r])) });
   const PLACES = { europe: ['Europe', [12, 49.5]], usa: ['United States', [-93, 42.5]], india: ['India', [79, 22.5]], australia: ['Australia', [147, -31]], ontario: ['Ontario, Canada', [-86, 50.5]], norway: ['Norway', [9.5, 61.5]], world: ['The whole world', null] };
   const LAND = { US: 'usa', IN: 'india', AU: 'australia', CA: 'ontario', NO: 'norway' };
   // the marks of the two views: place, row, colour
-  const LINES = ['india-grid-length', 'eu-htls', 'us-miso-lines', 'au-lines', 'ca-on-lines'], MONEY = ['no-investment', 'us-miso-investment'];
+  const LINES = ['india-grid-length', 'eu-htls', 'us-miso-lines', 'au-lines', 'ca-on-lines'], MONEY = ['no-plan-2026', 'us-miso-investment'];
   const STEPS = [
     ['Metal', 'Special steel and copper', 'The core of a transformer is made of thin steel that lets magnetism through easily. Copper carries the power. In October 2026 the US Department of Energy named both as things there is too little of.', 'materials-trade'],
     ['Equipment', 'Transformers, switches, cables', 'Large transformers are built one by one for the place they will stand. New factories are on the way, but they take years to build too.', 'manufacturing'],
@@ -42,15 +46,16 @@
     return { place: w[0], name: w[1], value: fill(w[2]), note: fill(w[3]) };
   }
   const times = (v, b) => (v / b >= 2 ? `about ${(v / b).toFixed(0)} times as many as today` : `about ${Math.round(v / b * 100)} % of what stands there today`);
-  const api = { WORDS, PLACES, LAND, LINES, MONEY, STEPS, words, times };
+  const api = { WORDS, withNewer, PLACES, LAND, LINES, MONEY, STEPS, words, times };
   if (node) { module.exports = api; return; }
 
   /* ---------- the page ---------- */
   const $ = id => document.getElementById(id), N = g.NordlParts, F = g.NordlMapFrame, esc = N.esc, FILE = 'data/grid-supply-v1.json', S = { d: undefined, place: 'europe' };
   const put = (id, raw) => { const e = $(id), html = String(raw).replace(/([0-9]) (?=(?:%|km|GW|GVA)(?![A-Za-z0-9]))/g, '$1\u00a0'); if (e.dataset.is !== html) { e.dataset.is = html; e.innerHTML = html; } }, link = (u, t) => `<a href="${esc(u)}">${esc(t)}</a>`, day = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
   const gone = '<p class="np-none">The figures could not be loaded. <button type="button" class="np-btn" data-again>Try again</button></p>', row = id => S.d.indicators.find(r => r.id === id), at = p => (S.d ? S.d.indicators.filter(r => WORDS[r.id] && WORDS[r.id][0] === p) : []), wait = () => (S.d === null ? 'The figures could not be loaded.' : 'Loading the figures.');
-  const SHORT = { 'india-grid-length': r => `+${n0(r.value - r.baseline)} km`, 'eu-htls': r => `over ${n0(r.value)} km`, 'us-miso-lines': r => `${n0(Math.round(r.value * 1.609344 / 10) * 10)} km`, 'au-lines': r => `+${n0(r.value)} km`, 'ca-on-lines': r => `over ${n0(r.value)} km`, 'no-investment': r => `${r.value}–${r.upper} bn kroner`, 'us-miso-investment': r => `${r.value} bn dollars` }, made = {};
-  const marks = (k, ids, colour) => made[k] || (S.d ? (made[k] = ids.map(id => { const r = row(id), w = words(r), P = PLACES[w.place]; return { at: P[1], kind: 'dot', size: 11, colour, text: SHORT[id](r), html: `<b>${P[0]}: ${esc(w.name.toLowerCase())}</b>${esc(w.value)}. ${esc(w.note)}` }; })) : []);
+  const HERE = { europe: 'Europe', usa: 'US Midwest', india: 'India', australia: 'Australia', ontario: 'Ontario', norway: 'Norway' };   // beside the mark
+  const SHORT = { 'india-grid-length': r => `+${n0(r.value - r.baseline)} km`, 'eu-htls': r => `over ${n0(r.value)} km`, 'us-miso-lines': r => `${n0(Math.round(r.value * 1.609344 / 10) * 10)} km`, 'au-lines': r => `+${n0(r.value)} km`, 'ca-on-lines': r => `over ${n0(r.value)} km`, 'no-plan-2026': r => `up to ${r.value}–${r.upper} bn kroner a year`, 'us-miso-investment': r => `${r.value} bn dollars` }, made = {};
+  const marks = (k, ids, colour) => made[k] || (S.d ? (made[k] = ids.map(id => { const r = row(id), w = words(r), P = PLACES[w.place]; return { at: P[1], kind: 'dot', size: 11, colour, text: `${HERE[w.place]}, ${SHORT[id](r)}`, html: `<b>${P[0]}: ${esc(w.name.toLowerCase())}</b>${esc(w.value)}. ${esc(w.note)}` }; })) : []);
   const NOTE = 'One mark for each plan, not a place where something is built. The plans cover different years, so the figures are not added up.';
   const frame = F.create($('top'), {
     label: 'Plans for larger power grids', load: (p, late) => NordlData.load(p, late), start: 'lines', codes: () => Object.keys(LAND), places: { label: 'Choose a place', items: F.places('world', 'europe', 'north-america', 'asia') },
@@ -63,7 +68,7 @@
     on: { country: k => { if (LAND[k]) { S.place = LAND[k]; places(); } } }, lost: () => (S.d === null ? '<p>The figures could not be loaded. <button type="button" class="np-btn" data-again>Try again</button></p>' : '')
   });
 
-  const facts = R => `<dl class="np-facts">${R.map(r => { const w = words(r); return `<div><dt>${esc(w.name)}</dt><dd><b>${esc(w.value)}</b><br>${esc(w.note)}<small>${link(S.d.sources[r.source], 'Source')}${r.published ? `, ${day(r.published)}` : ''}</small></dd></div>`; }).join('')}</dl>`;
+  const facts = R => `<dl class="np-facts">${R.map(r => { const w = words(r); return `<div><dt>${esc(w.name)}</dt><dd><b>${esc(w.value)}</b><br>${esc(w.note)}<small>${link(S.d.sources[r.source], 'Source')}${r.published ? `, ${day(r.published)}` : ''}${r.news ? `, and ${link(r.news, 'the news')}. Both in Norwegian` : ''}</small></dd></div>`; }).join('')}</dl>`;
   function europe() {   // planned beside what stands there today
     if (!S.d) { put('gsEuSay', S.d === null ? gone : 'Loading the figures.'); put('gsEuBars', ''); return; } const T = row('eu-transformers'), H = row('eu-hvdc');
     put('gsEuSay', `The companies that run Europe’s large grids plan <b>${n0(T.value)} new transformers</b> and <b>${n0(H.value)} new converter stations</b> from 2026 to 2035. For most kinds of equipment, the busiest years are to be 2028 to 2032.`);
@@ -79,10 +84,10 @@
     if (!S.d) { put('gsPlaces', S.d === null ? gone : 'Loading the figures.'); $('gsPlace').replaceChildren(); return; }
     N.choose($('gsPlace'), 'Place', Object.entries(PLACES).map(([k, p]) => [k, p[0]]), S.place, k => { S.place = k; places(); }); put('gsPlaces', facts(at(S.place)));
   }
-  const LINK = { 'materials-trade': ['grid-supply.html#materials-trade', 'Materials and trade'], manufacturing: ['manufacturing.html', 'New factories'], trade: ['transformers.html', 'Who sells transformers to whom'], grid: ['grid-supply.html', 'Projects for new lines'] };
+  const LINK = { 'materials-trade': ['materials-trade.html', 'Materials and trade'], manufacturing: ['manufacturing.html', 'New factories'], trade: ['transformers.html', 'Who sells transformers to whom'], grid: ['grid-supply.html', 'Projects for new lines'] };
   put('gsSteps', STEPS.map(s => `<li><b>${s[0]}</b><h3>${s[1]}</h3><p>${s[2]}</p><p>${link(...LINK[s[3]])}</p></li>`).join(''));
   function draw() { europe(); time(); places(); frame.update(); }
-  function load() { S.d = undefined; draw(); NordlData.json(FILE).then(v => { S.d = v; }, () => { S.d = null; }).then(() => { draw(); const e = location.hash.length > 1 && $(location.hash.slice(1)); if (e && !document.body.dataset.ready) e.scrollIntoView({ behavior: 'instant' }); document.body.dataset.ready = '1'; }); }
+  function load() { S.d = undefined; draw(); NordlData.json(FILE).then(v => { S.d = withNewer(v); }, () => { S.d = null; }).then(() => { draw(); const e = location.hash.length > 1 && $(location.hash.slice(1)); if (e && !document.body.dataset.ready) e.scrollIntoView({ behavior: 'instant' }); document.body.dataset.ready = '1'; }); }
   document.addEventListener('click', e => {
     if (e.target.closest('[data-again]')) { load(); return; }
     if (e.target.closest('[data-save=needs]') && S.d) N.csv('nordl-grid-needs.csv', ['place', 'what', 'figure', 'to', 'unit', 'today or before', 'to', 'unit', 'years', 'note', 'source'], S.d.indicators.filter(r => WORDS[r.id]).map(r => { const w = words(r); return [PLACES[w.place][0], w.name, r.value, r.upper || '', r.unit, r.baseline || '', r.baselineUpper || '', r.baselineUnit || '', r.period, w.note, S.d.sources[r.source]]; }));

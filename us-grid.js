@@ -1,9 +1,8 @@
-(()=>{"use strict";
-const $=id=>document.getElementById(id);
-const fmt=v=>typeof v==="number"&&Number.isFinite(v)?(v/1000).toLocaleString("en-US",{maximumFractionDigits:2}):"Unavailable";
-function node(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
-function card(label,value,sub){const a=node("article");a.append(node("small",label),node("strong",value),node("small",sub));return a}
-function tableRow(r){const tr=node("tr");[r.name,r.region,fmt(r.peakDemandMW),fmt(r.demandMWh),fmt(r.generationMWh)].forEach((v,i)=>tr.append(node(i?"td":"th",v)));return tr}
+/* US grid (us-grid.html): one grid operator's day, from data/us-grid-v1.json (EIA-930, first figures). Only a file that passes validate() is shown.
+ * No total for the country, no guess for what is missing, and no word on whether an operator has enough power.
+ * The functions at the top draw nothing, so node can test them (tests/test_us_grid_browser.cjs). */
+(function (g) {
+  'use strict';
 function validate(d){
  if(!d||d.schemaVersion!==1||d.source!=="U.S. Energy Information Administration, Form EIA-930"||d.dataStatus!=="preliminary_reported_values"||!Array.isArray(d.authorities)||d.authorityCount!==d.authorities.length||d.coreCount!==7||d.authorities.length>100||!/^\d{4}-\d\d-\d\d$/.test(d.date)||!/^[a-f0-9]{64}$/.test(d.sourceSha256))throw Error("Invalid EIA snapshot");
  const seen=new Set(),core=new Set();
@@ -18,32 +17,57 @@ function validate(d){
  if(["CISO","ERCO","ISNE","MISO","NYIS","PJM","SWPP"].some(c=>!core.has(c)))throw Error("Incomplete core day");
  return d
 }
-function lineChart(parent,title,series,labels,unit){
- const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg");s.setAttribute("class","chart");s.setAttribute("viewBox","0 0 740 270");s.setAttribute("role","img");s.setAttribute("aria-label",title);
- const vals=series.flatMap(x=>x.values).filter(Number.isFinite);if(!vals.length){parent.append(node("p","No eligible data"));return}
- const low=Math.min(0,...vals),high=Math.max(1,...vals),xx=i=>58+i*660/Math.max(1,labels.length-1),yy=v=>225-(v-low)/(high-low)*185;
- function el(tag,attrs,text){const n=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));if(text!==undefined)n.textContent=text;s.append(n);return n}
- for(let i=0;i<5;i++){const v=low+(high-low)*i/4;el("line",{x1:58,y1:yy(v),x2:718,y2:yy(v),stroke:"#71859a","stroke-opacity":.28});el("text",{x:48,y:yy(v)+4,"text-anchor":"end",fill:"currentColor","font-size":11},(v/1000).toFixed(1))}
- for(const a of series){let path="",active=false;a.values.forEach((v,i)=>{if(!Number.isFinite(v)){active=false;return}path+=(active?"L":"M")+xx(i)+" "+yy(v)+" ";active=true});el("path",{d:path,stroke:a.color,fill:"none","stroke-width":2.5,"stroke-dasharray":a.dash||""})}
- for(const i of [0,Math.floor((labels.length-1)/2),labels.length-1])el("text",{x:xx(i),y:246,"text-anchor":i===0?"start":i===labels.length-1?"end":"middle",fill:"currentColor","font-size":11},labels[i]);
- el("text",{x:8,y:20,fill:"currentColor","font-size":12},unit);
- parent.append(node("h3",title),s,node("p",series.map(x=>x.name).join(" · ")));
-}
-function render(d){
- $("summary").replaceChildren(card("Complete UTC day",d.date,"Source observation date"),card("Balancing authorities",String(d.authorityCount),"Complete demand and generation"),card("Core markets",String(d.coreCount),"Same 24-hour day"));
- const choices=d.authorities.slice().sort((a,b)=>Number(b.coreMarket)-Number(a.coreMarket)||a.name.localeCompare(b.name));$("authority").replaceChildren(...choices.map(r=>{const o=node("option",r.name+" ("+r.code+")");o.value=r.code;return o}));$("authority").disabled=false;$("authority").value="PJM";
- $("grid-rows").replaceChildren(...d.authorities.slice().sort((a,b)=>b.peakDemandMW-a.peakDemandMW).map(tableRow));
- const update=()=>{const r=d.authorities.find(x=>x.code===$("authority").value);if(!r)return;
- $("metrics").replaceChildren(card("Peak demand",fmt(r.peakDemandMW)+" GW",r.peakHourEndingUtc),card("Daily demand",fmt(r.demandMWh)+" GWh","24 UTC hours"),card("Net generation",fmt(r.generationMWh)+" GWh","Reported"),card("Demand minus forecast",r.forecastErrorMWh===null?"Unavailable":fmt(r.forecastErrorMWh)+" GWh","Not a capacity deficit"));
- $("profile").replaceChildren();lineChart($("profile"),"Hourly demand and generation",[{name:"Demand",color:"#51a6e7",values:r.hourly.map(x=>x.demandMW)},{name:"Net generation",color:"#24b79b",values:r.hourly.map(x=>x.generationMW)},{name:"Forecast",color:"#dc9a48",dash:"5 4",values:r.hourly.map(x=>x.forecastMW)}],r.hourly.map(x=>x.hourEndingUtc.slice(11,16)),"GW · hour ending UTC");
- $("history").replaceChildren();lineChart($("history"),"Recent complete-day electricity use",[{name:"Demand",color:"#51a6e7",values:r.daily.map(x=>x.demandMWh)},{name:"Net generation",color:"#24b79b",values:r.daily.map(x=>x.generationMWh)}],r.daily.map(x=>x.date.slice(5)),"GWh · UTC day");
- const details=node("details");details.append(node("summary","Hourly source table"));const wrap=node("div");wrap.className="table-wrap";const t=node("table"),head=node("tr");["Hour ending UTC","Demand MW","Forecast MW","Generation MW","Interchange MW (reported sign)"].forEach(x=>head.append(node("th",x)));t.append(head);for(const x of r.hourly){const tr=node("tr");[x.hourEndingUtc,x.demandMW,x.forecastMW,x.generationMW,x.interchangeMW].forEach(v=>tr.append(node("td",v===null?"Unavailable":String(v))));t.append(tr)}wrap.append(t);details.append(wrap);$("profile").append(details);
- };
- $("authority").addEventListener("change",update);update();
- const age=(Date.now()-Date.parse(d.date+"T00:00:00Z"))/86400000;
- const retrievalHours=Math.max(0,Math.floor((Date.now()-Date.parse(d.retrievedAt))/3600000));
- $("status").textContent=(age>3?"Older source snapshot — ":"")+"Latest complete common UTC day: "+d.date+" · Latest hour in source file: "+d.sourceLastHourEndingUtc+" · Retrieved "+d.retrievedAt+" ("+retrievalHours+" hours ago)"+(retrievalHours>=36?" · Collection overdue; last validated data retained":"")+" · preliminary EIA reported data. Source-file recency does not establish complete recent coverage for each authority.";
-}
-async function load(){try{const r=await fetch("/data/us-grid-v1.json",{cache:"no-cache",signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error("source unavailable");render(validate(await r.json()))}catch{$("status").textContent="No validated US operating-grid snapshot is available. See the official EIA source below; no values have been fabricated."}}
-load();
-})();
+  const fin = v => typeof v === 'number' && Number.isFinite(v), n0 = v => Math.round(v).toLocaleString('en-GB'), n1 = v => (Math.abs(v) < 10 ? v.toFixed(1) : n0(v)), gw = v => n1(v / 1000) + ' GW', gwh = v => n1(v / 1000) + ' GWh';
+  const day = s => new Date(s.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }), short = s => new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }), month = s => day(s + '-01').replace(/^1 /, ''), clock = s => s.slice(11, 16);
+  const NAME = { SOCO: 'Southern Company, the Southeast', TVA: 'Tennessee Valley Authority', FPL: 'Florida Power & Light', DUK: 'Duke Energy Carolinas', CPLE: 'Duke Energy Progress East', CPLW: 'Duke Energy Progress West', FPC: 'Duke Energy Florida', BPAT: 'Bonneville Power Administration', LDWP: 'Los Angeles Water and Power', AZPS: 'Arizona Public Service', SRP: 'Salt River Project, Arizona', NEVP: 'Nevada Power', PACE: 'PacifiCorp East', PACW: 'PacifiCorp West', PSCO: 'Public Service Company of Colorado', TEC: 'Tampa Electric', AECI: 'Associated Electric Cooperative', LGEE: 'Louisville Gas and Electric, Kentucky Utilities', SCEG: 'Dominion Energy South Carolina', SC: 'Santee Cooper, South Carolina', PSEI: 'Puget Sound Energy', PGE: 'Portland General Electric', IPCO: 'Idaho Power', BANC: 'Balancing Authority of Northern California', WACM: 'Western Area Power, Rocky Mountains', WALC: 'Western Area Power, Desert Southwest', WAUW: 'Western Area Power, Upper Great Plains', NWMT: 'NorthWestern Energy, Montana', JEA: 'JEA, Jacksonville', SCL: 'Seattle City Light', TPWR: 'Tacoma Power', AVA: 'Avista', PNM: 'Public Service Company of New Mexico', TEPC: 'Tucson Electric Power', EPE: 'El Paso Electric', TIDC: 'Turlock Irrigation District', IID: 'Imperial Irrigation District', TAL: 'City of Tallahassee', GVL: 'Gainesville', HST: 'City of Homestead', CHPD: 'Chelan County, Washington', DOPD: 'Douglas County, Washington', GCPD: 'Grant County, Washington', FMPP: 'Florida Municipal Power Pool', SEC: 'Seminole Electric Cooperative, Florida' };
+  const PLACE = { PJM: 'PJM, from New Jersey to Chicago', MISO: 'MISO, the Midwest and south to Louisiana', ERCO: 'ERCOT, most of Texas', SWPP: 'SPP, the Great Plains', CISO: 'CAISO, most of California', NYIS: 'NYISO, New York State', ISNE: 'ISO New England' }, label = r => PLACE[r.code] || NAME[r.code] || r.name;
+  const REGION = { CAL: 'California', CAR: 'The Carolinas', CENT: 'Central', FLA: 'Florida', MIDA: 'Mid-Atlantic', MIDW: 'Midwest', NE: 'New England', NW: 'Northwest', NY: 'New York', SE: 'Southeast', SW: 'Southwest', TEN: 'Tennessee', TEX: 'Texas' };
+  // how far the use was from the forecast of the day before, or null when the forecast has holes
+  const miss = r => (!fin(r.forecastErrorMWh) || !(r.forecastMWh > 0) ? null : { gwh: gwh(Math.abs(r.forecastErrorMWh)), text: `${(Math.abs(r.forecastErrorMWh) / r.forecastMWh * 100).toFixed(1)} % ${r.forecastErrorMWh < 0 ? 'less' : 'more'} than` });
+  const api = { validate, gw, gwh, miss, label, REGION };
+  if (typeof module === 'object' && module.exports) { module.exports = api; return; }
+
+  /* ---------- the page ---------- */
+  const $ = id => document.getElementById(id), P = g.NordlParts, esc = P.esc, S = { d: undefined, code: 'PJM', plans: undefined }, C = { use: 'var(--nl-hydro)', made: 'var(--nl-go)', plan: 'var(--nl-sun)' };
+  { const q = (new URLSearchParams(location.search).get('operator') || '').toUpperCase(); if (/^[A-Z0-9]{2,8}$/.test(q)) S.code = q; }
+  const now = () => S.d && S.d.authorities.find(r => r.code === S.code);
+  function say() {
+    const title = 'The US grid, operator by operator', r = now(); if (!r) return { title, lead: S.d === null ? 'We have no approved figures for the US grid right now.' : 'Loading the figures.' };
+    return { title, lead: `${label(r)} used ${gwh(r.demandMWh)} of power on ${day(S.d.date)}. At the most it was ${gw(r.peakDemandMW)}, in the hour that ended at ${clock(r.peakHourEndingUtc)} UTC.`, fresh: `First figures from the operators, by EIA. They can be corrected later.`,
+      figs: [[n1(r.peakDemandMW / 1000), 'GW', 'the highest use'], [n0(r.demandMWh / 1000), 'GWh', 'used that day'], [n0(r.generationMWh / 1000), 'GWh', 'made in the area']] };
+  }
+  const DOT = { building: '#59e5bd', built: '#c9a6ff' }; let dots = [];
+  const frame = NordlMapFrame.create($('top'), { label: 'Power in the United States', detail: false, codes: () => ['US'], say, area: 'world',
+    views: { now: { name: 'Power plants today', area: 'world', at: [-97, 38, 2.1], layers: ['plants'], say, note: 'The dots are power plants from an older worldwide list. The figures are for the operator you choose below. We have no map of the operators’ areas.' }, next: { name: 'Being built', area: 'world', at: [-97, 38, 2.1], layers: ['plans'], say: sayNext } },
+    extra: { plans: { name: 'Being built', marks: () => dots, key: [[DOT.building, 'Being built'], [DOT.built, 'Built, not yet in use']], note: 'One dot a project, from the EIA’s list of new power plants.' } },
+    country: () => ({ now: false, notes: ['We do not add the operators up: some have no complete figures for the day.'] }), intro: () => '<p>Choose an operator below the map to see its day.</p>', lost: () => (S.plans === null ? '<p>The list of new power plants could not be loaded.</p>' : '') });
+  const sums = () => { const o = {}; for (const r of S.plans ? S.plans.rows : []) { const q = o[r[5]] || (o[r[5]] = { n: 0, power: 0, store: 0 }); q.n++; q[/battery|storage/.test(r[3]) ? 'store' : 'power'] += r[4] || 0; } return o; };
+  function sayNext() { const b = S.plans && sums().building; if (!b) return { title: 'New power plants in the US', lead: S.plans === null ? 'The list could not be loaded.' : 'Loading the list.' }; return { title: 'New power plants in the US', lead: `${n0(b.n)} projects are being built. They can make ${gw(b.power)}, and store or give back ${gw(b.store)}.`, fresh: `EIA’s list for ${month(S.plans.release)}. The owners report it themselves.`, figs: [[n0(b.power / 1000), 'GW', 'that makes power'], [n0(b.store / 1000), 'GW', 'of storage, kept apart']] }; }
+
+  function choices() {   // the seven large markets first. Filled here from the list each time, so going back never leaves it empty
+    const s = $('authority'), l = S.d.authorities.slice().sort((a, b) => Number(b.coreMarket) - Number(a.coreMarket) || label(a).localeCompare(label(b))); if (!now()) S.code = 'PJM';
+    const opt = r => `<option value="${esc(r.code)}">${esc(label(r))}</option>`; if (s.options.length !== l.length) s.innerHTML = `<optgroup label="The seven large markets">${l.filter(r => r.coreMarket).map(opt).join('')}</optgroup><optgroup label="Other operators">${l.filter(r => !r.coreMarket).map(opt).join('')}</optgroup>`; s.disabled = false; s.value = S.code;
+  }
+  function draw() {
+    frame.update(); if (!S.d) { if (S.d === null) { $('status').textContent = 'No approved figures for the US grid are here right now. We show nothing instead of a guess. EIA has its own page, linked at the bottom.'; for (const i of ['usAnswer', 'usHours', 'usDays', 'usTop', 'usTable', 'usAll']) $(i).innerHTML = ''; $('authority').disabled = true; $('authority').innerHTML = '<option>Not available</option>'; $('usAgain').hidden = false; } return; }
+    choices(); $('usAgain').hidden = true; const r = now(), h = r.hourly, off = miss(r);
+    $('usAnswer').innerHTML = `<p class="np-big"><b>${esc(label(r))} used ${gwh(r.demandMWh)} on ${day(S.d.date)}.</b> ${off ? `That was ${off.text} the operator had expected the day before.` : 'The operator gave no complete forecast for the day.'}</p><div class="np-figs"><div><b>${gw(r.peakDemandMW)}</b><span>highest use</span><small>In the hour that ended at ${clock(r.peakHourEndingUtc)} UTC.</small></div><div><b>${gwh(r.demandMWh)}</b><span>used in 24 hours</span></div><div><b>${gwh(r.generationMWh)}</b><span>made in the area</span><small>The difference is traded with neighbours. The figures do not always add up.</small></div>${off ? `<div><b>${off.gwh}</b><span>away from the forecast</span><small>This is not a lack of power.</small></div>` : ''}</div>`;
+    P.plot($('usHours'), { n: 24, label: `${label(r)}: power by the hour, GW`, start: h.findIndex(x => x.hourEndingUtc === r.peakHourEndingUtc), series: [{ v: h.map(x => x.demandMW / 1000), c: C.use, w: 3 }, { v: h.map(x => x.generationMW / 1000), c: C.made }, { v: h.map(x => (fin(x.forecastMW) ? x.forecastMW / 1000 : null)), c: C.plan, d: '7 5' }], ticks: h.map((x, i) => [i, clock(x.hourEndingUtc)]).filter((q, i) => i % 6 === 5 || !i),
+      say: i => `<b>The hour to ${clock(h[i].hourEndingUtc)} UTC</b>: used ${gw(h[i].demandMW)}, made ${gw(h[i].generationMW)}, forecast ${fin(h[i].forecastMW) ? gw(h[i].forecastMW) : 'not given'}.` });
+    const D = r.daily; P.plot($('usDays'), { n: D.length, label: `${label(r)}: power by the day, GWh`, start: D.length - 1, series: [{ v: D.map(x => x.demandMWh / 1000), c: C.use, bars: true }, { v: D.map(x => x.generationMWh / 1000), c: C.made }], ticks: D.map((x, i) => [i, short(x.date)]).filter((q, i) => i % 3 === 0), say: i => `<b>${day(D[i].date)}</b>: used ${gwh(D[i].demandMWh)}, made ${gwh(D[i].generationMWh)}.` });
+    $('usTable').innerHTML = P.table(`${esc(label(r))}, ${day(S.d.date)}, MW`, ['Hour to, UTC', 'Used', 'Forecast', 'Made', 'Exchange, as EIA gives it'], h.map(x => [clock(x.hourEndingUtc), x.demandMW, x.forecastMW, x.generationMW, x.interchangeMW].map((v, i) => (i ? fin(v) ? n0(v) : 'not given' : v))));
+    const l = S.d.authorities.slice().sort((a, b) => b.peakDemandMW - a.peakDemandMW); $('usTop').innerHTML = P.rank(l.slice(0, 10).map(q => [label(q), q.peakDemandMW, gw(q.peakDemandMW), q.code === r.code ? 'var(--nl-sun)' : C.use]));
+    $('usAll').innerHTML = P.table(`All ${l.length} operators with complete figures, ${day(S.d.date)}`, ['Operator', 'Part of the country', 'Highest use, GW', 'Used, GWh', 'Made, GWh'], l.map(q => [esc(label(q)), esc(REGION[q.region] || q.region), n1(q.peakDemandMW / 1000), n0(q.demandMWh / 1000), n0(q.generationMWh / 1000)]));
+    const age = (Date.now() - Date.parse(S.d.date + 'T00:00:00Z')) / 864e5, hours = Math.max(0, Math.floor((Date.now() - Date.parse(S.d.retrievedAt)) / 36e5));
+    $('status').textContent = `${age > 3 ? 'These figures are older than usual. ' : ''}The newest day with all 24 hours is ${day(S.d.date)}. We fetched it ${hours < 2 ? 'within the last two hours' : hours + ' hours ago'}.${hours >= 36 ? ' A new fetch is overdue, so we show the last approved figures.' : ''}`;
+    const b = sums(), q = b.building; $('usNew').innerHTML = q ? `<p class="np-big"><b>${n0(q.n)} power and storage projects are being built.</b> They can make ${gw(q.power)}, and store or give back ${gw(q.store)}. ${b.built ? `${n0(b.built.n)} more are built, but not yet in use.` : ''}</p><p><a class="nl-more" href="planned-projects.html?area=us">See the projects</a></p><p class="nl-src">EIA’s list for ${month(S.plans.release)}, reported by the owners. The list has no operator for each project, so we cannot say how much is in one operator’s area.</p>` : S.plans === null ? '<p class="np-none">The list of new power plants could not be loaded.</p>' : '<p>Loading the list.</p>';
+  }
+  function load() {
+    g.NordlData.json('data/us-grid-v1.json').then(validate).then(d => { S.d = d; }).catch(() => { S.d = null; }).then(() => { draw(); document.body.dataset.ready = '1'; });
+    if (!S.plans) g.NordlData.json('data/planned-us-v1.json').then(d => { S.plans = d; dots = d.rows.filter(r => DOT[r[5]]).map(r => ({ at: [r[0], r[1]], kind: 'spot', colour: DOT[r[5]], size: r[4] >= 600 ? 5 : r[4] >= 150 ? 4 : r[4] >= 30 ? 3 : 2.2, html: `<b>${esc(r[2])}</b>${esc(r[3].charAt(0).toUpperCase() + r[3].slice(1))}, ${n0(r[4])} MW` })); }).catch(() => { S.plans = null; }).then(draw);
+  }
+  $('authority').addEventListener('change', () => { S.code = $('authority').value; const u = new URL(location.href); u.searchParams.set('operator', S.code); history.replaceState(null, '', u); draw(); });
+  $('usAgain').addEventListener('click', load); addEventListener('pageshow', () => { if (S.d) choices(); });
+  $('usSave').addEventListener('click', () => { const r = now(); if (r) P.csv(`nordl-us-grid-${r.code}-${S.d.date}.csv`, ['hour_ending_utc', 'demand_mw', 'forecast_mw', 'generation_mw', 'interchange_mw_as_reported', 'source'], r.hourly.map(x => [x.hourEndingUtc, x.demandMW, x.forecastMW, x.generationMW, x.interchangeMW, 'EIA-930, preliminary'])); });
+  load();
+})(typeof window === 'object' ? window : globalThis);

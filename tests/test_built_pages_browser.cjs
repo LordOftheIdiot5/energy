@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict'), { chromium } = require('playwright'), base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', only = process.env.ONLY, errors = [];
 const PAGES = {
   'data-centres.html': { files: /data-centres-v1|data-centre-power|region-power/, old: ['grid-supply.html#data-centres'], views: 3 },
+  'materials-trade.html': { files: /grid-equipment-trade|equipment-port-imports|transformer-ppi|grid-procurement/, old: ['grid-supply.html#materials-trade', 'grid-supply.html#procurement'], views: 2 },
   'grid-supply-chains.html': { files: /grid-supply-v1/, old: ['grid-supply.html#demand'], views: 2 },
   'manufacturing.html': { files: /grid-manufacturing-projects|grid-supply-v1/, old: ['grid-supply.html#companies', 'grid-supply.html#supply-chain'], views: 2 }
 };
@@ -18,7 +19,7 @@ const look = () => {   // text under 14 px, targets under 44 px, sideways scroll
 };
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const open = async (q, o = {}, before) => { const c = await browser.newContext({ viewport: { width: o.width || 1280, height: o.height || 800 }, reducedMotion: 'reduce', colorScheme: o.dark ? 'dark' : 'light', acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => errors.push(q + ' ' + e.message)); if (before) await before(p);
+  const open = async (q, o = {}, before) => { const c = await browser.newContext({ viewport: { width: o.width || 1280, height: o.height || 800 }, reducedMotion: o.motion ? 'no-preference' : 'reduce', colorScheme: o.dark ? 'dark' : 'light', acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => errors.push(q + ' ' + e.message)); if (before) await before(p);
     await p.goto(base + q, { waitUntil: 'domcontentloaded' }); return p; };
   const ready = p => p.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 45000 }), done = p => p.context().close(), text = async (p, q) => (await p.locator(q).innerText()).split('\u00a0').join(' ');
   const part = async (name, f) => { if (only && !name.includes(only)) return; await f(); console.log('ok - ' + name); };
@@ -37,13 +38,23 @@ const look = () => {   // text under 14 px, targets under 44 px, sideways scroll
       const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=sites]').click()]); assert.equal(f.suggestedFilename(), 'nordl-data-centres.csv');
       await p.locator('[data-map=power]').click(); assert.match(await text(p, '.nl-m-h1'), /23 % of the power in Ireland/); await done(p);
     });
+    for (const q of Object.keys(PAGES)) await part(q + ': the map moves, with no error in any view', async () => {
+      for (const [width, height] of [[1440, 900], [390, 844]]) { const p = await open(q, { width, height, motion: true }); await ready(p); const n = await p.locator('.nl-m-views [data-map]').count();
+        for (let i = 0; i < n; i++) { await p.locator('.nl-m-views [data-map]').nth(i).click(); await p.waitForTimeout(700); assert.deepEqual(errors, [], `${width} view ${i}`); } await done(p); }
+    });
     await part('manufacturing.html: filters, makers and download', async () => {
       const p = await open('manufacturing.html'); await ready(p); assert.equal(await p.locator('#mfList article').count(), 8); await p.locator('#mfKind button', { hasText: 'Cables' }).click(); assert.equal(await p.locator('#mfList article').count(), 2); await p.locator('#mfLand button', { hasText: 'Sweden' }).click(); assert.match(await text(p, '#mfList'), /Karlskrona/);
       const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=projects]').click()]); assert.equal(f.suggestedFilename(), 'nordl-grid-factories.csv'); await p.locator('#mfMake button', { hasText: 'Cables' }).click(); assert.match(await text(p, '#mfWho'), /Prysmian/); assert.equal(await p.locator('#mfNews dt').count(), 7); await done(p);
     });
     await part('grid-supply-chains.html: places and download', async () => {
-      const p = await open('grid-supply-chains.html'); await ready(p); assert.match(await text(p, '#gsEuSay'), /2,820 new transformers/); assert.equal(await p.locator('#gsSteps li').count(), 4); await p.locator('#gsPlace button', { hasText: 'India' }).click(); assert.match(await text(p, '#gsPlaces'), /139,000 km are to be added/);
+      const p = await open('grid-supply-chains.html'); await ready(p); assert.match(await text(p, '#gsEuSay'), /2,820 new transformers/); assert.equal(await p.locator('#gsSteps li').count(), 4); await p.locator('#gsPlace button', { hasText: 'India' }).click(); assert.match(await text(p, '#gsPlaces'), /139,000 km are to be added/); await p.locator('#gsPlace button', { hasText: 'Norway' }).click(); assert.match(await text(p, '#gsPlaces'), /rising to about 20–30 billion kroner a year[^]*150 to 200 billion kroner over ten years/);
       const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=needs]').click()]); assert.equal(f.suggestedFilename(), 'nordl-grid-needs.csv'); await done(p);
+    });
+    await part('materials-trade.html: groups, buyers, notices and downloads', async () => {
+      const p = await open('materials-trade.html'); await ready(p); assert.match(await text(p, '#mtSay'), /large transformers to the United States/); assert.ok(await p.evaluate(() => document.getElementById('top').nordlFrame.map.report().ways) > 5, 'lines on the map');
+      await p.locator('#mtGroup button', { hasText: 'Converters' }).click(); assert.match(await text(p, '#mtSay'), /converters and chargers/); await p.locator('#mtTo button', { hasText: 'whole year' }).click(); assert.match(await text(p, '#mtSay'), /EU countries for €/); assert.equal(await p.evaluate(() => document.getElementById('top').nordlFrame.state().view), 'eu', 'the map follows'); assert.equal(await text(p, '#mtWays'), '');
+      const rows = await p.locator('#mtTed li').count(); assert.equal(rows, 10); await p.locator('#mtMore').click(); assert.equal(await p.locator('#mtTed li').count(), 30); await p.locator('#mtLand').selectOption('DEU'); assert.ok((await p.locator('#mtTed li').allInnerTexts()).every(t => t.includes('Germany')));
+      const [f] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=trade]').click()]); assert.equal(f.suggestedFilename(), 'nordl-trade-850440-year.csv'); const [h] = await Promise.all([p.waitForEvent('download'), p.locator('[data-save=notices]').click()]); assert.equal(h.suggestedFilename(), 'nordl-grid-notices.csv'); await done(p);
     });
     assert.deepEqual(errors, []); console.log('PASS the pages about what is being built');
   } finally { await browser.close(); }

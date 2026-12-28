@@ -39,7 +39,15 @@ jobs:
         run: |
           python3 -m http.server 8783 --bind 127.0.0.1 -d "$RUNNER_TEMP/public" >/dev/null 2>&1 &
           sleep 2
-          ENERGY_TEST_URL=http://127.0.0.1:8783/ node tests/test_near.cjs
+          mkdir -p "$RUNNER_TEMP/shots"
+          SHOTS="$RUNNER_TEMP/shots" ENERGY_TEST_URL=http://127.0.0.1:8783/ node tests/test_near.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: near-pictures
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
+          if-no-files-found: ignore
 
   collect:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
