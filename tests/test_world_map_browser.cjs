@@ -7,16 +7,19 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
 const HOUR = 3600e3;
 // The time bar follows the published file, so this works out what it must offer from that file, by the rule written above flowHistory() in
 // world-map.js: hours of the last 27, only those that at least half as many borders reported as in the fullest hour, and the newest 24 of them.
+const parts = eg => [...Object.entries(eg.flows), ...Object.entries((eg.backup && eg.backup.flows) || {})], SOURCES = ['Energy-Charts', 'ENTSO-E', 'Elexon'];
 function offered(eg, now) {
   const borders = new Map(), newest = [];
-  for (const [country, f] of Object.entries(eg.flows)) {
+  const last_ = {};   // a country in the backup (eg.backup.flows) counts with its newest hour from either source
+  for (const [country, f] of parts(eg)) {
     let last = -Infinity;
     for (const [time, ...values] of f.hourly || []) values.forEach((mw, i) => {
       const to = f.neighbours[i] && f.neighbours[i].code; if (!to || mw == null) return; const t = Date.parse(time);
       if (!borders.has(t)) borders.set(t, new Set()); borders.get(t).add([country, to].sort().join('-')); last = Math.max(last, t);
     });
-    newest.push(last);
+    last_[country] = Math.max(last, last_[country] ?? -Infinity);
   }
+  newest.push(...Object.values(last_));
   const fullest = Math.max(0, ...[...borders.values()].map(b => b.size)), recent = h => newest.filter(t => now - t < h * HOUR).length * 2 >= newest.length;
   return { hours: [...borders].filter(([t, b]) => t > now - 27 * HOUR && b.size * 2 >= fullest).map(([t]) => t).sort((a, b) => a - b).slice(-24),
     fresh: recent(6),       // at least half of the countries have an hour from the last 6 hours: then the source is not behind
@@ -139,7 +142,7 @@ function offered(eg, now) {
       const flows = await p.evaluate(() => { const s = window.__wm.getStyle().sources; return {rows: s.flows.data.features.map(f => ({...f.properties, a: f.geometry.coordinates[0], b: f.geometry.coordinates.at(-1)})), mid: s['flows-mid'].data.features.length}; });
       const eg = await read('europe-grid-v1.json'); assert.ok(flows.rows.length > (offered(eg, Date.now()).drawn ? 30 : 0), 'flows ' + flows.rows.length); assert.equal(flows.mid, flows.rows.length);
       assert.equal(new Set(flows.rows.map(f => [f.from, f.to].sort().join('-'))).size, flows.rows.length, 'a border is drawn once');
-      assert.ok(flows.rows.every(f => f.flow >= 0 && f.time.endsWith('UTC') && ['Statnett', 'Energy-Charts'].includes(f.src)));
+      assert.ok(flows.rows.every(f => f.flow >= 0 && f.time.endsWith('UTC') && ['Statnett', ...SOURCES].includes(f.src)));
       let en = await read('energy.json');
       const nordic = en.grid.flows.filter(f => f.from !== 'EN' && f.to !== 'EN' && f.mw > 0);
       if (Date.now() - Date.parse(en.grid.checkedAt) < 71 * 3600e3) for (const f of nordic) assert.ok(flows.rows.some(r => r.from === f.from && r.to === f.to && r.flow === Math.round(f.mw)), f.from + ' to ' + f.to);
@@ -162,12 +165,12 @@ function offered(eg, now) {
       for (const v of [0, n - 1]) {
         await setHour(v); const now = await shown(), text = await bar.locator('b').innerText();
         assert.ok(now.flows.length > 30 && now.mid === now.flows.length, 'hour ' + v + ': ' + now.flows.length);
-        assert.ok(now.flows.every(f => f.time === text + ', hourly average' && f.src === 'Energy-Charts'));
+        assert.ok(now.flows.every(f => f.time === text + ', hourly average' && SOURCES.includes(f.src)));
         assert.equal(new Set(now.flows.map(f => [f.from, f.to].sort().join('-'))).size, now.flows.length, 'a border is drawn once');
         assert.ok(now.prices.every(q => q.time === text), 'prices belong to the same hour');
         const key = text.match(/, (\d\d:\d\d)/)[1];
         for (const f of now.flows) {   // the value is in the file, with the sign that gives this direction
-          const val = (a, b) => (eg.flows[a]?.hourly || []).filter(r => r[0].slice(11, 16) === key).map(r => r[1 + eg.flows[a].neighbours.findIndex(x => x.code === b)]);
+          const val = (a, b) => parts(eg).filter(([k]) => k === a).flatMap(([, c]) => (c.hourly || []).filter(r => r[0].slice(11, 16) === key).map(r => r[1 + c.neighbours.findIndex(x => x.code === b)]));
           assert.ok([...val(f.to, f.from), ...val(f.from, f.to).map(x => x == null ? x : -x)].some(x => x != null && Math.abs(x - f.flow) <= 0.5), f.name + ' ' + text);
         }
       }
