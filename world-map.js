@@ -183,8 +183,8 @@
       return { data: fc((d.rows || []).map(r => { const pl = places[r.id]; return pl && pl[0] === r.location && pl[1] === r.country
         ? pt(pl[2], { name: r.company + ' · ' + r.location, kind: r.equipment, status: r.status, target: r.target, place: pl[3] + ' reference, not the factory site' }) : null; })),
         attribution: 'Company announcements reviewed by Nordl; places from GeoNames (CC BY 4.0)' }; },
-    // Statnett measures the Nordic and Baltic links zone by zone; every other European border comes from Energy-Charts.
-    // A border that Statnett covers is not drawn a second time from Energy-Charts.
+    // Statnett measures the Nordic and Baltic links zone by zone; every other European border comes from Energy-Charts, or from its backup
+    // (d.backup: ENTSO-E, and Elexon for Great Britain) for a country Energy-Charts is hours behind on. A border is drawn once: Statnett, backup, Energy-Charts.
     flows: async (d, ask) => { const en = await ask('data/energy.json'), g = en && en.grid, now = Date.now(), rows = [], covered = new Set(), seen = new Set();
       const land = z => z === 'EN' ? 'GB' : /^(NO|SE|DK)[0-9]$/.test(z) ? z.slice(0, 2) : z, pair = (a, b) => [a, b].sort().join('-');
       if (g && g.flows && now - Date.parse(g.checkedAt) < FLOW_MAX_AGE) g.flows.forEach(f => {
@@ -193,12 +193,12 @@
       // two sources that do not agree on the direction: a grey line without an arrow, and no second opinion drawn over it
       if (g && g.flowsUnconfirmed && now - Date.parse(g.checkedAt) < FLOW_MAX_AGE) g.flowsUnconfirmed.forEach(f => { const [a, b] = (f.areas || []).map(z => z === 'EN' ? 'GB' : z);
         if (!a || !b || f.mw == null) return; covered.add(pair(land(a), land(b))); rows.push([a, b, f.mw, g.checkedAt, 'Statnett', false, f.comparedWith || 'another source']); });
-      Object.entries(d.flows || {}).forEach(([k, f]) => { const L = f.latest; if (!L || !L.byNeighbourMw || now - Date.parse(L.timeUtc) > FLOW_MAX_AGE) return;
+      [...backupFlows(d), ...Object.entries(d.flows || {})].forEach(([k, f]) => { const L = f.latest; if (!L || !L.byNeighbourMw || now - Date.parse(L.timeUtc) > FLOW_MAX_AGE) return;
         (f.neighbours || []).forEach(n => { const mw = L.byNeighbourMw[n.id]; if (!n.code || mw == null) return;
           const key = pair(k, n.code); if (covered.has(key) || seen.has(key)) return; seen.add(key);
-          rows.push(mw > 0 ? [n.code, k, mw, L.timeUtc, 'Energy-Charts'] : [k, n.code, -mw, L.timeUtc, 'Energy-Charts']); }); });
+          const src = flowSource(f, n), mean = !!f.source; rows.push(mw > 0 ? [n.code, k, mw, L.timeUtc, src, mean] : [k, n.code, -mw, L.timeUtc, src, mean]); }); });   // the backup holds hourly means
       return { ...flowsNow({ rows }), hist: flowHistory(d), partial: !g,
-        attribution: 'Power flows: Statnett; Energy-Charts.info (Fraunhofer ISE), CC BY 4.0' }; },
+        attribution: 'Power flows: Statnett; Energy-Charts.info (Fraunhofer ISE), CC BY 4.0' + (backupFlows(d).length ? '; ENTSO-E Transparency Platform, CC BY 4.0; Contains BMRS data © Elexon Limited copyright and database right' : '') }; },
     reservoirs: async d => { const R = d.reservoirs || {};
       return { data: fc(Object.entries(R.zones || {}).map(([z, r]) => HYDRO_AT[z] && r.fill != null ? pt(HYDRO_AT[z], { name: z + ' reservoirs', zone: z, fill: r.fill * 100, vs: r.vsNormal != null ? r.vsNormal * 100 : null,
           normal: r.normal != null ? r.normal * 100 : null, change: r.change != null ? r.change * 100 : null, twh: r.twh, cap: r.capacityTwh, week: R.week, year: R.year, label: Math.round(r.fill * 100) + '%' }) : null)),
@@ -234,13 +234,14 @@
       return pt(c[i], { ...f.properties, turn: -Math.atan2(north(q[1]) - north(p[1]), q[0] - p[0]) * 180 / Math.PI }); });
     return { data: fc(lines), mid: fc(mid) };
   }
-  // The last 24 hours, country to country, from the hourly means in the same Energy-Charts file. A border without a value in
+  const backupFlows = d => Object.entries((d.backup && d.backup.flows) || {}), flowSource = (f, n) => n.source || f.source || 'Energy-Charts';
+  // The last 24 hours, country to country, from the hourly means in the same file: Energy-Charts first, its backup where that has no value. A border without a value in
   // an hour is left out of that hour, and an hour that fewer than half of the borders reported is not offered at all.
   function flowHistory(d) {
     const at = {};
-    Object.entries(d.flows || {}).forEach(([k, f]) => (f.hourly || []).forEach(row => { const t = Date.parse(row[0]), P = at[t] = at[t] || {};
+    [...Object.entries(d.flows || {}), ...backupFlows(d)].forEach(([k, f]) => (f.hourly || []).forEach(row => { const t = Date.parse(row[0]), P = at[t] = at[t] || {};
       (f.neighbours || []).forEach((n, i) => { const mw = row[i + 1]; if (!n.code || mw == null) return; const key = [k, n.code].sort().join('-');
-        if (!P[key]) P[key] = mw > 0 ? [n.code, k, mw, row[0], 'Energy-Charts', true] : [k, n.code, -mw, row[0], 'Energy-Charts', true]; }); }));
+        const src = flowSource(f, n); if (!P[key]) P[key] = mw > 0 ? [n.code, k, mw, row[0], src, true] : [k, n.code, -mw, row[0], src, true]; }); }));
     const most = Math.max(0, ...Object.values(at).map(P => Object.keys(P).length));
     const hours = Object.keys(at).map(Number).filter(t => t > Date.now() - 27 * 3600e3 && Object.keys(at[t]).length >= most / 2).sort((a, b) => a - b).slice(-24);
     return { hours, at: Object.fromEntries(hours.map(t => [t, Object.values(at[t])])) };
