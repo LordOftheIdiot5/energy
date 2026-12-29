@@ -16,7 +16,11 @@ assert.deepEqual(H.fingrid({ license: lic, rows: [f(A, 1, A), f(A, 2, B), f(B, 5
 
 /* ---------- demand scenarios ---------- */
 if (has('demand-scenarios.js')) {
-  const D = require('../demand-scenarios.js'); assert.deepEqual(D.home(300, .2, 3), { heat: 60, power: 20 }); assert.equal(D.home(-1, .2, 3), null); assert.equal(D.home(300, .2, .5), null); assert.equal(D.home(300, NaN, 3), null); assert.equal(D.home(undefined, .2, 3), null);
+  const D = require('../demand-scenarios.js');
+  // Energy-Charts has gone quiet: the country comes whole from ENTSO-E, with ENTSO-E's credit; without a backup nothing changes
+  { const row = (h, x) => [`2026-12-29T0${h}:00:00Z`, x], eg = { attribution: 'EC', countries: { NO: { name: 'Norway', timezone: 'Europe/Oslo', hourly: [row(1, 5)] }, SE: { name: 'Sweden', hourly: [row(1, 7)] } }, backup: { attribution: 'ENTSO-E', countries: { NO: { hourly: [row(2, 10), row(4, 30)] } } } };
+    const no = D.hours(eg, 'NO'); assert.deepEqual([no.v, no.name, no.tz, no.by], [[10, null, 30], 'Norway', 'Europe/Oslo', 'ENTSO-E']); assert.deepEqual([D.hours(eg, 'SE').v, D.hours(eg, 'SE').by], [[7], 'EC']); assert.equal(D.hours(eg, 'XX'), null); }
+  assert.deepEqual(D.home(300, .2, 3), { heat: 60, power: 20 }); assert.equal(D.home(-1, .2, 3), null); assert.equal(D.home(300, .2, .5), null); assert.equal(D.home(300, NaN, 3), null); assert.equal(D.home(undefined, .2, 3), null);
   const use = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], sum = a => a.reduce((x, y) => x + y, 0); assert.deepEqual(D.country(use, 0, 0, 0), use); assert.deepEqual(D.country([100, null], 10, 5, 0).map(v => v && Math.round(v)), [115, null], 'an hour without a figure stays empty');
   const moved = D.country(use, 0, 0, 50); assert.ok(Math.abs(sum(moved) - sum(use)) < 1e-9, 'moving use does not change the sum'); assert.deepEqual(moved.slice(6), [35, 40, 45, 50]); assert.equal(moved[0], 10 + 170 / 4);
   const g = { countries: { NO: { name: 'Norway', hourly: [['2026-12-27T00:00:00Z', 5], ['2026-12-27T02:00:00Z', 7]] } } }; assert.deepEqual(D.hours(g, 'NO').v, [5, null, 7], 'a missing hour is an empty place'); assert.equal(D.hours(g, 'XX'), null);
