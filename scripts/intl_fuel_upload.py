@@ -4,7 +4,7 @@
 2. Store the raw file in the private archive bucket (scripts/r2_fuel_archive.cjs, create-only, byte readback);
    the Worker refuses batches whose raw file is not archived with a matching sha256.
 3. POST bounded batches (scripts/intl_fuel_batches.py, 100 rows) to /import/fuel with FUEL_INGEST_TOKEN.
-   Rows are INSERT OR IGNORE server-side, so a rerun is safe; any non-200 stops the run (use --start to resume).
+   Credit only matching acknowledgements. Stop on any error for operator reconciliation.
 
 Usage:
   FUEL_INGEST_TOKEN=... python scripts/intl_fuel_upload.py FR-GOV <instantane.zip> --retrieved-at 2026-12-18T21:55:00+00:00
@@ -16,7 +16,6 @@ import re
 import os
 import subprocess
 import sys
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,7 +24,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import eu_oil_bulletin  # noqa: E402
 import france_fuel  # noqa: E402
 from intl_fuel_batches import batches  # noqa: E402
 
@@ -43,12 +41,12 @@ def fetch(source, dest, opener=urllib.request.urlopen):
             page = r.read().decode("utf-8", "replace")
         links = re.findall(r'href="([^"]+Prices_History[^"]*\.xlsx)"', page)
         if len(set(links)) != 1:
-            raise SystemExit("EU history link not found exactly once")
+            _report(source, "fetch", "invalid_link", stop=True)
         url = urllib.parse.urljoin(EU_PAGE, links[0].replace("&amp;", "&"))
     with opener(urllib.request.Request(url, headers=UA), timeout=180) as r:
         raw = r.read(64 * 1024 * 1024 + 1)
     if not raw or len(raw) > 64 * 1024 * 1024:
-        raise SystemExit("download size")
+        _report(source, "fetch", "invalid_size", stop=True)
     retrieved = datetime.now(timezone.utc).replace(microsecond=0)
     dest.mkdir(parents=True, exist_ok=True)
     path = dest / (source + (".zip" if source == "FR-GOV" else ".xlsx"))
@@ -56,19 +54,56 @@ def fetch(source, dest, opener=urllib.request.urlopen):
     return path, retrieved
 
 
+def _unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate receipt field")
+    return result
+
+
+def _receipt(raw):
+    if len(raw) > 4096:
+        return None
+    try:
+        doc = json.loads(raw, object_pairs_hook=_unique_fields)
+    except (ValueError, RecursionError):
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def _request(req, opener, timeout):
+    try:
+        with opener(req, timeout=timeout) as response:
+            return response.status, _receipt(response.read(4097)) if response.status == 200 else None
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        return exc.code, None
+
+
+def _report(source, stage, status, *, stop=False, **counts):
+    # Stage and status are local constants or validated HTTP codes. Never echo a response.
+    message = json.dumps(dict(source=source, stage=stage, status=status, **counts))
+    if stop:
+        raise SystemExit(message) from None
+    print(message, flush=True)
+
+
+def _failure(status):
+    if type(status) is int and 400 <= status <= 599:
+        return status
+    return "invalid_receipt"
+
+
 def archive_via_worker(source, raw, token, opener=urllib.request.urlopen):
     req = urllib.request.Request(ENDPOINT + "/archive?source=" + source, data=raw, method="POST", headers={
         "Authorization": "Bearer " + token, "Content-Type": "application/octet-stream", **UA})
-    try:
-        with opener(req, timeout=300) as r:
-            return r.status, json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        return e.code, e.read()[:200].decode("utf-8", "replace")
+    return _request(req, opener, 300)
 
 
 def normalize(source, path, retrieved_at):
     if source == "FR-GOV":
         return france_fuel.normalize(path.read_bytes(), price_scale=1, retrieved_at=retrieved_at)
+    import eu_oil_bulletin
     data = eu_oil_bulletin.normalize(path)
     # The Worker stores integer micro-units and rejects finer prices; round to exactly that precision.
     for r in data["observations"]:
@@ -80,15 +115,17 @@ def post(batch, token, opener=urllib.request.urlopen):
     body = json.dumps(batch, separators=(",", ":")).encode("utf-8")
     req = urllib.request.Request(ENDPOINT, data=body, method="POST", headers={
         "Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "nordl-energy-fuel-upload"})
-    try:
-        with opener(req, timeout=60) as r:
-            return r.status, json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        return e.code, e.read()[:200].decode("utf-8", "replace")
+    return _request(req, opener, 60)
+
+
+class UploadParser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse normally echoes an invalid argument, which may contain a path.
+        _report("unknown", "plan", "invalid_arguments", stop=True)
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = UploadParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("source", choices=("FR-GOV", "EU-WOB"))
     ap.add_argument("file", type=Path, nargs="?", help="downloaded source file (omit with --fetch)")
     ap.add_argument("--retrieved-at", help="UTC download time, e.g. 2026-12-18T21:55:00+00:00")
@@ -99,53 +136,79 @@ def main():
     ap.add_argument("--start", type=int, default=0, help="first batch index (resume)")
     ap.add_argument("--plan", action="store_true", help="parse and count only; no R2, no network")
     a = ap.parse_args()
+    if a.start < 0:
+        _report(a.source, "plan", "invalid_offset", stop=True)
+    try:
+        run(a)
+    except Exception:
+        # Transport and parser exceptions can contain source data or local paths.
+        _report(a.source, "prepare", "failed", stop=True)
+
+
+def run(a):
     if a.fetch:
         a.file, retrieved = fetch(a.source, a.fetch)
-        print("FETCH " + json.dumps({"source": a.source, "bytes": a.file.stat().st_size, "retrievedAt": retrieved.isoformat()}), flush=True)
+        _report(a.source, "fetch", "received", bytes=a.file.stat().st_size)
     elif a.file and a.retrieved_at:
         retrieved = datetime.fromisoformat(a.retrieved_at)
     else:
-        raise SystemExit("give a file with --retrieved-at, or --fetch DIR")
+        _report(a.source, "plan", "missing_input", stop=True)
     if retrieved.tzinfo is None or retrieved.utcoffset().total_seconds() != 0:
-        raise SystemExit("--retrieved-at must be UTC")
+        _report(a.source, "plan", "invalid_time", stop=True)
     stamp = retrieved.astimezone(timezone.utc).isoformat()
     raw = a.file.read_bytes()
     data = normalize(a.source, a.file, retrieved)
     if a.since:
         if a.source != "EU-WOB":
-            raise SystemExit("--since is for EU-WOB")
+            _report(a.source, "plan", "invalid_filter", stop=True)
         data["observations"] = [r for r in data["observations"] if r["date"] >= a.since]
         if not data["observations"]:
-            print("DONE " + json.dumps({"source": a.source, "batches": 0, "accepted": 0, "note": "nothing on or after " + a.since}))
+            if a.start:
+                _report(a.source, "plan", "invalid_offset", stop=True)
+            _report(a.source, "done", "empty", batches=0, accepted=0)
             return
     plan = list(batches(a.source, data, raw, stamp))
+    if a.start >= len(plan):
+        _report(a.source, "plan", "invalid_offset", stop=True, batches=len(plan))
     rows = sum(len(b["observations"]) for b in plan)
-    print("PLAN " + json.dumps({"source": a.source, "batches": len(plan), "observations": rows,
-                                "stations": len(data.get("stations", [])), "sha256": plan[0]["sha256"]}), flush=True)
+    _report(a.source, "plan", "ready", batches=len(plan), observations=rows,
+            stations=len(data.get("stations", [])), skipped=a.start)
     if a.plan:
         return
     token = os.environ.get("FUEL_INGEST_TOKEN", "")
     if len(token) < 32:
-        raise SystemExit("FUEL_INGEST_TOKEN missing")
-    if a.archive == "worker":
-        status, reply = archive_via_worker(a.source, raw, token)
-        if status != 200 or reply.get("sha256") != plan[0]["sha256"]:
-            raise SystemExit("archive via Worker failed: HTTP %s %s" % (status, reply))
-        print("R2 " + json.dumps(reply), flush=True)
-    else:
-        r2 = subprocess.run(["node", str(HERE / "r2_fuel_archive.cjs"), a.source, str(a.file)], capture_output=True, text=True)
-        if r2.returncode != 0:
-            raise SystemExit("R2 archive step failed: " + r2.stderr.strip()[-300:])
-        print(r2.stdout.strip().splitlines()[-1], flush=True)
-    accepted, started = 0, time.time()
+        _report(a.source, "prepare", "missing_credentials", stop=True)
+    try:
+        if a.archive == "worker":
+            status, reply = archive_via_worker(a.source, raw, token)
+        else:
+            r2 = subprocess.run(["node", str(HERE / "r2_fuel_archive.cjs"), a.source, str(a.file)],
+                                capture_output=True, text=True)
+            line = r2.stdout.strip().splitlines()[-1] if r2.stdout.strip() else ""
+            status = 200 if r2.returncode == 0 else None
+            reply = _receipt(line[3:]) if line.startswith("R2 ") else None
+    except Exception:
+        _report(a.source, "archive", "failed", stop=True)
+    if (status != 200 or not isinstance(reply, dict) or reply.get("sha256") != plan[0]["sha256"]
+            or type(reply.get("bytes")) is not int or reply["bytes"] != len(raw)
+            or reply.get("status") not in ("created", "already_present")):
+        _report(a.source, "archive", _failure(status), stop=True)
+    _report(a.source, "archive", "verified", bytes=len(raw))
+    accepted = 0
     for i in range(a.start, len(plan)):
-        status, reply = post(plan[i], token)
-        if status != 200:
-            raise SystemExit("batch %d stopped: HTTP %s %s (resume with --start %d)" % (i, status, reply, i))
-        accepted += reply.get("accepted", 0)
+        batch = plan[i]
+        size = len(batch["observations"])
+        try:
+            status, reply = post(batch, token)
+        except Exception:
+            _report(a.source, "batch", "failed", stop=True, index=i, expected=size, accepted=accepted)
+        if (status != 200 or not isinstance(reply, dict) or reply.get("sha256") != batch["sha256"]
+                or type(reply.get("accepted")) is not int or reply["accepted"] != size):
+            _report(a.source, "batch", _failure(status), stop=True, index=i, expected=size, accepted=accepted)
+        accepted += size
         if i % 200 == 0 or i == len(plan) - 1:
-            print("BATCH %d/%d accepted=%d %.0fs" % (i + 1, len(plan), accepted, time.time() - started), flush=True)
-    print("DONE " + json.dumps({"source": a.source, "batches": len(plan) - a.start, "accepted": accepted}), flush=True)
+            _report(a.source, "batch", "verified", index=i, accepted=accepted)
+    _report(a.source, "done", "verified", batches=len(plan) - a.start, accepted=accepted)
 
 
 if __name__ == "__main__":
