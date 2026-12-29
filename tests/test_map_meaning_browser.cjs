@@ -2,8 +2,8 @@
 // figures missing; and room for everything on screens from a phone to 2560 px.
 const assert = require('node:assert/strict'), { chromium } = require('playwright');
 const data = f => JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../data', f + '.json'), 'utf8'));
-// flows older than 7 hours are not drawn (front-page.js, links): a branch some hours after its last data has none
-const newest = Math.max(...Object.values(data('europe-grid-v1').flows).map(f => (f.latest ? Date.parse(f.latest.timeUtc) : 0))), young = () => Date.now() - newest <= 7 * 36e5;
+// flows older than 7 hours are not drawn (front-page.js, links), whether from Energy-Charts or from the ENTSO-E backup: a branch some hours after its last data has none
+const newest = Math.max(...(eg => [...Object.values(eg.flows), ...Object.values((eg.backup && eg.backup.flows) || {})])(data('europe-grid-v1')).map(f => (f.latest ? Date.parse(f.latest.timeUtc) : 0))), young = () => Date.now() - newest <= 7 * 36e5;
 const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8766/';
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let n = 0; const ok = t => { n++; console.log('ok', t); };

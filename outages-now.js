@@ -40,9 +40,9 @@
   const lisbon = t => new Date(time(t)).toLocaleString('en-GB', { timeZone: 'Europe/Lisbon', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   function portugalWords(d, now) {
     const p = usable(d, now) && d.portugal, t = now_(now), rest = 'Portugal’s power cuts happening now: no source yet.';
-    if (!p || p.status !== 'ok' || !Array.isArray(p.planned) || !(t - time(p.readAt) < 2 * 3600e3)) return { known: false, line: 'Portugal, mainland (E-REDES): we don’t know the planned power cuts right now.', first: [], later: [], rest };
+    if (!p || p.status !== 'ok' || !Array.isArray(p.planned) || !(t - time(p.readAt) < 2 * 3600e3)) return { known: false, line: 'Portugal, mainland (E-REDES): we don’t know right now which power cuts are planned.', first: [], later: [], rest };
     const c = p.planned.filter(o => time(o.expectedEnd) > t), places = new Set(c.map(o => o.municipality)).size;
-    const words = c.map(o => `${o.municipality || 'Municipality not given'}: ${lisbon(o.start)} to ${lisbon(o.expectedEnd)}${time(o.start) <= t ? ' (planned for right now)' : ''}`);
+    const words = c.map(o => `${o.municipality || 'Municipality not given'}: ${lisbon(o.start)} to ${lisbon(o.expectedEnd)}${time(o.start) <= t ? ' (planned to be off now)' : ''}`);
     return { known: true, line: `Portugal, mainland (E-REDES): ${c.length ? `${fmt(c.length)} planned power cut${c.length === 1 ? '' : 's'} in ${fmt(places)} municipalit${places === 1 ? 'y' : 'ies'}` : 'no planned power cuts listed'}.`, first: words.slice(0, 5), later: words.slice(5), rest };
   }
   // the power cuts of the companies that answered, with a rough point on the map

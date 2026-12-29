@@ -45,9 +45,9 @@ assert.match(O.html(no({ planned: [plan] }), soon), /Source: Tensio<\/a>\. We fo
 const ptCut = (municipality, h) => ({ municipality, start: new Date(+soon + h * 36e5).toISOString(), expectedEnd: new Date(+soon + (h + 2) * 36e5).toISOString() });
 const pt = o => ({ ...doc, portugal: { id: 'e-redes', credit: 'E-REDES, CC BY 4.0', status: 'ok', readAt: doc.generatedAt, asOf: '2026-12-29', planned: [], ...o } });
 w = O.portugalWords(pt({ planned: [ptCut('Gone', -3), ptCut('Mafra', -1), ...[1, 2, 3, 4, 5].map(h => ptCut('Braga', h))] }), soon);
-assert.match(w.line, /: 6 planned power cuts in 2 municipalities\.$/); assert.match(w.first[0], /^Mafra: .*planned for right now/); assert.deepEqual([w.first.length, w.later.length], [5, 1]);
+assert.match(w.line, /: 6 planned power cuts in 2 municipalities\.$/); assert.match(w.first[0], /^Mafra: .*planned to be off now/); assert.deepEqual([w.first.length, w.later.length], [5, 1]);
 assert.equal(O.portugalWords(pt({ planned: [{ municipality: 'Lisboa', start: '2027-07-03T05:00:00Z', expectedEnd: '2027-07-03T11:00:00Z' }] }), soon).first[0], 'Lisboa: 03 Jul, 06:00 to 03 Jul, 12:00', 'summer time');
-for (const bad of [doc, pt({ status: 'failed', readAt: null }), pt({ readAt: new Date(soon - 121 * 60e3).toISOString() })]) { assert.equal(O.portugalWords(bad, soon).known, false); assert.match(O.html(bad, soon).split('cut-pt')[1], /we don’t know the planned power cuts/); }
+for (const bad of [doc, pt({ status: 'failed', readAt: null }), pt({ readAt: new Date(soon - 121 * 60e3).toISOString() })]) { assert.equal(O.portugalWords(bad, soon).known, false); assert.match(O.html(bad, soon).split('cut-pt')[1], /we don’t know right now which power cuts are planned/); }
 assert.match(O.html(pt({}), soon), /no planned power cuts listed.*happening now: no source yet.*E-REDES Open Data Portal.*CC BY 4\.0/); assert.match(O.credit(pt({})), /Portugal: E-REDES/);
 (async () => {
   assert.equal(await O.load(async () => { throw new Error('offline'); }), null);
