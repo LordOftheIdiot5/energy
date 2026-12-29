@@ -1,4 +1,4 @@
-"""Power cuts happening now, as the grid companies publish them: the United Kingdom, and Tensio in Norway.
+"""Power cuts happening now, as the grid companies publish them: the United Kingdom, and Tensio in Norway. Also the planned cuts of E-REDES in Portugal.
 
   python scripts/power_outages.py --out data/outages-live-v1.json [--save folder] [--from folder]
 
@@ -14,6 +14,8 @@ The rules:
     to about 10 km, because a few homes could point to people.
   - Norway has its own part of the file, "norway", because Tensio's cuts are kept by municipality only. We never ask Tensio's service for the point, the area, the
     event number or the names of its users. Fewer than five customers is written as "few", without the number. Planned cuts that have not begun are listed too.
+  - Portugal has its own part, "portugal": planned cuts only, by municipality. E-REDES publishes no list of the cuts happening now, so nothing may be said about those.
+    The feed also has full postcodes and parishes; we never ask for them.
 """
 import argparse
 import csv
@@ -66,6 +68,11 @@ NOT_READ = [
 # Norway. The owner chose "Yes, with credit" on 27 December 2026. The four small lists are what Tensio's own outage page reads: now and planned, for its two companies.
 NORWAY = {"id": "tensio", "name": "Tensio", "area": "Most of Trøndelag", "url": "https://www.tensio.no/no/kunde/strombruddskart", "credit": "Source: Tensio", "licence": "We found no licence text",
           "ask": {f"{company.lower()}-{name}": TENSIO.format(company, layer) for company in ("TS", "TN") for name, layer in (("now", 0), ("planned", 2))}}
+# Portugal. The owner chose "Yes, with credit" on 29 December 2026. One list, renewed once a day: planned cuts only. E-REDES's clock is the one in Portugal.
+PORTUGAL = {"id": "e-redes", "name": "E-REDES", "area": "Mainland Portugal", "url": "https://e-redes.opendatasoft.com/explore/dataset/network-scheduling-work/", "licence": CC,
+            "credit": "E-REDES – Electricity Distribution, E-REDES Open Data Portal, CC BY 4.0",
+            "ask": {"planned": ODS.format("e-redes", "network-scheduling-work") + "/exports/json?select=municipality,startdatetime,enddatetime,updatedatetime,interrupcao_programada"}}
+LISBON, OLD_LIST = ZoneInfo("Europe/Lisbon"), dt.timedelta(days=3)
 CAUSES = {"kabelarbeid": "work on a cable", "klemmefeil": "a faulty connection", "lav spenning": "low voltage", "ombygging": "rebuilding", "reparasjon": "repair", "skadet kabelskap": "a damaged cable box",
           "varmgang": "overheating", "annen årsak": "another cause", "ut- og innkobling for installa": "work on a customer's installation"}
 
@@ -236,6 +243,32 @@ def municipality(text):
     return " ".join(w if w == "og" else w[:1].upper() + w[1:] for w in text.lower().split(" "))
 
 
+def eredes(raw, now):
+    """(the day the list was made, planned cuts by municipality). Many rows are the same cut in several streets, so they become one. A list that is empty or old says nothing."""
+    rows = json.loads(raw["planned"])
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("no list")
+    made, seen = max(r["updatedatetime"] for r in rows)[:10], dt.datetime.fromisoformat(now.replace("Z", "+00:00"))
+    if seen - dt.datetime.fromisoformat(made).replace(tzinfo=LISBON) > OLD_LIST:
+        raise ValueError("the list is old")
+    cuts = set()
+    for r in rows:
+        if r["interrupcao_programada"] != 1:
+            raise ValueError("unknown kind")
+        start, end = when(r["startdatetime"], LISBON), when(r["enddatetime"], LISBON)
+        if not start or not end or end <= start:
+            raise ValueError("a planned cut without a start or an end")
+        if end > now:
+            cuts.add((start[:17] + "00Z", place(r["municipality"]) or "", end[:17] + "00Z"))
+    return made, [{"municipality": m or None, "start": s, "expectedEnd": e} for s, m, e in sorted(cuts)]
+
+
+def place(text):
+    """A municipality as E-REDES writes it. Only a name: letters, spaces, hyphens and apostrophes."""
+    text = " ".join(str(text or "").split())
+    return text if text and len(text) <= 40 and all(c.isalpha() or c in " -'" for c in text) else None
+
+
 READ = {"ukpn": ukpn, "npg": npg, "nged": nged, "ssen": ssen, "caloes": caloes}
 
 
@@ -274,7 +307,7 @@ def collect(answers, now):
         outages += [o for o in found if not (o["kind"] == "planned" and o["start"] and o["start"] > seen)]       # announced, but not off yet
     return {"schemaVersion": 1, "generatedAt": seen, "goodUntil": (now + GOOD).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "note": "Outages the grid companies publish. An area whose source is not ok, or that is in notRead, is not known; it does not mean that there are no outages. Nothing here is true after goodUntil.",
-            "sources": sources, "norway": norway(answers, seen), "notRead": NOT_READ + off, "outages": sorted(outages, key=lambda o: o["id"])}
+            "sources": sources, "norway": norway(answers, seen), "portugal": portugal(answers, seen), "notRead": NOT_READ + off, "outages": sorted(outages, key=lambda o: o["id"])}
 
 
 def norway(answers, seen):
@@ -285,6 +318,16 @@ def norway(answers, seen):
     except Exception as e:              # as above; no row is ever printed
         print(f"Tensio: {type(e).__name__}" + (f" {e.code}" if hasattr(e, "code") else ""))
         return {**part, "status": "failed", "readAt": None, "now": [], "planned": []}
+
+
+def portugal(answers, seen):
+    part = {k: PORTUGAL[k] for k in ("id", "name", "area", "url", "licence", "credit")}
+    try:
+        made, planned = eredes(answers("e-redes"), seen)
+        return {**part, "status": "ok", "readAt": seen, "asOf": made, "planned": planned}
+    except Exception as e:              # as above
+        print(f"E-REDES: {type(e).__name__}" + (f" {e.code}" if hasattr(e, "code") else ""))
+        return {**part, "status": "failed", "readAt": None, "asOf": None, "planned": []}
 
 
 FULL = re.compile("[A-Z]{1,2}[0-9][0-9A-Z]? *[0-9][A-Z]{2}")
@@ -308,6 +351,13 @@ def validate(doc):
             need(o["kind"] in ("fault", "planned") and (o["cause"] is None or o["cause"] in CAUSES.values()) and o["municipality"] == municipality(o["municipality"]), "Norway: kind, cause or municipality")
             need(o["customers"] is None if o["few"] else o["customers"] is None or o["customers"] >= FEW, "Norway: fewer than five is never a number")
             need(TIME.fullmatch(o["start"]) and (o["expectedEnd"] is None or TIME.fullmatch(o["expectedEnd"])), "Norway: times")
+    p = doc.get("portugal")
+    if p is not None:                   # older files have no Portugal
+        need(set(p) == {"id", "name", "area", "url", "licence", "credit", "status", "readAt", "asOf", "planned"} and p["status"] in ("ok", "failed") and p["credit"] == PORTUGAL["credit"], "Portugal")
+        need(bool(TIME.fullmatch(p["readAt"]) and re.fullmatch("20[0-9]{2}-[0-9]{2}-[0-9]{2}", p["asOf"])) if p["status"] == "ok" else p["readAt"] is None and p["asOf"] is None and not p["planned"], "Portugal: nothing may be said without a reading")
+        for o in p["planned"]:
+            need(set(o) == {"municipality", "start", "expectedEnd"} and o["municipality"] == place(o["municipality"]), "Portugal: by municipality only, and nothing else")
+            need(TIME.fullmatch(o["start"]) and TIME.fullmatch(o["expectedEnd"]) and o["start"] < o["expectedEnd"], "Portugal: times")
     status = {s["id"]: s["status"] for s in doc["sources"]}
     need(len(status) == len(doc["sources"]) and set(status.values()) <= {"ok", "failed", "stopped"}, "sources")
     need(all(s["name"] and s["area"] and s["credit"] and s["licence"] and s["url"].startswith("https://") for s in doc["sources"]), "a source without a credit")
@@ -331,7 +381,7 @@ def main():
 
     def answers(ident):
         got = {}
-        for name, url in (NORWAY if ident == "tensio" else SOURCES[ident])["ask"].items():
+        for name, url in {"tensio": NORWAY, "e-redes": PORTUGAL, **SOURCES}[ident]["ask"].items():
             file = f"{ident}-{name}.txt"
             got[name] = (Path(a.saved) / file).read_text(encoding="utf-8") if a.saved else fetch(url)
             if a.save:
@@ -349,6 +399,7 @@ def main():
         print(f"{s['name']}: {s['status']}, data from {s['asOf']}, {len(mine)} outages, {sum(o['customers'] or 0 for o in mine)} customers counted, {sum(o['customers'] is None for o in mine)} without a number")
     n = doc["norway"]
     print(f"Tensio: {n['status']}, {len(n['now'])} cuts now, {len(n['planned'])} planned")
+    print(f"E-REDES: {doc['portugal']['status']}, list from {doc['portugal']['asOf']}, {len(doc['portugal']['planned'])} planned")
     # the file is right even when a source failed: it says so. Only when nothing could be read does the run count as failed
     return 0 if any(s["status"] == "ok" for s in doc["sources"]) else 1
 

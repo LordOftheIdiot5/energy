@@ -25,6 +25,46 @@ def tensio_answers(now=(), planned=()):
     return {"ts-now": page(now), "ts-planned": page(planned), "tn-now": page([]), "tn-planned": page([])}
 
 
+def eredes_answers(*rows):
+    base = {"municipality": "Vila Nova de Gaia", "startdatetime": "2026-12-24T09:00:29", "enddatetime": "2026-12-24T11:00:29", "updatedatetime": "2026-12-23", "interrupcao_programada": 1}
+    return {"planned": json.dumps([{**base, **r} for r in rows])}
+
+
+class Portugal(unittest.TestCase):
+    """E-REDES: planned cuts only, by municipality."""
+    SEEN = "2026-12-23T16:30:00Z"
+
+    def file(self, answer):
+        return po.collect(lambda i: tensio_answers() if i == "tensio" else answer if i == "e-redes" else saved(i), NOW)
+
+    def test_asks_only_for_what_is_shown(self):
+        for never in ("zipcode", "parish"):
+            self.assertNotIn(never, po.PORTUGAL["ask"]["planned"])
+
+    def test_rows(self):
+        made, cuts = po.eredes(eredes_answers({}, {}, {"municipality": "Rua 4"}, {"startdatetime": "2026-12-20T09:00:00", "enddatetime": "2026-12-20T11:00:00"},
+                                              {"municipality": "Braga", "startdatetime": "2027-07-01T09:00:00", "enddatetime": "2027-07-01T10:00:00"}), self.SEEN)
+        self.assertEqual(made, "2026-12-23")
+        self.assertEqual([(c["municipality"], c["start"]) for c in cuts], [(None, "2026-12-24T09:00:00Z"), ("Vila Nova de Gaia", "2026-12-24T09:00:00Z"), ("Braga", "2027-07-01T08:00:00Z")])
+
+    def test_file(self):
+        doc = self.file(eredes_answers({}))
+        po.validate(doc)
+        self.assertEqual((doc["portugal"]["status"], len(doc["portugal"]["planned"])), ("ok", 1))
+        for change in ({"zipcode": "2925-393"}, {"municipality": "Rua 4"}, {"expectedEnd": "2026-12-24T08:00:00Z"}):
+            bad = copy.deepcopy(doc)
+            bad["portugal"]["planned"][0].update(change)
+            with self.assertRaises(ValueError):
+                po.validate(bad)
+
+    def test_empty_old_or_changed_is_not_no_cuts(self):
+        for answer in (eredes_answers(), eredes_answers({"updatedatetime": "2026-12-18"}), eredes_answers({"interrupcao_programada": 0}), {"planned": '{"error_code":"x"}'}):
+            doc = self.file(answer)
+            po.validate(doc)
+            self.assertEqual((doc["portugal"]["status"], doc["portugal"]["readAt"], doc["portugal"]["planned"]), ("failed", None, []))
+            self.assertTrue(all(s["status"] == "ok" for s in doc["sources"]) and doc["norway"]["status"] == "ok", "the others are not touched")
+
+
 class Norway(unittest.TestCase):
     """Tensio: by municipality only. The rows are made here; no real cut is kept in the tests."""
     SEEN = "2026-12-23T16:30:00Z"
@@ -154,8 +194,8 @@ class California(unittest.TestCase):
 
     def test_it_is_off_and_not_even_asked(self):
         asked = []
-        doc = po.collect(lambda ident: asked.append(ident) or (tensio_answers() if ident == "tensio" else saved(ident)), NOW)
-        self.assertEqual(asked, ["ukpn", "npg", "nged", "ssen", "tensio"])
+        doc = po.collect(lambda ident: asked.append(ident) or (tensio_answers() if ident == "tensio" else eredes_answers({}) if ident == "e-redes" else saved(ident)), NOW)
+        self.assertEqual(asked, ["ukpn", "npg", "nged", "ssen", "tensio", "e-redes"])
         for d in (doc, json.loads(FILE.read_text(encoding="utf-8"))):
             self.assertEqual({s["country"] for s in d["sources"]}, {"GB"})
             self.assertFalse([o for o in d["outages"] if o["source"] == "caloes"])

@@ -36,6 +36,15 @@
     const c = n.now.length;
     return { known: true, line: `Norway, most of Trøndelag (Tensio): ${c ? `${fmt(c)} power cut${c === 1 ? '' : 's'}` : 'no power cuts reported'}, read ${when(n.readAt)}.`, now: n.now.map(o => cutWords(o, now)), planned: n.planned.map(o => cutWords(o, now)), rest };
   }
+  // Portugal: only the planned cuts of E-REDES, by municipality. The cuts happening now are not published, and that is always said
+  const lisbon = t => new Date(time(t)).toLocaleString('en-GB', { timeZone: 'Europe/Lisbon', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  function portugalWords(d, now) {
+    const p = usable(d, now) && d.portugal, t = now_(now), rest = 'Portugal’s power cuts happening now: no source yet.';
+    if (!p || p.status !== 'ok' || !Array.isArray(p.planned) || !(t - time(p.readAt) < 2 * 3600e3)) return { known: false, line: 'Portugal, mainland (E-REDES): we don’t know right now which power cuts are planned.', first: [], later: [], rest };
+    const c = p.planned.filter(o => time(o.expectedEnd) > t), places = new Set(c.map(o => o.municipality)).size;
+    const words = c.map(o => `${o.municipality || 'Municipality not given'}: ${lisbon(o.start)} to ${lisbon(o.expectedEnd)}${time(o.start) <= t ? ' (planned to be off now)' : ''}`);
+    return { known: true, line: `Portugal, mainland (E-REDES): ${c.length ? `${fmt(c.length)} planned power cut${c.length === 1 ? '' : 's'} in ${fmt(places)} municipalit${places === 1 ? 'y' : 'ies'}` : 'no planned power cuts listed'}.`, first: words.slice(0, 5), later: words.slice(5), rest };
+  }
   // the power cuts of the companies that answered, with a rough point on the map
   function rows(d, now) {
     if (!usable(d, now)) return [];
@@ -61,7 +70,7 @@
     const failed = d.sources.filter(s => s.status !== 'ok' && s.country === 'GB').map(s => s.area), none = d.notRead.filter(s => s.country === 'GB').map(s => s.area);
     return { known: true, line, more, gaps: (failed.length ? `Not known right now: ${list(failed)}. ` : '') + `No live source here: ${list([...none, 'everywhere outside the UK and Norway'])}.` };
   }
-  const credit = d => 'Power outages: ' + [...((d && d.sources) || []).map(s => s.credit), ...(d && d.norway ? ['Norway: ' + d.norway.credit + ' (we found no licence text)'] : []), ...(areas ? [areas.credit] : []), ...(norge ? [norge.credit] : [])].join('; ');
+  const credit = d => 'Power outages: ' + [...((d && d.sources) || []).map(s => s.credit), ...(d && d.norway ? ['Norway: ' + d.norway.credit + ' (we found no licence text)'] : []), ...(d && d.portugal ? ['Portugal: ' + d.portugal.credit] : []), ...(areas ? [areas.credit] : []), ...(norge ? [norge.credit] : [])].join('; ');
 
   // ---------------------------------------------------------------- the world map's layer (world-map.js calls these)
   const LAYERS = ['outages-cover', 'outages-gap', 'outages-edge', 'outages-area', 'outages-round', 'outages'];
@@ -107,10 +116,14 @@
     document.head.append(s); }
   const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   // the same words for both maps: the key, what is known, and what is not
-  function html(d, now) { const s = summary(d, now); return `<b class="cut-line">${esc(s.line)}</b> ${s.known ? `<span class="cut-keys">${key()}</span>` : ''}${esc(s.more)} ${esc(s.gaps)}${norwayHtml(d, now)}`; }
+  function html(d, now) { const s = summary(d, now); return `<b class="cut-line">${esc(s.line)}</b> ${s.known ? `<span class="cut-keys">${key()}</span>` : ''}${esc(s.more)} ${esc(s.gaps)}${norwayHtml(d, now)}${portugalHtml(d, now)}`; }
   function norwayHtml(d, now) {
     const w = norwayWords(d, now), ul = (t, a) => a.length ? `<span class="cut-keys">${t}</span><ul class="cut-list">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
     return `<span class="cut-no"><b class="cut-line">${esc(w.line)}</b>${ul('Now:', w.now)}${ul('Planned:', w.planned)}${w.known && !w.planned.length ? ' No planned work is listed.' : ''} ${esc(w.rest)} <a href="https://www.tensio.no/no/kunde/strombruddskart" rel="noopener">Source: Tensio</a>. We found no licence text.</span>`;
+  }
+  function portugalHtml(d, now) {
+    const w = portugalWords(d, now), ul = a => a.length ? `<ul class="cut-list">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+    return `<span class="cut-no cut-pt"><b class="cut-line">${esc(w.line)}</b>${w.first.length ? '<span class="cut-keys">Next, in Portuguese time:</span>' : ''}${ul(w.first)}${w.later.length ? `<details><summary>${fmt(w.later.length)} more</summary>${ul(w.later)}</details>` : ''}${w.known ? 'The number of customers is not given. ' : ''}${esc(w.rest)} Source: <a href="https://e-redes.opendatasoft.com/explore/dataset/network-scheduling-work/" rel="noopener">E-REDES Open Data Portal</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>.</span>`;
   }
   // the short key that lies on the world map itself, so that grey areas are explained also when the list of layers is closed
   function mapKey(map, on, d, now) {
@@ -120,6 +133,6 @@
     const known = usable(d, now), n = rows(d, now).length;
     box.innerHTML = known ? `<b>UK: ${n ? `${fmt(n)} power cut${n === 1 ? '' : 's'}` : 'no power cuts reported'}, ${clock(d)}</b>${key('grey = not known')}` : `<b>Power outages: we don’t know right now</b><span class="cut-key"><i class="cut-none"></i>grey = not known</span>`;
   }
-  const api = { URL, norway, norwayWords, COLORS, KINDS, NOT, LAYERS, usable, load, rows, covered, summary, credit, layer, addLayers, details, people, when, key, html, mapKey };
+  const api = { URL, norway, norwayWords, portugalWords, COLORS, KINDS, NOT, LAYERS, usable, load, rows, covered, summary, credit, layer, addLayers, details, people, when, key, html, mapKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NordlOutages = api;
 })(typeof window === 'undefined' ? globalThis : window);
