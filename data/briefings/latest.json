@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
- "date": "2026-12-28",
- "generated": "2026-12-28T23:01:57Z",
+ "date": "2026-12-29",
+ "generated": "2026-12-29T06:26:33Z",
  "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
  "stories": [
   {
@@ -13,7 +13,7 @@
    "source": "Source: IMF PortWatch (portwatch.imf.org), estimates from AIS ship positions, adapted by Nordl",
    "sourceUrl": "https://portwatch.imf.org/",
    "asOf": "2026-12-20",
-   "ageNote": "as of 20 Dec · 8 d ago",
+   "ageNote": "as of 20 Dec · 9 d ago",
    "estimate": true,
    "link": {
     "href": "#overview",
@@ -64,32 +64,6 @@
    "rank": 1
   },
   {
-   "type": "negative_prices",
-   "topic": "power",
-   "score": 3.4,
-   "title": "Power below zero in 3 zones on 28 Dec",
-   "detail": "Southern Sweden reaches −€0.5/MWh at 00:00 UTC and stays below zero for 3 h in the day-ahead market; DK1, DK2 also go below zero.",
-   "source": "Day-ahead prices: Elpriset just nu",
-   "sourceUrl": "https://www.elprisetjustnu.se/api/v1/prices/2026/12-28_SE4.json",
-   "asOf": "2026-12-28",
-   "ageNote": null,
-   "estimate": false,
-   "link": {
-    "href": "#overview",
-    "view": "europe",
-    "layer": "price",
-    "hour": "2026-12-28T00:00:00Z",
-    "label": "Price map at 00:00 UTC"
-   },
-   "zones": [
-    "DK1",
-    "DK2",
-    "SE4"
-   ],
-   "value": -0.51,
-   "rank": 2
-  },
-  {
    "type": "reservoirs",
    "topic": "power",
    "score": 3.05,
@@ -98,7 +72,7 @@
    "source": "NVE reservoir statistics (magasinstatistikk)",
    "sourceUrl": "https://biapi.nve.no/magasinstatistikk/",
    "asOf": "2026-12-20",
-   "ageNote": "as of 20 Dec · 8 d ago",
+   "ageNote": "as of 20 Dec · 9 d ago",
    "estimate": false,
    "link": {
     "href": "#hydro",
@@ -107,18 +81,81 @@
    "value": 57.94,
    "normal": 70.14,
    "week": 51,
+   "rank": 2
+  },
+  {
+   "type": "price_low",
+   "topic": "power",
+   "score": 1.732,
+   "title": "Switzerland power at €99/MWh, 55% below normal",
+   "detail": "The day-ahead average for 29 Dec is €99/MWh against a 30-day normal of €221/MWh; the cheapest hour is €70/MWh at 01:00 UTC.",
+   "source": "Day-ahead prices: Energy-Charts.info / Bundesnetzagentur | SMARD.de",
+   "sourceUrl": "https://api.energy-charts.info/price?bzn=CH&start=2026-12-28T23:00Z&end=2026-12-29T22:59Z",
+   "asOf": "2026-12-29",
+   "ageNote": null,
+   "estimate": false,
+   "link": {
+    "href": "#overview",
+    "view": "europe",
+    "layer": "price",
+    "label": "Price map at 01:00 UTC",
+    "hour": "2026-12-29T01:00:00Z"
+   },
+   "spark": {
+    "values": [
+     222.18,
+     258.46,
+     246.95,
+     255.15,
+     365.06,
+     413.78,
+     263.16,
+     255.8,
+     324.04,
+     275.17,
+     243.48,
+     245.18,
+     229.58,
+     207.42,
+     205.95,
+     228.72,
+     221.31,
+     230.94,
+     225.88,
+     198.33,
+     180.48,
+     185.95,
+     206.4,
+     186.4,
+     182.64,
+     153.62,
+     140.61,
+     111.01,
+     62.54,
+     97.98,
+     98.7
+    ],
+    "normal": 220.81,
+    "unit": "€/MWh",
+    "from": "2026-11-29",
+    "to": "2026-12-29"
+   },
+   "zone": "CH",
+   "value": 98.7,
+   "normal": 220.81,
+   "record": false,
    "rank": 3
   },
   {
-   "type": "gas_storage",
+   "type": "lng",
    "topic": "gas",
-   "score": 1.618,
-   "title": "EU gas storage 54.8% full, drawing down slower than usual",
-   "detail": "On gas day 27 Dec Europe's storage changed by −0.04 points to 54.8% (620 TWh); the 30-day average change is −0.39 points a day.",
-   "source": "GIE AGSI",
-   "sourceUrl": "https://agsi.gie.eu/",
+   "score": 1.633,
+   "title": "LNG into Europe at 4,670 GWh a day, 16% below normal",
+   "detail": "ENTSOG shows 4,670 GWh of LNG sent into the grids of 13 countries on gas day 27 Dec (provisional), against a 30-day normal of 5,553 GWh a day.",
+   "source": "ENTSOG TP [29-12-2026] https://transparency.entsog.eu/",
+   "sourceUrl": "https://transparency.entsog.eu/",
    "asOf": "2026-12-27",
-   "ageNote": "as of 27 Dec · 47 h ago",
+   "ageNote": "as of 27 Dec · 2 d ago",
    "estimate": false,
    "link": {
     "href": "#overview",
@@ -129,90 +166,80 @@
    },
    "spark": {
     "values": [
-     -0.62,
-     -0.46,
-     -0.45,
-     -0.57,
-     -0.59,
-     -0.62,
-     -0.77,
-     -0.64,
-     -0.56,
-     -0.54,
-     -0.7,
-     -0.66,
-     -0.54,
-     -0.42,
-     -0.39,
-     -0.35,
-     -0.23,
-     -0.35,
-     -0.31,
-     -0.27,
-     -0.33,
-     -0.34,
-     -0.14,
-     -0.17,
-     -0.3,
-     -0.29,
-     -0.17,
-     0.0,
-     0.05,
-     0.04,
-     -0.04
+     4775,
+     5270,
+     5564,
+     5537,
+     5437,
+     5872,
+     5473,
+     5548,
+     5957,
+     5669,
+     6315,
+     6398,
+     5980,
+     6020,
+     6361,
+     6201,
+     6018,
+     6100,
+     5490,
+     4661,
+     4692,
+     5381,
+     5557,
+     5412,
+     5027,
+     4553,
+     4676,
+     4670
     ],
-    "normal": -0.39,
-    "unit": "points a day",
-    "from": "2026-11-27",
+    "normal": 5553,
+    "unit": "GWh/d",
+    "from": "2026-11-29",
     "to": "2026-12-27"
    },
-   "value": -0.04,
-   "normal": -0.39,
+   "value": 4669.9,
+   "normal": 5553.5,
+   "countries": 13,
    "rank": 4
   },
   {
    "type": "tomorrow",
    "topic": "tomorrow",
    "score": 0.0,
-   "title": "Tomorrow in Norway and Sweden: €32/MWh to €148/MWh",
-   "detail": "Day-ahead averages for 29 Dec run from Norway NO4 at €32/MWh to Norway NO5 at €148/MWh, whose dearest hour is €155/MWh at 11:00 UTC; across these 9 zones that is 29% above today.",
-   "source": "Day-ahead prices: Hva koster strømmen (Nord Pool)",
-   "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2026/12-29_NO5.json",
-   "asOf": "2026-12-29",
+   "title": "Tomorrow's prices come after the noon auction",
+   "detail": "Day-ahead prices for 30 Dec are published around 12:45 CET; this briefing adds them at 12:50 UTC.",
+   "source": "Nord Pool day-ahead auction",
+   "sourceUrl": null,
+   "asOf": null,
    "ageNote": null,
    "estimate": false,
    "link": {
     "href": "#day",
     "label": "Hourly prices"
    },
-   "zones": [
-    "NO1",
-    "NO2",
-    "NO3",
-    "NO4",
-    "NO5",
-    "SE1",
-    "SE2",
-    "SE3",
-    "SE4"
-   ],
-   "value": 148.31,
+   "pending": true,
    "rank": 5
   }
  ],
- "skipped": [],
+ "skipped": [
+  {
+   "type": "negative_prices",
+   "reason": "no prices below zero"
+  },
+  {
+   "type": "brent",
+   "reason": "no usable data (missing, stale or too little history)"
+  }
+ ],
  "candidates": [
   {
    "type": "chokepoint",
    "topic": "world",
    "score": 3.709,
    "title": "Strait of Hormuz: 26 transits in a week, against 340 a year ago"
-  },
-  {
-   "type": "negative_prices",
-   "topic": "power",
-   "score": 3.4,
-   "title": "Power below zero in 3 zones on 28 Dec"
   },
   {
    "type": "reservoirs",
@@ -223,26 +250,20 @@
   {
    "type": "price_low",
    "topic": "power",
-   "score": 2.012,
-   "title": "Southern Sweden power at €15/MWh, 92% below normal"
-  },
-  {
-   "type": "gas_storage",
-   "topic": "gas",
-   "score": 1.618,
-   "title": "EU gas storage 54.8% full, drawing down slower than usual"
+   "score": 1.732,
+   "title": "Switzerland power at €99/MWh, 55% below normal"
   },
   {
    "type": "lng",
    "topic": "gas",
-   "score": 1.597,
+   "score": 1.633,
    "title": "LNG into Europe at 4,670 GWh a day, 16% below normal"
   },
   {
-   "type": "brent",
-   "topic": "oil",
-   "score": 0.201,
-   "title": "Brent up 1.1% to $93.05"
+   "type": "gas_storage",
+   "topic": "gas",
+   "score": 1.453,
+   "title": "EU gas storage 54.7% full, drawing down slower than usual"
   },
   {
    "type": "us_crude",
