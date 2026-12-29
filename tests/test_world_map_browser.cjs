@@ -142,7 +142,7 @@ function offered(eg, now) {
       const flows = await p.evaluate(() => { const s = window.__wm.getStyle().sources; return {rows: s.flows.data.features.map(f => ({...f.properties, a: f.geometry.coordinates[0], b: f.geometry.coordinates.at(-1)})), mid: s['flows-mid'].data.features.length}; });
       const eg = await read('europe-grid-v1.json'); assert.ok(flows.rows.length > (offered(eg, Date.now()).drawn ? 30 : 0), 'flows ' + flows.rows.length); assert.equal(flows.mid, flows.rows.length);
       assert.equal(new Set(flows.rows.map(f => [f.from, f.to].sort().join('-'))).size, flows.rows.length, 'a border is drawn once');
-      assert.ok(flows.rows.every(f => f.flow >= 0 && f.time.endsWith('UTC') && ['Statnett', ...SOURCES].includes(f.src)));
+      assert.ok(flows.rows.every(f => f.flow >= 0 && /UTC(, hourly average)?$/.test(f.time) && (f.src === 'ENTSO-E' || f.src === 'Elexon') === f.time.endsWith('average') && ['Statnett', ...SOURCES].includes(f.src)));
       let en = await read('energy.json');
       const nordic = en.grid.flows.filter(f => f.from !== 'EN' && f.to !== 'EN' && f.mw > 0);
       if (Date.now() - Date.parse(en.grid.checkedAt) < 71 * 3600e3) for (const f of nordic) assert.ok(flows.rows.some(r => r.from === f.from && r.to === f.to && r.flow === Math.round(f.mw)), f.from + ' to ' + f.to);

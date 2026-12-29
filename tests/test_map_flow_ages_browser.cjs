@@ -11,8 +11,10 @@ const part = async (name, f) => { try { await f(); } catch (e) { failed.push(nam
   const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const energy = await (await fetch(new URL('data/energy.json', base))).json(), grid = await (await fetch(new URL('data/europe-grid-v1.json', base))).json();
+    // one source outside the Nordics, whose times are made below: the backup's figures take part under Energy-Charts's name, so that there are hours also while Energy-Charts is silent
+    const { backup, ...file } = grid, all = { ...grid.flows, ...Object.fromEntries(Object.entries((backup && backup.flows) || {}).map(([k, { source, ...f }]) => [k, { ...f, neighbours: f.neighbours.map(({ source, ...n }) => n) }])) };
     // hours since each country was measured; the hours of the slider end with the last full hour
-    const europe = age => ({ ...grid, flows: Object.fromEntries(Object.entries(grid.flows).map(([k, f]) => { const rows = f.hourly || [], last = Math.max(...rows.map(r => Date.parse(r[0]))), end = Math.floor(NOW / HOUR) * HOUR - HOUR;
+    const europe = age => ({ ...file, flows: Object.fromEntries(Object.entries(all).filter(([, f]) => (f.hourly || []).length).map(([k, f]) => { const rows = f.hourly || [], last = Math.max(...rows.map(r => Date.parse(r[0]))), end = Math.floor(NOW / HOUR) * HOUR - HOUR;
       return [k, { ...f, latest: f.latest && { ...f.latest, timeUtc: ago(age(k)) }, hourly: rows.map(r => [new Date(Date.parse(r[0]) + end - last).toISOString(), ...r.slice(1)]) }]; })) });
     const open = async (width, nordic, age, at = 'map.html?layers=flows,price#map=4.4/50/14') => {
       const p = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce' }); p.errors = []; p.on('pageerror', e => p.errors.push(String(e)));
