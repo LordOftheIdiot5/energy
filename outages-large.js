@@ -134,6 +134,9 @@
   let watch = null;
   function stand(place) {
     const box = place.querySelector('.large-onmap'), cut = place.querySelector('.cut-onmap'), low = place.querySelector('.hist-onmap'); if (!box) return;
+    // open credits in a low window can push the history's key up into the UK key: then the UK key stands beside it
+    if (cut && getComputedStyle(cut).position === 'fixed') { cut.style.left = ''; const a = cut.getBoundingClientRect(), l = low && low.getBoundingClientRect();
+      if (l && l.width && l.top < a.bottom + 4 && l.left < a.right && l.right > a.left) cut.style.left = `${Math.ceil(l.right + 8)}px`; }
     let top = '', left = '';
     if (cut && getComputedStyle(box).position === 'fixed') { const a = cut.getBoundingClientRect(), floor = low ? low.getBoundingClientRect().top : innerHeight - 100, under = box.closest('.nl-under'), from = under ? under.getBoundingClientRect().top : 0;   // it is placed from the edge of the box under the menu
       if (a.bottom + 8 + box.offsetHeight + 8 <= floor) top = `${Math.ceil(a.bottom + 8 - from)}px`; else { const l = low && low.getBoundingClientRect(), side = l && l.top < a.top + box.offsetHeight + 8 ? Math.max(a.right, l.right) : a.right; left = `${Math.ceil(side + 8)}px`; } }   // the history's key can reach as high as this one and be wider
