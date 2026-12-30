@@ -3,27 +3,19 @@
  "provider": "NESO Carbon Intensity API",
  "sourceUrl": "https://carbonintensity.org.uk/",
  "apiUrls": [
-  "https://api.carbonintensity.org.uk/intensity/2026-12-30T13:00Z/pt24h",
-  "https://api.carbonintensity.org.uk/intensity/2026-12-30T13:00Z/fw48h"
+  "https://api.carbonintensity.org.uk/intensity/2026-12-30T13:30Z/pt24h",
+  "https://api.carbonintensity.org.uk/intensity/2026-12-30T13:30Z/fw48h"
  ],
  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
  "attribution": "Carbon Intensity API, National Energy System Operator (NESO), CC BY 4.0",
- "sourceSha256": "75a16e50bf2a1d373d8501e111ec401b12c4ab0e181abcb8d0ecccb69fe78bb5",
- "collectedAt": "2026-12-30T13:23:24.757494+00:00",
- "currentPeriodUtc": "2026-12-30T13:00Z",
- "latestSourceTime": "2027-01-01T12:30Z",
+ "sourceSha256": "0dac0a597fe72ffb5ce1e66dd7d6f866e19612ad4a6a2dfbc2e4fc8058cb2c56",
+ "collectedAt": "2026-12-30T13:43:58.810671+00:00",
+ "currentPeriodUtc": "2026-12-30T13:30Z",
+ "latestSourceTime": "2027-01-01T13:00Z",
  "scope": "GB_national_carbon_intensity",
  "units": "gCO2/kWh",
  "note": "Half-hour national intensity. 'forecast' is NESO's forecast for the period; 'actual' is NESO's estimated outturn, null until published. Periods after the current one are forecasts only.",
  "rows": [
-  {
-   "fromUtc": "2026-12-29T12:30Z",
-   "toUtc": "2026-12-29T13:00Z",
-   "forecast": 49,
-   "actual": 48,
-   "index": "low",
-   "status": "past"
-  },
   {
    "fromUtc": "2026-12-29T13:00Z",
    "toUtc": "2026-12-29T13:30Z",
@@ -414,7 +406,7 @@
    "forecast": 50,
    "actual": null,
    "index": "low",
-   "status": "current"
+   "status": "past"
   },
   {
    "fromUtc": "2026-12-30T13:30Z",
@@ -422,7 +414,7 @@
    "forecast": 54,
    "actual": null,
    "index": "low",
-   "status": "forecast"
+   "status": "current"
   },
   {
    "fromUtc": "2026-12-30T14:00Z",
@@ -1171,6 +1163,14 @@
   {
    "fromUtc": "2027-01-01T12:30Z",
    "toUtc": "2027-01-01T13:00Z",
+   "forecast": 158,
+   "actual": null,
+   "index": "moderate",
+   "status": "forecast"
+  },
+  {
+   "fromUtc": "2027-01-01T13:00Z",
+   "toUtc": "2027-01-01T13:30Z",
    "forecast": 158,
    "actual": null,
    "index": "moderate",
