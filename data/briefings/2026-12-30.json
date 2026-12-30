@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "date": "2026-12-30",
- "generated": "2026-12-30T06:26:37Z",
+ "generated": "2026-12-30T12:56:37Z",
  "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
  "stories": [
   {
@@ -66,21 +66,21 @@
   {
    "type": "reservoirs",
    "topic": "power",
-   "score": 3.052,
-   "title": "Norway's reservoirs 57.9% full, 12.2 points below normal",
-   "detail": "In week 51 Norway's reservoirs hold 50.7 TWh. Normal for the week is 70.1%, NVE's own median; NO2 is furthest off at 44.5% (median 73.1%).",
+   "score": 2.67,
+   "title": "Norway's reservoirs 57.3% full, 10.7 points below normal",
+   "detail": "In week 52 Norway's reservoirs hold 50.1 TWh. Normal for the week is 68.0%, NVE's own median; NO2 is furthest off at 45.4% (median 72.1%).",
    "source": "NVE reservoir statistics (magasinstatistikk)",
    "sourceUrl": "https://biapi.nve.no/magasinstatistikk/",
-   "asOf": "2026-12-20",
-   "ageNote": "as of 20 Dec · 10 d ago",
+   "asOf": "2026-12-27",
+   "ageNote": "as of 27 Dec · 3 d ago",
    "estimate": false,
    "link": {
     "href": "#hydro",
     "label": "Hydro reservoirs"
    },
-   "value": 57.93,
-   "normal": 70.14,
-   "week": 51,
+   "value": 57.34,
+   "normal": 68.02,
+   "week": 52,
    "rank": 2
   },
   {
@@ -155,7 +155,7 @@
    "source": "GIE AGSI",
    "sourceUrl": "https://agsi.gie.eu/",
    "asOf": "2026-12-29",
-   "ageNote": "as of 29 Dec · 30 h ago",
+   "ageNote": "as of 29 Dec · 36 h ago",
    "estimate": false,
    "link": {
     "href": "#overview",
@@ -211,18 +211,29 @@
    "type": "tomorrow",
    "topic": "tomorrow",
    "score": 0.0,
-   "title": "Tomorrow's prices come after the noon auction",
-   "detail": "Day-ahead prices for 31 Dec are published around 12:45 CET; this briefing adds them at 12:50 UTC.",
-   "source": "Nord Pool day-ahead auction",
-   "sourceUrl": null,
-   "asOf": null,
+   "title": "Tomorrow in Norway and Sweden: €29/MWh to €154/MWh",
+   "detail": "Day-ahead averages for 31 Dec run from Norway NO4 at €29/MWh to Norway NO5 at €154/MWh, whose dearest hour is €166/MWh at 17:00 UTC; across these 9 zones that is 3% below today.",
+   "source": "Day-ahead prices: Hva koster strømmen (Nord Pool)",
+   "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2026/12-31_NO5.json",
+   "asOf": "2026-12-31",
    "ageNote": null,
    "estimate": false,
    "link": {
     "href": "#day",
     "label": "Hourly prices"
    },
-   "pending": true,
+   "zones": [
+    "NO1",
+    "NO2",
+    "NO3",
+    "NO4",
+    "NO5",
+    "SE1",
+    "SE2",
+    "SE3",
+    "SE4"
+   ],
+   "value": 153.95,
    "rank": 5
   }
  ],
@@ -246,8 +257,8 @@
   {
    "type": "reservoirs",
    "topic": "power",
-   "score": 3.052,
-   "title": "Norway's reservoirs 57.9% full, 12.2 points below normal"
+   "score": 2.67,
+   "title": "Norway's reservoirs 57.3% full, 10.7 points below normal"
   },
   {
    "type": "price_low",
