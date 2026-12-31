@@ -3,35 +3,19 @@
  "provider": "NESO Carbon Intensity API",
  "sourceUrl": "https://carbonintensity.org.uk/",
  "apiUrls": [
-  "https://api.carbonintensity.org.uk/intensity/2026-12-31T17:00Z/pt24h",
-  "https://api.carbonintensity.org.uk/intensity/2026-12-31T17:00Z/fw48h"
+  "https://api.carbonintensity.org.uk/intensity/2026-12-31T18:00Z/pt24h",
+  "https://api.carbonintensity.org.uk/intensity/2026-12-31T18:00Z/fw48h"
  ],
  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
  "attribution": "Carbon Intensity API, National Energy System Operator (NESO), CC BY 4.0",
- "sourceSha256": "9d9efc20f7240c372b80021ea463eedc0ec98fe8ce1e169572d52b371695a239",
- "collectedAt": "2026-12-31T17:26:11.208359+00:00",
- "currentPeriodUtc": "2026-12-31T17:00Z",
- "latestSourceTime": "2027-01-02T16:30Z",
+ "sourceSha256": "2f7a592a5cf15d055d403e16a400290a396542803b7a309162ab82d83b6a988e",
+ "collectedAt": "2026-12-31T18:15:11.184534+00:00",
+ "currentPeriodUtc": "2026-12-31T18:00Z",
+ "latestSourceTime": "2027-01-02T17:30Z",
  "scope": "GB_national_carbon_intensity",
  "units": "gCO2/kWh",
  "note": "Half-hour national intensity. 'forecast' is NESO's forecast for the period; 'actual' is NESO's estimated outturn, null until published. Periods after the current one are forecasts only.",
  "rows": [
-  {
-   "fromUtc": "2026-12-30T16:30Z",
-   "toUtc": "2026-12-30T17:00Z",
-   "forecast": 94,
-   "actual": 91,
-   "index": "moderate",
-   "status": "past"
-  },
-  {
-   "fromUtc": "2026-12-30T17:00Z",
-   "toUtc": "2026-12-30T17:30Z",
-   "forecast": 83,
-   "actual": 90,
-   "index": "moderate",
-   "status": "past"
-  },
   {
    "fromUtc": "2026-12-30T17:30Z",
    "toUtc": "2026-12-30T18:00Z",
@@ -404,7 +388,7 @@
    "fromUtc": "2026-12-31T16:30Z",
    "toUtc": "2026-12-31T17:00Z",
    "forecast": 55,
-   "actual": 77,
+   "actual": 79,
    "index": "low",
    "status": "past"
   },
@@ -412,30 +396,30 @@
    "fromUtc": "2026-12-31T17:00Z",
    "toUtc": "2026-12-31T17:30Z",
    "forecast": 62,
+   "actual": 81,
+   "index": "low",
+   "status": "past"
+  },
+  {
+   "fromUtc": "2026-12-31T17:30Z",
+   "toUtc": "2026-12-31T18:00Z",
+   "forecast": 56,
+   "actual": 78,
+   "index": "low",
+   "status": "past"
+  },
+  {
+   "fromUtc": "2026-12-31T18:00Z",
+   "toUtc": "2026-12-31T18:30Z",
+   "forecast": 61,
    "actual": null,
    "index": "low",
    "status": "current"
   },
   {
-   "fromUtc": "2026-12-31T17:30Z",
-   "toUtc": "2026-12-31T18:00Z",
-   "forecast": 62,
-   "actual": null,
-   "index": "low",
-   "status": "forecast"
-  },
-  {
-   "fromUtc": "2026-12-31T18:00Z",
-   "toUtc": "2026-12-31T18:30Z",
-   "forecast": 65,
-   "actual": null,
-   "index": "low",
-   "status": "forecast"
-  },
-  {
    "fromUtc": "2026-12-31T18:30Z",
    "toUtc": "2026-12-31T19:00Z",
-   "forecast": 64,
+   "forecast": 61,
    "actual": null,
    "index": "low",
    "status": "forecast"
@@ -443,7 +427,7 @@
   {
    "fromUtc": "2026-12-31T19:00Z",
    "toUtc": "2026-12-31T19:30Z",
-   "forecast": 67,
+   "forecast": 65,
    "actual": null,
    "index": "low",
    "status": "forecast"
@@ -451,7 +435,7 @@
   {
    "fromUtc": "2026-12-31T19:30Z",
    "toUtc": "2026-12-31T20:00Z",
-   "forecast": 66,
+   "forecast": 69,
    "actual": null,
    "index": "low",
    "status": "forecast"
@@ -459,7 +443,7 @@
   {
    "fromUtc": "2026-12-31T20:00Z",
    "toUtc": "2026-12-31T20:30Z",
-   "forecast": 67,
+   "forecast": 70,
    "actual": null,
    "index": "low",
    "status": "forecast"
@@ -467,7 +451,7 @@
   {
    "fromUtc": "2026-12-31T20:30Z",
    "toUtc": "2026-12-31T21:00Z",
-   "forecast": 69,
+   "forecast": 70,
    "actual": null,
    "index": "low",
    "status": "forecast"
@@ -475,7 +459,7 @@
   {
    "fromUtc": "2026-12-31T21:00Z",
    "toUtc": "2026-12-31T21:30Z",
-   "forecast": 70,
+   "forecast": 74,
    "actual": null,
    "index": "low",
    "status": "forecast"
@@ -483,7 +467,7 @@
   {
    "fromUtc": "2026-12-31T21:30Z",
    "toUtc": "2026-12-31T22:00Z",
-   "forecast": 72,
+   "forecast": 76,
    "actual": null,
    "index": "low",
    "status": "forecast"
@@ -491,39 +475,39 @@
   {
    "fromUtc": "2026-12-31T22:00Z",
    "toUtc": "2026-12-31T22:30Z",
-   "forecast": 72,
+   "forecast": 80,
    "actual": null,
-   "index": "low",
+   "index": "moderate",
    "status": "forecast"
   },
   {
    "fromUtc": "2026-12-31T22:30Z",
    "toUtc": "2026-12-31T23:00Z",
-   "forecast": 74,
+   "forecast": 85,
    "actual": null,
-   "index": "low",
+   "index": "moderate",
    "status": "forecast"
   },
   {
    "fromUtc": "2026-12-31T23:00Z",
    "toUtc": "2026-12-31T23:30Z",
-   "forecast": 75,
+   "forecast": 84,
    "actual": null,
-   "index": "low",
+   "index": "moderate",
    "status": "forecast"
   },
   {
    "fromUtc": "2026-12-31T23:30Z",
    "toUtc": "2027-01-01T00:00Z",
-   "forecast": 76,
+   "forecast": 92,
    "actual": null,
-   "index": "low",
+   "index": "moderate",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T00:00Z",
    "toUtc": "2027-01-01T00:30Z",
-   "forecast": 81,
+   "forecast": 99,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -531,7 +515,7 @@
   {
    "fromUtc": "2027-01-01T00:30Z",
    "toUtc": "2027-01-01T01:00Z",
-   "forecast": 83,
+   "forecast": 101,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -539,7 +523,7 @@
   {
    "fromUtc": "2027-01-01T01:00Z",
    "toUtc": "2027-01-01T01:30Z",
-   "forecast": 88,
+   "forecast": 108,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -547,7 +531,7 @@
   {
    "fromUtc": "2027-01-01T01:30Z",
    "toUtc": "2027-01-01T02:00Z",
-   "forecast": 94,
+   "forecast": 116,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -555,7 +539,7 @@
   {
    "fromUtc": "2027-01-01T02:00Z",
    "toUtc": "2027-01-01T02:30Z",
-   "forecast": 101,
+   "forecast": 120,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -563,7 +547,7 @@
   {
    "fromUtc": "2027-01-01T02:30Z",
    "toUtc": "2027-01-01T03:00Z",
-   "forecast": 104,
+   "forecast": 126,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -571,7 +555,7 @@
   {
    "fromUtc": "2027-01-01T03:00Z",
    "toUtc": "2027-01-01T03:30Z",
-   "forecast": 111,
+   "forecast": 136,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -579,7 +563,7 @@
   {
    "fromUtc": "2027-01-01T03:30Z",
    "toUtc": "2027-01-01T04:00Z",
-   "forecast": 117,
+   "forecast": 143,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -587,7 +571,7 @@
   {
    "fromUtc": "2027-01-01T04:00Z",
    "toUtc": "2027-01-01T04:30Z",
-   "forecast": 126,
+   "forecast": 148,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -595,7 +579,7 @@
   {
    "fromUtc": "2027-01-01T04:30Z",
    "toUtc": "2027-01-01T05:00Z",
-   "forecast": 131,
+   "forecast": 158,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -603,63 +587,63 @@
   {
    "fromUtc": "2027-01-01T05:00Z",
    "toUtc": "2027-01-01T05:30Z",
-   "forecast": 134,
+   "forecast": 165,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T05:30Z",
    "toUtc": "2027-01-01T06:00Z",
-   "forecast": 140,
+   "forecast": 170,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T06:00Z",
    "toUtc": "2027-01-01T06:30Z",
-   "forecast": 142,
+   "forecast": 174,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T06:30Z",
    "toUtc": "2027-01-01T07:00Z",
-   "forecast": 153,
+   "forecast": 183,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T07:00Z",
    "toUtc": "2027-01-01T07:30Z",
-   "forecast": 154,
+   "forecast": 192,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T07:30Z",
    "toUtc": "2027-01-01T08:00Z",
-   "forecast": 159,
+   "forecast": 194,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T08:00Z",
    "toUtc": "2027-01-01T08:30Z",
-   "forecast": 158,
+   "forecast": 194,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T08:30Z",
    "toUtc": "2027-01-01T09:00Z",
-   "forecast": 160,
+   "forecast": 194,
    "actual": null,
    "index": "high",
    "status": "forecast"
@@ -667,103 +651,103 @@
   {
    "fromUtc": "2027-01-01T09:00Z",
    "toUtc": "2027-01-01T09:30Z",
-   "forecast": 158,
+   "forecast": 192,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T09:30Z",
    "toUtc": "2027-01-01T10:00Z",
-   "forecast": 156,
+   "forecast": 188,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T10:00Z",
    "toUtc": "2027-01-01T10:30Z",
-   "forecast": 152,
+   "forecast": 181,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T10:30Z",
    "toUtc": "2027-01-01T11:00Z",
-   "forecast": 148,
+   "forecast": 178,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T11:00Z",
    "toUtc": "2027-01-01T11:30Z",
-   "forecast": 148,
+   "forecast": 176,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T11:30Z",
    "toUtc": "2027-01-01T12:00Z",
-   "forecast": 144,
+   "forecast": 174,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T12:00Z",
    "toUtc": "2027-01-01T12:30Z",
-   "forecast": 141,
+   "forecast": 172,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T12:30Z",
    "toUtc": "2027-01-01T13:00Z",
-   "forecast": 140,
+   "forecast": 173,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T13:00Z",
    "toUtc": "2027-01-01T13:30Z",
-   "forecast": 136,
+   "forecast": 169,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T13:30Z",
    "toUtc": "2027-01-01T14:00Z",
-   "forecast": 130,
+   "forecast": 166,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T14:00Z",
    "toUtc": "2027-01-01T14:30Z",
-   "forecast": 129,
+   "forecast": 163,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T14:30Z",
    "toUtc": "2027-01-01T15:00Z",
-   "forecast": 126,
+   "forecast": 162,
    "actual": null,
-   "index": "moderate",
+   "index": "high",
    "status": "forecast"
   },
   {
    "fromUtc": "2027-01-01T15:00Z",
    "toUtc": "2027-01-01T15:30Z",
-   "forecast": 113,
+   "forecast": 151,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -771,7 +755,7 @@
   {
    "fromUtc": "2027-01-01T15:30Z",
    "toUtc": "2027-01-01T16:00Z",
-   "forecast": 113,
+   "forecast": 142,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -779,7 +763,7 @@
   {
    "fromUtc": "2027-01-01T16:00Z",
    "toUtc": "2027-01-01T16:30Z",
-   "forecast": 107,
+   "forecast": 132,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -787,7 +771,7 @@
   {
    "fromUtc": "2027-01-01T16:30Z",
    "toUtc": "2027-01-01T17:00Z",
-   "forecast": 103,
+   "forecast": 113,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -795,7 +779,7 @@
   {
    "fromUtc": "2027-01-01T17:00Z",
    "toUtc": "2027-01-01T17:30Z",
-   "forecast": 103,
+   "forecast": 104,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -803,7 +787,7 @@
   {
    "fromUtc": "2027-01-01T17:30Z",
    "toUtc": "2027-01-01T18:00Z",
-   "forecast": 102,
+   "forecast": 97,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -811,7 +795,7 @@
   {
    "fromUtc": "2027-01-01T18:00Z",
    "toUtc": "2027-01-01T18:30Z",
-   "forecast": 99,
+   "forecast": 95,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -819,7 +803,7 @@
   {
    "fromUtc": "2027-01-01T18:30Z",
    "toUtc": "2027-01-01T19:00Z",
-   "forecast": 98,
+   "forecast": 94,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -827,7 +811,7 @@
   {
    "fromUtc": "2027-01-01T19:00Z",
    "toUtc": "2027-01-01T19:30Z",
-   "forecast": 94,
+   "forecast": 92,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -835,7 +819,7 @@
   {
    "fromUtc": "2027-01-01T19:30Z",
    "toUtc": "2027-01-01T20:00Z",
-   "forecast": 98,
+   "forecast": 91,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -843,7 +827,7 @@
   {
    "fromUtc": "2027-01-01T20:00Z",
    "toUtc": "2027-01-01T20:30Z",
-   "forecast": 98,
+   "forecast": 90,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -851,7 +835,7 @@
   {
    "fromUtc": "2027-01-01T20:30Z",
    "toUtc": "2027-01-01T21:00Z",
-   "forecast": 96,
+   "forecast": 92,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -859,7 +843,7 @@
   {
    "fromUtc": "2027-01-01T21:00Z",
    "toUtc": "2027-01-01T21:30Z",
-   "forecast": 96,
+   "forecast": 93,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -867,7 +851,7 @@
   {
    "fromUtc": "2027-01-01T21:30Z",
    "toUtc": "2027-01-01T22:00Z",
-   "forecast": 96,
+   "forecast": 91,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -875,7 +859,7 @@
   {
    "fromUtc": "2027-01-01T22:00Z",
    "toUtc": "2027-01-01T22:30Z",
-   "forecast": 98,
+   "forecast": 92,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -883,7 +867,7 @@
   {
    "fromUtc": "2027-01-01T22:30Z",
    "toUtc": "2027-01-01T23:00Z",
-   "forecast": 101,
+   "forecast": 92,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -891,7 +875,7 @@
   {
    "fromUtc": "2027-01-01T23:00Z",
    "toUtc": "2027-01-01T23:30Z",
-   "forecast": 104,
+   "forecast": 91,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -899,7 +883,7 @@
   {
    "fromUtc": "2027-01-01T23:30Z",
    "toUtc": "2027-01-02T00:00Z",
-   "forecast": 104,
+   "forecast": 90,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -907,7 +891,7 @@
   {
    "fromUtc": "2027-01-02T00:00Z",
    "toUtc": "2027-01-02T00:30Z",
-   "forecast": 105,
+   "forecast": 88,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -915,7 +899,7 @@
   {
    "fromUtc": "2027-01-02T00:30Z",
    "toUtc": "2027-01-02T01:00Z",
-   "forecast": 106,
+   "forecast": 89,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -923,7 +907,7 @@
   {
    "fromUtc": "2027-01-02T01:00Z",
    "toUtc": "2027-01-02T01:30Z",
-   "forecast": 109,
+   "forecast": 90,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -931,7 +915,7 @@
   {
    "fromUtc": "2027-01-02T01:30Z",
    "toUtc": "2027-01-02T02:00Z",
-   "forecast": 123,
+   "forecast": 89,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -939,7 +923,7 @@
   {
    "fromUtc": "2027-01-02T02:00Z",
    "toUtc": "2027-01-02T02:30Z",
-   "forecast": 137,
+   "forecast": 90,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -947,7 +931,7 @@
   {
    "fromUtc": "2027-01-02T02:30Z",
    "toUtc": "2027-01-02T03:00Z",
-   "forecast": 150,
+   "forecast": 92,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -955,7 +939,7 @@
   {
    "fromUtc": "2027-01-02T03:00Z",
    "toUtc": "2027-01-02T03:30Z",
-   "forecast": 150,
+   "forecast": 93,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -963,7 +947,7 @@
   {
    "fromUtc": "2027-01-02T03:30Z",
    "toUtc": "2027-01-02T04:00Z",
-   "forecast": 150,
+   "forecast": 93,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -971,7 +955,7 @@
   {
    "fromUtc": "2027-01-02T04:00Z",
    "toUtc": "2027-01-02T04:30Z",
-   "forecast": 151,
+   "forecast": 94,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -979,7 +963,7 @@
   {
    "fromUtc": "2027-01-02T04:30Z",
    "toUtc": "2027-01-02T05:00Z",
-   "forecast": 151,
+   "forecast": 94,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -987,7 +971,7 @@
   {
    "fromUtc": "2027-01-02T05:00Z",
    "toUtc": "2027-01-02T05:30Z",
-   "forecast": 153,
+   "forecast": 93,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -995,7 +979,7 @@
   {
    "fromUtc": "2027-01-02T05:30Z",
    "toUtc": "2027-01-02T06:00Z",
-   "forecast": 154,
+   "forecast": 93,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1003,7 +987,7 @@
   {
    "fromUtc": "2027-01-02T06:00Z",
    "toUtc": "2027-01-02T06:30Z",
-   "forecast": 154,
+   "forecast": 100,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1011,7 +995,7 @@
   {
    "fromUtc": "2027-01-02T06:30Z",
    "toUtc": "2027-01-02T07:00Z",
-   "forecast": 153,
+   "forecast": 102,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1019,7 +1003,7 @@
   {
    "fromUtc": "2027-01-02T07:00Z",
    "toUtc": "2027-01-02T07:30Z",
-   "forecast": 154,
+   "forecast": 103,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1027,7 +1011,7 @@
   {
    "fromUtc": "2027-01-02T07:30Z",
    "toUtc": "2027-01-02T08:00Z",
-   "forecast": 147,
+   "forecast": 105,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1035,7 +1019,7 @@
   {
    "fromUtc": "2027-01-02T08:00Z",
    "toUtc": "2027-01-02T08:30Z",
-   "forecast": 136,
+   "forecast": 105,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1043,7 +1027,7 @@
   {
    "fromUtc": "2027-01-02T08:30Z",
    "toUtc": "2027-01-02T09:00Z",
-   "forecast": 126,
+   "forecast": 108,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1051,7 +1035,7 @@
   {
    "fromUtc": "2027-01-02T09:00Z",
    "toUtc": "2027-01-02T09:30Z",
-   "forecast": 119,
+   "forecast": 115,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1059,7 +1043,7 @@
   {
    "fromUtc": "2027-01-02T09:30Z",
    "toUtc": "2027-01-02T10:00Z",
-   "forecast": 119,
+   "forecast": 117,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1067,7 +1051,7 @@
   {
    "fromUtc": "2027-01-02T10:00Z",
    "toUtc": "2027-01-02T10:30Z",
-   "forecast": 113,
+   "forecast": 128,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1075,7 +1059,7 @@
   {
    "fromUtc": "2027-01-02T10:30Z",
    "toUtc": "2027-01-02T11:00Z",
-   "forecast": 106,
+   "forecast": 130,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1083,7 +1067,7 @@
   {
    "fromUtc": "2027-01-02T11:00Z",
    "toUtc": "2027-01-02T11:30Z",
-   "forecast": 100,
+   "forecast": 129,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1091,7 +1075,7 @@
   {
    "fromUtc": "2027-01-02T11:30Z",
    "toUtc": "2027-01-02T12:00Z",
-   "forecast": 96,
+   "forecast": 127,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1099,7 +1083,7 @@
   {
    "fromUtc": "2027-01-02T12:00Z",
    "toUtc": "2027-01-02T12:30Z",
-   "forecast": 92,
+   "forecast": 127,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1107,7 +1091,7 @@
   {
    "fromUtc": "2027-01-02T12:30Z",
    "toUtc": "2027-01-02T13:00Z",
-   "forecast": 94,
+   "forecast": 131,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1115,7 +1099,7 @@
   {
    "fromUtc": "2027-01-02T13:00Z",
    "toUtc": "2027-01-02T13:30Z",
-   "forecast": 93,
+   "forecast": 133,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1123,7 +1107,7 @@
   {
    "fromUtc": "2027-01-02T13:30Z",
    "toUtc": "2027-01-02T14:00Z",
-   "forecast": 96,
+   "forecast": 135,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1131,7 +1115,7 @@
   {
    "fromUtc": "2027-01-02T14:00Z",
    "toUtc": "2027-01-02T14:30Z",
-   "forecast": 99,
+   "forecast": 137,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1139,7 +1123,7 @@
   {
    "fromUtc": "2027-01-02T14:30Z",
    "toUtc": "2027-01-02T15:00Z",
-   "forecast": 102,
+   "forecast": 139,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1147,7 +1131,7 @@
   {
    "fromUtc": "2027-01-02T15:00Z",
    "toUtc": "2027-01-02T15:30Z",
-   "forecast": 105,
+   "forecast": 140,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1155,7 +1139,7 @@
   {
    "fromUtc": "2027-01-02T15:30Z",
    "toUtc": "2027-01-02T16:00Z",
-   "forecast": 103,
+   "forecast": 141,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1163,7 +1147,7 @@
   {
    "fromUtc": "2027-01-02T16:00Z",
    "toUtc": "2027-01-02T16:30Z",
-   "forecast": 104,
+   "forecast": 143,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
@@ -1171,7 +1155,23 @@
   {
    "fromUtc": "2027-01-02T16:30Z",
    "toUtc": "2027-01-02T17:00Z",
-   "forecast": 104,
+   "forecast": 146,
+   "actual": null,
+   "index": "moderate",
+   "status": "forecast"
+  },
+  {
+   "fromUtc": "2027-01-02T17:00Z",
+   "toUtc": "2027-01-02T17:30Z",
+   "forecast": 149,
+   "actual": null,
+   "index": "moderate",
+   "status": "forecast"
+  },
+  {
+   "fromUtc": "2027-01-02T17:30Z",
+   "toUtc": "2027-01-02T18:00Z",
+   "forecast": 151,
    "actual": null,
    "index": "moderate",
    "status": "forecast"
