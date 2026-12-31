@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated": "2026-12-31T22:45:10+00:00",
+ "generated": "2026-12-31T23:15:24+00:00",
  "notice": "Own versioned collection of cleared open-source observations; revisions retained. day-ahead prices from Energinet or ENTSO-E where Energy-Charts gave none, and from Hva koster strommen and Elpriset just nu for their zones, each row with its source; GIE AGSI included with mandatory attribution; GB, Yahoo and unchecked sources excluded.",
  "partitions": [
   {
@@ -16,6 +16,13 @@
    "rows": 442,
    "path": "archive/day-ahead/2026-12.json",
    "sha256": "f8010f7751a62f3f3658c9f7842006b4fd5a078ccdd2a7b267a1615a4e7106a3"
+  },
+  {
+   "kind": "day-ahead",
+   "month": "2027-01",
+   "rows": 20,
+   "path": "archive/day-ahead/2027-01.json",
+   "sha256": "55c9d2c6e1751e2f0a1169fd29f686528ea9ba1b9aa96e15b2208f530c003e79"
   },
   {
    "kind": "entsoe-series",
@@ -41,9 +48,9 @@
   {
    "kind": "gas-storage",
    "month": "2026-12",
-   "rows": 424,
+   "rows": 430,
    "path": "archive/gas-storage/2026-12.json",
-   "sha256": "f981f5f9a813e8ce13bdd7c1c9a302a12b7a60648d3a2782ef67556bc4c7c3ea"
+   "sha256": "ad485cd4d82ff1c75e28fe5c8b5132d171dc1f79e30e1b43fcde891d6470acb7"
   },
   {
    "kind": "snow-water",
@@ -69,9 +76,9 @@
   {
    "kind": "weather-forecast",
    "month": "2026-12",
-   "rows": 10195,
+   "rows": 10203,
    "path": "archive/weather-forecast/2026-12.json",
-   "sha256": "35aa297d81cb0510e5e0ffbd1f77a499e2354bebbf50be668ad97ee1b2e6f020"
+   "sha256": "222659f50ea7ab7364518dc9dad9afe9030c72354729f3df3c986f429171a535"
   }
  ]
 }
