@@ -1,0 +1,267 @@
+{
+ "schemaVersion": 1,
+ "date": "2026-12-31",
+ "generated": "2026-12-31T06:26:33Z",
+ "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
+ "stories": [
+  {
+   "type": "chokepoint",
+   "topic": "world",
+   "score": 3.709,
+   "title": "Strait of Hormuz: 26 transits in a week, against 340 a year ago",
+   "detail": "IMF PortWatch estimates 26 ship transits (4 tankers) from 14 Dec to 20 Dec, from AIS ship positions; the same week a year earlier had 340.",
+   "source": "Source: IMF PortWatch (portwatch.imf.org), estimates from AIS ship positions, adapted by Nordl",
+   "sourceUrl": "https://portwatch.imf.org/",
+   "asOf": "2026-12-20",
+   "ageNote": "as of 20 Dec · 11 d ago",
+   "estimate": true,
+   "link": {
+    "href": "#overview",
+    "scroll": "ov2w-choke",
+    "label": "Chokepoints"
+   },
+   "spark": {
+    "values": [
+     4,
+     1,
+     1,
+     0,
+     1,
+     2,
+     3,
+     2,
+     3,
+     7,
+     1,
+     1,
+     6,
+     0,
+     2,
+     2,
+     8,
+     1,
+     12,
+     1,
+     1,
+     2,
+     1,
+     5,
+     1,
+     2,
+     7,
+     2,
+     6,
+     3
+    ],
+    "normal": 48.6,
+    "unit": "transits a day",
+    "from": null,
+    "to": "2026-12-20"
+   },
+   "value": 26,
+   "normal": 340.0,
+   "chokepoint": "Strait of Hormuz",
+   "rank": 1
+  },
+  {
+   "type": "reservoirs",
+   "topic": "power",
+   "score": 2.67,
+   "title": "Norway's reservoirs 57.3% full, 10.7 points below normal",
+   "detail": "In week 52 Norway's reservoirs hold 50.1 TWh. Normal for the week is 68.0%, NVE's own median; NO2 is furthest off at 45.4% (median 72.1%).",
+   "source": "NVE reservoir statistics (magasinstatistikk)",
+   "sourceUrl": "https://biapi.nve.no/magasinstatistikk/",
+   "asOf": "2026-12-27",
+   "ageNote": "as of 27 Dec · 4 d ago",
+   "estimate": false,
+   "link": {
+    "href": "#hydro",
+    "label": "Hydro reservoirs"
+   },
+   "value": 57.34,
+   "normal": 68.02,
+   "week": 52,
+   "rank": 2
+  },
+  {
+   "type": "price_low",
+   "topic": "power",
+   "score": 1.497,
+   "title": "Switzerland power at €98/MWh, 54% below normal",
+   "detail": "The day-ahead average for 31 Dec is €98/MWh against a 30-day normal of €212/MWh; the cheapest hour is €89/MWh at 22:00 UTC.",
+   "source": "Day-ahead prices: ENTSO-E Transparency Platform",
+   "sourceUrl": "https://stocks.nordl.dev/data/entsoe-prices-v1.json",
+   "asOf": "2026-12-31",
+   "ageNote": null,
+   "estimate": false,
+   "link": {
+    "href": "#overview",
+    "view": "europe",
+    "layer": "price",
+    "label": "Price map at 22:00 UTC",
+    "hour": "2026-12-31T22:00:00Z"
+   },
+   "spark": {
+    "values": [
+     246.95,
+     255.15,
+     365.06,
+     413.78,
+     263.16,
+     255.8,
+     324.04,
+     275.17,
+     243.48,
+     245.18,
+     229.58,
+     207.42,
+     205.95,
+     228.72,
+     221.31,
+     230.94,
+     225.88,
+     198.33,
+     180.48,
+     185.95,
+     206.4,
+     186.4,
+     182.64,
+     153.62,
+     140.61,
+     111.01,
+     62.54,
+     97.98,
+     98.7,
+     108.92,
+     98.19
+    ],
+    "normal": 211.7,
+    "unit": "€/MWh",
+    "from": "2026-12-01",
+    "to": "2026-12-31"
+   },
+   "zone": "CH",
+   "value": 98.19,
+   "normal": 211.7,
+   "record": false,
+   "rank": 3
+  },
+  {
+   "type": "brent",
+   "topic": "oil",
+   "score": 1.029,
+   "title": "Brent at $88.09, 5% below its 30-day average",
+   "detail": "The EIA spot price on 29 Dec was $88.09 a barrel, −2.2% from the previous trading day and −5.1% against its 30-day average of $92.87.",
+   "source": "U.S. Energy Information Administration (public domain), from Thomson Reuters",
+   "sourceUrl": "https://www.eia.gov/dnav/pet/hist/RBRTED.htm",
+   "asOf": "2026-12-29",
+   "ageNote": "as of 29 Dec · 2 d ago",
+   "estimate": false,
+   "link": {
+    "href": "#overview",
+    "scroll": "ov2w-oil",
+    "label": "Oil prices"
+   },
+   "spark": {
+    "values": [
+     99.13,
+     98.28,
+     101.81,
+     99.52,
+     96.89,
+     95.19,
+     101.36,
+     95.7,
+     90.83,
+     84.37,
+     84.28,
+     83.33,
+     85.39,
+     92.59,
+     90.39,
+     92.01,
+     93.05,
+     90.23,
+     90.11,
+     88.09
+    ],
+    "normal": 92.87,
+    "unit": "$/bbl",
+    "from": "2026-11-30",
+    "to": "2026-12-29"
+   },
+   "value": 88.09,
+   "normal": 92.87,
+   "record": null,
+   "rank": 4
+  },
+  {
+   "type": "tomorrow",
+   "topic": "tomorrow",
+   "score": 0.0,
+   "title": "Tomorrow's prices come after the noon auction",
+   "detail": "Day-ahead prices for 1 Jan are published around 12:45 CET; this briefing adds them at 12:50 UTC.",
+   "source": "Nord Pool day-ahead auction",
+   "sourceUrl": null,
+   "asOf": null,
+   "ageNote": null,
+   "estimate": false,
+   "link": {
+    "href": "#day",
+    "label": "Hourly prices"
+   },
+   "pending": true,
+   "rank": 5
+  }
+ ],
+ "skipped": [
+  {
+   "type": "negative_prices",
+   "reason": "no prices below zero"
+  }
+ ],
+ "candidates": [
+  {
+   "type": "chokepoint",
+   "topic": "world",
+   "score": 3.709,
+   "title": "Strait of Hormuz: 26 transits in a week, against 340 a year ago"
+  },
+  {
+   "type": "reservoirs",
+   "topic": "power",
+   "score": 2.67,
+   "title": "Norway's reservoirs 57.3% full, 10.7 points below normal"
+  },
+  {
+   "type": "price_low",
+   "topic": "power",
+   "score": 1.497,
+   "title": "Switzerland power at €98/MWh, 54% below normal"
+  },
+  {
+   "type": "brent",
+   "topic": "oil",
+   "score": 1.029,
+   "title": "Brent at $88.09, 5% below its 30-day average"
+  },
+  {
+   "type": "gas_storage",
+   "topic": "gas",
+   "score": 0.954,
+   "title": "EU gas storage 54.4% full, drawing down slower than usual"
+  },
+  {
+   "type": "lng",
+   "topic": "gas",
+   "score": 0.9,
+   "title": "LNG into Europe at 5,048 GWh a day, 9% below normal"
+  },
+  {
+   "type": "us_crude",
+   "topic": "oil",
+   "score": 0.157,
+   "title": "US crude stocks rose 0.8 million barrels"
+  }
+ ]
+}
