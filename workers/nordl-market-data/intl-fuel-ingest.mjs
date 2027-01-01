@@ -10,6 +10,11 @@ export async function verifyArchive(bucket,key,digest){
 
 import {validateBatch} from './intl-fuel-validation.mjs';
 export function authorized(request,env){const t=env.FUEL_INGEST_TOKEN;return typeof t==='string'&&t.length>=32&&t!==env.ADMIN_TOKEN&&t!==env.ENERGY_READ_TOKEN&&request.headers.get('Authorization')==='Bearer '+t;}
+// The Commission corrects earlier weeks now and then. Such a price replaces the stored one when it comes from a file fetched later,
+// in the same currency and unit, and is not more than a fifth away; anything else still stops the batch (-1 breaks the CHECK on the table).
+// A file fetched earlier than the stored price leaves it alone. French station prices are never corrected: a difference stops the batch.
+const T='intl_fuel_benchmarks',NEWER=`(SELECT julianday(retrieved_at) FROM intl_fuel_archives a WHERE a.source_id=excluded.source_id AND a.sha256=excluded.archive_sha256)>(SELECT julianday(retrieved_at) FROM intl_fuel_archives a WHERE a.source_id=${T}.source_id AND a.sha256=${T}.archive_sha256)`;
+const CORRECT=`price_microunits=CASE WHEN currency<>excluded.currency OR unit<>excluded.unit OR abs(excluded.price_microunits-price_microunits)*5>price_microunits THEN -1 WHEN ${NEWER} THEN excluded.price_microunits ELSE price_microunits END,archive_sha256=CASE WHEN excluded.price_microunits<>price_microunits AND ${NEWER} THEN excluded.archive_sha256 ELSE archive_sha256 END`;
 export async function ingest(request,env){
  const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
  if(!authorized(request,env))return reply(401,{error:'Unauthorized'});
@@ -21,7 +26,7 @@ export async function ingest(request,env){
  if(!await verifyArchive(env.FUEL_ARCHIVE,key,b.sha256))return reply(409,{error:'Verified archive required'});
  const stm=[db.prepare('INSERT OR IGNORE INTO intl_fuel_archives VALUES (?,?,?,?)').bind(b.source_id,b.sha256,b.retrieved_at,key)];
  for(const s of b.stations)stm.push(db.prepare('INSERT OR IGNORE INTO intl_fuel_stations VALUES (?,?,?,?,?,?,?,?)').bind(b.source_id,s.station_id,s.country,s.latitude??null,s.longitude??null,s.city??null,s.postal_code??null,s.address??null));
- for(const r of b.observations){const fr=b.source_id==='FR-GOV';const table=fr?'intl_fuel_observations':'intl_fuel_benchmarks';const cols=fr?'source_id,station_id,fuel,reported_at':'source_id,region,fuel,observed_date,tax_basis';const keys=fr?[b.source_id,r.station_id,r.fuel,r.reported_at]:[b.source_id,r.region,r.fuel,r.date,r.tax_basis];const values=fr?['EUR',Math.round(r.price_eur_litre*1e6),b.sha256]:['EUR',r.unit,Math.round(r.price*1e6),b.sha256];const all=[...keys,...values];const check=fr?'currency=excluded.currency AND price_microunits=excluded.price_microunits':'currency=excluded.currency AND unit=excluded.unit AND price_microunits=excluded.price_microunits';stm.push(db.prepare(`INSERT INTO ${table} VALUES (${all.map(()=>'?').join(',')}) ON CONFLICT(${cols}) DO UPDATE SET price_microunits=CASE WHEN ${check} THEN ${table}.price_microunits ELSE -1 END`).bind(...all));}
+ for(const r of b.observations){const fr=b.source_id==='FR-GOV';const table=fr?'intl_fuel_observations':'intl_fuel_benchmarks';const cols=fr?'source_id,station_id,fuel,reported_at':'source_id,region,fuel,observed_date,tax_basis';const keys=fr?[b.source_id,r.station_id,r.fuel,r.reported_at]:[b.source_id,r.region,r.fuel,r.date,r.tax_basis];const values=fr?['EUR',Math.round(r.price_eur_litre*1e6),b.sha256]:['EUR',r.unit,Math.round(r.price*1e6),b.sha256];const all=[...keys,...values];stm.push(db.prepare(`INSERT INTO ${table} VALUES (${all.map(()=>'?').join(',')}) ON CONFLICT(${cols}) DO UPDATE SET ${fr?'price_microunits=CASE WHEN currency=excluded.currency AND price_microunits=excluded.price_microunits THEN price_microunits ELSE -1 END':CORRECT}`).bind(...all));}
  await db.batch(stm);return reply(200,{accepted:b.observations.length,sha256:b.sha256});
  }catch{return reply(409,{error:'Ingestion failed'});}
 }
