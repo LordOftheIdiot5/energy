@@ -44,7 +44,7 @@
   function finland(d, now) { const f = usable(d, now) && d.finland; return fresh(f, now) && Array.isArray(f.areas) && Array.isArray(f.notAnswering) ? f : null; }
   const KIND_FI = { fault: 'fault', planned: 'planned work', both: 'faults and planned work' };
   function finlandWords(d, now) {
-    const f = finland(d, now); if (!f) return { known: false, line: 'Finland: we don’t know right now. There is no new reading.', first: [], later: [], silent: '' };
+    const f = finland(d, now); if (!f) return { known: false, line: usable(d, now) && !d.finland ? 'Finland: we don’t know. No live source yet.' : 'Finland: we don’t know right now. There is no new reading.', first: [], later: [], silent: '' };
     const c = f.areas.length, words = f.areas.map(o => `${o.municipality || 'Municipality not given'}: ${o.few ? 'fewer than 5' : fmt(o.customers)} customers, ${KIND_FI[o.kind]}.`);
     return { known: true, line: `Finland: ${c ? `power cuts in ${fmt(c)} municipalit${c === 1 ? 'y' : 'ies'}${least(f.areas)}` : 'no power cuts reported'}, as of ${when(f.asOf)}.`, first: words.slice(0, 5), later: words.slice(5),
       silent: f.notAnswering.length ? `Not known, because these companies did not answer: ${f.notAnswering.join(', ')}.` : '' };
@@ -84,7 +84,7 @@
     const line = all.length ? `${fmt(all.length)} power cut${all.length === 1 ? '' : 's'} in the UK areas we can read${people ? `, at least ${fmt(people)} customer${people === 1 ? '' : 's'}` : ''}, as of ${clock(d)}.` : `No power cuts reported in the UK areas we can read, as of ${clock(d)}.`;
     const more = [planned ? `${fmt(planned)} ${planned === 1 ? 'is' : 'are'} planned work.` : '', silent ? `${fmt(silent)} ${silent === 1 ? 'has' : 'have'} no number of customers yet.` : '', off ? `${fmt(off)} ${off === 1 ? 'has' : 'have'} no position, so ${off === 1 ? 'it is' : 'they are'} not on the map.` : ''].filter(Boolean).join(' ');
     const failed = d.sources.filter(s => s.status !== 'ok' && s.country === 'GB').map(s => s.area), none = d.notRead.filter(s => s.country === 'GB').map(s => s.area);
-    return { known: true, line, more, gaps: (failed.length ? `Not known right now: ${list(failed)}. ` : '') + `No live source here: ${list([...none, 'everywhere outside the UK, Norway and Finland'])}.` };
+    return { known: true, line, more, gaps: (failed.length ? `Not known right now: ${list(failed)}. ` : '') + `No live source here: ${list([...none, `everywhere outside the UK${d.finland ? ', Norway and Finland' : ' and Norway'}`])}.` };
   }
   const credit = d => 'Power outages: ' + [...((d && d.sources) || []).map(s => s.credit), ...(d && d.norway ? ['Norway: ' + [d.norway, ...(d.norwayMore || [])].map(n => n.credit).join(', ') + ' (we found no licence text)'] : []), ...(d && d.finland ? ['Finland: ' + d.finland.credit + ' (we found no licence text)'] : []), ...(d && d.portugal ? ['Portugal: ' + d.portugal.credit] : []), ...(areas ? [areas.credit] : []), ...(norge ? [norge.credit] : []), ...(suomi ? [suomi.credit] : [])].join('; ');
 
@@ -140,7 +140,7 @@
     return `<span class="cut-no"><b class="cut-line">${esc(w.line)}</b>${ul(w.now.slice(0, 5))}${fold(`${fmt(w.now.length - 5)} more`, w.now.slice(5))}${fold(`${fmt(w.planned.length)} planned power cut${w.planned.length === 1 ? '' : 's'}`, w.planned)}${w.known && !w.planned.length ? ' No planned work is listed.' : ''} ${esc(w.silent)}${esc(w.rest)} Sources: ${source('https://www.tensio.no/no/kunde/strombruddskart', 'Tensio')}, ${source('https://www.elvia.no/strombrudd', 'Elvia')}, ${source('https://tromskraftnett.maps.arcgis.com/apps/dashboards/ae2f8bca1516412580d76b3939401e46', 'Arva')} and ${source('https://www.linja.no/straumbrot', 'Linja')}. We found no licence text.</span>`;
   }
   function finlandHtml(d, now) {
-    const w = finlandWords(d, now);
+    const w = finlandWords(d, now); if (usable(d, now) && !d.finland) return `<span class="cut-no cut-fi"><b class="cut-line">${esc(w.line)}</b> Finland’s own map: ${source('https://sahkokatkokartta.fi/', 'Sähkökatkokartta')}.</span>`;
     return `<span class="cut-no cut-fi"><b class="cut-line">${esc(w.line)}</b>${ul(w.first)}${fold(`${fmt(w.later.length)} more`, w.later)}${w.silent ? fold('Companies that did not answer', [w.silent]) : ''} Source: ${source('https://sahkokatkokartta.fi/', 'Energiateollisuus, Sähkökatkokartta')}. We found no licence text.</span>`;
   }
   function portugalHtml(d, now) {

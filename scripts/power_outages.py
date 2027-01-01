@@ -84,6 +84,9 @@ NORWAY_MORE = [
      "ask": {name: ARVA.format(service) + VOLUE.format("STARTTIME,TIMELIMIT,MUNICIPAL_TXT,TYPE_TXT,STATE_TXT,NUM_AB") for name, service in (("now", "StromstansPublic"), ("planned", "PlanlagtUtkoblingPublic"))}},
     {"id": "linja", "name": "Linja", "area": "Much of Sunnmøre and Nordfjord", "url": "https://www.linja.no/straumbrot", "credit": "Source: Linja", "licence": NO_TEXT,
      "ask": {name: LINJA.format(service) + VOLUE.format("STARTTIME,MUNICIPAL_TXT,TYPE_TXT,STATE_TXT,NUM_AB") for name, service in (("now", "Stromstans"), ("planned", "PlanlagtUtkobling"))}}]
+# Finland is off since 1 January 2027: its server refuses our collector (HTTP 403), and the owner chose to stop asking. Nobody is asked while this is False, and the file
+# then has no "finland". Turn it on again only when Energiateollisuus has said yes.
+FINLAND_ON = False
 FINLAND = {"id": "finland", "name": "Sähkökatkokartta", "area": "Finland", "url": "https://sahkokatkokartta.fi/", "licence": NO_TEXT, "credit": "Source: Energiateollisuus, Sähkökatkokartta",
            "ask": {"summary": "https://sqtb-api.azureedge.net/outagemap/tailored/summary/"}}
 # Portugal. The owner chose "Yes, with credit" on 29 December 2026. One list, renewed once a day: planned cuts only. E-REDES's clock is the one in Portugal.
@@ -402,7 +405,7 @@ def collect(answers, now):
         outages += [o for o in found if not (o["kind"] == "planned" and o["start"] and o["start"] > seen)]       # announced, but not off yet
     return {"schemaVersion": 1, "generatedAt": seen, "goodUntil": (now + GOOD).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "note": "Outages the grid companies publish. An area whose source is not ok, or that is in notRead, is not known; it does not mean that there are no outages. Nothing here is true after goodUntil.",
-            "sources": sources, "norway": norway(answers, seen), "norwayMore": [more(n, answers, seen) for n in NORWAY_MORE], "finland": finland_part(answers, seen), "portugal": portugal(answers, seen), "notRead": NOT_READ + off, "outages": sorted(outages, key=lambda o: o["id"])}
+            "sources": sources, "norway": norway(answers, seen), "norwayMore": [more(n, answers, seen) for n in NORWAY_MORE], **({"finland": finland_part(answers, seen)} if FINLAND_ON else {}), "portugal": portugal(answers, seen), "notRead": NOT_READ + off, "outages": sorted(outages, key=lambda o: o["id"])}
 
 
 def norway(answers, seen):
@@ -468,7 +471,7 @@ def validate(doc):
             need(o["customers"] is None if o["few"] else o["customers"] is None or o["customers"] >= FEW, "Norway: fewer than five is never a number")
             need(TIME.fullmatch(o["start"]) and (o["expectedEnd"] is None or TIME.fullmatch(o["expectedEnd"])), "Norway: times")
     f = doc.get("finland")
-    if f is not None:                   # older files have no Finland
+    if f is not None:                   # off, or an older file
         need(set(f) == {"id", "name", "area", "url", "licence", "credit", "status", "readAt", "asOf", "areas", "notAnswering"} and f["status"] in ("ok", "failed") and f["credit"] == FINLAND["credit"], "Finland")
         need(bool(TIME.fullmatch(f["readAt"]) and TIME.fullmatch(f["asOf"])) if f["status"] == "ok" else f["readAt"] is None and f["asOf"] is None and not f["areas"], "Finland: nothing may be said without a reading")
         for o in f["areas"]:
@@ -522,7 +525,8 @@ def main():
         print(f"{s['name']}: {s['status']}, data from {s['asOf']}, {len(mine)} outages, {sum(o['customers'] or 0 for o in mine)} customers counted, {sum(o['customers'] is None for o in mine)} without a number")
     for n in [doc["norway"], *doc["norwayMore"]]:
         print(f"{n['name']}: {n['status']}, {len(n['now'])} cuts now, {len(n['planned'])} planned")
-    print(f"Finland: {doc['finland']['status']}, data from {doc['finland']['asOf']}, {len(doc['finland']['areas'])} municipalities, {len(doc['finland']['notAnswering'])} companies did not answer")
+    if "finland" in doc:
+        print(f"Finland: {doc['finland']['status']}, data from {doc['finland']['asOf']}, {len(doc['finland']['areas'])} municipalities, {len(doc['finland']['notAnswering'])} companies did not answer")
     print(f"E-REDES: {doc['portugal']['status']}, list from {doc['portugal']['asOf']}, {len(doc['portugal']['planned'])} planned")
     # the file is right even when a source failed: it says so. Only when nothing could be read does the run count as failed
     return 0 if any(s["status"] == "ok" for s in doc["sources"]) else 1

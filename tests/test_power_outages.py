@@ -78,6 +78,10 @@ class Portugal(unittest.TestCase):
 
 
 class NorwayMoreAndFinland(unittest.TestCase):
+    def setUp(self):                    # Finland is off; its reader stays tested, for the day it may be asked again
+        po.FINLAND_ON = True
+        self.addCleanup(setattr, po, "FINLAND_ON", False)
+
     SEEN = "2026-12-23T16:30:00Z"
 
     def file(self, **given):
@@ -272,7 +276,9 @@ class California(unittest.TestCase):
     def test_it_is_off_and_not_even_asked(self):
         asked = []
         doc = po.collect(lambda ident: asked.append(ident) or (tensio_answers() if ident == "tensio" else eredes_answers({}) if ident == "e-redes" else saved(ident) if ident in po.SOURCES else more_answers(ident)), NOW)
-        self.assertEqual(asked, ["ukpn", "npg", "nged", "ssen", "tensio", "elvia", "arva", "linja", "finland", "e-redes"])
+        self.assertEqual(asked, ["ukpn", "npg", "nged", "ssen", "tensio", "elvia", "arva", "linja", "e-redes"], "Finland refuses us, so it is not asked either")
+        self.assertNotIn("finland", doc)
+        po.validate(doc)
         for d in (doc, json.loads(FILE.read_text(encoding="utf-8"))):
             self.assertEqual({s["country"] for s in d["sources"]}, {"GB"})
             self.assertFalse([o for o in d["outages"] if o["source"] == "caloes"])
