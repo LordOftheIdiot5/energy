@@ -49,6 +49,22 @@ class ExportTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             X.build(lambda p, q=(): {"europe": None}, date(2026, 12, 18))
 
+    def test_a_half_loaded_week_never_replaces_a_whole_one(self):
+        half = {"observed_date": "2026-12-21", "items": [LATEST["europe"]["items"][0]]}
+        read = lambda path, params=(): {**LATEST, "europe": half} if path.endswith("/latest") and "fuel" in path else (
+            {"items": [{"date": "2026-12-21", "unit": "litre", "price": 1.79}] + fake([])(path, params)["items"]} if path.endswith("/europe") else fake([])(path, params))
+        d = X.build(read, date(2026, 12, 29), {"europe": LATEST["europe"]})
+        self.assertEqual(d["europe"], LATEST["europe"])
+        self.assertEqual(d["europe_history"]["series"]["FR"]["euro95"][-1][0], "2026-12-14")
+        self.assertEqual(d["france"]["items"][0]["median"], 1.7)
+        for old in (None, {"europe": half}):
+            with self.assertRaises(ValueError):
+                X.build(read, date(2026, 12, 29), old)
+
+    def test_a_whole_week_follows_a_half_loaded_file(self):
+        half = {"europe": {"observed_date": "2026-12-07", "items": [LATEST["europe"]["items"][0]] * 100}}
+        self.assertEqual(X.build(fake([]), date(2026, 12, 18), half)["europe"]["observed_date"], "2026-12-14")
+
     def test_refresh_keeps_recent_file_without_network(self):
         with tempfile.TemporaryDirectory() as tmp:
             now = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
