@@ -131,8 +131,10 @@ const KEYS = ['.hist-onmap', '.cut-onmap', '.large-onmap'];
       await pressOn(p, [11.4, 62.6], 'Røros E-verk Nett AS'); assert.equal(await also.locator('summary').innerText(), 'Large outages in Europe: Norway');
       // the grid company's power cuts now come after the history, folded
       assert.match(await info.locator('.wm-also[data-also=outages] summary').innerText(), /^Power outages now: /);
+      // Finland: its power cuts now open first, and the large outages lie folded below
+      told = await pressOn(p, [26, 63], 'Finland’s grid companies', 'outages-gap').catch(() => pressOn(p, [26, 63], 'Finland’s grid companies', 'outages-cover')); assert.match(told, /Power outages now/); assert.equal(await also.locator('summary').innerText(), 'Large outages in Europe: Finland');
       // a country without the smaller areas opens itself, and a phone then shows its key
-      told = await pressOn(p, [26, 63], 'Finland', 'large-cover').catch(() => pressOn(p, [26, 63], 'Finland', 'large-gap')); assert.match(told, /Large outages in Europe/i); assert.equal(await also.count(), 0); assert.deepEqual(await keys(), phone ? ['.large-onmap'] : KEYS);
+      told = await pressOn(p, [19.5, 52], 'Poland', 'large-cover').catch(() => pressOn(p, [19.5, 52], 'Poland', 'large-gap')); assert.match(told, /Large outages in Europe/i); assert.equal(await also.count(), 0); assert.deepEqual(await keys(), phone ? ['.large-onmap'] : KEYS);
       // a mark still wins over the area under it
       const mark = await look(p, MARK, 7).then(() => p.waitForFunction(ll => { const m = window.__wm, f = m.queryRenderedFeatures(m.project(ll), { layers: ['large'] })[0]; return f && f.properties.name; }, MARK, { timeout: 60000 })).then(h => h.jsonValue());
       told = await pressOn(p, MARK, mark, 'large'); assert.match(told, /MW out, since/); assert.equal(await also.count(), 0);

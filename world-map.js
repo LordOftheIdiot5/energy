@@ -68,7 +68,7 @@
     { group: 'Electricity grid', items: [
       { id: 'grid', name: 'Power lines', on: true, kind: 'tiles', file: 'grid.pmtiles', note: 'Overhead lines and cables, coloured by voltage', legend: KV.map(k => [k[1], k[2]]) },
       { id: 'stations', name: 'Substations', kind: 'tiles', file: 'grid.pmtiles', note: 'Shown from zoom 4 (largest first)' },
-      ...(window.NordlOutages ? [{ id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, and most of Trøndelag in Norway by municipality, read every 15 minutes. No live source elsewhere' }] : []),
+      ...(window.NordlOutages ? [{ id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, four grid companies in Norway, and Finland, read every 15 minutes. Norway and Finland by municipality only. No live source elsewhere' }] : []),
       ...(window.NordlLargeOutages ? [{ id: 'large', name: 'Large outages in Europe', kind: 'json', url: NordlLargeOutages.URL, color: NordlLargeOutages.COLORS.live, live: true, note: 'What companies report to ENTSO-E, read about every hour' }] : []),
       ...(window.NordlOutageHistory ? [{ id: 'cuthistory', mb: 0.3, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden, Norway (2025) and the United States, per area, from the authorities. No figures for other places' }] : [])] },
     { group: 'Power plants', items: [
@@ -116,7 +116,7 @@
     { id: 'market', name: 'Prices and flows', layers: ['grid', 'flows', 'price'], area: [-11, 35, 32, 71], at: [11, 53], z: 3.3 },
     { id: 'water', name: 'Water', layers: ['dams', 'canals', 'waterworks'] },
     { id: 'oil', name: 'Oil and gas', layers: ['pipes', 'refineries', 'nacei'] },
-    { id: 'outages', name: 'Power outages (UK, Norway)', layers: ['grid', 'outages'], area: [-9, 49, 3, 61.5], at: [-2.6, 54.2], z: 4.9 },
+    { id: 'outages', name: 'Power outages now', layers: ['grid', 'outages'], area: [-9, 49, 3, 61.5], at: [-2.6, 54.2], z: 4.9 },
     { id: 'large', name: 'Large outages (Europe)', layers: ['large'], area: [-11, 35, 32, 71], at: [13, 51], z: 3.4 },
     { id: 'weather', name: 'Nordic weather', layers: ['weather', 'snow', 'price'], area: [4, 54, 31, 72], at: [15, 63], z: 3.9 }];
   // layers with a file that runs out: when it is too old they say that we don't know

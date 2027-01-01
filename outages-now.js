@@ -3,7 +3,7 @@
 // a page must then say so, and never show old power cuts or "no power cuts". The same goes for an area without a live source.
 (function (root) {
   'use strict';
-  const URL = 'https://raw.githubusercontent.com/LordOftheIdiot5/energy/live-outages/outages-live-v1.json', AREAS = 'data/world-map/uk-grid-areas-v1.json', NORWAY = 'data/world-map/no-live-outage-areas-v1.json';
+  const URL = 'https://raw.githubusercontent.com/LordOftheIdiot5/energy/live-outages/outages-live-v1.json', AREAS = 'data/world-map/uk-grid-areas-v1.json', NORWAY = 'data/world-map/no-live-outage-areas-v1.json', FINLAND = 'data/world-map/fi-live-outage-area-v1.json';
   const COLORS = { fault: '#ff3b30', planned: '#ffb703', live: '#3ddbb0', none: '#8fa3b5' };
   const KINDS = { fault: 'Fault', planned: 'Planned work' };
   const NOT = { none: 'No live source here', unknown: 'We don’t know right now' };
@@ -12,7 +12,7 @@
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join('; ') + '; and ' + a[a.length - 1];
   const when = t => { const s = new Date(time(t)); return isNaN(s) ? null : s.toUTCString().slice(5, 11) + ', ' + s.toUTCString().slice(17, 22) + ' UTC'; };
   const clock = d => new Date(time(d.generatedAt)).toISOString().slice(11, 16) + ' UTC';
-  let areas = null, norge = null;   // the grid companies' areas, read once
+  let areas = null, norge = null, suomi = null;   // the grid companies' areas, read once
 
   // still good? A file from the future means that this device's clock is wrong, so nothing can be said either.
   function usable(d, now = Date.now()) {
@@ -21,20 +21,33 @@
   }
   async function load(get) {
     const read = u => Promise.resolve().then(() => get(u)).catch(() => null);
-    const [d, a, n] = await Promise.all([read(URL), areas || read(AREAS), norge || read(NORWAY)]);
-    if (a && Array.isArray(a.features)) areas = a; if (n && Array.isArray(n.features)) norge = n;
+    const [d, a, n, f] = await Promise.all([read(URL), areas || read(AREAS), norge || read(NORWAY), suomi || read(FINLAND)]);
+    if (a && Array.isArray(a.features)) areas = a; if (n && Array.isArray(n.features)) norge = n; if (f && Array.isArray(f.features)) suomi = f;
     return d;
   }
-  // Norway: only Tensio, and by municipality only, so there is no point on the map. null: nothing is known now, which is not the same as no power cuts
-  function norway(d, now) { const n = usable(d, now) && d.norway; return n && n.status === 'ok' && Array.isArray(n.now) && Array.isArray(n.planned) && now_(now) - time(n.readAt) < 2 * 3600e3 ? n : null; }
+  // Norway: the companies we read, by municipality only, so there is no point on the map. A company that is not ok is not known, which is not the same as no power cuts
+  const NO = [['tensio', 'Tensio'], ['elvia', 'Elvia'], ['arva', 'Arva'], ['linja', 'Linja']];
+  const fresh = (p, now) => !!p && p.status === 'ok' && now_(now) - time(p.readAt) < 2 * 3600e3;
+  function norway(d, now) { return usable(d, now) ? [d.norway, ...(Array.isArray(d.norwayMore) ? d.norwayMore : [])].filter(n => fresh(n, now) && Array.isArray(n.now) && Array.isArray(n.planned)) : []; }
   const now_ = now => now == null ? Date.now() : now;
   const cutWords = (o, now) => `${o.municipality || 'Municipality not given'}: ${KINDS[o.kind].toLowerCase()}, ${when(o.start)} to ${when(o.expectedEnd) || 'an end not given'}${time(o.expectedEnd) < now_(now) ? ' (that time has passed)' : ''}. ${o.few ? 'Fewer than 5 customers' : o.customers > 0 ? `${fmt(o.customers)} customer${o.customers === 1 ? '' : 's'}` : 'Number of customers not given'}. ${o.cause ? 'Cause: ' + o.cause : 'Cause not given'}.`;
-  // what can be said of Norway in words: { known, line, now, planned, rest }
+  const least = a => { const n = a.reduce((t, o) => t + (o.customers || 0), 0); return n ? `, ${a.every(o => o.customers > 0) ? '' : 'at least '}${fmt(n)} customer${n === 1 ? '' : 's'}` : ''; };
+  // what can be said of Norway in words: { known, line, now, planned, silent, rest }
   function norwayWords(d, now) {
-    const n = norway(d, now), rest = 'The rest of Norway: no source yet.';
-    if (!n) return { known: false, line: 'Norway, most of Trøndelag (Tensio): we don’t know right now. There is no new reading.', now: [], planned: [], rest };
-    const c = n.now.length;
-    return { known: true, line: `Norway, most of Trøndelag (Tensio): ${c ? `${fmt(c)} power cut${c === 1 ? '' : 's'}` : 'no power cuts reported'}, read ${when(n.readAt)}.`, now: n.now.map(o => cutWords(o, now)), planned: n.planned.map(o => cutWords(o, now)), rest };
+    const N = norway(d, now), rest = 'The rest of Norway: no source yet.', silent = NO.filter(([id]) => !N.some(n => n.id === id)).map(([, name]) => name);
+    if (!N.length) return { known: false, line: 'Norway: we don’t know right now. There is no new reading.', now: [], planned: [], silent: '', rest };
+    const all = k => N.flatMap(n => n[k].map(o => ({ ...o, company: n.name }))).sort((a, b) => k === 'now' ? (b.customers || 0) - (a.customers || 0) : time(a.start) - time(b.start)), cuts = all('now'), c = cuts.length, say = o => cutWords(o, now) + ` ${o.company}.`;
+    return { known: true, line: `Norway: ${c ? `${fmt(c)} power cut${c === 1 ? '' : 's'}${least(cuts)}` : 'no power cuts reported'} in the area${N.length === 1 ? '' : 's'} of ${list(N.map(n => n.name)).replace(/;/g, ',').replace(', and', ' and')}, read ${when(N[0].readAt)}.`,
+      now: cuts.map(say), planned: all('planned').map(say), silent: silent.length ? `Not known right now: ${list(silent)}. ` : '', rest };
+  }
+  // Finland: the customers without power in each municipality, from the grid companies' common map. Companies that did not answer that map are named
+  function finland(d, now) { const f = usable(d, now) && d.finland; return fresh(f, now) && Array.isArray(f.areas) && Array.isArray(f.notAnswering) ? f : null; }
+  const KIND_FI = { fault: 'fault', planned: 'planned work', both: 'faults and planned work' };
+  function finlandWords(d, now) {
+    const f = finland(d, now); if (!f) return { known: false, line: 'Finland: we don’t know right now. There is no new reading.', first: [], later: [], silent: '' };
+    const c = f.areas.length, words = f.areas.map(o => `${o.municipality || 'Municipality not given'}: ${o.few ? 'fewer than 5' : fmt(o.customers)} customers, ${KIND_FI[o.kind]}.`);
+    return { known: true, line: `Finland: ${c ? `power cuts in ${fmt(c)} municipalit${c === 1 ? 'y' : 'ies'}${least(f.areas)}` : 'no power cuts reported'}, as of ${when(f.asOf)}.`, first: words.slice(0, 5), later: words.slice(5),
+      silent: f.notAnswering.length ? `Not known, because these companies did not answer: ${f.notAnswering.join(', ')}.` : '' };
   }
   // Portugal: only the planned cuts of E-REDES, by municipality. The cuts happening now are not published, and that is always said
   const lisbon = t => new Date(time(t)).toLocaleString('en-GB', { timeZone: 'Europe/Lisbon', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -56,10 +69,13 @@
   // each company's area: live (its feed answered), none (no live source) or unknown (it should answer, but did not)
   function covered(d, now) {
     const good = usable(d, now), S = good ? Object.fromEntries(d.sources.map(s => [s.id, s])) : {}, R = rows(d, now);
-    const N = norway(d, now), no = ((norge || {}).features || []).map(f => ({ ...f.properties, state: !f.properties.source ? 'none' : N ? 'live' : 'unknown', asOf: f.properties.source && N ? N.readAt : null, cuts: f.properties.source && N ? N.now.length : null,
-      list: f.properties.source && N ? [...N.now, ...N.planned].map(o => cutWords(o, now)).join(' ') : '', geometry: f.geometry }));
+    const N = norway(d, now), no = ((norge || {}).features || []).map(f => { const p = f.properties, n = N.find(x => x.id === p.source);
+      return { ...p, state: !p.source ? 'none' : n ? 'live' : 'unknown', asOf: n ? n.readAt : null, cuts: n ? n.now.length : null, list: n ? [...n.now, ...n.planned].map(o => cutWords(o, now)).join(' ') : '',
+        credit: p.source ? `Source: ${p.company}. We found no licence text` : '', geometry: f.geometry }; });
+    const F = finland(d, now), W = finlandWords(d, now), fi = ((suomi || {}).features || []).map(f => ({ ...f.properties, state: F ? 'live' : 'unknown', asOf: F ? F.asOf : null, cuts: F ? F.areas.length : null,
+      said: F ? (F.areas.length ? `in ${fmt(F.areas.length)} municipalit${F.areas.length === 1 ? 'y' : 'ies'}` : 'none reported') : '', list: [...W.first, ...W.later].join(' '), why: W.silent, credit: 'Source: Energiateollisuus, Sähkökatkokartta. We found no licence text', geometry: f.geometry }));
     return ((areas || {}).features || []).map(f => { const p = f.properties, s = S[p.source], state = !p.source ? 'none' : s && s.status === 'ok' ? 'live' : 'unknown';
-      return { ...p, state, asOf: state === 'live' ? s.asOf : null, cuts: state === 'live' ? R.filter(o => o.source === p.source).length : null, geometry: f.geometry }; }).concat(no);
+      return { ...p, state, asOf: state === 'live' ? s.asOf : null, cuts: state === 'live' ? R.filter(o => o.source === p.source).length : null, geometry: f.geometry }; }).concat(no, fi);
   }
   // what can be said in words: { known, line, more, gaps }
   function summary(d, now) {
@@ -68,9 +84,9 @@
     const line = all.length ? `${fmt(all.length)} power cut${all.length === 1 ? '' : 's'} in the UK areas we can read${people ? `, at least ${fmt(people)} customer${people === 1 ? '' : 's'}` : ''}, as of ${clock(d)}.` : `No power cuts reported in the UK areas we can read, as of ${clock(d)}.`;
     const more = [planned ? `${fmt(planned)} ${planned === 1 ? 'is' : 'are'} planned work.` : '', silent ? `${fmt(silent)} ${silent === 1 ? 'has' : 'have'} no number of customers yet.` : '', off ? `${fmt(off)} ${off === 1 ? 'has' : 'have'} no position, so ${off === 1 ? 'it is' : 'they are'} not on the map.` : ''].filter(Boolean).join(' ');
     const failed = d.sources.filter(s => s.status !== 'ok' && s.country === 'GB').map(s => s.area), none = d.notRead.filter(s => s.country === 'GB').map(s => s.area);
-    return { known: true, line, more, gaps: (failed.length ? `Not known right now: ${list(failed)}. ` : '') + `No live source here: ${list([...none, 'everywhere outside the UK and Norway'])}.` };
+    return { known: true, line, more, gaps: (failed.length ? `Not known right now: ${list(failed)}. ` : '') + `No live source here: ${list([...none, 'everywhere outside the UK, Norway and Finland'])}.` };
   }
-  const credit = d => 'Power outages: ' + [...((d && d.sources) || []).map(s => s.credit), ...(d && d.norway ? ['Norway: ' + d.norway.credit + ' (we found no licence text)'] : []), ...(d && d.portugal ? ['Portugal: ' + d.portugal.credit] : []), ...(areas ? [areas.credit] : []), ...(norge ? [norge.credit] : [])].join('; ');
+  const credit = d => 'Power outages: ' + [...((d && d.sources) || []).map(s => s.credit), ...(d && d.norway ? ['Norway: ' + [d.norway, ...(d.norwayMore || [])].map(n => n.credit).join(', ') + ' (we found no licence text)'] : []), ...(d && d.finland ? ['Finland: ' + d.finland.credit + ' (we found no licence text)'] : []), ...(d && d.portugal ? ['Portugal: ' + d.portugal.credit] : []), ...(areas ? [areas.credit] : []), ...(norge ? [norge.credit] : []), ...(suomi ? [suomi.credit] : [])].join('; ');
 
   // ---------------------------------------------------------------- the world map's layer (world-map.js calls these)
   const LAYERS = ['outages-cover', 'outages-gap', 'outages-edge', 'outages-area', 'outages-round', 'outages'];
@@ -105,7 +121,7 @@
   const people = n => n != null ? fmt(n) : 'not counted yet';
   // the details of one power cut, or of a company's area
   function details(p) {
-    if (p.is === 'cover') return [['Power outages', p.state === 'live' ? (p.cuts ? `${fmt(p.cuts)} reported by this company` : 'none reported by this company') : NOT[p.state]], ['Area', p.area], ...(p.why ? [['Why grey', p.why]] : []), ...(p.list ? [['Now and planned', p.list]] : []), [p.source === 'tensio' ? 'Read' : 'Company data from', p.asOf], ...(p.source === 'tensio' ? [['Place', 'by municipality only, to protect the homes affected'], ['Credit', 'Source: Tensio. We found no licence text']] : []), ['Border', 'simplified, small islands left out']];
+    if (p.is === 'cover') return [['Power outages', p.state === 'live' ? p.said || (p.cuts ? `${fmt(p.cuts)} reported by this company` : 'none reported by this company') : NOT[p.state]], ['Area', p.area], ...(p.list ? [['Now and planned', p.list]] : []), ...(p.why ? [[p.state === 'live' ? 'Gaps' : 'Why grey', p.why]] : []), [p.credit ? 'Read' : 'Company data from', p.asOf], ...(p.credit ? [['Place', 'by municipality only, to protect the homes affected'], ['Credit', p.credit]] : []), ['Border', 'simplified, small islands left out']];
     return [['Customers without power', people(p.customers)], ['Postcode', p.place], ['Since', p.start || 'not given'], [p.late ? 'Was expected back' : 'Expected back', p.end || 'not given'],
       ['Grid company', p.company], ['Company data from', p.asOf], ['Credit', p.credit], ['Position', p.rough ? 'very rough (within about 8 km), to protect the few homes affected' : 'rough (within about 1 km)']];
   }
@@ -116,13 +132,19 @@
     document.head.append(s); }
   const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   // the same words for both maps: the key, what is known, and what is not
-  function html(d, now) { const s = summary(d, now); return `<b class="cut-line">${esc(s.line)}</b> ${s.known ? `<span class="cut-keys">${key()}</span>` : ''}${esc(s.more)} ${esc(s.gaps)}${norwayHtml(d, now)}${portugalHtml(d, now)}`; }
+  function html(d, now) { const s = summary(d, now); return `<b class="cut-line">${esc(s.line)}</b> ${s.known ? `<span class="cut-keys">${key()}</span>` : ''}${esc(s.more)} ${esc(s.gaps)}${norwayHtml(d, now)}${finlandHtml(d, now)}${portugalHtml(d, now)}`; }
+  const ul = a => a.length ? `<ul class="cut-list">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '', fold = (words, a) => a.length ? `<details><summary>${words}</summary>${ul(a)}</details>` : '';
+  const source = (url, name) => `<a href="${url}" rel="noopener">${name}</a>`;
   function norwayHtml(d, now) {
-    const w = norwayWords(d, now), ul = (t, a) => a.length ? `<span class="cut-keys">${t}</span><ul class="cut-list">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-    return `<span class="cut-no"><b class="cut-line">${esc(w.line)}</b>${ul('Now:', w.now)}${ul('Planned:', w.planned)}${w.known && !w.planned.length ? ' No planned work is listed.' : ''} ${esc(w.rest)} <a href="https://www.tensio.no/no/kunde/strombruddskart" rel="noopener">Source: Tensio</a>. We found no licence text.</span>`;
+    const w = norwayWords(d, now);
+    return `<span class="cut-no"><b class="cut-line">${esc(w.line)}</b>${ul(w.now.slice(0, 5))}${fold(`${fmt(w.now.length - 5)} more`, w.now.slice(5))}${fold(`${fmt(w.planned.length)} planned power cut${w.planned.length === 1 ? '' : 's'}`, w.planned)}${w.known && !w.planned.length ? ' No planned work is listed.' : ''} ${esc(w.silent)}${esc(w.rest)} Sources: ${source('https://www.tensio.no/no/kunde/strombruddskart', 'Tensio')}, ${source('https://www.elvia.no/strombrudd', 'Elvia')}, ${source('https://tromskraftnett.maps.arcgis.com/apps/dashboards/ae2f8bca1516412580d76b3939401e46', 'Arva')} and ${source('https://www.linja.no/straumbrot', 'Linja')}. We found no licence text.</span>`;
+  }
+  function finlandHtml(d, now) {
+    const w = finlandWords(d, now);
+    return `<span class="cut-no cut-fi"><b class="cut-line">${esc(w.line)}</b>${ul(w.first)}${fold(`${fmt(w.later.length)} more`, w.later)}${w.silent ? fold('Companies that did not answer', [w.silent]) : ''} Source: ${source('https://sahkokatkokartta.fi/', 'Energiateollisuus, Sähkökatkokartta')}. We found no licence text.</span>`;
   }
   function portugalHtml(d, now) {
-    const w = portugalWords(d, now), ul = a => a.length ? `<ul class="cut-list">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+    const w = portugalWords(d, now);
     return `<span class="cut-no cut-pt"><b class="cut-line">${esc(w.line)}</b>${w.first.length ? '<span class="cut-keys">Next, in Portuguese time:</span>' : ''}${ul(w.first)}${w.later.length ? `<details><summary>${fmt(w.later.length)} more</summary>${ul(w.later)}</details>` : ''}${w.known ? 'The number of customers is not given. ' : ''}${esc(w.rest)} Source: <a href="https://e-redes.opendatasoft.com/explore/dataset/network-scheduling-work/" rel="noopener">E-REDES Open Data Portal</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>.</span>`;
   }
   // the short key that lies on the world map itself, so that grey areas are explained also when the list of layers is closed
@@ -130,9 +152,10 @@
     const place = map && map.getContainer().querySelector('.maplibregl-ctrl-bottom-left'); if (!place) return;
     let box = place.querySelector('.cut-onmap'); if (!on) { if (box) box.remove(); return; }
     if (!box) { box = document.createElement('div'); box.className = 'cut-onmap'; place.prepend(box); }
-    const known = usable(d, now), n = rows(d, now).length;
-    box.innerHTML = known ? `<b>UK: ${n ? `${fmt(n)} power cut${n === 1 ? '' : 's'}` : 'no power cuts reported'}, ${clock(d)}</b>${key('grey = not known')}` : `<b>Power outages: we don’t know right now</b><span class="cut-key"><i class="cut-none"></i>grey = not known</span>`;
+    const known = usable(d, now), n = rows(d, now).length, N = norway(d, now), c = N.reduce((t, x) => t + x.now.length, 0), F = finland(d, now);
+    const more = (N.length ? `<span class="cut-key">Norway, ${N.length} compan${N.length === 1 ? 'y' : 'ies'}: ${c ? fmt(c) : 'none reported'}</span>` : '') + (F ? `<span class="cut-key">Finland: ${F.areas.length ? `in ${fmt(F.areas.length)} municipalit${F.areas.length === 1 ? 'y' : 'ies'}` : 'none reported'}</span>` : '');
+    box.innerHTML = known ? `<b>UK: ${n ? `${fmt(n)} power cut${n === 1 ? '' : 's'}` : 'no power cuts reported'}, ${clock(d)}</b>${more}${key('grey = not known')}` : `<b>Power outages: we don’t know right now</b><span class="cut-key"><i class="cut-none"></i>grey = not known</span>`;
   }
-  const api = { URL, norway, norwayWords, portugalWords, COLORS, KINDS, NOT, LAYERS, usable, load, rows, covered, summary, credit, layer, addLayers, details, people, when, key, html, mapKey };
+  const api = { URL, norway, norwayWords, finlandWords, portugalWords, COLORS, KINDS, NOT, LAYERS, usable, load, rows, covered, summary, credit, layer, addLayers, details, people, when, key, html, mapKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NordlOutages = api;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -25,6 +25,18 @@ def tensio_answers(now=(), planned=()):
     return {"ts-now": page(now), "ts-planned": page(planned), "tn-now": page([]), "tn-planned": page([])}
 
 
+def more_answers(ident, now=(), planned=()):
+    """Elvia, Arva, Linja and Finland. Made here; no real cut is kept in the tests."""
+    page = lambda base, rows: json.dumps({"features": [{"attributes": {**base, **r}} for r in rows]})
+    if ident == "finland":
+        firms = [{"name": f"Company {i} Oy", "customers": 1000, "working": i > 0, "message": ""} for i in range(60)]
+        return {"summary": json.dumps({"timestamp": 1798043100000, "companies": firms, "areas": list(now)})}
+    if ident == "elvia":
+        return {"all": page({"kommune": "Ringsaker", "antallkunder": 20, "avbruddstype": "Unplanned", "statusavbrudd": "deenergized", "utkoblingstart": 1798041600000, "utkoblingslutt": 1798052400000, "geoevent_receivedtime": 1798043100000}, now)}
+    base = {"STARTTIME": 1798041600000, "TIMELIMIT": 1798052400000, "MUNICIPAL_TXT": "TROMSØ", "TYPE_TXT": "Driftsforstyrrelse", "STATE_TXT": "Pågående", "NUM_AB": 20}
+    return {"now": page(base, now), "planned": page({**base, "TYPE_TXT": "Utkobling", "STATE_TXT": "Godkjent", "NUM_AB": 0}, planned)}
+
+
 def eredes_answers(*rows):
     base = {"municipality": "Vila Nova de Gaia", "startdatetime": "2026-12-24T09:00:29", "enddatetime": "2026-12-24T11:00:29", "updatedatetime": "2026-12-23", "interrupcao_programada": 1}
     return {"planned": json.dumps([{**base, **r} for r in rows])}
@@ -63,6 +75,71 @@ class Portugal(unittest.TestCase):
             po.validate(doc)
             self.assertEqual((doc["portugal"]["status"], doc["portugal"]["readAt"], doc["portugal"]["planned"]), ("failed", None, []))
             self.assertTrue(all(s["status"] == "ok" for s in doc["sources"]) and doc["norway"]["status"] == "ok", "the others are not touched")
+
+
+class NorwayMoreAndFinland(unittest.TestCase):
+    SEEN = "2026-12-23T16:30:00Z"
+
+    def file(self, **given):
+        def answers(i):
+            if i in given and given[i] is None:
+                raise OSError("403")
+            return given.get(i) or (tensio_answers() if i == "tensio" else eredes_answers({}) if i == "e-redes" else saved(i) if i in po.SOURCES else more_answers(i))
+        return po.collect(answers, NOW)
+
+    def test_asks_only_for_what_is_shown(self):
+        for n in po.NORWAY_MORE:
+            for url in n["ask"].values():
+                self.assertIn("returnGeometry=false", url)
+                for never in ("EVENTID", "nettstasjon", "postnummer", "poststed", "MIDPOINT", "CUSTOMER_WEB_TEXT", "outFields=*", "/MapServer/1", "/FeatureServer/1"):
+                    self.assertNotIn(never, url)
+                for never in ("glitrenett", "fagne", "lyse"):       # their robots.txt says no, or there is no municipality
+                    self.assertNotIn(never, url)
+
+    def test_arva_and_linja(self):
+        later = {"STARTTIME": 1798441200000, "TIMELIMIT": 1798455600000}
+        now, planned = po.volue(more_answers("arva", [{}, {"NUM_AB": 3}], [later, {}, {"TIMELIMIT": None}, {"TIMELIMIT": 1798042000000}]), self.SEEN)
+        self.assertEqual(sorted((o["municipality"], o["customers"] or 0, o["few"]) for o in now), [("Tromsø", 0, True), ("Tromsø", 20, False)], "a planned cut that is in both lists, is over or has no end is not counted again")
+        self.assertEqual([(o["kind"], o["customers"], o["start"]) for o in planned], [("planned", None, "2026-12-28T07:00:00Z")])
+        for odd in ({"STATE_TXT": "Noe nytt"}, {"TYPE_TXT": "x"}, {"STARTTIME": None}):
+            with self.assertRaises(ValueError):
+                po.volue(more_answers("arva", [odd]), self.SEEN)
+
+    def test_elvia_adds_the_substations_of_one_cut(self):
+        now, planned = po.elvia(more_answers("elvia", [{"antallkunder": 2}, {"antallkunder": 7}, {"kommune": "Gran", "antallkunder": 3}, {"kommune": "Moss", "antallkunder": None}, {"statusavbrudd": "energized"},
+                                                       {"avbruddstype": "Planned", "utkoblingstart": 1798441200000, "utkoblingslutt": 1798455600000}]), self.SEEN)
+        self.assertEqual([(o["municipality"], o["customers"], o["few"]) for o in now], [("Gran", None, True), ("Moss", None, False), ("Ringsaker", 9, False)])
+        self.assertEqual([(o["kind"], o["customers"]) for o in planned], [("planned", 20)])
+        for odd in ({"statusavbrudd": "ny"}, {"geoevent_receivedtime": 1798000000000}):
+            with self.assertRaises(ValueError):
+                po.elvia(more_answers("elvia", [odd]), self.SEEN)
+
+    def test_finland(self):
+        areas = [{"name": "Lohja", "total": 1, "fault": 1}, {"name": "Espoo", "total": 40, "fault": 10}, {"name": "Oulu", "total": 0, "fault": 0}]
+        as_of, out, silent = po.finland(more_answers("finland", areas), self.SEEN)
+        self.assertEqual(out, [{"municipality": "Espoo", "customers": 40, "few": False, "kind": "both"}, {"municipality": "Lohja", "customers": None, "few": True, "kind": "fault"}])
+        self.assertEqual((as_of, silent), ("2026-12-23T16:25:00Z", ["Company 0 Oy"]))
+        doc = json.loads(more_answers("finland")["summary"])
+        for odd in ({"timestamp": 1798000000000}, {"companies": doc["companies"][:5]}, {"companies": [{**c, "working": False} for c in doc["companies"]]}):
+            with self.assertRaises(ValueError):
+                po.finland({"summary": json.dumps({**doc, **odd})}, self.SEEN)
+
+    def test_file(self):
+        doc = self.file(elvia=more_answers("elvia", [{}]), arva=None, finland=more_answers("finland", [{"name": "Lohja", "total": 1, "fault": 1}]))
+        po.validate(doc)
+        self.assertEqual([(n["id"], n["status"], len(n["now"])) for n in doc["norwayMore"]], [("elvia", "ok", 1), ("arva", "failed", 0), ("linja", "ok", 0)], "one that refuses does not touch the others")
+        self.assertEqual((doc["norway"]["status"], doc["finland"]["status"]), ("ok", "ok"))
+        for path, change in ((("norwayMore", 0, "now", 0), {"customers": 3}), (("norwayMore", 0, "now", 0), {"lon": 10.4}), (("finland", "areas", 0), {"customers": 1}), (("finland", "areas", 0), {"municipality": "Katu 4"})):
+            bad = copy.deepcopy(doc)
+            row = bad
+            for k in path:
+                row = row[k]
+            row.update(change)
+            with self.assertRaises(ValueError):
+                po.validate(bad)
+        failed = self.file(finland=None)
+        po.validate(failed)
+        self.assertEqual((failed["finland"]["status"], failed["finland"]["areas"]), ("failed", []))
 
 
 class Norway(unittest.TestCase):
@@ -194,8 +271,8 @@ class California(unittest.TestCase):
 
     def test_it_is_off_and_not_even_asked(self):
         asked = []
-        doc = po.collect(lambda ident: asked.append(ident) or (tensio_answers() if ident == "tensio" else eredes_answers({}) if ident == "e-redes" else saved(ident)), NOW)
-        self.assertEqual(asked, ["ukpn", "npg", "nged", "ssen", "tensio", "e-redes"])
+        doc = po.collect(lambda ident: asked.append(ident) or (tensio_answers() if ident == "tensio" else eredes_answers({}) if ident == "e-redes" else saved(ident) if ident in po.SOURCES else more_answers(ident)), NOW)
+        self.assertEqual(asked, ["ukpn", "npg", "nged", "ssen", "tensio", "elvia", "arva", "linja", "finland", "e-redes"])
         for d in (doc, json.loads(FILE.read_text(encoding="utf-8"))):
             self.assertEqual({s["country"] for s in d["sources"]}, {"GB"})
             self.assertFalse([o for o in d["outages"] if o["source"] == "caloes"])

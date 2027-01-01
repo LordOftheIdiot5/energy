@@ -8,7 +8,11 @@ const drawn = sample.outages.filter(o => o.lon != null).length;   // a power cut
 const stamp = ms => new Date(ms).toISOString().slice(0, 19) + 'Z';
 const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUntil: stamp(Date.now() - ago + 3600e3),
   norway: {id: 'tensio', name: 'Tensio', area: 'Most of Trøndelag', url: 'https://www.tensio.no/no/kunde/strombruddskart', licence: 'We found no licence text', credit: 'Source: Tensio', status: 'ok', readAt: stamp(Date.now() - ago), now: [],
-    planned: [{kind: 'planned', municipality: 'Rennebu', customers: null, few: false, start: stamp(Date.now() + 864e5), expectedEnd: stamp(Date.now() + 9e7), cause: 'repair'}]}});
+    planned: [{kind: 'planned', municipality: 'Rennebu', customers: null, few: false, start: stamp(Date.now() + 864e5), expectedEnd: stamp(Date.now() + 9e7), cause: 'repair'}]},
+  norwayMore: [['elvia', 'Elvia', [{kind: 'fault', municipality: 'Ringsaker', customers: 168, few: false, start: stamp(Date.now() - ago - 36e5), expectedEnd: stamp(Date.now() + 36e5), cause: null}]], ['arva', 'Arva', []], ['linja', 'Linja', []]]
+    .map(([id, name, now]) => ({id, name, area: name, url: 'https://example.org/', licence: 'We found no licence text', credit: 'Source: ' + name, status: 'ok', readAt: stamp(Date.now() - ago), now, planned: []})),
+  finland: {id: 'finland', name: 'Sähkökatkokartta', area: 'Finland', url: 'https://sahkokatkokartta.fi/', licence: 'We found no licence text', credit: 'Source: Energiateollisuus, Sähkökatkokartta', status: 'ok', readAt: stamp(Date.now() - ago), asOf: stamp(Date.now() - ago),
+    areas: [{municipality: 'Lohja', customers: null, few: true, kind: 'fault'}], notAnswering: ['Tenergia Oy']}});
 (async () => {
   const browser = await chromium.launch({args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
   try {
@@ -27,9 +31,9 @@ const dated = ago => ({...sample, generatedAt: stamp(Date.now() - ago), goodUnti
       assert.equal(await dots.count(), drawn);
       assert.equal(await chip.getAttribute('aria-pressed'), 'true');
       assert.match(await line.innerText(), /power cuts in the UK areas we can read[\s\S]*No live source here: [\s\S]*Northern Ireland/); assert.match(await line.innerText(), /^\d+ power cuts[^\n]*as of \d\d:\d\d UTC/, 'the main number and its time come first');
-      await line.locator('summary').click(); assert.match(await line.innerText(), /Northern Powergrid Open Data/); await line.locator('summary').click();
-      assert.equal(await p.locator('#ov2 .ov2-cutdots .ov2-cutarea[data-state=live]').count(), 12); assert.equal(await p.locator('#ov2 .ov2-cutdots .ov2-cutarea[data-state=none]').count(), 5);
-      assert.match(await line.innerText(), /Norway, most of Trøndelag \(Tensio\): no power cuts reported, read [\s\S]*Rennebu: planned work[\s\S]*Number of customers not given[\s\S]*The rest of Norway: no source yet[\s\S]*Source: Tensio/);
+      await line.locator('.ov2-cutsrc summary').click(); assert.match(await line.innerText(), /Northern Powergrid Open Data/); await line.locator('.ov2-cutsrc summary').click();
+      assert.equal(await p.locator('#ov2 .ov2-cutdots .ov2-cutarea[data-state=live]').count(), 16); assert.equal(await p.locator('#ov2 .ov2-cutdots .ov2-cutarea[data-state=none]').count(), 5);
+      assert.match(await line.innerText(), /Norway: 1 power cut, 168 customers in the areas of Tensio, Elvia, Arva and Linja, read [\s\S]*Ringsaker: fault[\s\S]*1 planned power cut[\s\S]*The rest of Norway: no source yet[\s\S]*Finland: power cuts in 1 municipality[\s\S]*Lohja: fewer than 5 customers/);
       assert.ok(await p.locator('#ov2 .ov2-cutdots .ov2-cut[data-kind=planned]').count() < drawn);
       const inside = await p.evaluate(() => { const gb = document.querySelector('#ov2 .ov2-shape[data-sel=GB]').getBBox(); return [...document.querySelectorAll('#ov2 .ov2-cutdots .ov2-cut')].filter(c => { const b = c.getBBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
         return x > gb.x - 8 && x < gb.x + gb.width + 8 && y > gb.y - 45 && y < gb.y + gb.height + 8; }).length; });
