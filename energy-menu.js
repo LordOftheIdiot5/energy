@@ -8,7 +8,7 @@
   // all of them. When a joined page is ready, give the entry its address here (one place) and point the old ones to it.
   // true at the end: the joined pages are also shown, right under the entry.
   const MENU = [
-    ['Maps', [['Map', 'World, regions, plants and lines', 'energy-map.html?region=world', [['Classic atlas', 'Flows and hydro on one map', '#energyMap'], ['World', 'Power map of the world', 'energy-map.html?region=world'],
+    ['Maps', [['Map', 'World, regions, plants and lines', 'energy-map.html?region=world', [['Classic atlas', 'Flows and hydro on one map', 'index.html?old=1#energyMap'], ['World', 'Power map of the world', 'energy-map.html?region=world'],
       ['Europe', 'Power map of Europe', 'energy-map.html?region=europe'], ['North America', 'Plants and capacity', 'energy-map.html?region=north-america'], ['South America', 'Plants and capacity', 'energy-map.html?region=south-america'],
       ['Asia', 'Plants and capacity', 'energy-map.html?region=asia'], ['China', 'Plants and capacity', 'energy-map.html?region=china']]],
       ['Infrastructure atlas', 'Build your own map: lines, plants, pipelines, dams', 'map.html', [['Simulated map', 'Plan your own grid on an empty map. Not real figures', 'map.html?map=simulated']], true],

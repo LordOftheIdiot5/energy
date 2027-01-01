@@ -35,7 +35,7 @@ const measure=async page=>page.evaluate(()=>({landPaints:Number(document.getElem
    await page.waitForFunction(()=>document.querySelector('#globalWri').checked&&((Number(document.querySelector('#atlasMap').dataset.globalAssetRecords)>30000)||document.querySelectorAll('#atlasWorldFallback .world-cell').length>0),null,{timeout:65000});
    assert.deepEqual(requests,['/data/global-plants-wri-v130.json'],'Homepage may load only its single default historical WRI archive');
    // Force a new document rather than a same-document hash navigation: this tests the direct-entry default.
-   const direct=new URL(BASE);direct.searchParams.set('review','direct-atlas');direct.hash='energyMap';requests.length=0;
+   const direct=new URL(BASE);direct.searchParams.set('old','1');direct.searchParams.set('review','direct-atlas');direct.hash='energyMap';requests.length=0;
    await page.goto(direct.href,{waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
    await page.waitForTimeout(250);

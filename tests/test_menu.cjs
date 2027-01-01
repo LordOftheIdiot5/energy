@@ -14,11 +14,11 @@ const regions = read('map-frame.js'), front = read('index.html'), groups = front
 for (const [title, says, to] of all) {
   const [address, hash] = to.split('#'), [file, query] = address.split('?'), page = file || 'index.html'; assert.ok(title && says, to); assert.ok(site.includes(page), `${title}: ${page} is on the public site`);
   if (hash) assert.ok(read(page).includes(`id="${hash}"`) || (page === 'index.html' && groups.includes(`${hash}:[`)), `${title}: ${page} has #${hash}`);
-  if (query === 'map=simulated') assert.match(read('world-map-sim.js'), /get[(]'map'[)] === 'simulated'/); else if (query) { const r = query.replace('region=', ''); assert.ok(regions.includes(`${r}: {`) || regions.includes(`'${r}': {`), `${title}: the map knows ${r}`); }
+  if (query === 'map=simulated') assert.match(read('world-map-sim.js'), /get[(]'map'[)] === 'simulated'/); else if (query === 'old=1') assert.match(read('index.html'), /old=1/); else if (query) { const r = query.replace('region=', ''); assert.ok(regions.includes(`${r}: {`) || regions.includes(`'${r}': {`), `${title}: the map knows ${r}`); }
 }
 for (const p of ['map.html', 'index.html']) assert.ok(!html(p).includes('index.html#'), 'no part of the old front page in the menu of ' + p); assert.ok(html('map.html').includes('href="planned-projects.html"'));
 // every entry has a page of its own; only the classic atlas, which Map joins, is still a part of the old front page
-assert.deepEqual([...new Set(all.map(e => e[2]))].filter(to => to[0] === '#' || /^(grid-supply|solar-wind|power-map)[.]html/.test(to)), ['#energyMap']); assert.ok(html('map.html').includes('href="hydro.html"'));
+assert.deepEqual([...new Set(all.map(e => e[2]))].filter(to => to[0] === '#' || to.includes('old=1') || /^(grid-supply|solar-wind|power-map)[.]html/.test(to)), ['index.html?old=1#energyMap']); assert.ok(html('map.html').includes('href="hydro.html"'));
 console.log(execFileSync(process.execPath, [path.join(root, 'scripts/energy_menu_html.cjs'), '--check'], { encoding: 'utf8' }).trim());
 for (const page of fs.readdirSync(root).filter(f => f.endsWith('.html') && read(f).includes('<!-- energy-menu -->'))) for (const f of ['energy-look.css?v=', 'energy-menu.js?v=']) assert.ok(read(page).includes(f), `${page} loads ${f}`);
 console.log('PASS the menu: 30 entries and the 14 pages they join, all lead somewhere');

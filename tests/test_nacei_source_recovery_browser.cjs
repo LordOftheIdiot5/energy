@@ -17,7 +17,7 @@ const unavailable=()=>document.getElementById('atlasMap').dataset.naceiSourceSta
     if(requests===1)await route.fulfill({status:503,body:'transient unavailable'});
     else await route.continue();
    });
-   await page.goto(BASE+'#energyMap',{waitUntil:'domcontentloaded'});
+   await page.goto(BASE+'?old=1#energyMap',{waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
    assert.equal(requests,0,'Optional NACEI archive must not be preloaded');
    await page.locator('#globalNaceiHistoric').check();
@@ -49,7 +49,7 @@ const unavailable=()=>document.getElementById('atlasMap').dataset.naceiSourceSta
     if(invalid)await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...fixture,source_period:'2026-11'})});
     else await route.continue();
    });
-   await page.goto(BASE+'#energyMap',{waitUntil:'domcontentloaded'});
+   await page.goto(BASE+'?old=1#energyMap',{waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
    await page.locator('#globalNaceiHistoric').check();
    await page.waitForFunction(unavailable,null,{timeout:15000});
@@ -82,7 +82,7 @@ const unavailable=()=>document.getElementById('atlasMap').dataset.naceiSourceSta
     if(failures)await route.fulfill({status:503,body:'temporary'});
     else await route.continue();
    });
-   await page.goto(BASE+'#energyMap',{waitUntil:'domcontentloaded'});
+   await page.goto(BASE+'?old=1#energyMap',{waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
    await page.locator('#globalNaceiHistoric').check();
    await page.waitForFunction(unavailable,null,{timeout:30000});
