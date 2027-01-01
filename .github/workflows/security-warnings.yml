@@ -1,0 +1,84 @@
+name: Attacks and security
+# Once a day: reads CISA's public warnings and puts the list on a branch of its own, live-warnings, which always holds one commit with one file.
+# Main is not touched, so there is no deploy of the site. security.html reads
+#   https://raw.githubusercontent.com/LordOftheIdiot5/energy/live-warnings/security-warnings-v1.json
+# when it is newer than the copy in data/. To be started by the Nordl scheduler (nordl.dev, ops/scheduler/jobs.json), so there is no cron here.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'security.html'
+      - 'security.js'
+      - 'security.css'
+      - 'data/infrastructure-attacks-v1.json'
+      - 'data/security-warnings-v1.json'
+      - 'scripts/security_warnings.py'
+      - 'tests/test_security_*'
+      - 'living-map.js'
+      - 'map-frame.js'
+      - 'map-frame.css'
+      - 'page-parts.js'
+      - 'page-parts.css'
+      - 'energy-look.css'
+      - 'scripts/build_public_site.py'
+      - '.github/workflows/security-warnings.yml'
+permissions:
+  contents: read
+jobs:
+  page:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_security_warnings.py -v
+      - run: node tests/test_security_page.cjs
+      - run: python3 scripts/build_public_site.py --out "$RUNNER_TEMP/energy-public"
+      - run: npm install --no-save --no-package-lock playwright@1.56.1 && npx playwright install chromium
+      - name: The page in a browser
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/energy-public" >/tmp/http.log 2>&1 &
+          sleep 1
+          SHOTS="$RUNNER_TEMP/shots" ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_security_page_browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-page-pictures
+          path: ${{ runner.temp }}/shots
+          retention-days: 3
+
+  collect:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: security-warnings
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Take the last list, so that a much shorter one is noticed
+        run: |
+          if git fetch -q --depth 1 origin live-warnings; then git show FETCH_HEAD:security-warnings-v1.json > data/security-warnings-v1.json; fi
+      - name: Read CISA's warnings of this year and last year
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/cisagov/CSAF.git "$RUNNER_TEMP/csaf"
+          y=$(date -u +%Y)
+          git -C "$RUNNER_TEMP/csaf" sparse-checkout set "csaf_files/OT/white/$((y-1))" "csaf_files/OT/white/$y"
+          python3 scripts/security_warnings.py --source "$RUNNER_TEMP/csaf" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Replace the branch with this one file
+        run: |
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          blob=$(git hash-object -w data/security-warnings-v1.json)
+          tree=$(printf '100644 blob %s\tsecurity-warnings-v1.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "Security warnings $(date -u +%F)")
+          git push --force origin "$commit:refs/heads/live-warnings"

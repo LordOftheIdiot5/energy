@@ -1,0 +1,453 @@
+{
+ "schemaVersion": 1,
+ "checked": "2027-01-01",
+ "note": "Chosen by hand from two open sources. Not a full list of attacks. A country without an event is a country for which these sources have none, not a safe country.",
+ "sources": {
+  "mitre": {
+   "name": "MITRE ATT&CK",
+   "what": "Cyberattacks on industrial control systems that researchers have documented",
+   "url": "https://attack.mitre.org/campaigns/",
+   "licence": "© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation.",
+   "licenceUrl": "https://attack.mitre.org/resources/legal-and-branding/terms-of-use/",
+   "period": "2000 to 2026"
+  },
+  "leiden": {
+   "name": "Leiden University",
+   "what": "Operations in Europe that the university links to Russia",
+   "title": "Bart Schuurman, Russian Operations Against Europe Dataset, 2022-2025, version 4.0",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "period": "2022 to 2025"
+  }
+ },
+ "rule": "From MITRE: every campaign against industrial systems that hit energy or water. From Leiden: every event against energy, sea cables or water.",
+ "leftOut": [
+  [
+   "A water plant in Florida, 2021",
+   "The FBI could not confirm that it was an attack.",
+   "https://cyberscoop.com/water-oldsmar-incident-cyberattack/"
+  ],
+  [
+   "Damage to a data cable between Finland and Germany, January 2025",
+   "The source marks it as uncertain.",
+   "https://doi.org/10.7910/DVN/TQ0FMQ"
+  ],
+  [
+   "Sabotage of a water supply in Sweden, March 2025",
+   "The case was closed without a suspect, and the source calls it a borderline case.",
+   "https://doi.org/10.7910/DVN/TQ0FMQ"
+  ],
+  [
+   "Ships that map cables in the North Sea and the Baltic Sea",
+   "It goes on over years and is not one event in one country.",
+   "https://doi.org/10.7910/DVN/TQ0FMQ"
+  ],
+  [
+   "Attacks on shop freezers in France and on offices in Mexico, 2025 and 2026",
+   "They were not aimed at energy or water supply.",
+   "https://attack.mitre.org/campaigns/"
+  ],
+  [
+   "A water park in the Netherlands, 2024",
+   "It is not part of the water supply.",
+   "https://doi.org/10.7910/DVN/TQ0FMQ"
+  ]
+ ],
+ "events": [
+  {
+   "id": "us-water-2026",
+   "when": "2026-07",
+   "where": [
+    "US"
+   ],
+   "kind": "cyber",
+   "sector": "water",
+   "what": "More than 30 water utilities in Minnesota were attacked. Operators were locked out of some of their controls.",
+   "effect": "disrupted",
+   "status": "documented",
+   "source": "mitre",
+   "url": "https://attack.mitre.org/campaigns/C0066/"
+  },
+  {
+   "id": "poland-energy-2025",
+   "when": "2025-12",
+   "where": [
+    "PL"
+   ],
+   "kind": "cyber",
+   "sector": "power",
+   "what": "More than 30 wind and solar farms and a heat and power plant were attacked. Contact with the grid company was lost, but power and heat were still delivered.",
+   "effect": "disrupted",
+   "status": "documented",
+   "source": "mitre",
+   "url": "https://attack.mitre.org/campaigns/C0063/"
+  },
+  {
+   "id": "finland-cable-2025",
+   "when": "2025-12",
+   "where": [
+    "FI"
+   ],
+   "kind": "physical",
+   "sector": "data cables",
+   "what": "Finland held a ship suspected of damaging a sea cable.",
+   "effect": "unknown",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "germany-drones-2025",
+   "when": "2025-09",
+   "where": [
+    "DE"
+   ],
+   "kind": "physical",
+   "sector": "several",
+   "what": "Drones were seen over a power plant, industry and a hospital.",
+   "effect": "none",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ",
+   "later": {
+    "text": "The author warns that many drone sightings in late 2025 may turn out to be wrong.",
+    "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+   }
+  },
+  {
+   "id": "oil-2025",
+   "when": "2025-08",
+   "where": [
+    "RO",
+    "CZ",
+    "IT"
+   ],
+   "kind": "physical",
+   "sector": "oil",
+   "what": "Crude oil polluted with chlorine was shipped to Romania. Some also reached Czechia and Italy.",
+   "effect": "unknown",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "norway-dam-2025",
+   "when": "2025-04",
+   "where": [
+    "NO"
+   ],
+   "kind": "cyber",
+   "sector": "dam",
+   "what": "Attackers changed the water flow at a small dam used for fishing.",
+   "effect": "disrupted",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "germany-water-2025",
+   "when": "2025-01",
+   "where": [
+    "DE"
+   ],
+   "kind": "physical",
+   "sector": "water",
+   "what": "An attempted break-in at a water treatment plant.",
+   "effect": "none",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ",
+   "later": {
+    "text": "The source says that no authority has publicly blamed Russia.",
+    "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+   }
+  },
+  {
+   "id": "estlink-2024",
+   "when": "2024-12",
+   "where": [
+    "FI",
+    "EE"
+   ],
+   "kind": "physical",
+   "sector": "power cable",
+   "what": "A power cable between Finland and Estonia was damaged by a tanker.",
+   "effect": "disrupted",
+   "status": "open",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ",
+   "later": {
+    "text": "A Finnish appeals court reopened the case in August 2026. We have found no final ruling.",
+    "url": "https://therecord.media/finland-appeals-court-revives-case-against-eagle-s"
+   }
+  },
+  {
+   "id": "denmark-water-2024",
+   "when": "2024-12",
+   "where": [
+    "DK"
+   ],
+   "kind": "cyber",
+   "sector": "water",
+   "what": "Attackers raised the pressure at a waterworks until pipes burst. About 50 homes lost their water.",
+   "effect": "disrupted",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "baltic-data-2024",
+   "when": "2024-11",
+   "where": [
+    "FI",
+    "DE",
+    "SE"
+   ],
+   "kind": "physical",
+   "sector": "data cables",
+   "what": "Two data cables in the Baltic Sea were cut.",
+   "effect": "disrupted",
+   "status": "open",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ",
+   "later": {
+    "text": "Swedish investigators could not say in April 2025 if it was done on purpose.",
+    "url": "https://therecord.media/sweden-report-chinese-ship-baltic-sea-cable"
+   }
+  },
+  {
+   "id": "sweden-water-2024",
+   "when": "2024-10",
+   "where": [
+    "SE"
+   ],
+   "kind": "physical",
+   "sector": "water",
+   "what": "Someone broke into a water treatment plant.",
+   "effect": "none",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "germany-water-2024",
+   "when": "2024-08",
+   "where": [
+    "DE"
+   ],
+   "kind": "physical",
+   "sector": "water",
+   "what": "A hole was cut in the fence around a water treatment plant.",
+   "effect": "none",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "romania-2024",
+   "when": "2024-07",
+   "where": [
+    "RO"
+   ],
+   "kind": "physical",
+   "sector": "several",
+   "what": "A person was accused of preparing sabotage against infrastructure.",
+   "effect": "none",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "finland-water-2024",
+   "when": "2024-06",
+   "until": "2024-07",
+   "where": [
+    "FI"
+   ],
+   "kind": "physical",
+   "sector": "water",
+   "what": "Eleven break-ins at water towers and treatment plants.",
+   "effect": "none",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ",
+   "later": {
+    "text": "The source calls it a borderline case: no authority has blamed Russia.",
+    "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+   }
+  },
+  {
+   "id": "france-hydro-2024",
+   "when": "2024-03",
+   "where": [
+    "FR"
+   ],
+   "kind": "cyber",
+   "sector": "hydro",
+   "what": "A group got into the controls of a small water mill.",
+   "effect": "unknown",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "ukraine-heat-2024",
+   "when": "2024-01",
+   "where": [
+    "UA"
+   ],
+   "kind": "cyber",
+   "sector": "heat",
+   "what": "An attack on a district heating company affected the heating of homes.",
+   "effect": "disrupted",
+   "status": "documented",
+   "source": "mitre",
+   "url": "https://attack.mitre.org/campaigns/C0041/"
+  },
+  {
+   "id": "poland-water-2024",
+   "when": "2024-01",
+   "where": [
+    "PL"
+   ],
+   "kind": "cyber",
+   "sector": "water",
+   "what": "A group got into the controls of a wastewater plant.",
+   "effect": "unknown",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "poland-arson-2024",
+   "when": "2024-01",
+   "where": [
+    "PL"
+   ],
+   "kind": "physical",
+   "sector": "fuel",
+   "what": "An attempt to set fire to a paint factory and a fuel depot.",
+   "effect": "unknown",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "unitronics-2023",
+   "when": "2023-11",
+   "where": [],
+   "place": "Several countries, not listed by the source",
+   "kind": "cyber",
+   "sector": "several",
+   "what": "Control units of one make were broken into and their screens changed, in several sectors. Water, energy and food use them.",
+   "effect": "unknown",
+   "status": "documented",
+   "source": "mitre",
+   "url": "https://attack.mitre.org/campaigns/C0031/"
+  },
+  {
+   "id": "finland-estonia-2023",
+   "when": "2023-10",
+   "where": [
+    "FI",
+    "EE"
+   ],
+   "kind": "physical",
+   "sector": "gas and data cables",
+   "what": "A gas pipeline and data cables between Finland and Estonia were damaged.",
+   "effect": "disrupted",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "norway-drones-2022",
+   "when": "2022-09",
+   "until": "2022-10",
+   "where": [
+    "NO"
+   ],
+   "kind": "physical",
+   "sector": "several",
+   "what": "Drones were flown over airports and energy sites.",
+   "effect": "none",
+   "status": "suspected",
+   "source": "leiden",
+   "url": "https://doi.org/10.7910/DVN/TQ0FMQ"
+  },
+  {
+   "id": "ukraine-power-2022",
+   "when": "2022-06",
+   "until": "2022-10",
+   "where": [
+    "UA"
+   ],
+   "kind": "cyber",
+   "sector": "power",
+   "what": "Attackers sent commands from the control system of a power company.",
+   "effect": "unknown",
+   "status": "documented",
+   "source": "mitre",
+   "url": "https://attack.mitre.org/campaigns/C0034/"
+  },
+  {
+   "id": "triton-2017",
+   "when": "2017-06",
+   "until": "2017-08",
+   "where": [],
+   "place": "Country not named by the source",
+   "kind": "cyber",
+   "sector": "oil and gas",
+   "what": "Attackers reached the safety system of a petrochemical plant. A fault in their software made the plant’s safety system trip.",
+   "effect": "disrupted",
+   "status": "documented",
+   "source": "mitre",
+   "url": "https://attack.mitre.org/campaigns/C0030/"
+  },
+  {
+   "id": "ukraine-power-2016",
+   "when": "2016-12",
+   "where": [
+    "UA"
+   ],
+   "kind": "cyber",
+   "sector": "power",
+   "what": "A second attack disrupted substations, with software made to control grid equipment.",
+   "effect": "disrupted",
+   "status": "documented",
+   "source": "mitre",
+   "url": "https://attack.mitre.org/campaigns/C0025/"
+  },
+  {
+   "id": "ukraine-power-2015",
+   "when": "2015-12",
+   "until": "2016-01",
+   "where": [
+    "UA"
+   ],
+   "kind": "cyber",
+   "sector": "power",
+   "what": "Attackers disrupted substations in the power grid. MITRE calls it the first major public attack on Ukraine’s grid by this group.",
+   "effect": "disrupted",
+   "status": "documented",
+   "source": "mitre",
+   "url": "https://attack.mitre.org/campaigns/C0028/"
+  },
+  {
+   "id": "maroochy-2000",
+   "when": "2000-02",
+   "until": "2000-04",
+   "where": [
+    "AU"
+   ],
+   "kind": "cyber",
+   "sector": "water",
+   "what": "Someone took control of a wastewater system and released 800,000 litres of raw sewage.",
+   "effect": "disrupted",
+   "status": "documented",
+   "source": "mitre",
+   "url": "https://attack.mitre.org/campaigns/C0020/"
+  }
+ ]
+}
