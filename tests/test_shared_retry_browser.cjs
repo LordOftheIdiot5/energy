@@ -2,7 +2,7 @@
 // a long outage is said in the part itself with "Try again"; one request at a time per file; a second source is used at once.
 const { chromium } = require('playwright'), a = require('node:assert/strict');
 const only = process.env.ONLY, base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
-const PAGES = [['solar-wind.html', 'main'], ['index.html?old=1#market', '#market'], ['index.html?old=1#hydro', '#hydro'], ['index.html?old=1#hydroLab', '#hydroLab'], ['index.html?old=1#plants', '#plants'], ['index.html?old=1#grid', '#grid'], ['index.html?old=1#gridHistory', '#gridHistory'],
+const PAGES = [['solar-wind.html?old=1', 'main'], ['index.html?old=1#market', '#market'], ['index.html?old=1#hydro', '#hydro'], ['index.html?old=1#hydroLab', '#hydroLab'], ['index.html?old=1#plants', '#plants'], ['index.html?old=1#grid', '#grid'], ['index.html?old=1#gridHistory', '#gridHistory'],
   ['index.html?old=1#news', '#news'], ['index.html?old=1#sources', '#sources'], ['index.html?old=1#datasets', '#datasets']];
 const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.json$/.test(x.pathname) ? x.pathname.slice(1) : null; };
 (async () => {
@@ -37,7 +37,7 @@ const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.j
       a.ok(text[0].length > 200, `${url} has text`); console.log('same after a loss:', url);
     }
     // everything lost for good, then back: in the part itself, no "Loading", no zero; "Try again" brings all of it
-    for (const width of only && only !== 'outage' ? [] : [390, 1200]) for (const [url, sel, parts] of [['solar-wind.html', 'main', ['ember-status', 'no-renew-status', 'state-status', 'gen-status', 'gb-gen-status']], ['index.html?old=1#datasets', '#datasets', ['openDatasetCatalog', 'historyArchiveStatus', 'energyDataWorkbench', 'nordicDatasetCatalog']], ['index.html?old=1#plants', '#plants', ['ownerTable', 'geoStatus']]]) {
+    for (const width of only && only !== 'outage' ? [] : [390, 1200]) for (const [url, sel, parts] of [['solar-wind.html?old=1', 'main', ['ember-status', 'no-renew-status', 'state-status', 'gen-status', 'gb-gen-status']], ['index.html?old=1#datasets', '#datasets', ['openDatasetCatalog', 'historyArchiveStatus', 'energyDataWorkbench', 'nordicDatasetCatalog']], ['index.html?old=1#plants', '#plants', ['ownerTable', 'geoStatus']]]) {
       let down = true;
       const c = await b.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', timezoneId: 'Europe/Oslo' }), p = await c.newPage(), asked = {}; await p.clock.install();
       await p.route(u => !!file(u.href), r => { const k = file(r.request().url()); asked[k] = (asked[k] || 0) + 1; return down ? r.fulfill({ status: 503, body: 'down' }) : r.continue(); });
@@ -58,9 +58,9 @@ const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.j
     }
     // "Try again" and a connection that comes back work while the page is still trying by itself: pressed right after the page's own
     // second try, when its next one is at least 8 seconds away. Impatient presses give one request per file, and the old wait asks no more.
-    for (const [url, how] of [['solar-wind.html', 'press'], ['index.html?old=1#hydro', 'press'], ['index.html?old=1#hydro', 'online']]) {
+    for (const [url, how] of [['solar-wind.html?old=1', 'press'], ['index.html?old=1#hydro', 'press'], ['index.html?old=1#hydro', 'online']]) {
       let down = true, slow = 0; const v = await open(url, async r => { if (down) return r.abort(); await new Promise(x => setTimeout(x, slow)); return r.continue(); }, 390), button = v.p.locator('.pa-again[data-load-again]:visible').first();
-      const main = url === 'solar-wind.html' ? 'data/solar-wind-answer-v1.json' : 'data/hydro-v1.json';
+      const main = url === 'solar-wind.html?old=1' ? 'data/solar-wind-answer-v1.json' : 'data/hydro-v1.json';
       await button.waitFor(); for (let i = 0; i < 300 && !(v.asked[main] >= 2); i++) await v.p.waitForTimeout(50); a.equal(v.asked[main], 2, `${main}: the page has tried a second time`);
       await v.p.waitForTimeout(1200); down = false; slow = 700; const n = { ...v.asked };   // files asked for a little later have had their second try too
       a.ok(await button.isVisible()); if (how === 'press') for (let i = 0; i < 4; i++) await button.dispatchEvent('click'); else await v.p.evaluate(() => dispatchEvent(new Event('online')));
@@ -71,13 +71,13 @@ const file = u => { const x = new URL(u); return x.origin + '/' === base && /\.j
     // the American states: the second file at once, and the first one when there is no second
     for (const second of [true, false]) {
       let body = null; const first = 'data/eia-state-renewables-v1.json', next = 'data/eia-state-renewables-delivery-v1.json', t0 = Date.now(); let when = 0;
-      const v = await open('solar-wind.html', async (r, k, n) => { if (k === first && (second || n === 1)) return r.abort(); if (k === next) { when = Date.now(); if (!second) return r.fulfill({ status: 404, body: '' }); body = await (await v2.get(base + first)).text(); return r.fulfill({ status: 200, contentType: 'application/json', body }); } return r.continue(); });
+      const v = await open('solar-wind.html?old=1', async (r, k, n) => { if (k === first && (second || n === 1)) return r.abort(); if (k === next) { when = Date.now(); if (!second) return r.fulfill({ status: 404, body: '' }); body = await (await v2.get(base + first)).text(); return r.fulfill({ status: 200, contentType: 'application/json', body }); } return r.continue(); });
       var v2 = v.p.request; await unfold(v.p); await v.p.waitForFunction(() => /\d/.test(document.getElementById('state-status').textContent), null, { timeout: 20000 });
       a.equal(v.asked[next], 1); if (second) a.equal(v.asked[first], 1, 'the first file is not waited for'); else a.equal(v.asked[first], 2);
       a.ok(when && Date.now() - when < 3000, 'drawn within three seconds of the switch'); await v.c.close();
     }
     // the engine by itself: refusals, giving up, sharing, the hidden tab
-    const v = await open('solar-wind.html', (r, k) => k === 'data/x-refused.json' ? r.fulfill({ status: 404, body: '' }) : k.startsWith('data/x-') ? r.abort() : r.continue());
+    const v = await open('solar-wind.html?old=1', (r, k) => k === 'data/x-refused.json' ? r.fulfill({ status: 404, body: '' }) : k.startsWith('data/x-') ? r.abort() : r.continue());
     await v.p.waitForFunction(() => window.NordlData); const out = await v.p.evaluate(async () => {
       const D = NordlData, t = async (path, o) => { const s = performance.now(); return D.json(path, o).then(() => 'came', e => [e.status || 0, performance.now() - s]); };
       return { refused: await t('data/x-refused.json'), once: await t('data/x-once.json', { tries: 1 }), three: await Promise.all([1, 2, 3].map(() => t('data/x-lost.json'))) };

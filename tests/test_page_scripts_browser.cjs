@@ -69,7 +69,7 @@ const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/';
       await q.goto('about:blank'); await q.goto(base + 'index.html?old=1' + h, {waitUntil: 'commit'}); await loaded(); assert.equal(await q.evaluate(() => history.scrollRestoration), 'manual', h + ': set on the first load'); await down();
       await q.reload(); await loaded(); assert.ok(await y() < 50, `${h} after a reload: ${await y()}`);
     }
-    await down(); const was = await y(); await q.goto(base + 'solar-wind.html'); await q.goBack({waitUntil: 'commit'}); await loaded(); assert.ok(await y() > 200, `#gas after Back: ${await y()}, was ${was}`);
+    await down(); const was = await y(); await q.goto(base + 'solar-wind.html?old=1'); await q.goBack({waitUntil: 'commit'}); await loaded(); assert.ok(await y() > 200, `#gas after Back: ${await y()}, was ${was}`);
     await c.close();
   }
   async function noData(width) {   // without data-cache.js there are no figures: say so, one section only

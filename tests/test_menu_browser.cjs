@@ -57,7 +57,7 @@ setTimeout(() => { console.error('FAIL: the menu test took more than two minutes
     }
     // the script does not come: every link is there, and the Menu button of a phone still opens them
     for (const [w, set] of [[1440, { lost: true }], [390, { lost: true }], [390, { javaScriptEnabled: false }]]) {
-      const p = await open('power-map.html?old=1', w, 844, set); if (w < 1000) await p.locator('.nl-burger').click(); assert.equal(await p.locator('.nl-heads a').count(), 30);
+      const p = await open('power-map.html?old=1', w, 844, set); if (w < 1000) await p.locator('.nl-burger').click(); assert.equal(await p.locator('.nl-heads a').count(), 31);
       await p.locator('summary', { hasText: 'Fuels' }).click(); await p.locator('.nl-heads a', { hasText: 'Oil' }).click(); await p.waitForURL('**/oil.html'); await p.context().close();
     }
     // the look follows the device, and changes nothing on a page that does not use its names
