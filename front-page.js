@@ -29,7 +29,7 @@
 <section class="fp-band fp-soft fp-brief" aria-labelledby="fp-today" hidden><div class="fp-in"></div></section>
 <section class="fp-band fp-marks" hidden><div class="fp-in"><h2>Hours worth a look</h2><p class="fp-big">Choose one to see it on the map.</p><div class="fp-hours"></div></div></section>
 <section class="fp-band fp-soft"><div class="fp-in fp-gasuse"></div></section>
-<section class="fp-band"><div class="fp-in fp-cuts"><div><h2>Power cuts now in the UK, Finland and part of Norway</h2><div class="ov2-cuts" aria-live="polite"><p>Loading the power cuts…</p></div></div><div class="ov2-cutzoom"></div></div></section>
+<section class="fp-band"><div class="fp-in fp-cuts"><div><h2>Power cuts now in the UK and part of Norway</h2><div class="ov2-cuts" aria-live="polite"><p>Loading the power cuts…</p></div></div><div class="ov2-cutzoom"></div></div></section>
 <section class="fp-band fp-soft"><div class="fp-in"><h2>Europe’s power and gas in detail</h2><div class="fp-cards"></div><p class="ov2-src fp-src"></p></div></section>
 <div class="ov2-tip" role="status" hidden></div>`;
 

@@ -68,7 +68,7 @@
     { group: 'Electricity grid', items: [
       { id: 'grid', name: 'Power lines', on: true, kind: 'tiles', file: 'grid.pmtiles', note: 'Overhead lines and cables, coloured by voltage', legend: KV.map(k => [k[1], k[2]]) },
       { id: 'stations', name: 'Substations', kind: 'tiles', file: 'grid.pmtiles', note: 'Shown from zoom 4 (largest first)' },
-      ...(window.NordlOutages ? [{ id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK, four grid companies in Norway, and Finland, read every 15 minutes. Norway and Finland by municipality only. No live source elsewhere' }] : []),
+      ...(window.NordlOutages ? [{ id: 'outages', name: 'Power outages now', kind: 'json', url: NordlOutages.URL, color: NordlOutages.COLORS.fault, live: true, note: 'Large parts of the UK and four grid companies in Norway, read every 15 minutes. Norway by municipality only. Finland is grey until its map can be read. No live source elsewhere' }] : []),
       ...(window.NordlLargeOutages ? [{ id: 'large', name: 'Large outages in Europe', kind: 'json', url: NordlLargeOutages.URL, color: NordlLargeOutages.COLORS.live, live: true, note: 'What companies report to ENTSO-E, read about every hour' }] : []),
       ...(window.NordlOutageHistory ? [{ id: 'cuthistory', mb: 0.3, name: 'How often the power goes out', kind: 'json', url: 'data/outage-history-v1.json', color: '#75baff', note: 'Sweden, Norway (2025) and the United States, per area, from the authorities. No figures for other places' }] : [])] },
     { group: 'Power plants', items: [
