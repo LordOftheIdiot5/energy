@@ -33,4 +33,8 @@ assert.ok(W.rows.length > 50); const made = (n, used) => ({ generated: '2026-12-
 assert.match(P.warningsSay(made(3, 1)), /3 warnings in a year .*3 of them in the last 30 days.*1 warning is about/); assert.match(P.warningsSay(made(3, 0)), /None is about/);
 assert.equal(P.search(made(3, 1), 'pump 2', 'all').length, 1); assert.equal(P.search(made(3, 1), '', 'used').length, 1); assert.equal(P.level(null), 'No score'); assert.equal(P.level(9), 'Critical'); assert.equal(P.level(8.9), 'High');
 assert.equal(P.stale(made(1, 0), Date.parse('2027-01-10T00:00:00Z')), true); assert.equal(P.stale(made(1, 0), Date.parse('2027-01-02T00:00:00Z')), false);
+// the daily file: taken when it is newer and whole, never when it is older, empty or something else
+const newer = { ...W, generated: new Date(Date.parse(W.generated) + 864e5).toISOString() };
+assert.equal(P.better(newer, W), true); assert.equal(P.better(W, W), false); assert.equal(P.better(newer, null), true); assert.equal(P.better({ ...newer, rows: [] }, W), false); assert.equal(P.better(null, W), false);
+assert.equal(P.better({ ...newer, rows: newer.rows.map((r, i) => i ? r : { ...r, url: 'javascript:alert(1)' }) }, W), false);
 console.log(`PASS attacks and security: ${D.events.length} events, ${W.rows.length} warnings`);

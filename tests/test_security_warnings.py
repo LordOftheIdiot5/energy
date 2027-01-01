@@ -26,6 +26,11 @@ class Warnings(unittest.TestCase):
     def test_missing_score_is_none(self):
         self.assertIsNone(s.row(notice(scores=()), set())["score"])
 
+    def test_a_much_shorter_list_is_noticed(self):
+        self.assertTrue(s.much_smaller([0] * 60, [0] * 100))
+        self.assertFalse(s.much_smaller([0] * 80, [0] * 100))
+        self.assertFalse(s.much_smaller([0] * 80, []))
+
     def test_build_keeps_a_year_and_counts_broken_files(self):
         with tempfile.TemporaryDirectory() as d:
             for name, text in {"a": json.dumps(notice()), "b": json.dumps(notice("ICSA-25-001-01", "2025-01-01")), "c": "{"}.items():

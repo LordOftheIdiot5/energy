@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "security-warnings-v1.json"
-KEV = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+KEV = "https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json"  # CISA's own copy
 DAYS = 365
 NUMBER = re.compile(r"ICSM?A-\d\d-\d{3}-\d\d[A-Z]?")
 SECTORS = "Critical infrastructure sectors"
@@ -72,6 +72,11 @@ def build(files, exploited, today):
     return sorted(rows.values(), key=lambda r: (r["date"], r["id"]), reverse=True), broken
 
 
+def much_smaller(rows, last):
+    """True when a file is so much shorter than the last one that something is wrong with the source or with our reading."""
+    return len(rows) < .7 * len(last)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--source", type=Path, required=True)
@@ -91,6 +96,9 @@ def main():
     rows, broken = build(files, exploited, now.date())
     if len(rows) < 50 or broken > len(files) * .02:
         raise SystemExit(f"Too few warnings ({len(rows)}) or too many unreadable files ({broken} of {len(files)}); nothing written")
+    last = json.loads(args.out.read_text(encoding="utf-8"))["rows"] if args.out.exists() else []
+    if much_smaller(rows, last):
+        raise SystemExit(f"{len(rows)} warnings, and {len(last)} the last time; nothing written")
     doc = {"schemaVersion": 1, "generated": now.replace(microsecond=0).isoformat(), "days": DAYS, "listDate": kev.get("dateReleased", "")[:10],
            "source": "CISA (US Cybersecurity and Infrastructure Security Agency)", "sourceUrl": "https://github.com/cisagov/CSAF",
            "licence": "Warnings: TLP:CLEAR, free to share. Known exploited list: CC0 1.0", "rows": rows}

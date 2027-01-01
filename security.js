@@ -34,16 +34,20 @@
   function search(doc, q, only) { const w = String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean); return doc.rows.filter(r => (only !== 'used' || r.used.length) && (only !== 'critical' || r.score >= 9) && w.every(x => `${r.product} ${r.id}`.toLowerCase().includes(x))); }
   const stale = (doc, now) => (now - Date.parse(doc.generated)) / 864e5 > 8;
 
-  const pure = { KINDS, STATUS, month, when, day, pick, count, headline, recent, warningsSay, level, search, stale };
+  // the daily file counts only when it is whole and newer than the one we have
+  const better = (d, have) => !!(d && d.schemaVersion === 1 && Array.isArray(d.rows) && d.rows.length > 50 && d.rows.every(r => r && typeof r.id === 'string' && typeof r.product === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.date) && Array.isArray(r.used) && (r.score === null || typeof r.score === 'number') && /^https:\/\/www\.cisa\.gov\//.test(r.url)) && Date.parse(d.generated) > (have ? Date.parse(have.generated) : 0));
+
+  const pure = { better, KINDS, STATUS, month, when, day, pick, count, headline, recent, warningsSay, level, search, stale };
   if (typeof module === 'object' && module.exports) { module.exports = pure; return; }
 
   /* ================================================ drawing ================================================ */
   const N = g.NordlParts, F = g.NordlMapFrame, $ = id => document.getElementById(id), esc = N.esc;
   const FILES = { events: 'data/infrastructure-attacks-v1.json', warnings: 'data/security-warnings-v1.json' };
+  const LIVE = 'https://raw.githubusercontent.com/LordOftheIdiot5/energy/live-warnings/security-warnings-v1.json';   // made once a day
   const asked = new URLSearchParams(location.search), S = { k: '', kind: KINDS[asked.get('kind')] ? asked.get('kind') : 'all', events: undefined, warnings: undefined, find: '', only: 'all', more: false };
   const link = (url, text) => /^https:\/\//.test(url) ? `<a href="${esc(url)}">${esc(text)}</a>` : esc(text), put = (id, html) => { const e = $(id); if (e.innerHTML !== html) e.innerHTML = html; };
   const again = '<button type="button" class="np-btn" data-load-again>Try again</button>';
-  function need(q) { if (S[q] !== undefined) return S[q]; S[q] = null; const got = d => { if (d) { S[q] = d; S[q + 'Gone'] = false; } else if (!S[q]) S[q + 'Gone'] = true; all(); }; NordlData.load(FILES[q], got).then(got); return null; }
+  function need(q) { if (S[q] !== undefined) return S[q]; S[q] = null; const got = d => { if (d) { if (q !== 'warnings' || !S[q] || better(d, S[q])) S[q] = d; S[q + 'Gone'] = false; } else if (!S[q]) S[q + 'Gone'] = true; all(); }; NordlData.load(FILES[q], got).then(got); return null; }
 
   const SCALE = { b: [0, 2, 3, 4, 5], c: ['#7a4b33', '#a65f35', '#cf7a3a', '#f09b4f', '#ffd08a'], a: '1', z: '5 or more', s: v => String(v), u: 'events in our sources' };
   const choices = { label: 'What the colours count', now: () => S.kind, items: Object.entries(KINDS), pick: k => { S.kind = k; address(); frame.update(); list(); } };
@@ -87,4 +91,6 @@
   });
   $('scFind').addEventListener('input', e => { S.find = e.target.value; S.more = false; warnings(); });
   need('events'); need('warnings'); all();
+  let daily = null; const take = () => { if (better(daily, S.warnings)) { S.warnings = daily; S.warningsGone = false; all(); } };
+  fetch(LIVE, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(d => { daily = d; take(); }).catch(() => {});   // without it the copy of the site stands
 })(typeof window === 'object' ? window : globalThis);

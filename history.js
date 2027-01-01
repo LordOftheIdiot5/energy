@@ -46,7 +46,7 @@
   const n1 = v => v.toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).replace('-', '−'), day = (t, more) => new Date(t).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric', ...more }), full = z => { const c = /^[A-Z]{2}[0-9]$/.test(z); return c ? `${z}, ${Z[z][0]}` : Z[z][0]; };
   const again = what => `${what} could not be loaded. <button type="button" class="np-btn" data-again>Try again</button>`;
   // A list always shows what the page uses: the browser can empty it or put back an old choice when a visitor returns
-  const list = (id, items, now) => { const e = $(id), html = items.map(([k, t]) => `<option value="${esc(k)}">${esc(t)}</option>`).join(''); if (e.dataset.is !== html) { e.dataset.is = html; e.innerHTML = html; } if (e.value !== now) e.value = now; };
+  const list = (id, items, now) => { const e = $(id), html = items.map(([k, t]) => `<option value="${esc(k)}">${esc(t)}</option>`).join(''); if (e.dataset.is !== html) { e.dataset.is = html; e.innerHTML = html; } if (e.value !== now || e.selectedIndex < 0) e.value = now; };
 
   /* ---------- the reservoirs ---------- */
   function water() {
