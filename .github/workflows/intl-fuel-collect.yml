@@ -1,7 +1,8 @@
 name: International fuel collection
 # F09: France (government station snapshot) daily, EU Weekly Oil Bulletin weekly. Downloads with the tested
 # offline parsers, stores each raw file through the Market Data Worker (/import/fuel/archive, create-only R2)
-# and posts 100-row batches to /import/fuel. Rows are INSERT OR IGNORE, so reruns are safe.
+# and posts 100-row batches to /import/fuel. Reruns are safe: the same rows change nothing, and a corrected
+# EU price replaces the stored one.
 # Started on time by the Nordl scheduler (nordl.dev ops/scheduler/jobs.json); GitHub's own cron is the backup.
 on:
   schedule:

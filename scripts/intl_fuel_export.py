@@ -65,12 +65,28 @@ def norway_reference(read):
     return out if out["items"] else None
 
 
-def build(read, today=None):
+def whole_week(europe, old=None):
+    """A week counts when prices with and without tax are both there, and it is not much shorter than the last one.
+
+    The week arrives in batches. When one is refused, only a part is stored, and the page would lose the tax."""
+    items = (europe or {}).get("items") or []
+    taxed = sum(r.get("tax_basis") == "inclusive" for r in items)
+    bare = sum(r.get("tax_basis") == "exclusive" for r in items)
+    return bool(items) and min(taxed, bare) >= 0.8 * max(taxed, bare) and len(items) >= 0.8 * len((old or {}).get("items") or [])
+
+
+def build(read, today=None, old=None):
     today = today or datetime.now(timezone.utc).date()
     latest = read("/api/v1/fuel/international/latest")
     europe, france = latest.get("europe"), latest.get("france")
     if not europe or not europe.get("items"):
         raise ValueError("No published EU bulletin rows")
+    kept = (old or {}).get("europe")
+    if not whole_week(europe, kept if whole_week(kept) else None):
+        if not whole_week(kept):
+            raise ValueError("The EU week is only partly stored")
+        print("  ! EU week %s is only partly stored; %s stands" % (europe.get("observed_date"), kept["observed_date"]))
+        europe = kept
     items = [{**r, "price": _price(r["price"])} for r in europe["items"]]
     regions = sorted({r["region"] for r in items})
     since = (today - timedelta(days=365 * HISTORY_YEARS)).isoformat()
@@ -79,7 +95,7 @@ def build(read, today=None):
         for fuel in HISTORY_FUELS:
             rows = read("/api/v1/fuel/international/europe",
                         [("region", region), ("fuel", fuel), ("tax_basis", "inclusive"), ("since", since)])["items"]
-            pts = sorted((r["date"], _price(r["price"])) for r in rows if r.get("unit") == "litre")
+            pts = sorted((r["date"], _price(r["price"])) for r in rows if r.get("unit") == "litre" and r["date"] <= europe["observed_date"])
             if pts:
                 history.setdefault(region, {})[fuel] = [list(p) for p in pts]
     try:
@@ -98,6 +114,7 @@ def build(read, today=None):
 def refresh(directory, now=None):
     path = Path(directory) / NAME
     now = now or datetime.now(timezone.utc)
+    old = None
     if path.exists():
         try:
             old = json.loads(path.read_text(encoding="utf-8"))
@@ -105,7 +122,7 @@ def refresh(directory, now=None):
                 return old
         except Exception:
             pass
-    data = build(reader(os.environ.get("ENERGY_READ_TOKEN")), now.date())
+    data = build(reader(os.environ.get("ENERGY_READ_TOKEN")), now.date(), old)
     tmp = path.with_suffix(".tmp")  # compact: the page downloads this file
     tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
     tmp.replace(path)
