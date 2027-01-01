@@ -22,7 +22,7 @@ async function captureHeap(cdp){
    const path=new URL(r.url()).pathname;
    if(path.startsWith('/data/'))received.push({path,status:r.status(),size:Number(r.headers()['content-length']||0)});
   });
-  await page.goto(BASE+'#energyMap',{waitUntil:'domcontentloaded'});
+  await page.goto(BASE+'?old=1#energyMap',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:65000});
   assert.ok(!SOURCES.some(path=>requests.includes(path)),'Atlas must not preload heavy disabled source files');
   const memStart=await captureHeap(cdp);

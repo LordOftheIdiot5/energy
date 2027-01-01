@@ -141,7 +141,7 @@
     const e = (href, t, s) => `<div><dt><a href="${href}">${t}</a></dt><dd>${s}</dd></div>`;
     put('emClose', [e('map.html#map=' + CLOSE[S.place], 'The infrastructure map' + (S.place === 'world' ? '' : ', opened at ' + esc(here().name)), 'Power lines, substations, dams, pipelines and sea cables, down to one plant. You can also build your own there.'),
       ...(europe() ? [e('power-flows.html', 'Generation and flows', 'Every border hour by hour, and what each country makes its power from.'), e('index.html#prices', 'Power prices', 'Hour by hour for each price area.')] : []), ...(S.place === 'north-america' ? [e('us-grid.html', 'The US grid', 'Each grid operator, hour by hour.')] : []),
-      e('index.html#energyMap', 'The older energy atlas', 'Filters by project, owner and source, wind arrows and terrain.')].join(''));
+      e('index.html?old=1#energyMap', 'The older energy atlas', 'Filters by project, owner and source, wind arrows and terrain.')].join(''));
     put('emMiss', europe() ? 'Not here: newest figures for countries outside the European exchange of figures, and small solar and wind plants in Great Britain.' : `Not here for ${esc(land(here()))}: what is made hour by hour, power prices, flows between countries and grid frequency. We have no source for them that covers the whole place.`);
   }
 

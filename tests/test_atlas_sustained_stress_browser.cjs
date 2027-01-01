@@ -40,7 +40,7 @@ function percentile(values,p){const a=values.slice().sort((x,y)=>x-y);return a.l
   const cdp=await page.context().newCDPSession(page);
   await cdp.send('HeapProfiler.enable');
   const readHeap=async()=>{await cdp.send('HeapProfiler.collectGarbage');await page.waitForTimeout(90);const h=await cdp.send('Runtime.getHeapUsage');return Math.round(h.usedSize/1048576*10)/10;};
-  await page.goto(BASE+'#energyMap',{waitUntil:'domcontentloaded'});
+  await page.goto(BASE+'?old=1#energyMap',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.NordlEnergyAtlas?.isDetailed(),null,{timeout:60000});
   await page.locator('#globalWri').check();
   await page.locator('#atlasWorld').click();

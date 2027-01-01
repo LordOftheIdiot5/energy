@@ -1,6 +1,6 @@
 // The Solar & Wind page: the answer for Norway, the world, an old country; nothing large loads before a fold opens; old addresses open their fold.
 const { chromium } = require('playwright'), a = require('node:assert/strict'), fs = require('node:fs'), W = require('../solar-wind-answer.js');
-const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', url = base + 'solar-wind.html';
+const base = process.env.ENERGY_TEST_URL || 'http://127.0.0.1:8782/', url = base + 'solar-wind.html?old=1';
 (async () => {
   const b = await chromium.launch(); fs.mkdirSync('visual-audit/n60', { recursive: true });
   try {
