@@ -25,7 +25,7 @@ let n = 0; const ok = t => { n++; console.log('ok ' + t); };
       assert.doesNotMatch(await text(p, 'main'), /NaN|undefined|null/); await done(p); ok(`${width} px${dark ? ', dark' : ''}: fits and can be read on all four maps`);
     }
     {
-      const p = await open(''); assert.equal(await text(p, '.nl-m-h1'), `Europe’s gas stores are ${I.pct(S.eu.pct)} full`); assert.ok((await text(p, '.nl-m-lead')).includes(I.day(S.eu.day)));
+      const p = await open(''); assert.equal(await text(p, '.nl-m-h1'), `Europe’s gas stores ${S.eu.old ? 'were' : 'are'} ${I.pct(S.eu.pct)} full`); assert.ok((await text(p, '.nl-m-lead')).includes(I.day(S.eu.day)));
       await onMap(p, Math.round(S.rows.find(r => r.code === 'DE').pct) + '%'); assert.ok(!(await p.evaluate(() => window.drawn.some(t => /Map of gas/.test(t)))), 'the page’s label is not a figure');
       await view(p, 'lng'); assert.ok((await text(p, '.nl-m-h1')).startsWith('Most LNG comes in through')); await onMap(p, Math.round(L[0].v).toLocaleString('en-GB')); assert.match(p.url(), /map=lng/);
       await view(p, 'use'); await onMap(p, Math.round(used[0].value).toLocaleString('en-GB')); await view(p, 'pipes'); await p.waitForFunction(() => /pipelines in operation/.test(document.querySelector('.nl-map').innerText)); assert.match(await text(p, '.nl-m-lead'), /do not know how much gas/); ok('four maps, each with its own figures on the countries');
