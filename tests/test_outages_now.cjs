@@ -18,7 +18,7 @@ assert.equal(rows.length, doc.outages.length);
 assert.ok(rows.every(o => o.customers === null || o.customers > 0), 'a missing number is never zero');
 const s = O.summary(doc, soon);
 assert.ok(s.line.startsWith(`${rows.length} power cuts in the UK areas we can read`));
-assert.match(s.line, /at least [\d,]+ customers, as of \d\d:\d\d UTC\.$/); assert.match(s.gaps, /^No live source here: .*Northern Ireland.*everywhere outside the UK, Norway and Finland/);
+assert.match(s.line, /at least [\d,]+ customers, as of \d\d:\d\d UTC\.$/); assert.match(s.gaps, /^No live source here: .*Northern Ireland.*everywhere outside the UK and Norway\.$/);
 assert.doesNotMatch(s.gaps, /United States|California/);
 
 // a company that failed takes its power cuts with it, and its area joins the list of what is not known
@@ -51,7 +51,8 @@ const fin = (o, at) => ({ ...doc, finland: { id: 'finland', credit: 'Source: Ene
 w = O.finlandWords(fin({ areas: [{ municipality: 'Espoo', customers: 1200, few: false, kind: 'both' }, { municipality: 'Lohja', customers: null, few: true, kind: 'fault' }] }), soon);
 assert.match(w.line, /^Finland: power cuts in 2 municipalities, at least 1,200 customers, as of /); assert.deepEqual(w.first, ['Espoo: 1,200 customers, faults and planned work.', 'Lohja: fewer than 5 customers, fault.']); assert.match(w.silent, /did not answer: Small Oy/);
 assert.match(O.finlandWords(fin({}), soon).line, /no power cuts reported/); assert.match(O.credit(fin({})), /Finland: Source: Energiateollisuus/);
-for (const bad of [doc, fin({ status: 'failed', readAt: null }), fin({}, new Date(soon - 121 * 60e3).toISOString())]) { assert.equal(O.finlandWords(bad, soon).known, false); assert.match(O.html(bad, soon).split('cut-fi')[1], /Finland: we don’t know right now/); }
+assert.equal(O.finlandWords(doc, soon).line, 'Finland: we don’t know. No live source yet.'); assert.match(O.html(doc, soon).split('cut-fi')[1], /No live source yet[^]*sahkokatkokartta\.fi/); assert.match(O.summary(fin({}), soon).gaps, /the UK, Norway and Finland/);
+for (const bad of [fin({ status: 'failed', readAt: null }), fin({}, new Date(soon - 121 * 60e3).toISOString())]) { assert.equal(O.finlandWords(bad, soon).known, false); assert.match(O.html(bad, soon).split('cut-fi')[1], /Finland: we don’t know right now/); }
 // Portugal: planned cuts only, and never a word about the cuts happening now
 const ptCut = (municipality, h) => ({ municipality, start: new Date(+soon + h * 36e5).toISOString(), expectedEnd: new Date(+soon + (h + 2) * 36e5).toISOString() });
 const pt = o => ({ ...doc, portugal: { id: 'e-redes', credit: 'E-REDES, CC BY 4.0', status: 'ok', readAt: doc.generatedAt, asOf: '2026-12-29', planned: [], ...o } });
