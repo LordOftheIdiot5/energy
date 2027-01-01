@@ -40,7 +40,7 @@ async function run(width, height) {
     },
     'power map: capacity never comes': async () => {
       const v = await visit('power-map.html?old=1&region=europe', { 'region-power-v1.json': NEVER }); await v.says('.pm-says', /Could not be loaded: operating capacity by country.*Try again/);
-      const all = await v.p.locator('#pmPanel').textContent(); for (const x of ['0 GW', '0 plants', '0 countries', '0 of ', 'No recent']) assert.ok(!all.includes(x), x + ' / ' + all.slice(0, 600));
+      const all = await v.p.locator('#pmPanel').textContent(); for (const x of ['0 GW', '0 plants', '0 countries', '0 of ', 'No recent']) assert.ok(!new RegExp('(^|[^0-9.,])' + x).test(all), x + ' / ' + all.slice(0, 600));
       for (const at of ['#pmCap', '#pmTop']) assert.equal(await v.p.locator(at).textContent(), 'Not loaded'); assert.match(await v.p.locator('#pmKpis').textContent(), /Operating capacityNot loaded/); await v.seen('.pm-says [data-load-again]'); await v.shot('power_capacity');
       v.lost['region-power-v1.json'] = 0; await v.p.locator('[data-load-again]').click(); await v.p.waitForSelector('#pmTop tbody tr', { state: 'attached' }); await v.p.waitForFunction(() => !document.querySelector('.ov2-loadnote')); assert.doesNotMatch(await v.p.locator('#pmKpis').textContent(), /Not loaded/); await v.end();
     },
