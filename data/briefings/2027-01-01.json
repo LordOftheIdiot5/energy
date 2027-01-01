@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "date": "2027-01-01",
- "generated": "2027-01-01T15:00:14Z",
+ "generated": "2027-01-01T20:33:19Z",
  "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
  "stories": [
   {
@@ -151,52 +151,64 @@
    "rank": 3
   },
   {
-   "type": "brent",
-   "topic": "oil",
-   "score": 1.029,
-   "title": "Brent at $88.09, 5% below its 30-day average",
-   "detail": "The EIA spot price on 29 Dec was $88.09 a barrel, −2.2% from the previous trading day and −5.1% against its 30-day average of $92.87.",
-   "source": "U.S. Energy Information Administration (public domain), from Thomson Reuters",
-   "sourceUrl": "https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm",
-   "asOf": "2026-12-29",
-   "ageNote": "as of 29 Dec · 3 d ago",
+   "type": "gas_storage",
+   "topic": "gas",
+   "score": 1.063,
+   "title": "EU gas storage 54.4% full, drawing down slower than usual",
+   "detail": "On gas day 31 Dec Europe's storage changed by −0.09 points to 54.4% (615 TWh); the 30-day average change is −0.33 points a day.",
+   "source": "GIE AGSI",
+   "sourceUrl": "https://agsi.gie.eu/",
+   "asOf": "2026-12-31",
+   "ageNote": "as of 31 Dec · 44 h ago",
    "estimate": false,
    "link": {
     "href": "#overview",
-    "scroll": "ov2w-oil",
-    "label": "Oil prices"
+    "view": "europe",
+    "layer": "gas",
+    "scroll": "ov2-gas",
+    "label": "Gas chart"
    },
    "spark": {
     "values": [
-     99.13,
-     98.28,
-     101.81,
-     99.52,
-     96.89,
-     95.19,
-     101.36,
-     95.7,
-     90.83,
-     84.37,
-     84.28,
-     83.33,
-     85.39,
-     92.59,
-     90.39,
-     92.01,
-     93.05,
-     90.23,
-     90.11,
-     88.09
+     -0.59,
+     -0.62,
+     -0.77,
+     -0.64,
+     -0.56,
+     -0.54,
+     -0.7,
+     -0.66,
+     -0.54,
+     -0.42,
+     -0.39,
+     -0.35,
+     -0.23,
+     -0.35,
+     -0.31,
+     -0.27,
+     -0.33,
+     -0.34,
+     -0.14,
+     -0.17,
+     -0.3,
+     -0.29,
+     -0.17,
+     0.0,
+     0.05,
+     0.04,
+     -0.04,
+     -0.1,
+     -0.13,
+     -0.11,
+     -0.09
     ],
-    "normal": 92.87,
-    "unit": "$/bbl",
-    "from": "2026-11-30",
-    "to": "2026-12-29"
+    "normal": -0.332,
+    "unit": "points a day",
+    "from": "2026-12-01",
+    "to": "2026-12-31"
    },
-   "value": 88.09,
-   "normal": 92.87,
-   "record": null,
+   "value": -0.09,
+   "normal": -0.332,
    "rank": 4
   },
   {
@@ -256,16 +268,16 @@
    "title": "Norway's reservoirs 57.4% full, 10.7 points below normal"
   },
   {
+   "type": "gas_storage",
+   "topic": "gas",
+   "score": 1.063,
+   "title": "EU gas storage 54.4% full, drawing down slower than usual"
+  },
+  {
    "type": "brent",
    "topic": "oil",
    "score": 1.029,
    "title": "Brent at $88.09, 5% below its 30-day average"
-  },
-  {
-   "type": "gas_storage",
-   "topic": "gas",
-   "score": 0.931,
-   "title": "EU gas storage 54.3% full, drawing down slower than usual"
   },
   {
    "type": "us_crude",
