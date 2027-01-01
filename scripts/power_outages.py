@@ -1,4 +1,4 @@
-"""Power cuts happening now, as the grid companies publish them: the United Kingdom, and Tensio in Norway. Also the planned cuts of E-REDES in Portugal.
+"""Power cuts happening now, as the grid companies publish them: the United Kingdom, four companies in Norway, and Finland. Also the planned cuts of E-REDES in Portugal.
 
   python scripts/power_outages.py --out data/outages-live-v1.json [--save folder] [--from folder]
 
@@ -14,6 +14,10 @@ The rules:
     to about 10 km, because a few homes could point to people.
   - Norway has its own part of the file, "norway", because Tensio's cuts are kept by municipality only. We never ask Tensio's service for the point, the area, the
     event number or the names of its users. Fewer than five customers is written as "few", without the number. Planned cuts that have not begun are listed too.
+    Elvia, Arva and Linja stand in "norwayMore", one entry each with its own status, by the same rules. Not read: Glitre Nett and Fagne, whose robots.txt tells
+    automatic readers to stay away, and Lnett, whose file has exact lines and no municipality.
+  - Finland has its own part, "finland": the customers without power in each municipality, from the grid companies' common map. Companies that did not answer the map are named,
+    because their areas are not known. Fewer than five customers is written as "few" here too, and no total is given that the hidden numbers could be worked out from.
   - Portugal has its own part, "portugal": planned cuts only, by municipality. E-REDES publishes no list of the cuts happening now, so nothing may be said about those.
     The feed also has full postcodes and parishes; we never ask for them.
 """
@@ -68,6 +72,20 @@ NOT_READ = [
 # Norway. The owner chose "Yes, with credit" on 27 December 2026. The four small lists are what Tensio's own outage page reads: now and planned, for its two companies.
 NORWAY = {"id": "tensio", "name": "Tensio", "area": "Most of Trøndelag", "url": "https://www.tensio.no/no/kunde/strombruddskart", "credit": "Source: Tensio", "licence": "We found no licence text",
           "ask": {f"{company.lower()}-{name}": TENSIO.format(company, layer) for company in ("TS", "TN") for name, layer in (("now", 0), ("planned", 2))}}
+# Three more in Norway, and Finland. The owner chose "Norway and Finland", with credit, on 1 January 2027. Each list is what the company's own outage map reads.
+VOLUE = "/query?where=1%3D1&outFields={}&returnGeometry=false&f=json"
+ARVA, LINJA = "https://arcgis.tromskraft.no/arcgis/rest/services/ADMS_Ekstern/{}/MapServer/0", "https://map.linja.no/public/rest/services/Ekstern/{}/MapServer/0"
+ELVIA = "https://services-eu1.arcgis.com/AcdYbPzrkOfBOQDL/arcgis/rest/services/avbrudd2_offentlig_visning/FeatureServer/0"
+NO_TEXT = "We found no licence text"
+NORWAY_MORE = [
+    {"id": "elvia", "name": "Elvia", "area": "Oslo, Akershus, Østfold and much of Innlandet", "url": "https://www.elvia.no/strombrudd", "credit": "Source: Elvia", "licence": NO_TEXT,
+     "ask": {"all": ELVIA + VOLUE.format("kommune,antallkunder,avbruddstype,statusavbrudd,utkoblingstart,utkoblingslutt,geoevent_receivedtime")}},
+    {"id": "arva", "name": "Arva", "area": "Much of Troms, and Salten in Nordland", "url": "https://tromskraftnett.maps.arcgis.com/apps/dashboards/ae2f8bca1516412580d76b3939401e46", "credit": "Source: Arva", "licence": NO_TEXT,
+     "ask": {name: ARVA.format(service) + VOLUE.format("STARTTIME,TIMELIMIT,MUNICIPAL_TXT,TYPE_TXT,STATE_TXT,NUM_AB") for name, service in (("now", "StromstansPublic"), ("planned", "PlanlagtUtkoblingPublic"))}},
+    {"id": "linja", "name": "Linja", "area": "Much of Sunnmøre and Nordfjord", "url": "https://www.linja.no/straumbrot", "credit": "Source: Linja", "licence": NO_TEXT,
+     "ask": {name: LINJA.format(service) + VOLUE.format("STARTTIME,MUNICIPAL_TXT,TYPE_TXT,STATE_TXT,NUM_AB") for name, service in (("now", "Stromstans"), ("planned", "PlanlagtUtkobling"))}}]
+FINLAND = {"id": "finland", "name": "Sähkökatkokartta", "area": "Finland", "url": "https://sahkokatkokartta.fi/", "licence": NO_TEXT, "credit": "Source: Energiateollisuus, Sähkökatkokartta",
+           "ask": {"summary": "https://sqtb-api.azureedge.net/outagemap/tailored/summary/"}}
 # Portugal. The owner chose "Yes, with credit" on 29 December 2026. One list, renewed once a day: planned cuts only. E-REDES's clock is the one in Portugal.
 PORTUGAL = {"id": "e-redes", "name": "E-REDES", "area": "Mainland Portugal", "url": "https://e-redes.opendatasoft.com/explore/dataset/network-scheduling-work/", "licence": CC,
             "credit": "E-REDES – Electricity Distribution, E-REDES Open Data Portal, CC BY 4.0",
@@ -231,8 +249,85 @@ def tensio(raw, now):
             few = count is not None and count < FEW
             out["planned" if start > now else "now"].append({"kind": "fault" if a["type_txt"] == "Driftsforstyrrelse" else "planned", "municipality": municipality(a["municipal_txt"]), "customers": None if few else count, "few": few,
                                                              "start": start, "expectedEnd": end or None, "cause": CAUSES.get(str(a["reason_txt"] or "").strip().lower())})
+    return in_order(out, now)
+
+
+def in_order(out, now):
     order = lambda o: (o["start"], o["municipality"] or "", o["kind"], o["customers"] or 0, o["expectedEnd"] or "", o["cause"] or "")
     return sorted(out["now"], key=order), sorted((o for o in out["planned"] if not o["expectedEnd"] or o["expectedEnd"] > now), key=order)
+
+
+def features(name, text):
+    doc = json.loads(text)
+    if "error" in doc or not isinstance(doc.get("features"), list) or doc.get("exceededTransferLimit"):
+        raise ValueError(f"{name}: not a full list")
+    return [f["attributes"] for f in doc["features"]]
+
+
+def volue(raw, now):
+    """Arva and Linja: as tensio(), from the same kind of system, but without a cause. Linja gives no end."""
+    out = {"now": [], "planned": []}
+    for name in ("now", "planned"):
+        for a in features(name, raw[name]):
+            if a["TYPE_TXT"] not in ("Driftsforstyrrelse", "Utkobling") or a["STATE_TXT"] not in ("Pågående", "Godkjent"):
+                raise ValueError("unknown kind or state")
+            if not a["STARTTIME"]:
+                raise ValueError("a cut without a start")
+            o = cut(a["TYPE_TXT"] == "Utkobling", a["MUNICIPAL_TXT"], number(a["NUM_AB"]), stamp(a["STARTTIME"]), a.get("TIMELIMIT") and stamp(a["TIMELIMIT"]))
+            if name == "planned" and o["start"] <= now and (not o["expectedEnd"] or o["expectedEnd"] <= now or any((x["municipality"], x["start"]) == (o["municipality"], o["start"]) for x in out["now"])):
+                continue                # should have begun: it is in the list of cuts now already, or is over, or nothing says when it ends
+            out["planned" if o["start"] > now else "now"].append(o)
+    return in_order(out, now)
+
+
+def elvia(raw, now):
+    """One row per substation. Rows with the same municipality, kind and times are one power cut, and their customers are added together."""
+    cuts, rows = {}, features("all", raw["all"])
+    if rows and dt.datetime.fromisoformat(now.replace("Z", "+00:00")) - dt.datetime.fromtimestamp(max(a["geoevent_receivedtime"] for a in rows) / 1000, UTC) > STALE:
+        raise ValueError("the list has stopped")
+    for a in rows:
+        if a["avbruddstype"] not in ("Planned", "Unplanned") or a["statusavbrudd"] not in ("deenergized", "energized", "partiallyenergized", None, ""):
+            raise ValueError("unknown kind or state")
+        if not a["utkoblingstart"]:
+            raise ValueError("a cut without a start")
+        start, end = stamp(a["utkoblingstart"]), a["utkoblingslutt"] and stamp(a["utkoblingslutt"])
+        if a["statusavbrudd"] == "energized" and start <= now:
+            continue                    # the power is back
+        cuts.setdefault((a["avbruddstype"] == "Planned", a["kommune"], start, end or None), []).append(number(a["antallkunder"]))
+    out = {"now": [], "planned": []}
+    for (planned, where, start, end), counts in cuts.items():
+        out["planned" if start > now else "now"].append(cut(planned, where, None if None in counts else sum(counts), start, end))
+    return in_order(out, now)
+
+
+def cut(planned, where, count, start, end):
+    few = count is not None and count < FEW
+    return {"kind": "planned" if planned else "fault", "municipality": municipality(where), "customers": None if few else count, "few": few, "start": start, "expectedEnd": end or None, "cause": None}
+
+
+def finland(raw, now):
+    """(when the map was renewed, the municipalities with customers without power, the grid companies that did not answer the map)."""
+    doc = json.loads(raw["summary"])
+    as_of, companies = stamp(doc["timestamp"]), doc["companies"]
+    if dt.datetime.fromisoformat(now.replace("Z", "+00:00")) - dt.datetime.fromisoformat(as_of.replace("Z", "+00:00")) > STALE:
+        raise ValueError("the map has stopped")
+    if len(companies) < 50 or not isinstance(doc["areas"], list):
+        raise ValueError("not a full list")
+    silent = [c for c in companies if c["working"] is not True]
+    if sum(c["customers"] for c in silent) * 2 > sum(c["customers"] for c in companies):
+        raise ValueError("most of the companies did not answer")
+    areas = []
+    for a in doc["areas"]:
+        total, fault = int(a["total"]), int(a["fault"])
+        if not 0 <= fault <= total:
+            raise ValueError("more faults than cuts")
+        if total:
+            areas.append({"municipality": place(a["name"]), "customers": None if total < FEW else total, "few": total < FEW, "kind": "fault" if fault == total else "planned" if not fault else "both"})
+    return as_of, sorted(areas, key=lambda a: (-(a["customers"] or 0), a["municipality"] or "")), sorted(company(c["name"]) for c in silent)
+
+
+def company(text):
+    return " ".join("".join(c for c in str(text) if c.isalnum() or c in " -&.,").split())[:60]
 
 
 def municipality(text):
@@ -307,7 +402,7 @@ def collect(answers, now):
         outages += [o for o in found if not (o["kind"] == "planned" and o["start"] and o["start"] > seen)]       # announced, but not off yet
     return {"schemaVersion": 1, "generatedAt": seen, "goodUntil": (now + GOOD).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "note": "Outages the grid companies publish. An area whose source is not ok, or that is in notRead, is not known; it does not mean that there are no outages. Nothing here is true after goodUntil.",
-            "sources": sources, "norway": norway(answers, seen), "portugal": portugal(answers, seen), "notRead": NOT_READ + off, "outages": sorted(outages, key=lambda o: o["id"])}
+            "sources": sources, "norway": norway(answers, seen), "norwayMore": [more(n, answers, seen) for n in NORWAY_MORE], "finland": finland_part(answers, seen), "portugal": portugal(answers, seen), "notRead": NOT_READ + off, "outages": sorted(outages, key=lambda o: o["id"])}
 
 
 def norway(answers, seen):
@@ -318,6 +413,26 @@ def norway(answers, seen):
     except Exception as e:              # as above; no row is ever printed
         print(f"Tensio: {type(e).__name__}" + (f" {e.code}" if hasattr(e, "code") else ""))
         return {**part, "status": "failed", "readAt": None, "now": [], "planned": []}
+
+
+def more(n, answers, seen):
+    part = {k: n[k] for k in ("id", "name", "area", "url", "licence", "credit")}
+    try:
+        now, planned = (elvia if n["id"] == "elvia" else volue)(answers(n["id"]), seen)
+        return {**part, "status": "ok", "readAt": seen, "now": now, "planned": planned}
+    except Exception as e:              # as above
+        print(f"{n['name']}: {type(e).__name__}" + (f" {e.code}" if hasattr(e, "code") else ""))
+        return {**part, "status": "failed", "readAt": None, "now": [], "planned": []}
+
+
+def finland_part(answers, seen):
+    part = {k: FINLAND[k] for k in ("id", "name", "area", "url", "licence", "credit")}
+    try:
+        as_of, areas, silent = finland(answers("finland"), seen)
+        return {**part, "status": "ok", "readAt": seen, "asOf": as_of, "areas": areas, "notAnswering": silent}
+    except Exception as e:              # as above
+        print(f"Finland: {type(e).__name__}" + (f" {e.code}" if hasattr(e, "code") else ""))
+        return {**part, "status": "failed", "readAt": None, "asOf": None, "areas": [], "notAnswering": []}
 
 
 def portugal(answers, seen):
@@ -342,15 +457,23 @@ def validate(doc):
     need(doc["schemaVersion"] == 1 and TIME.fullmatch(doc["generatedAt"]) and TIME.fullmatch(doc["goodUntil"]), "header")
     made, until = (dt.datetime.fromisoformat(doc[k].replace("Z", "+00:00")) for k in ("generatedAt", "goodUntil"))
     need(made < until <= made + GOOD, "goodUntil is what makes an old file worthless, so it is never more than an hour away")
-    n = doc.get("norway")
-    if n is not None:                   # older files have no Norway
-        need(set(n) == {"id", "name", "area", "url", "licence", "credit", "status", "readAt", "now", "planned"} and n["status"] in ("ok", "failed") and n["credit"] == "Source: Tensio", "Norway")
+    others = doc.get("norwayMore", [])  # older files have no Norway, or only Tensio
+    need([x["id"] for x in others] == [x["id"] for x in NORWAY_MORE][:len(others)], "the companies in Norway")
+    for n in [x for x in [doc.get("norway"), *others] if x is not None]:
+        need(set(n) == {"id", "name", "area", "url", "licence", "credit", "status", "readAt", "now", "planned"} and n["status"] in ("ok", "failed") and n["credit"] == "Source: " + n["name"], "Norway")
         need(bool(TIME.fullmatch(n["readAt"])) if n["status"] == "ok" else n["readAt"] is None and not n["now"] and not n["planned"], "Norway: nothing may be said without a reading")
         for o in n["now"] + n["planned"]:
             need(set(o) == {"kind", "municipality", "customers", "few", "start", "expectedEnd", "cause"}, "Norway: by municipality only, and nothing else")
             need(o["kind"] in ("fault", "planned") and (o["cause"] is None or o["cause"] in CAUSES.values()) and o["municipality"] == municipality(o["municipality"]), "Norway: kind, cause or municipality")
             need(o["customers"] is None if o["few"] else o["customers"] is None or o["customers"] >= FEW, "Norway: fewer than five is never a number")
             need(TIME.fullmatch(o["start"]) and (o["expectedEnd"] is None or TIME.fullmatch(o["expectedEnd"])), "Norway: times")
+    f = doc.get("finland")
+    if f is not None:                   # older files have no Finland
+        need(set(f) == {"id", "name", "area", "url", "licence", "credit", "status", "readAt", "asOf", "areas", "notAnswering"} and f["status"] in ("ok", "failed") and f["credit"] == FINLAND["credit"], "Finland")
+        need(bool(TIME.fullmatch(f["readAt"]) and TIME.fullmatch(f["asOf"])) if f["status"] == "ok" else f["readAt"] is None and f["asOf"] is None and not f["areas"], "Finland: nothing may be said without a reading")
+        for o in f["areas"]:
+            need(set(o) == {"municipality", "customers", "few", "kind"} and o["municipality"] == place(o["municipality"]) and o["kind"] in ("fault", "planned", "both"), "Finland: by municipality only, and nothing else")
+            need(o["customers"] is None if o["few"] else isinstance(o["customers"], int) and o["customers"] >= FEW, "Finland: fewer than five is never a number")
     p = doc.get("portugal")
     if p is not None:                   # older files have no Portugal
         need(set(p) == {"id", "name", "area", "url", "licence", "credit", "status", "readAt", "asOf", "planned"} and p["status"] in ("ok", "failed") and p["credit"] == PORTUGAL["credit"], "Portugal")
@@ -381,7 +504,7 @@ def main():
 
     def answers(ident):
         got = {}
-        for name, url in {"tensio": NORWAY, "e-redes": PORTUGAL, **SOURCES}[ident]["ask"].items():
+        for name, url in {"tensio": NORWAY, "e-redes": PORTUGAL, "finland": FINLAND, **{n["id"]: n for n in NORWAY_MORE}, **SOURCES}[ident]["ask"].items():
             file = f"{ident}-{name}.txt"
             got[name] = (Path(a.saved) / file).read_text(encoding="utf-8") if a.saved else fetch(url)
             if a.save:
@@ -397,8 +520,9 @@ def main():
     for s in doc["sources"]:
         mine = [o for o in doc["outages"] if o["source"] == s["id"]]
         print(f"{s['name']}: {s['status']}, data from {s['asOf']}, {len(mine)} outages, {sum(o['customers'] or 0 for o in mine)} customers counted, {sum(o['customers'] is None for o in mine)} without a number")
-    n = doc["norway"]
-    print(f"Tensio: {n['status']}, {len(n['now'])} cuts now, {len(n['planned'])} planned")
+    for n in [doc["norway"], *doc["norwayMore"]]:
+        print(f"{n['name']}: {n['status']}, {len(n['now'])} cuts now, {len(n['planned'])} planned")
+    print(f"Finland: {doc['finland']['status']}, data from {doc['finland']['asOf']}, {len(doc['finland']['areas'])} municipalities, {len(doc['finland']['notAnswering'])} companies did not answer")
     print(f"E-REDES: {doc['portugal']['status']}, list from {doc['portugal']['asOf']}, {len(doc['portugal']['planned'])} planned")
     # the file is right even when a source failed: it says so. Only when nothing could be read does the run count as failed
     return 0 if any(s["status"] == "ok" for s in doc["sources"]) else 1
