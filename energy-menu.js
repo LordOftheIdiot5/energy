@@ -12,7 +12,7 @@
       ['Europe', 'Power map of Europe', 'energy-map.html?region=europe'], ['North America', 'Plants and capacity', 'energy-map.html?region=north-america'], ['South America', 'Plants and capacity', 'energy-map.html?region=south-america'],
       ['Asia', 'Plants and capacity', 'energy-map.html?region=asia'], ['China', 'Plants and capacity', 'energy-map.html?region=china']]],
       ['Infrastructure atlas', 'Build your own map: lines, plants, pipelines, dams', 'map.html', [['Simulated map', 'Plan your own grid on an empty map. Not real figures', 'map.html?map=simulated']], true],
-      ['Internet and mobile', 'Fibre, 5G, sea cables and masts', 'internet.html']]],
+      ['Internet and mobile', 'Fibre, 5G, sea cables and masts', 'internet.html'], ['Attacks and security', 'What has happened, and official warnings', 'security.html']]],
     ['Power', [['Power prices', 'Every zone, hour by hour', 'power-prices.html'], ['Generation and flows', 'What runs and where it goes', 'power-flows.html'], ['US electricity grid', 'Demand and mix by region', 'us-grid.html'],
       ['Solar and wind', 'Every country, month by month', 'wind-solar.html'], ['Hydro reservoirs', 'How full they are', 'hydro.html'], ['Weather and demand', 'Wind, cold and use', 'weather.html'],
       ['Power plants', 'Look up a plant', 'power-plants.html'], ['Countries', 'One page of figures each', 'countries.html'], ['Demand scenarios', 'Try different assumptions', 'demand-scenarios.html']]],

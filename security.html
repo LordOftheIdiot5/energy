@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script>try{const t=localStorage.getItem('nl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attacks and security | Nordl Energy</title>
+<meta name="description" content="Documented and suspected attacks on power, gas, sea cables and water by country, with sources, and official warnings about equipment used in the energy sector.">
+<link rel="stylesheet" href="energy-look.css?v=3">
+<link rel="stylesheet" href="map-frame.css?v=5">
+<link rel="stylesheet" href="page-parts.css?v=1">
+<link rel="stylesheet" href="security.css?v=1">
+<link rel="preload" as="script" href="data-cache.js?v=9015r">
+<link rel="preload" as="script" href="living-map.js?v=5">
+<link rel="preload" as="script" href="map-frame.js?v=4">
+<link rel="preload" as="script" href="page-parts.js?v=1">
+<link rel="preload" as="script" href="security.js?v=1">
+</head>
+<body class="nl-page">
+<!-- energy-menu -->
+<header class="nl-top"><div class="nl-bar">
+<a class="nl-logo" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 51 21 51 43 32 54 13 43 13 21Z M32 10V54 M13 21 51 43" fill="none" stroke="#28bce6" stroke-width="2.7" stroke-linejoin="round"/><path d="M4 48C19 44 31 31 51 18 56 15 59 14 62 14 43 29 32 46 4 48Z" fill="#4ce2b5" stroke="#0a1826" stroke-width="4"/><g fill="#e9f2ff"><circle cx="32" cy="10" r="3.5"/><circle cx="13" cy="21" r="3.5"/><circle cx="51" cy="21" r="3.5"/><circle cx="13" cy="43" r="3.5"/><circle cx="51" cy="43" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g></svg>Nordl Energy</a>
+<div class="nl-menu" id="nlMenu"><nav class="nl-heads" aria-label="Main">
+<details name="nl-menu"><summary>Maps<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="energy-map.html?region=world"><b>Map</b><span>World, regions, plants and lines</span></a></li>
+<li><a href="map.html"><b>Infrastructure atlas</b><span>Build your own map: lines, plants, pipelines, dams</span></a><a class="nl-sub" href="map.html?map=simulated"><b>Simulated map</b><span>Plan your own grid on an empty map. Not real figures</span></a></li>
+<li><a href="internet.html"><b>Internet and mobile</b><span>Fibre, 5G, sea cables and masts</span></a></li>
+<li><a href="security.html"><b>Attacks and security</b><span>What has happened, and official warnings</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Power<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="power-prices.html"><b>Power prices</b><span>Every zone, hour by hour</span></a></li>
+<li><a href="power-flows.html"><b>Generation and flows</b><span>What runs and where it goes</span></a></li>
+<li><a href="us-grid.html"><b>US electricity grid</b><span>Demand and mix by region</span></a></li>
+<li><a href="wind-solar.html"><b>Solar and wind</b><span>Every country, month by month</span></a></li>
+<li><a href="hydro.html"><b>Hydro reservoirs</b><span>How full they are</span></a></li>
+<li><a href="weather.html"><b>Weather and demand</b><span>Wind, cold and use</span></a></li>
+<li><a href="power-plants.html"><b>Power plants</b><span>Look up a plant</span></a></li>
+<li><a href="countries.html"><b>Countries</b><span>One page of figures each</span></a></li>
+<li><a href="demand-scenarios.html"><b>Demand scenarios</b><span>Try different assumptions</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Fuels<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="oil.html"><b>Oil</b><span>Flows and reserves</span></a></li>
+<li><a href="gas.html"><b>Gas storage</b><span>How full Europe is</span></a></li>
+<li><a href="fuel-prices.html"><b>Fuel and pump prices</b><span>Gas, coal, carbon, petrol and diesel</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>What’s being built<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="outlook.html"><b>Outlook</b><span>Where the grid is growing</span></a></li>
+<li><a href="planned-projects.html"><b>Planned projects</b><span>Announced and approved</span></a></li>
+<li><a href="near.html"><b>Near me</b><span>What is coming close to you</span></a></li>
+<li><a href="data-centres.html"><b>Data centres</b><span>Where, and how much power</span></a></li>
+<li><a href="transformers.html"><b>Transformers</b><span>Orders, factories and waits</span></a></li>
+<li><a href="manufacturing.html"><b>Manufacturing</b><span>Who makes the equipment</span></a></li>
+<li><a href="grid-supply-chains.html"><b>Grid supply chains</b><span>Demand for equipment</span></a></li>
+<li><a href="materials-trade.html"><b>Materials and trade</b><span>Copper, steel and more</span></a></li>
+</ul></div></details>
+<details name="nl-menu"><summary>Companies and tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary><div class="nl-panel"><ul>
+<li><a href="company-economics.html"><b>Company economics</b><span>Energy costs and earnings</span></a></li>
+<li><a href="calculators.html"><b>Calculators</b><span>Home, car, solar and heating</span></a></li>
+<li><a href="history.html"><b>History and charts</b><span>Look back, or make your own chart</span></a></li>
+<li><a href="research-assistant.html"><b>Research assistant</b><span>Ask about the data</span></a></li>
+<li><a href="data.html"><b>Data and sources</b><span>Download it, and see where it comes from</span></a></li>
+<li><a href="guide.html"><b>Methods</b><span>How we work things out</span></a></li>
+</ul></div></details>
+</nav><div class="nl-find"></div></div>
+<button type="button" class="nl-mode" aria-label="Light or dark colours"><svg class="nl-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg><svg class="nl-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4 8.3 8.3 0 1 0 20 14.2Z"/></svg></button>
+<a class="nl-burger" href="#nlMenu">Menu</a>
+</div></header>
+<!-- /energy-menu -->
+<div id="top" class="nl-map"><div class="nl-m-stage"><div class="nl-m-say"><h1 class="nl-m-h1">Attacks and security</h1><p class="nl-m-lead">Loading the map.</p></div></div></div>
+<nav class="np-path" aria-label="Where you are"><div><a href="index.html">Front page</a><span aria-hidden="true">/</span><span>Maps</span><span aria-hidden="true">/</span><span aria-current="page">Attacks and security</span></div></nav>
+<main>
+<section class="nl-band" id="events" aria-labelledby="scTitle"><div class="nl-in">
+  <h2 id="scTitle">What has happened</h2><p class="np-big" id="scSay">Loading the events.</p>
+  <div id="scKind"></div>
+  <ol class="sc-list" id="scEvents"></ol>
+  <noscript><p class="np-note">This page needs JavaScript to read the figures. <a href="https://attack.mitre.org/campaigns/">MITRE ATT&amp;CK</a> and <a href="https://doi.org/10.7910/DVN/TQ0FMQ">Leiden University</a> have the events.</p></noscript>
+</div></section>
+
+<section class="nl-band nl-soft" id="warnings" aria-labelledby="scWarnTitle"><div class="nl-in">
+  <h2 id="scWarnTitle">Warnings about equipment</h2><p class="np-big" id="scWarnSay">Loading the warnings.</p>
+  <p>A warning means that a weakness has been found in a product, and what its owner can do. It does not mean that anyone has been attacked.</p>
+  <label class="np-field" style="margin-top:20px">Find a maker or product<input id="scFind" type="search" autocomplete="off"></label>
+  <div id="scOnly" style="margin-top:16px"></div>
+  <div id="scWarnings"></div>
+  <button type="button" class="np-btn" id="scMore" hidden>Show all</button>
+  <p class="nl-src"><span id="scWarnDate"></span> Source: <a href="https://github.com/cisagov/CSAF">CISA</a>. The list of weaknesses used in attacks is CISA&rsquo;s <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">Known Exploited Vulnerabilities catalog</a>.</p>
+</div></section>
+
+<section class="nl-band" id="advice" aria-labelledby="scDoTitle"><div class="nl-in">
+  <h2 id="scDoTitle">If you run equipment like this</h2>
+  <p class="np-big">This is the advice that CISA repeats in its warnings.</p>
+  <dl class="np-facts">
+    <div><dt>Keep it off the internet</dt><dd>Control systems should not be reachable from the internet.</dd></div>
+    <div><dt>Keep it apart</dt><dd>Put control networks behind a firewall, away from the office network.</dd></div>
+    <div><dt>Make remote access safe</dt><dd>If you need remote access, use a secure method such as a VPN, and keep it up to date.</dd></div>
+    <div><dt>Check before you change</dt><dd>Find out what a change can affect before you make it.</dd></div>
+  </dl>
+  <p class="nl-src">Read more: <a href="https://www.cisa.gov/ics">CISA, industrial control systems</a>.</p>
+</div></section>
+
+<section class="nl-band nl-soft" aria-labelledby="scMoreTitle"><div class="nl-in">
+  <h2 id="scMoreTitle" style="margin-bottom:26px">Sources and method</h2>
+  <details class="np-fold" id="scWords"><summary>What the words mean</summary><div><dl class="np-facts" id="scMeans"></dl></div></details>
+  <details class="np-fold" id="scOut"><summary>What we left out, and why</summary><div><p>Both sources have more events than we show.</p><ul class="sc-left" id="scLeft"></ul></div></details>
+  <details class="np-fold" id="scSources"><summary>Sources</summary><div><dl class="np-facts">
+    <div><dt>How we chose</dt><dd><span id="scRule"></span><span id="scChecked"></span></dd></div>
+    <div><dt>MITRE ATT&amp;CK</dt><dd>Attacks on industrial control systems, <a href="https://attack.mitre.org/campaigns/">2000 to 2026</a>, in our own words. &copy; 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation. <a href="https://attack.mitre.org/resources/legal-and-branding/terms-of-use/">Terms of use</a>.</dd></div>
+    <div><dt>Leiden University</dt><dd>Bart Schuurman, <a href="https://doi.org/10.7910/DVN/TQ0FMQ">Russian Operations Against Europe Dataset, 2022-2025</a>, version 4.0, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Shortened by us. The author says that the events should be treated as speculative and that the list is likely to be incomplete. It ends in 2025 and looks only for links to Russia.</dd></div>
+    <div><dt>Warnings</dt><dd>CISA&rsquo;s warnings that name the energy sector, from the last year. The score is CVSS, from 0 to 10, given to the worst weakness in the warning.</dd></div>
+    <div><dt>What is missing</dt><dd>Attacks that nobody has reported, attacks with weapons in a war, and events in countries that the sources do not follow. Few events can mean little reporting.</dd></div>
+    <div><dt>What we do not show</dt><dd>Systems that are open to attack, places that are weak, or how an attack is done.</dd></div>
+  </dl></div></details>
+  <button type="button" class="np-btn" data-save="events">Download the events (CSV)</button> <button type="button" class="np-btn" data-save="warnings">Download the warnings (CSV)</button>
+  <p class="nl-src">See also: <a href="internet.html">sea cables</a>, <a href="map.html?layers=outages">power outages</a>.</p>
+</div></section>
+</main>
+<script src="energy-menu.js?v=7" defer></script>
+<script>
+/* The scripts named in the head (rel="preload") run one after the other, each only when the one before it is here: the map before the page that uses it.
+   One that gets lost on the way is asked for again after 1, 4 and 10 seconds; if that does not help, the page says so. */
+(async () => {
+  const again = [1000, 4000, 10000], get = src => new Promise(done => { const s = document.createElement('script'); s.src = src; s.onload = () => done(true); s.onerror = () => done(false); document.body.append(s); });
+  for (const link of document.querySelectorAll('link[rel=preload][as=script]')) {
+    const src = link.getAttribute('href'); let ok = await get(src);
+    for (let i = 0; !ok && i < again.length; i++) { await new Promise(r => setTimeout(r, again[i])); ok = await get(src + '&again=' + (i + 1)); }
+    if (ok) continue;
+    const p = document.createElement('p'), b = document.createElement('button'); p.id = 'npLost'; p.className = 'nl-in'; p.setAttribute('role', 'status'); p.append('A part of this page could not be loaded. ', b);
+    b.type = 'button'; b.className = 'np-btn'; b.textContent = 'Load the page again'; b.onclick = () => location.reload(); document.querySelector('main').prepend(p); return;
+  }
+})();
+</script>
+</body></html>
