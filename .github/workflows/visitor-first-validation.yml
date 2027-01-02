@@ -273,6 +273,9 @@ on:
       - data/living-map-v1.json
       - data/living-map-layers-v1.json
       - scripts/build_living_map.py
+      - scripts/closed_us_plants.py
+      - data/closed-us-plants-v1.json
+      - tests/test_closed_us_plants.py
       - tests/test_living_map.py
       - tests/test_living_map.cjs
       - tests/test_map_extras.cjs
@@ -339,6 +342,7 @@ jobs:
           node tests/test_living_map.cjs
           node tests/test_map_extras.cjs
           python3 tests/test_living_map.py
+          python3 tests/test_closed_us_plants.py
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_map_frame_browser.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_flows.cjs
           ENERGY_TEST_URL=http://127.0.0.1:8766/ node tests/test_power_flows_browser.cjs

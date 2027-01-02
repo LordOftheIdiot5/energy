@@ -177,7 +177,7 @@
       [Q, Q && Q.more && Q.more()].forEach(q => { if (q) K.push(`<div class="nl-m-seg" role="group" aria-label="${esc(q.label || 'What the map shows')}">${q.items.map(([k, t]) => `<button type="button" data-pick="${esc(k)}" aria-pressed="${k === q.now()}">${esc(t)}</button>`).join('')}</div>`); });
       if (L) { K.push(`<div class="nl-m-ramp"><span>${esc(L.a)}</span><b>${L.c.map(x => `<i style="background:${x}"></i>`).join('')}</b><span>${esc(L.z)}</span><span><i style="--c:#5d6b7a"></i>Grey: no figure</span></div>`); p(ask('note')); } else p(ask('note'));
       { const bare = has('numbers') === 'flows', many = bare || !!sel, N = [L && L.u && E && !(bare && flows.length) ? `In the countries: ${L.u}.` : L && L.u && !E ? `Colours: ${L.u}.` : '', flows.length ? `On the lines: power between countries, in GW or MW.${many ? bare && !sel ? ' Zoom in to see them all.' : '' : ' Numbers on the largest flows only.'}` : ''].filter(Boolean); if (N.length) K.push(`<p class="nl-m-nums">${esc(N.join(' '))}</p>`); }
-      if (!E && on.has('plants') && F.layers) p(`Plants of ${F.layers.sources.plants.smallest} MW or more, from the ${F.layers.sources.plants.year} list.`);
+      if (!E && on.has('plants') && F.layers) p(`Plants of ${F.layers.sources.plants.smallest} MW or more, from the ${F.layers.sources.plants.year} list.${closed(F.layers) ? ` ${closed(F.layers)} In other countries some may have closed.` : ''}`);
       {
         if (on.has('plants') && F.layers) K.push(dots(F.layers.fuels.map((f, i) => [M.FUEL[i], f]).filter((q, i) => !only || only.includes(i))));
         if (E && on.has('flows')) { if (flows.length) p('Dots: power between countries, not the real route of a line.'); now(has('flowNote') ? ask('flowNote', flows.length) || '' : flows.length ? '' : past ? 'No flow figures for this hour, so no lines are drawn.' : 'We have no flow figures now, so no lines are drawn.'); }
@@ -201,9 +201,11 @@
       (x.lists || []).forEach(([t, a]) => { if (a.length) H.push(`<h2>${esc(t)}</h2><dl>${a.map(([n, v]) => `<dt>${esc(n)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`); }); (x.notes || []).forEach(t => { if (t) H.push(`<p>${esc(t)}</p>`); }); H.push(part('Power coming in from', x.in) + part('Power going out to', x.out) || (String(x.noFlows || '').trim() ? `<h2>Across its borders</h2><p>${esc(x.noFlows)}</p>` : ''));
       if (now) H.push(stands(sel)); (x.more || []).forEach(a => H.push(fold(a))); if (x.foot) H.push(x.foot); show(H.join(''));
     }
+    // US plants that have closed since the list was made are not in the file; the source is the US energy agency's own register
+    const closed = L => { const q = L.sources.plants.closed; return q ? `${n0(q.plants)} US plants that the US energy agency (EIA) lists as closed are left out (${new Date(q.release + '-15').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}).` : ''; };
     function stands(k) {
       const N = F.layers, H = [], T = N && N.totals; if (!N) H.push(`<p>${F.wait === '–' ? 'Plants and data centres could not be loaded.' : 'Loading plants and data centres…'}</p>`);
-      else { const P = N.plants.filter(q => q[5] === k), n = N.centres.filter(q => q[2] === k).length; const named = P.slice(-3).reverse().filter(q => q[4]); if (P.length || (T && T[k])) H.push(`<h2>Its power plants</h2><p>${T ? `${n0(T[k][0])} plants with ${watts(T[k][1])}` : watts(P.reduce((a, q) => a + q[2], 0))} capacity in the ${N.sources.plants.year} list.${named.length ? ` Largest: ${named.map(q => esc(q[4])).join(', ')}.` : ''}</p>`);
+      else { const P = N.plants.filter(q => q[5] === k), n = N.centres.filter(q => q[2] === k).length; const named = P.slice(-3).reverse().filter(q => q[4]); if (P.length || (T && T[k])) H.push(`<h2>Its power plants</h2><p>${T ? `${n0(T[k][0])} plants with ${watts(T[k][1])}` : watts(P.reduce((a, q) => a + q[2], 0))} capacity in the ${N.sources.plants.year} list.${named.length ? ` Largest: ${named.map(q => esc(q[4])).join(', ')}.` : ''}${k === 'US' && closed(N) ? ' ' + closed(N) : ''}</p>`);
         H.push(`<h2>Data centres</h2><p>${n ? n0(n) + ' mapped by OpenStreetMap volunteers.' : 'None mapped. That does not mean there are none.'}</p>`); }
       return H.join('') + (eu() ? '<h2>Out of service now</h2>' + outOf(k) : '');
     }
