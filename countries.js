@@ -80,7 +80,7 @@
   }
   function built() {
     const L = frame.layers, k = S.k; if (!L) { put('coPlantsSay', L === null && frame.wait === '–' ? 'The plant list could not be loaded.' : 'Loading the plant list.'); return; }
-    const p = plants(L, k), a = S.A[k] || {}; put('coPlantsSay', p.n ? `The list from 2021 holds ${n0(p.n)} plants with ${gw(p.mw)} in all.${a.use != null ? ` The country uses ${gw(a.use * 1000)} now.` : ''}${k === 'US' && L.sources.plants.closed ? ` ${n0(L.sources.plants.closed.plants)} more have closed since and are left out.` : ''}` : 'We have no plants on the list for this country.');
+    const p = plants(L, k), a = S.A[k] || {}; put('coPlantsSay', p.n ? `The list from 2021 holds ${n0(p.n)} plants with ${gw(p.mw)} in all.${a.use != null ? ` The country uses ${gw(a.use * 1000)} now.` : ''}` : 'We have no plants on the list for this country.');
     put('coPlants', p.n ? `<div><h3>By kind</h3>${N.rank(p.kinds.map(([f, mw]) => [FUEL[KINDS[f]][0], mw, gw(mw), FUEL[KINDS[f]][1]]))}</div><div><h3>The largest plants</h3>${N.rank(p.top.map(q => [q[4], q[2], n0(q[2]) + ' MW', FUEL[KINDS[q[3]]][1], FUEL[KINDS[q[3]]][0]]))}</div>` : '');
   }
   function outages() {
