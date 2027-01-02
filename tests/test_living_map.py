@@ -64,7 +64,12 @@ class LivingMap(unittest.TestCase):
         self.assertLess((ROOT / B.SHAPES).stat().st_size, 130_000)
 
     def test_world_counts_all_plants_but_draws_the_larger(self):
-        rows = read("data/global-plants-wri-v130.json")["rows"]
+        gone = {i for i, _ in read("data/closed-us-plants-v1.json")["rows"]}
+        rows = [r for r in read("data/global-plants-wri-v130.json")["rows"] if r["id"] not in gone]
+        names = {p[4] for p in self.world["plants"]}
+        self.assertNotIn("Homer City Generating Station", names)      # 2,012 MW of coal; EIA lists its last unit as closed in April 2024
+        self.assertEqual(self.world["sources"]["plants"]["closed"]["plants"], len(gone))
+        self.assertEqual(self.world["totals"]["US"][0], sum(r["country"] == "USA" for r in rows))
         self.assertEqual(sum(t[0] for t in self.world["totals"].values()), len(rows))
         self.assertEqual(len(self.world["plants"]), sum(r["capacity_mw"] >= B.SMALLEST for r in rows))
         self.assertTrue(all(len(k) == 2 for k in self.world["totals"]), [k for k in self.world["totals"] if len(k) != 2])

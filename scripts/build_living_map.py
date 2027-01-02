@@ -8,10 +8,14 @@
 Live figures (prices, flows, outages) are not in here; the page reads those from their own files.
 What is left out on purpose: pipelines that are not reported as operating, and names of data centres.
 The power plant list is an archive from 2021; "sources" says so and the page must say so too.
+US plants that EIA lists as closed are left out of the world file (closed_us_plants.py); for other countries we have no such list.
 Run: python scripts/build_living_map.py   (writes nothing when nothing changed; tests/test_living_map.py checks that the files are current)
 """
 import json, math, sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from closed_us_plants import NAME as CLOSED, without
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE, LAYERS, WORLD, SHAPES = "data/living-map-v1.json", "data/living-map-layers-v1.json", "data/living-map-world-v1.json", "data/living-map-shapes-v1.json"
@@ -147,7 +151,8 @@ def world(read):
     iso2 = {v: k for k, v in geo["iso3"].items()}
     iso2.update(XKX="XK", MLT="MT", KOS="XK", BHR="BH", CPV="CV", GUF="GF", MUS="MU", SGP="SG", LCA="LC")
     part = {iso2.get(k, k): v["continent"] for k, v in read("data/region-power-v1.json")["countries"].items()}
-    source = read("data/global-plants-wri-v130.json")
+    archive, listed = read("data/global-plants-wri-v130.json"), read("data/" + CLOSED)
+    source = without(archive, listed)
     plants, totals, largest = [], {}, {}
     for r in source["rows"]:
         fuel, code, mw = SAME.get(r["fuel"], r["fuel"]), iso2.get(r["country"], r["country"]), r["capacity_mw"]
@@ -181,7 +186,8 @@ def world(read):
     field = {k: i for i, k in enumerate(c["rowFields"])}
     centres = [[number(r[field["lon"]]), number(r[field["lat"]]), r[field["country"]]] for r in c["rows"]]
     return {"schemaVersion": 1, "credit": "Natural Earth (public domain)", "fuels": FUELS, "land": land, "at": {k: list(back(*v)) for k, v in geo["anchors"].items() if k in land}, "part": {k: part[k] for k in sorted(land) if k in part},
-            "sources": {"plants": {"credit": source["attribution"], "licence": source["license"], "year": int(source["release_year"]), "smallest": SMALLEST, "note": source["notice"]},
+            "sources": {"plants": {"credit": source["attribution"], "licence": source["license"], "year": int(source["release_year"]), "smallest": SMALLEST, "note": source["notice"],
+                                   "closed": {"country": "US", "plants": len(listed["rows"]), "mw": round(listed["capacity_mw"]), "release": listed["release"], "credit": listed["attribution"], "source": listed["source"]}},
                         "pipes": {"credit": table["attribution"], "licence": table["license"], "note": table["caveat"], "pipelines": len(drawn)},
                         "centres": {"credit": c["attribution"], "retrieved": c["retrieved"][:10], "note": c["note"]}},
             "totals": {k: [n, round(mw)] for k, (n, mw) in sorted(totals.items())}, "plants": plants, "pipes": pipes, "centres": centres}

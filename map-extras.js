@@ -40,7 +40,7 @@
   // T: country -> [plants, MW], from the world file; name: code -> name
   function plantsSay(T, year, smallest, name) {
     const A = Object.entries(T).filter(([, v]) => v[0] > 0).sort((a, b) => b[1][1] - a[1][1]), mw = A.reduce((s, q) => s + q[1][1], 0), n = A.reduce((s, q) => s + q[1][0], 0), gw = v => n0(v / 1000);
-    return { title: `The world’s power plants, in ${A.length} countries and areas`, lead: `Each light is a plant of ${smallest} MW or more; a larger light can make more power. The colour is the fuel. The list is from ${year}, so newer plants are missing.`,
+    return { title: `The world’s power plants, in ${A.length} countries and areas`, lead: `Each light is a plant of ${smallest} MW or more; a larger light can make more power. The colour is the fuel. The list is from ${year}, so newer plants are missing, and some may have closed.`,
       figs: [[A.length, '', 'countries and areas with figures'], [n0(n), '', `plants in the ${year} list, small ones too`], [gw(mw), 'GW', 'what they can make at full power'], [gw(A[0][1][1]), 'GW', `of it in ${name(A[0][0])}`]], rank: A.slice(0, 10).map(([k, v]) => [name(k), `${gw(v[1])} GW`]) };
   }
   const cablesSay = d => ({ title: `${n0(d.km)} km of internet cables on the sea floor`, lead: `They carry almost all traffic between continents. Volunteers have mapped these ${n0(d.lines)} lines, and the map is not complete: of ${d.lookedFor} well-known cables we looked for, ${d.notFound.length} are missing.`, figs: [[n0(d.km), 'km', 'mapped'], [n0(d.named), '', 'lines with a name']] });
