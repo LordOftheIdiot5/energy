@@ -1,0 +1,100 @@
+name: Earlier years (by hand)
+# Gas storage, power prices and Danish production from before we began to keep them. No schedule.
+# "sample" asks each source for one small piece, checks it and publishes nothing.
+# "full" also puts the detail on a GitHub release and opens a draft pull request with one small daily file.
+# It never writes to main. The owner says yes to the sample run and, separately, to the full run.
+on:
+  pull_request:
+    paths:
+      - 'scripts/earlier_years.py'
+      - 'scripts/energinet_energy.py'
+      - 'tests/test_earlier_years.py'
+      - '.github/workflows/earlier-years.yml'
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Sample only, or everything
+        type: choice
+        options: [sample, full]
+        default: sample
+      source:
+        description: Which source
+        type: choice
+        options: [all, gas, prices, denmark]
+        default: all
+permissions:
+  contents: read
+concurrency:
+  group: earlier-years-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tests/test_earlier_years.py
+  read:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        source: ${{ fromJSON(inputs.source == 'all' && '["gas","prices","denmark"]' || format('["{0}"]', inputs.source)) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read and check
+        env:
+          GIE_API_KEY: ${{ matrix.source == 'gas' && secrets.GIE_API_KEY || '' }}
+          SOURCE: ${{ matrix.source }}
+          FULL: ${{ inputs.run == 'full' && '--full' || '' }}
+        run: python scripts/earlier_years.py "$SOURCE" --out out $FULL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: earlier-years-${{ matrix.source }}
+          path: out/
+          retention-days: 7
+          if-no-files-found: warn
+  publish:
+    # Only when every chosen source passed all its checks.
+    if: inputs.run == 'full'
+    needs: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: earlier-years-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - run: python scripts/earlier_years.py join --out out --release "$TAG"
+      - name: Full detail to a release, the daily file to a draft
+        run: |
+          {
+            echo "Gas storage: GIE AGSI (https://agsi.gie.eu/). Power prices and Danish production: Energinet, Energi Data Service (https://www.energidataservice.dk/), CC BY 4.0. Normalized by Nordl; every file names its source, terms and units."
+          } > notes.md
+          gh release create "$TAG" --latest=false --title "Earlier years: full detail" --notes-file notes.md out/*/detail/*.gz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "data/$TAG"
+          git add data/earlier-years-daily-v1.json
+          git commit -m "Add the daily figures of earlier years"
+          git push origin "data/$TAG"
+          gh pr create --draft --base main --head "data/$TAG" --title "Daily figures of earlier years" --body "One small daily file. The full detail is on the release $TAG. Not used by a page yet."
