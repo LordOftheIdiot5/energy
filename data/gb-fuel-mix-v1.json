@@ -6,38 +6,14 @@
  "apiUrl": "https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/summary",
  "licenseUrl": "https://www.elexon.co.uk/bsc/data/kinnect-insights-solution/",
  "attribution": "Contains BMRS data © Elexon Limited copyright and database right",
- "sourceSha256": "74744258b507522d6d27d7dd988e6ae434025f577f3d1898cac30227d606123b",
- "collectedAt": "2027-01-01T23:44:59.233991+00:00",
- "latestSourceTime": "2027-01-01T23:00:00Z",
+ "sourceSha256": "0af857b28802b720e26ceb0011a899c53e24c04467f5a6ad39cce5078080b0eb",
+ "collectedAt": "2027-01-02T00:11:24.371580+00:00",
+ "latestSourceTime": "2027-01-01T23:30:00Z",
  "scope": "GB_transmission_generation_outturn_by_fuel",
  "units": "MW",
  "intervalMinutes": 30,
- "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero). Half-hours before 2027-01-01T00:00:00Z are kept from earlier answers; sourceSha256 is of the newest answer.",
+ "note": "Half-hour average MW by fuel, transmission-metered only: excludes embedded solar and most embedded wind. INT* rows are interconnector imports. A fuel absent from a period was not reported for it (unavailable, not zero). Half-hours before 2027-01-01T00:30:00Z are kept from earlier answers; sourceSha256 is of the newest answer.",
  "rows": [
-  {
-   "startUtc": "2026-12-31T11:30:00Z",
-   "settlementPeriod": 24,
-   "fuels": {
-    "BIOMASS": 475,
-    "CCGT": 1711,
-    "COAL": 0,
-    "INTELEC": 998,
-    "INTEW": 0,
-    "INTFR": 2002,
-    "INTIFA2": 992,
-    "INTIRL": 0,
-    "INTNED": 1062,
-    "INTNEM": 1016,
-    "INTVKL": 1428,
-    "NPSHYD": 645,
-    "NUCLEAR": 4708,
-    "OCGT": 0,
-    "OIL": 0,
-    "OTHER": 433,
-    "PS": 34,
-    "WIND": 15899
-   }
-  },
   {
    "startUtc": "2026-12-31T12:00:00Z",
    "settlementPeriod": 25,
@@ -1665,6 +1641,29 @@
     "OTHER": 629,
     "PS": 22,
     "WIND": 9040
+   }
+  },
+  {
+   "startUtc": "2027-01-01T23:30:00Z",
+   "settlementPeriod": 48,
+   "fuels": {
+    "BIOMASS": 2606,
+    "CCGT": 2598,
+    "COAL": 0,
+    "INTELEC": 998,
+    "INTFR": 2002,
+    "INTIFA2": 992,
+    "INTNED": 996,
+    "INTNEM": 998,
+    "INTNSL": 454,
+    "INTVKL": 1422,
+    "NPSHYD": 617,
+    "NUCLEAR": 4705,
+    "OCGT": 0,
+    "OIL": 0,
+    "OTHER": 488,
+    "PS": 72,
+    "WIND": 9050
    }
   }
  ]

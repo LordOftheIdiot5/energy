@@ -1,5 +1,5 @@
 {
- "generated": "2027-01-01T23:44:59+00:00",
+ "generated": "2027-01-02T00:11:25+00:00",
  "zones": [
   {
    "zone": "NO1",
@@ -145,7 +145,7 @@
     "mean": 1.6462,
     "complete": true,
     "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2027/01-02_NO1.json",
-    "retrievedAt": "2027-01-01T23:42:19.707682+00:00"
+    "retrievedAt": "2027-01-02T00:07:11.882157+00:00"
    },
    "tomorrow": null,
    "stale": false,
@@ -309,7 +309,7 @@
     "mean": 1.6273,
     "complete": true,
     "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2027/01-02_NO2.json",
-    "retrievedAt": "2027-01-01T23:42:20.448541+00:00"
+    "retrievedAt": "2027-01-02T00:07:12.606619+00:00"
    },
    "tomorrow": null,
    "stale": false,
@@ -473,7 +473,7 @@
     "mean": 1.7552,
     "complete": true,
     "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2027/01-02_NO3.json",
-    "retrievedAt": "2027-01-01T23:42:20.767458+00:00"
+    "retrievedAt": "2027-01-02T00:07:13.360517+00:00"
    },
    "tomorrow": null,
    "stale": false,
@@ -637,7 +637,7 @@
     "mean": 0.3438,
     "complete": true,
     "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2027/01-02_NO4.json",
-    "retrievedAt": "2027-01-01T23:42:21.469710+00:00"
+    "retrievedAt": "2027-01-02T00:07:14.121374+00:00"
    },
    "tomorrow": null,
    "stale": false,
@@ -801,7 +801,7 @@
     "mean": 1.7027,
     "complete": true,
     "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2027/01-02_NO5.json",
-    "retrievedAt": "2027-01-01T23:42:22.171674+00:00"
+    "retrievedAt": "2027-01-02T00:07:14.900168+00:00"
    },
    "tomorrow": null,
    "stale": false,
@@ -965,7 +965,7 @@
     "mean": 0.917,
     "complete": true,
     "sourceUrl": "https://www.elprisetjustnu.se/api/v1/prices/2027/01-02_SE1.json",
-    "retrievedAt": "2027-01-01T23:42:23.032857+00:00"
+    "retrievedAt": "2027-01-02T00:07:15.701200+00:00"
    },
    "tomorrow": null,
    "stale": false,
@@ -1129,7 +1129,7 @@
     "mean": 1.0492,
     "complete": true,
     "sourceUrl": "https://www.elprisetjustnu.se/api/v1/prices/2027/01-02_SE2.json",
-    "retrievedAt": "2027-01-01T23:42:23.699568+00:00"
+    "retrievedAt": "2027-01-02T00:07:15.983440+00:00"
    },
    "tomorrow": null,
    "stale": false,
@@ -1293,7 +1293,7 @@
     "mean": 1.2131,
     "complete": true,
     "sourceUrl": "https://www.elprisetjustnu.se/api/v1/prices/2027/01-02_SE3.json",
-    "retrievedAt": "2027-01-01T23:42:24.429807+00:00"
+    "retrievedAt": "2027-01-02T00:07:16.255243+00:00"
    },
    "tomorrow": null,
    "stale": false,
@@ -1457,7 +1457,7 @@
     "mean": 1.3371,
     "complete": true,
     "sourceUrl": "https://www.elprisetjustnu.se/api/v1/prices/2027/01-02_SE4.json",
-    "retrievedAt": "2027-01-01T23:42:24.744407+00:00"
+    "retrievedAt": "2027-01-02T00:07:16.545802+00:00"
    },
    "tomorrow": null,
    "stale": false,
@@ -16843,10 +16843,6 @@
   "unit": "GBP/MWh",
   "halfHours": [
    {
-    "startUtc": "2027-01-01T00:00:00Z",
-    "gbpMwh": 121.91
-   },
-   {
     "startUtc": "2027-01-01T00:30:00Z",
     "gbpMwh": 128.33
    },
@@ -17042,88 +17038,88 @@
   },
   "source": "Contains BMRS data © Elexon Limited copyright and database right",
   "sourceUrl": "https://bmrs.elexon.co.uk/",
-  "retrievedAt": "2027-01-01T23:43:50+00:00"
+  "retrievedAt": "2027-01-02T00:08:46+00:00"
  },
  "market": {},
  "grid": {
   "mix": {
-   "hydro": 24451,
-   "wind": 8229,
+   "hydro": 24094,
+   "wind": 8122,
    "solar": 2,
-   "thermal": 3328,
-   "nuclear": 10198,
-   "other": 1678,
-   "consumption": 55258
+   "thermal": 3283,
+   "nuclear": 10189,
+   "other": 1640,
+   "consumption": 51414
   },
   "byCountry": {
    "SE": {
-    "hydro": 9530,
-    "wind": 2333,
+    "hydro": 9471,
+    "wind": 2294,
     "thermal": 1,
-    "nuclear": 5960,
-    "other": 1214,
-    "consumption": 19377
+    "nuclear": 5952,
+    "other": 1228,
+    "consumption": 16183
    },
    "NO": {
     "hydro": 11865,
     "wind": 1423,
     "thermal": 228,
     "other": 73,
-    "consumption": 17973
+    "consumption": 17776
    },
    "FI": {
-    "hydro": 2347,
-    "wind": 2061,
-    "thermal": 1461,
-    "nuclear": 4238,
-    "other": 327,
-    "consumption": 10104
+    "hydro": 2140,
+    "wind": 2205,
+    "thermal": 1451,
+    "nuclear": 4237,
+    "other": 299,
+    "consumption": 9879
    },
    "EE": {
     "hydro": 1,
-    "wind": 372,
-    "thermal": 159,
+    "wind": 341,
+    "thermal": 155,
     "other": 0,
-    "consumption": 950
+    "consumption": 812
    },
    "LT": {
-    "hydro": 75,
-    "wind": 947,
-    "thermal": 180,
-    "other": 29,
-    "consumption": 1224
+    "hydro": 29,
+    "wind": 862,
+    "thermal": 206,
+    "other": 27,
+    "consumption": 1192
    },
    "LV": {
-    "hydro": 633,
-    "wind": 253,
-    "thermal": 11,
-    "other": 35,
-    "consumption": 716
+    "hydro": 588,
+    "wind": 233,
+    "thermal": 8,
+    "other": 13,
+    "consumption": 680
    },
    "DK": {
-    "wind": 840,
+    "wind": 764,
     "solar": 2,
-    "thermal": 1288,
-    "consumption": 4914
+    "thermal": 1234,
+    "consumption": 4892
    }
   },
-  "generation": 47886,
-  "renewableShare": 68.2,
+  "generation": 47330,
+  "renewableShare": 68.1,
   "flows": [
    {
     "from": "SE2",
     "to": "SE3",
-    "mw": 3355
+    "mw": 3219
    },
    {
     "from": "DE",
     "to": "DK1",
-    "mw": 2575
+    "mw": 2537
    },
    {
     "from": "SE1",
     "to": "FI",
-    "mw": 1511
+    "mw": 1312
    },
    {
     "from": "FI",
@@ -17131,14 +17127,14 @@
     "mw": 1172
    },
    {
-    "from": "SE3",
-    "to": "SE4",
-    "mw": 1099
-   },
-   {
     "from": "DE",
     "to": "DK2",
-    "mw": 933
+    "mw": 939
+   },
+   {
+    "from": "SE3",
+    "to": "SE4",
+    "mw": 849
    },
    {
     "from": "SE3",
@@ -17146,54 +17142,54 @@
     "mw": 735
    },
    {
-    "from": "FI",
-    "to": "EE",
-    "mw": 718
-   },
-   {
     "from": "LT",
     "to": "SE4",
-    "mw": 639
+    "mw": 700
    },
    {
     "from": "NL",
     "to": "DK1",
-    "mw": 636
+    "mw": 699
    },
    {
-    "from": "DK2",
-    "to": "DK1",
-    "mw": 589
+    "from": "FI",
+    "to": "EE",
+    "mw": 690
    },
    {
     "from": "LV",
     "to": "LT",
-    "mw": 558
+    "mw": 668
+   },
+   {
+    "from": "DK2",
+    "to": "DK1",
+    "mw": 528
    },
    {
     "from": "EE",
     "to": "LV",
-    "mw": 299
-   },
-   {
-    "from": "SE2",
-    "to": "SE1",
-    "mw": 212
-   },
-   {
-    "from": "SE4",
-    "to": "DK2",
-    "mw": 174
-   },
-   {
-    "from": "PL",
-    "to": "LT",
-    "mw": 171
+    "mw": 376
    },
    {
     "from": "DE",
     "to": "SE4",
-    "mw": 49
+    "mw": 325
+   },
+   {
+    "from": "SE4",
+    "to": "DK2",
+    "mw": 206
+   },
+   {
+    "from": "SE2",
+    "to": "SE1",
+    "mw": 147
+   },
+   {
+    "from": "PL",
+    "to": "LT",
+    "mw": 10
    },
    {
     "from": "PL",
@@ -17203,25 +17199,25 @@
   ],
   "source": "Statnett driftsdata",
   "sourceUrl": "https://driftsdata.statnett.no/",
-  "checkedAt": "2027-01-01T23:44:36+00:00",
+  "checkedAt": "2027-01-02T00:10:55+00:00",
   "since": {
-   "SE": "2027-01-01T23:44:35+00:00",
+   "SE": "2027-01-02T00:10:54+00:00",
    "NO": "2027-01-01T23:44:35+00:00",
-   "FI": "2027-01-01T23:44:35+00:00",
-   "EE": "2027-01-01T23:44:35+00:00",
-   "LT": "2027-01-01T23:44:35+00:00",
-   "LV": "2027-01-01T23:44:35+00:00",
-   "DK": "2027-01-01T23:43:00+00:00"
+   "FI": "2027-01-02T00:10:54+00:00",
+   "EE": "2027-01-02T00:10:54+00:00",
+   "LT": "2027-01-02T00:10:54+00:00",
+   "LV": "2027-01-02T00:10:54+00:00",
+   "DK": "2027-01-02T00:09:00+00:00"
   },
   "denmark": {
    "source": "Energinet, Energi Data Service (PowerSystemRightNow)",
    "sourceUrl": "https://www.energidataservice.dk/tso-electricity/PowerSystemRightNow",
-   "measuredAt": "2027-01-01T23:43:00+00:00"
+   "measuredAt": "2027-01-02T00:09:00+00:00"
   }
  },
  "fuel": {
   "schema_version": 1,
-  "generatedFor": "2027-01-01",
+  "generatedFor": "2027-01-02",
   "provider": "Nordl calculation; EIA + Norges Bank + SSB",
   "taxSchedule": "Norway 2026; Skatteetaten; temporary road-use duty relief represented by effective dates",
   "vatPct": 25,
@@ -17511,61 +17507,61 @@
  "weather": {
   "NO1": {
    "place": "Oslo",
-   "tempNow": 1.8,
-   "windNow": 3.2,
+   "tempNow": 1.4,
+   "windNow": 2.9,
    "windPoint": [
     10.75,
     59.91
    ],
-   "windFromDegrees": 42.0,
-   "windValidAt": "2027-01-01T23:00:00Z",
+   "windFromDegrees": 46.0,
+   "windValidAt": "2027-01-02T00:00:00Z",
    "windVectorSource": "MET Norway Locationforecast 2.0",
    "windVectorLicense": "https://creativecommons.org/licenses/by/4.0/",
-   "tempMin": -5.3,
-   "tempMax": 1.8,
+   "tempMin": -5.6,
+   "tempMax": 1.4,
    "windMean": 2.1,
-   "heatingDegreeHours": 765.7,
+   "heatingDegreeHours": 773.1,
    "hours": 48,
-   "forecastStart": "2027-01-01T23:00:00+00:00",
-   "forecastEnd": "2027-01-08T18:00:00+00:00",
-   "precipCoverageHours": 163,
+   "forecastStart": "2027-01-02T00:00:00+00:00",
+   "forecastEnd": "2027-01-09T00:00:00+00:00",
+   "precipCoverageHours": 168,
    "precipMm": 14.2,
    "coldPrecipMm": 0.0,
-   "positiveDegreeHours": 118.8,
+   "positiveDegreeHours": 117.0,
    "method": "MET Norway point forecasts; nonoverlapping precipitation intervals; cold precipitation and positive degree-hours are proxies, not snow water equivalent or melt volume.",
-   "sourceUpdatedAt": "2027-01-01T23:28:51Z",
-   "retrievedAt": "2027-01-01T23:44:37.411734+00:00"
+   "sourceUpdatedAt": "2027-01-01T23:28:40Z",
+   "retrievedAt": "2027-01-02T00:10:56.169790+00:00"
   },
   "NO2": {
    "place": "Kristiansand",
-   "tempNow": 1.0,
-   "windNow": 3.2,
+   "tempNow": 1.4,
+   "windNow": 3.5,
    "windPoint": [
     8,
     58.15
    ],
-   "windFromDegrees": 25.0,
-   "windValidAt": "2027-01-01T23:00:00Z",
+   "windFromDegrees": 20.0,
+   "windValidAt": "2027-01-02T00:00:00Z",
    "windVectorSource": "MET Norway Locationforecast 2.0",
    "windVectorLicense": "https://creativecommons.org/licenses/by/4.0/",
-   "tempMin": -0.6,
-   "tempMax": 2.1,
+   "tempMin": -0.9,
+   "tempMax": 2.2,
    "windMean": 2.5,
-   "heatingDegreeHours": 681.4,
+   "heatingDegreeHours": 679.9,
    "hours": 48,
-   "forecastStart": "2027-01-01T23:00:00+00:00",
-   "forecastEnd": "2027-01-08T18:00:00+00:00",
-   "precipCoverageHours": 163,
+   "forecastStart": "2027-01-02T00:00:00+00:00",
+   "forecastEnd": "2027-01-09T00:00:00+00:00",
+   "precipCoverageHours": 168,
    "precipMm": 20.8,
    "coldPrecipMm": 0.0,
-   "positiveDegreeHours": 221.9,
+   "positiveDegreeHours": 224.7,
    "method": "MET Norway point forecasts; nonoverlapping precipitation intervals; cold precipitation and positive degree-hours are proxies, not snow water equivalent or melt volume.",
-   "sourceUpdatedAt": "2027-01-01T22:28:12Z",
-   "retrievedAt": "2027-01-01T23:44:38.184915+00:00"
+   "sourceUpdatedAt": "2027-01-01T23:28:36Z",
+   "retrievedAt": "2027-01-02T00:10:56.953405+00:00"
   },
   "NO3": {
    "place": "Trondheim",
-   "tempNow": -2.3,
+   "tempNow": -2.5,
    "windNow": 2.4,
    "windPoint": [
     10.39,
@@ -17575,10 +17571,10 @@
    "windValidAt": "2027-01-01T23:00:00Z",
    "windVectorSource": "MET Norway Locationforecast 2.0",
    "windVectorLicense": "https://creativecommons.org/licenses/by/4.0/",
-   "tempMin": -6.5,
-   "tempMax": -1.9,
+   "tempMin": -6.9,
+   "tempMax": -2.1,
    "windMean": 2.1,
-   "heatingDegreeHours": 957.3,
+   "heatingDegreeHours": 967.0,
    "hours": 48,
    "forecastStart": "2027-01-01T23:00:00+00:00",
    "forecastEnd": "2027-01-08T18:00:00+00:00",
@@ -17587,12 +17583,12 @@
    "coldPrecipMm": 1.8,
    "positiveDegreeHours": 51.0,
    "method": "MET Norway point forecasts; nonoverlapping precipitation intervals; cold precipitation and positive degree-hours are proxies, not snow water equivalent or melt volume.",
-   "sourceUpdatedAt": "2027-01-01T22:28:12Z",
-   "retrievedAt": "2027-01-01T23:44:38.865682+00:00"
+   "sourceUpdatedAt": "2027-01-01T23:28:40Z",
+   "retrievedAt": "2027-01-02T00:10:57.676000+00:00"
   },
   "NO4": {
    "place": "Tromsø",
-   "tempNow": -5.1,
+   "tempNow": -5.4,
    "windNow": 0.8,
    "windPoint": [
     18.96,
@@ -17602,10 +17598,10 @@
    "windValidAt": "2027-01-01T23:00:00Z",
    "windVectorSource": "MET Norway Locationforecast 2.0",
    "windVectorLicense": "https://creativecommons.org/licenses/by/4.0/",
-   "tempMin": -6.2,
-   "tempMax": -0.4,
+   "tempMin": -6.4,
+   "tempMax": -0.6,
    "windMean": 2.1,
-   "heatingDegreeHours": 862.8,
+   "heatingDegreeHours": 875.0,
    "hours": 48,
    "forecastStart": "2027-01-01T23:00:00+00:00",
    "forecastEnd": "2027-01-08T18:00:00+00:00",
@@ -17614,12 +17610,12 @@
    "coldPrecipMm": 1.3,
    "positiveDegreeHours": 0,
    "method": "MET Norway point forecasts; nonoverlapping precipitation intervals; cold precipitation and positive degree-hours are proxies, not snow water equivalent or melt volume.",
-   "sourceUpdatedAt": "2027-01-01T22:27:56Z",
-   "retrievedAt": "2027-01-01T23:44:39.510646+00:00"
+   "sourceUpdatedAt": "2027-01-01T23:28:40Z",
+   "retrievedAt": "2027-01-02T00:10:58.395732+00:00"
   },
   "NO5": {
    "place": "Bergen",
-   "tempNow": 0.4,
+   "tempNow": -0.4,
    "windNow": 1.3,
    "windPoint": [
     5.32,
@@ -17629,20 +17625,20 @@
    "windValidAt": "2027-01-01T23:00:00Z",
    "windVectorSource": "MET Norway Locationforecast 2.0",
    "windVectorLicense": "https://creativecommons.org/licenses/by/4.0/",
-   "tempMin": -1.8,
-   "tempMax": 1.4,
+   "tempMin": -2.1,
+   "tempMax": 1.2,
    "windMean": 1.5,
-   "heatingDegreeHours": 729.6,
+   "heatingDegreeHours": 741.9,
    "hours": 48,
    "forecastStart": "2027-01-01T23:00:00+00:00",
    "forecastEnd": "2027-01-08T18:00:00+00:00",
    "precipCoverageHours": 163,
    "precipMm": 32.9,
    "coldPrecipMm": 0.0,
-   "positiveDegreeHours": 327.4,
+   "positiveDegreeHours": 322.8,
    "method": "MET Norway point forecasts; nonoverlapping precipitation intervals; cold precipitation and positive degree-hours are proxies, not snow water equivalent or melt volume.",
-   "sourceUpdatedAt": "2027-01-01T22:27:54Z",
-   "retrievedAt": "2027-01-01T23:44:40.138646+00:00"
+   "sourceUpdatedAt": "2027-01-01T23:28:40Z",
+   "retrievedAt": "2027-01-02T00:10:59.117191+00:00"
   },
   "SE1": {
    "place": "Luleå",
@@ -17669,88 +17665,88 @@
    "positiveDegreeHours": 0,
    "method": "MET Norway point forecasts; nonoverlapping precipitation intervals; cold precipitation and positive degree-hours are proxies, not snow water equivalent or melt volume.",
    "sourceUpdatedAt": "2027-01-01T23:28:51Z",
-   "retrievedAt": "2027-01-01T23:44:40.691026+00:00"
+   "retrievedAt": "2027-01-02T00:10:59.838677+00:00"
   },
   "SE2": {
    "place": "Sundsvall",
-   "tempNow": 0.0,
-   "windNow": 5.1,
+   "tempNow": -0.3,
+   "windNow": 3.6,
    "windPoint": [
     17.31,
     62.39
    ],
-   "windFromDegrees": 55.0,
-   "windValidAt": "2027-01-01T23:00:00Z",
+   "windFromDegrees": 75.0,
+   "windValidAt": "2027-01-02T00:00:00Z",
    "windVectorSource": "MET Norway Locationforecast 2.0",
    "windVectorLicense": "https://creativecommons.org/licenses/by/4.0/",
    "tempMin": -6.3,
    "tempMax": 0.5,
    "windMean": 2.7,
-   "heatingDegreeHours": 861.1,
+   "heatingDegreeHours": 865.4,
    "hours": 48,
-   "forecastStart": "2027-01-01T23:00:00+00:00",
-   "forecastEnd": "2027-01-08T18:00:00+00:00",
-   "precipCoverageHours": 163,
-   "precipMm": 7.7,
-   "coldPrecipMm": 3.6,
+   "forecastStart": "2027-01-02T00:00:00+00:00",
+   "forecastEnd": "2027-01-09T00:00:00+00:00",
+   "precipCoverageHours": 168,
+   "precipMm": 7.0,
+   "coldPrecipMm": 2.9,
    "positiveDegreeHours": 13.1,
    "method": "MET Norway point forecasts; nonoverlapping precipitation intervals; cold precipitation and positive degree-hours are proxies, not snow water equivalent or melt volume.",
    "sourceUpdatedAt": "2027-01-01T23:28:51Z",
-   "retrievedAt": "2027-01-01T23:44:41.332583+00:00"
+   "retrievedAt": "2027-01-02T00:11:00.596051+00:00"
   },
   "SE3": {
    "place": "Stockholm",
-   "tempNow": 1.1,
-   "windNow": 3.6,
+   "tempNow": 1.3,
+   "windNow": 3.5,
    "windPoint": [
     18.07,
     59.33
    ],
-   "windFromDegrees": 202.0,
-   "windValidAt": "2027-01-01T23:00:00Z",
+   "windFromDegrees": 206.0,
+   "windValidAt": "2027-01-02T00:00:00Z",
    "windVectorSource": "MET Norway Locationforecast 2.0",
    "windVectorLicense": "https://creativecommons.org/licenses/by/4.0/",
-   "tempMin": 0.0,
+   "tempMin": -0.1,
    "tempMax": 3.1,
    "windMean": 3.3,
-   "heatingDegreeHours": 648.2,
+   "heatingDegreeHours": 649.4,
    "hours": 48,
-   "forecastStart": "2027-01-01T23:00:00+00:00",
-   "forecastEnd": "2027-01-08T18:00:00+00:00",
-   "precipCoverageHours": 163,
+   "forecastStart": "2027-01-02T00:00:00+00:00",
+   "forecastEnd": "2027-01-09T00:00:00+00:00",
+   "precipCoverageHours": 168,
    "precipMm": 7.0,
    "coldPrecipMm": 0.0,
-   "positiveDegreeHours": 212.2,
+   "positiveDegreeHours": 221.9,
    "method": "MET Norway point forecasts; nonoverlapping precipitation intervals; cold precipitation and positive degree-hours are proxies, not snow water equivalent or melt volume.",
-   "sourceUpdatedAt": "2027-01-01T23:28:51Z",
-   "retrievedAt": "2027-01-01T23:44:41.835940+00:00"
+   "sourceUpdatedAt": "2027-01-01T23:28:52Z",
+   "retrievedAt": "2027-01-02T00:11:01.328030+00:00"
   },
   "SE4": {
    "place": "Malmö",
-   "tempNow": 3.7,
-   "windNow": 2.9,
+   "tempNow": 3.4,
+   "windNow": 3.0,
    "windPoint": [
     13,
     55.6
    ],
-   "windFromDegrees": 93.0,
-   "windValidAt": "2027-01-01T23:00:00Z",
+   "windFromDegrees": 82.0,
+   "windValidAt": "2027-01-02T00:00:00Z",
    "windVectorSource": "MET Norway Locationforecast 2.0",
    "windVectorLicense": "https://creativecommons.org/licenses/by/4.0/",
-   "tempMin": 2.5,
+   "tempMin": 2.3,
    "tempMax": 3.9,
    "windMean": 3.4,
-   "heatingDegreeHours": 562.3,
+   "heatingDegreeHours": 565.0,
    "hours": 48,
-   "forecastStart": "2027-01-01T23:00:00+00:00",
-   "forecastEnd": "2027-01-08T18:00:00+00:00",
-   "precipCoverageHours": 163,
+   "forecastStart": "2027-01-02T00:00:00+00:00",
+   "forecastEnd": "2027-01-09T00:00:00+00:00",
+   "precipCoverageHours": 168,
    "precipMm": 11.2,
    "coldPrecipMm": 0,
-   "positiveDegreeHours": 547.2,
+   "positiveDegreeHours": 566.7,
    "method": "MET Norway point forecasts; nonoverlapping precipitation intervals; cold precipitation and positive degree-hours are proxies, not snow water equivalent or melt volume.",
-   "sourceUpdatedAt": "2027-01-01T22:28:12Z",
-   "retrievedAt": "2027-01-01T23:44:42.521077+00:00"
+   "sourceUpdatedAt": "2027-01-01T23:28:36Z",
+   "retrievedAt": "2027-01-02T00:11:02.102122+00:00"
   }
  },
  "gasStorage": {
@@ -17759,114 +17755,106 @@
    {
     "code": "EU",
     "name": "Europe",
-    "fullPct": 54.3,
-    "changePct": -0.08,
-    "twh": 614.5205,
-    "date": "2027-01-01"
+    "fullPct": 54.4,
+    "changePct": -0.09,
+    "twh": 615.483,
+    "date": "2026-12-31"
    },
    {
     "code": "DE",
     "name": "Germany",
-    "fullPct": 46.7,
+    "fullPct": 46.5,
     "changePct": 0.2,
-    "twh": 115.5145,
-    "date": "2027-01-01"
+    "twh": 115.0202,
+    "date": "2026-12-31"
    },
    {
     "code": "NL",
     "name": "Netherlands",
-    "fullPct": 44.1,
+    "fullPct": 44.4,
     "changePct": -0.31,
-    "twh": 63.4991,
-    "date": "2027-01-01"
+    "twh": 63.9466,
+    "date": "2026-12-31"
    },
    {
     "code": "FR",
     "name": "France",
-    "fullPct": 50.0,
-    "changePct": -0.12,
-    "twh": 61.8924,
-    "date": "2027-01-01"
+    "fullPct": 50.1,
+    "changePct": -0.07,
+    "twh": 62.0357,
+    "date": "2026-12-31"
    },
    {
     "code": "IT",
     "name": "Italy",
-    "fullPct": 67.7,
-    "changePct": -0.35,
-    "twh": 137.7697,
-    "date": "2027-01-01"
+    "fullPct": 68.1,
+    "changePct": -0.36,
+    "twh": 138.4949,
+    "date": "2026-12-31"
    },
    {
     "code": "AT",
     "name": "Austria",
-    "fullPct": 54.1,
+    "fullPct": 54.0,
     "changePct": 0.19,
-    "twh": 54.2958,
-    "date": "2027-01-01"
+    "twh": 54.101,
+    "date": "2026-12-31"
    },
    {
     "code": "BE",
     "name": "Belgium",
     "fullPct": 63.0,
-    "changePct": 0.02,
-    "twh": 4.7977,
-    "date": "2027-01-01"
+    "changePct": 0.03,
+    "twh": 4.7955,
+    "date": "2026-12-31"
    },
    {
     "code": "BG",
     "name": "Bulgaria",
-    "fullPct": 51.0,
-    "changePct": -0.44,
-    "twh": 3.5779,
-    "date": "2027-01-01"
+    "fullPct": 51.4,
+    "changePct": -0.45,
+    "twh": 3.6092,
+    "date": "2026-12-31"
    },
    {
     "code": "CZ",
     "name": "Czechia",
-    "fullPct": 49.4,
-    "changePct": -0.12,
-    "twh": 22.3935,
-    "date": "2027-01-01"
-   },
-   {
-    "code": "ES",
-    "name": "Spain",
-    "fullPct": 67.3,
-    "changePct": 0.0,
-    "twh": 24.1187,
-    "date": "2027-01-01"
+    "fullPct": 49.5,
+    "changePct": -0.14,
+    "twh": 22.4508,
+    "date": "2026-12-31"
    },
    {
     "code": "HR",
     "name": "Croatia",
-    "fullPct": 44.2,
-    "changePct": -0.47,
-    "twh": 2.1075,
-    "date": "2027-01-01"
+    "fullPct": 44.6,
+    "changePct": -0.46,
+    "twh": 2.1298,
+    "date": "2026-12-31"
    },
    {
     "code": "HU",
     "name": "Hungary",
     "fullPct": 60.4,
-    "changePct": -0.01,
-    "twh": 41.1419,
-    "date": "2027-01-01"
+    "changePct": 0.0,
+    "twh": 41.1436,
+    "date": "2026-12-31"
    },
    {
     "code": "LV",
     "name": "Latvia",
     "fullPct": 45.6,
-    "changePct": 0.0,
-    "twh": 11.1409,
-    "date": "2027-01-01"
+    "changePct": -0.1,
+    "twh": 11.1408,
+    "date": "2026-12-31"
    },
    {
     "code": "PL",
     "name": "Poland",
-    "fullPct": 80.9,
-    "changePct": -0.07,
-    "twh": 29.8199,
-    "date": "2027-01-01"
+    "fullPct": 81.0,
+    "changePct": 0.0,
+    "twh": 29.8434,
+    "date": "2026-12-31"
    },
    {
     "code": "PT",
@@ -17874,15 +17862,15 @@
     "fullPct": 95.5,
     "changePct": 0.0,
     "twh": 3.4097,
-    "date": "2027-01-01"
+    "date": "2026-12-31"
    },
    {
     "code": "RO",
     "name": "Romania",
-    "fullPct": 60.9,
+    "fullPct": 61.4,
     "changePct": -0.53,
-    "twh": 20.6086,
-    "date": "2027-01-01"
+    "twh": 20.7887,
+    "date": "2026-12-31"
    },
    {
     "code": "SE",
@@ -17890,18 +17878,27 @@
     "fullPct": 90.5,
     "changePct": 0.0,
     "twh": 0.0751,
-    "date": "2027-01-01"
+    "date": "2026-12-31"
    },
    {
     "code": "SK",
     "name": "Slovakia",
-    "fullPct": 32.6,
+    "fullPct": 32.7,
     "changePct": -0.07,
-    "twh": 12.3417,
-    "date": "2027-01-01"
+    "twh": 12.3679,
+    "date": "2026-12-31"
+   },
+   {
+    "code": "ES",
+    "name": "Spain",
+    "fullPct": 67.3,
+    "changePct": 0.0,
+    "twh": 24.1187,
+    "date": "2027-01-01",
+    "stale": true
    }
   ],
-  "status": "ok"
+  "status": "partial_or_stale"
  },
  "publication": {
   "policy": "v90.1_open_projection",
