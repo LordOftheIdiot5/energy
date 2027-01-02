@@ -864,7 +864,7 @@
     if (st.base === 'satellite' && z >= S2.from) t = z >= end ? 'No satellite picture this close.' + (sharp || simulated() ? '' : ' The sharper pictures do not answer now.')
       : sharp && s2.seen ? 'Satellite pictures from 2016' + (z >= soft ? `, coarse this close: one dot is ${S2.dot}.` : '') : sharp && s2.slow ? 'The sharper pictures are slow to come. Until then this one is coarse.'
       : !sharp && !simulated() ? `The sharper pictures do not answer now. This one is coarse: one dot is ${SAT.dot}.` : z >= soft ? `The satellite picture is coarse here: one dot is ${SAT.dot}.` : '';
-    const s = n.querySelector('span'); if (s.textContent !== t) s.textContent = t; n.querySelector('button').hidden = z < soft || st.base !== 'satellite'; n.querySelector('small').hidden = !(sharp && s2.seen && t && z < end); if (n.hidden !== !t) { n.hidden = !t; tidy(); }
+    n.classList.toggle('wm-away', st.base !== 'satellite'); const s = n.querySelector('span'); if (s.textContent !== t) s.textContent = t; n.querySelector('button').hidden = z < soft || st.base !== 'satellite'; n.querySelector('small').hidden = !(sharp && s2.seen && t && z < end); if (n.hidden !== !t) { n.hidden = !t; tidy(); }
   }
   function setProj(p) {
     st.proj = p; setTimeout(rim);
