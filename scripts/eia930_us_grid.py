@@ -40,6 +40,25 @@ def value(s):
     n=float(s.replace(",",""))
     if not math.isfinite(n) or abs(n)>2e6:raise ValueError("numeric bounds")
     return int(n) if n.is_integer() else n
+def earlier_url(now,window_days=14):
+    """EIA starts a new file on 1 January and 1 July. For the first weeks the days we show also stand in the file before; None when one file is enough."""
+    url=url_for(now.date()-timedelta(days=window_days+2))
+    return url if url!=url_for(now.date()-timedelta(days=1)) else None
+def join(earlier,raw,now,window_days=14):
+    """The last days of the earlier file, then the whole current file. Rows are taken as they are; only columns that both files have are kept."""
+    readers=[csv.DictReader(io.StringIO(x.decode("utf-8-sig"),newline="")) for x in (earlier,raw)]
+    heads=[r.fieldnames or [] for r in readers]
+    for h in heads:
+        if len(set(h))!=len(h) or not set(COLS.values())<=set(h):raise ValueError("EIA balance header mismatch: "+json.dumps(h))
+    fields=[h for h in heads[1] if h in heads[0]]
+    out=io.StringIO(newline="");w=csv.writer(out,lineterminator="\n");w.writerow(fields)
+    begin=datetime.combine(now.date()-timedelta(days=window_days+2),datetime.min.time(),timezone.utc)
+    for n,reader in enumerate(readers):
+        for i,r in enumerate(reader,1):
+            if i>MAX_ROWS:raise ValueError("row cap")
+            if None in r or any(r[k] is None for k in fields):raise ValueError("row width")
+            if n or time_utc(r[COLS["time"]])>begin:w.writerow([r[k] for k in fields])
+    return out.getvalue().encode("utf-8")
 def normalize(raw,now,window_days=14):
     reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig"),newline=""))
     headers=reader.fieldnames or []
@@ -104,6 +123,8 @@ def summarize(raw,now,source_url):
 
 def validate_public(d):
     """Validate the bounded derived snapshot before the allowlisted site build."""
+    x=d.get("earlierSource")            # only in the first weeks of a half-year, when the days also come from the file before
+    if x is not None and (set(x)!={"url","sha256"} or x["url"]!=earlier_url(datetime.fromisoformat(d["retrievedAt"])) or not re.fullmatch(r"[0-9a-f]{64}",x["sha256"])):raise ValueError("US grid earlier source")
     if d.get("schemaVersion")!=1 or d.get("source")!="U.S. Energy Information Administration, Form EIA-930" or d.get("methodologyUrl")!=SOURCE or d.get("rightsUrl")!=RIGHTS or d.get("dataStatus")!="preliminary_reported_values" or d.get("units")!={"hourly":"MW","dailyEnergy":"MWh"} or not re.fullmatch(r"[a-f0-9]{64}",d.get("sourceSha256","")):raise ValueError("US grid provenance")
     day=date.fromisoformat(d["date"]);retrieved=datetime.fromisoformat(d["retrievedAt"])
     if retrieved.tzinfo is None or retrieved.utcoffset()!=timedelta(0) or not 1<=(retrieved.date()-day).days<=7 or d["sourceUrl"]!=url_for(retrieved.date()-timedelta(days=1)):raise ValueError("US grid date provenance")
@@ -211,7 +232,12 @@ def main():
     p=argparse.ArgumentParser();p.add_argument("--out",required=True);p.add_argument("--fuel-audit");a=p.parse_args()
     now=datetime.now(timezone.utc)
     url=url_for(now.date()-timedelta(days=1))
-    raw=fetch(url);doc=summarize(raw,now,url);validate_public(doc)
+    raw=fetch(url);before=earlier_url(now);current=hashlib.sha256(raw).hexdigest();extra=None
+    if before:
+        earlier=fetch(before);extra={"url":before,"sha256":hashlib.sha256(earlier).hexdigest()};raw=join(earlier,raw,now)
+    doc=summarize(raw,now,url);doc["sourceSha256"]=current      # the file EIA publishes, not our joined copy
+    if extra:doc["earlierSource"]=extra
+    validate_public(doc)
     try:
         doc['renewableGeneration']=renewable_projection(raw,doc)
         validate_public(doc)
