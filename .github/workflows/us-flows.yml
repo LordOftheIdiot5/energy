@@ -1,0 +1,35 @@
+name: US power flows
+# Makes data/us-flows-v1.json from EIA's open file and keeps it as an artifact. No schedule and no write access: nothing is published.
+on:
+  pull_request:
+    paths:
+      - 'scripts/eia930_us_flows.py'
+      - 'tests/test_eia930_us_flows.py'
+      - '.github/workflows/us-flows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: us-flows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_eia930_us_flows.py -v
+      - run: python scripts/eia930_us_flows.py --out data/us-flows-v1.json
+      - name: The made file passes its own test
+        run: python -m unittest discover -s tests -p test_eia930_us_flows.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: us-flows
+          path: data/us-flows-v1.json
+          retention-days: 14
+          if-no-files-found: error
