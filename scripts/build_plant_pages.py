@@ -15,6 +15,15 @@ def val(v,unit=""):
 def read(root,path):return json.loads((root/"data"/path).read_text(encoding="utf-8"))
 def page(title,description,canonical,body):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><script>try{{const t=localStorage.getItem('nl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}}catch{{}}</script><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)} | Nordl Energy</title><meta name="description" content="{e(description)}"><link rel="canonical" href="{e(canonical)}"><link rel="icon" href="/brand/energy-mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/asset-pages.css"><link rel="stylesheet" href="/brand/energy-brand.css?v=903a"><meta name="color-scheme" content="dark light"></head><body><header><a class="energy-brand energy-static-brand" href="/" aria-label="Nordl Energy home"><img class="energy-brand-icon" src="/brand/energy-mark.svg" width="48" height="48" alt=""/><span class="energy-brand-name"><strong>NORDL</strong><b>ENERGY</b></span></a><nav><a href="/#prices">Power prices</a><a href="/#plants">Interactive maps</a><a href="/plants/">Plant directory</a><a href="/#datasets">Datasets</a><a href="/data-coverage/">Data coverage</a></nav></header><main>{body}</main><footer>Nordl Energy · Source-attributed research, not a live generation or investment forecast. <a href="/#sources">Sources and rights</a><p>Contact Nordl: <a href="mailto:vidar@nordl.dev">Email</a> · <a href="https://t.me/NordlOfficial" rel="noopener noreferrer">Telegram</a> · <a href="https://github.com/LordOftheIdiot5" rel="noopener noreferrer">GitHub</a></p></footer></body></html>"""
+def pages(root):
+    """The site's own pages for the sitemap: every page that names itself as its fixed address. A page marked noindex, or one that has
+    given its address to another page, stays out. It reads and never raises: the sitemap must not be able to stop the site."""
+    found=[]
+    for p in sorted(root.glob("*.html")):
+        head=p.read_text(encoding="utf-8",errors="replace").split("</head",1)[0]
+        url=BASE+"/"+("" if p.name=="index.html" else p.name)
+        if f'<link rel="canonical" href="{url}"' in head and not re.search(r'<meta name="robots"[^>]*noindex',head):found.append(url)
+    return found
 def generate(root):
     data=read(root,"hydro-plants-v1.json")
     if data.get("schema_version")!=1 or not isinstance(data.get("rows"),list) or not str(data.get("source","")).startswith("https://api.nve.no/"):raise ValueError("Invalid NVE register")
@@ -38,6 +47,7 @@ def generate(root):
     urls.append(coverage(root,BASE,page,e))
     overview=f'<h1>Power plant directory</h1><p>Two source-attributed registers; source records are not deduplicated physical assets.</p><section><h2>Norwegian NVE register</h2><p>{len(seen):,} retrieved plant records</p><a class="action" href="/plants/norway/">Norwegian hydro plants</a></section><section><h2>European WRI archive</h2><p>{europe_count:,} historical records from the 2021 release, organized by country</p><a class="action" href="/plants/europe/">European plant archive</a></section>'
     (root/"plants"/"index.html").write_text(page("Power plant directory","Norwegian NVE and European historical WRI plant directories",BASE+"/plants/",overview),encoding="utf-8")
+    urls+=[u for u in pages(root) if u not in urls]
     (root/"sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{xml(u)}</loc></url>' for u in urls)+'</urlset>\n',encoding="utf-8")
     print("Crawlable NVE profiles:",len(seen),"sitemap URLs:",len(urls));return len(seen)
 if __name__=="__main__":
