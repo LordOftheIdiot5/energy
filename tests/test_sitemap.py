@@ -11,7 +11,6 @@ from build_plant_pages import BASE, pages
 from build_public_site import SITE
 
 OLD = {"power-map.html", "solar-wind.html", "grid-supply.html"}     # these only lead to the pages that took over
-HIDDEN = {"us-grid.html", "transformers.html"}                      # marked noindex
 PUBLIC = sorted(f for f in SITE if f.endswith(".html") and "/" not in f)
 
 
@@ -26,7 +25,7 @@ class Sitemap(unittest.TestCase):
 
     def test_the_pages_that_may_be_found(self):
         found = {u.rsplit("/", 1)[1] or "index.html" for u in pages(ROOT)}
-        self.assertEqual(found & set(PUBLIC), set(PUBLIC) - OLD - HIDDEN)
+        self.assertEqual(found & set(PUBLIC), set(PUBLIC) - OLD)
         self.assertGreater(len(found), 25)
 
     def test_what_stays_out(self):
