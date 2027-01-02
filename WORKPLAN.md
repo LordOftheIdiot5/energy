@@ -153,6 +153,7 @@ Owner OK, 21 Dec 2026 ("ok follow your plan"). `scripts/europe_grid.py` moves ou
 ## 21 December 2026 - European gas flows from ENTSOG (candidate)
 
 New provider, approved by the owner on 21 Dec 2026 after reading ENTSOG's Transparency Platform terms (LAG0689-26, Rev. 3, 10 Nov 2026, Art. 5: download, storage and good-faith re-use allowed; any quote gives `ENTSOG TP [DD-MM-YYYY] https://transparency.entsog.eu/` and must not suggest ENTSOG endorsement). `scripts/entsog_flows.py`, run inside the existing `fetch.py` at most every 6 h (no new schedule, no key), makes one request for the last 31 gas days of aggregated physical flows and writes `data/entsog-gas-flows-v1.json`.
+- ENTSOG terms obligations: credit `ENTSOG TP [DD-MM-YYYY] https://transparency.entsog.eu/` wherever the data is shown, never imply ENTSOG endorsement, no use in advertising (Art. 6(b)). ENTSOG may ask for usage statistics at least yearly (Art. 5.3).
 - For 26 countries per gas day, in GWh: production, LNG send-out, storage withdrawal and injection, final consumers, distribution, and imports and exports by neighbouring zone. Flows between zones of the same country (UK-IUK, PL-YAMAL) are not counted as imports. Gas days still running are left out.
 - A point without a value makes that day's total null. Unmapped connections go to `otherEntry`/`otherExit`. Each country carries `latestGasDay`, because some TSOs report a day later.
 - `build_public_site.py` validates and publishes the file when present. Not yet shown on a page.
