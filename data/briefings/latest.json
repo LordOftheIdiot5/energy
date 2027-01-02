@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
- "date": "2027-01-01",
- "generated": "2027-01-01T20:33:19Z",
+ "date": "2027-01-02",
+ "generated": "2027-01-02T06:26:32Z",
  "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
  "stories": [
   {
@@ -13,7 +13,7 @@
    "source": "Source: IMF PortWatch (portwatch.imf.org), estimates from AIS ship positions, adapted by Nordl",
    "sourceUrl": "https://portwatch.imf.org/",
    "asOf": "2026-12-27",
-   "ageNote": "as of 27 Dec · 5 d ago",
+   "ageNote": "as of 27 Dec · 6 d ago",
    "estimate": true,
    "link": {
     "href": "#overview",
@@ -64,50 +64,45 @@
    "rank": 1
   },
   {
-   "type": "negative_prices",
+   "type": "reservoirs",
    "topic": "power",
-   "score": 2.8,
-   "title": "Power below zero in 1 zone on 1 Jan",
-   "detail": "Poland reaches −€10.0/MWh at 10:00 UTC and stays below zero for 2 h in the day-ahead market.",
-   "source": "Day-ahead prices: ENTSO-E Transparency Platform",
-   "sourceUrl": "https://stocks.nordl.dev/data/entsoe-prices-v1.json",
-   "asOf": "2027-01-01",
-   "ageNote": null,
+   "score": 2.665,
+   "title": "Norway's reservoirs 57.4% full, 10.7 points below normal",
+   "detail": "In week 52 Norway's reservoirs hold 50.2 TWh. Normal for the week is 68.0%, NVE's own median; NO2 is furthest off at 45.4% (median 72.1%).",
+   "source": "NVE reservoir statistics (magasinstatistikk)",
+   "sourceUrl": "https://biapi.nve.no/magasinstatistikk/",
+   "asOf": "2026-12-27",
+   "ageNote": "as of 27 Dec · 6 d ago",
    "estimate": false,
    "link": {
-    "href": "#overview",
-    "view": "europe",
-    "layer": "price",
-    "hour": "2027-01-01T10:00:00Z",
-    "label": "Price map at 10:00 UTC"
+    "href": "#hydro",
+    "label": "Hydro reservoirs"
    },
-   "zones": [
-    "PL"
-   ],
-   "value": -9.99,
+   "value": 57.36,
+   "normal": 68.02,
+   "week": 52,
    "rank": 2
   },
   {
    "type": "price_low",
    "topic": "power",
-   "score": 2.693,
-   "title": "Italy north power at €150/MWh, the lowest since our records began on 17 Nov 2026",
-   "detail": "The day-ahead average for 1 Jan is €150/MWh against a 30-day normal of €219/MWh; the cheapest hour is €95/MWh at 09:00 UTC.",
+   "score": 1.531,
+   "title": "Italy north power at €152/MWh, 29% below normal",
+   "detail": "The day-ahead average for 2 Jan is €152/MWh against a 30-day normal of €215/MWh; the cheapest hour is €124/MWh at 00:00 UTC.",
    "source": "Day-ahead prices: ENTSO-E Transparency Platform",
    "sourceUrl": "https://stocks.nordl.dev/data/entsoe-prices-v1.json",
-   "asOf": "2027-01-01",
+   "asOf": "2027-01-02",
    "ageNote": null,
    "estimate": false,
    "link": {
     "href": "#overview",
     "view": "europe",
     "layer": "price",
-    "label": "Price map at 09:00 UTC",
-    "hour": "2027-01-01T09:00:00Z"
+    "label": "Price map at 00:00 UTC",
+    "hour": "2027-01-02T00:00:00Z"
    },
    "spark": {
     "values": [
-     262.78,
      327.7,
      320.6,
      244.72,
@@ -137,29 +132,30 @@
      191.97,
      190.36,
      171.99,
-     150.42
+     150.42,
+     151.79
     ],
-    "normal": 218.86,
+    "normal": 215.11,
     "unit": "€/MWh",
-    "from": "2026-12-02",
-    "to": "2027-01-01"
+    "from": "2026-12-03",
+    "to": "2027-01-02"
    },
    "zone": "IT-North",
-   "value": 150.42,
-   "normal": 218.86,
-   "record": true,
+   "value": 151.79,
+   "normal": 215.11,
+   "record": false,
    "rank": 3
   },
   {
    "type": "gas_storage",
    "topic": "gas",
-   "score": 1.063,
-   "title": "EU gas storage 54.4% full, drawing down slower than usual",
-   "detail": "On gas day 31 Dec Europe's storage changed by −0.09 points to 54.4% (615 TWh); the 30-day average change is −0.33 points a day.",
+   "score": 1.039,
+   "title": "EU gas storage 54.3% full, drawing down slower than usual",
+   "detail": "On gas day 1 Jan Europe's storage changed by −0.08 points to 54.3% (615 TWh); the 30-day average change is −0.32 points a day.",
    "source": "GIE AGSI",
    "sourceUrl": "https://agsi.gie.eu/",
-   "asOf": "2026-12-31",
-   "ageNote": "as of 31 Dec · 44 h ago",
+   "asOf": "2027-01-01",
+   "ageNote": "as of 1 Jan · 30 h ago",
    "estimate": false,
    "link": {
     "href": "#overview",
@@ -170,7 +166,6 @@
    },
    "spark": {
     "values": [
-     -0.59,
      -0.62,
      -0.77,
      -0.64,
@@ -200,48 +195,43 @@
      -0.1,
      -0.13,
      -0.11,
-     -0.09
+     -0.09,
+     -0.08
     ],
-    "normal": -0.332,
+    "normal": -0.316,
     "unit": "points a day",
-    "from": "2026-12-01",
-    "to": "2026-12-31"
+    "from": "2026-12-02",
+    "to": "2027-01-01"
    },
-   "value": -0.09,
-   "normal": -0.332,
+   "value": -0.08,
+   "normal": -0.316,
    "rank": 4
   },
   {
    "type": "tomorrow",
    "topic": "tomorrow",
    "score": 0.0,
-   "title": "Tomorrow in Norway and Sweden: €32/MWh to €166/MWh",
-   "detail": "Day-ahead averages for 2 Jan run from Norway NO4 at €32/MWh to Norway NO3 at €166/MWh, whose dearest hour is €188/MWh at 17:00 UTC; across these 9 zones that is 20% above today.",
-   "source": "Day-ahead prices: Hva koster strømmen (Nord Pool)",
-   "sourceUrl": "https://www.hvakosterstrommen.no/api/v1/prices/2027/01-02_NO3.json",
-   "asOf": "2027-01-02",
+   "title": "Tomorrow's prices come after the noon auction",
+   "detail": "Day-ahead prices for 3 Jan are published around 12:45 CET; this briefing adds them at 12:50 UTC.",
+   "source": "Nord Pool day-ahead auction",
+   "sourceUrl": null,
+   "asOf": null,
    "ageNote": null,
    "estimate": false,
    "link": {
     "href": "#day",
     "label": "Hourly prices"
    },
-   "zones": [
-    "NO1",
-    "NO2",
-    "NO3",
-    "NO4",
-    "NO5",
-    "SE1",
-    "SE2",
-    "SE3",
-    "SE4"
-   ],
-   "value": 165.69,
+   "pending": true,
    "rank": 5
   }
  ],
- "skipped": [],
+ "skipped": [
+  {
+   "type": "negative_prices",
+   "reason": "no prices below zero"
+  }
+ ],
  "candidates": [
   {
    "type": "chokepoint",
@@ -250,28 +240,28 @@
    "title": "Strait of Hormuz: 17 transits in a week, against 420 a year ago"
   },
   {
-   "type": "negative_prices",
-   "topic": "power",
-   "score": 2.8,
-   "title": "Power below zero in 1 zone on 1 Jan"
-  },
-  {
-   "type": "price_low",
-   "topic": "power",
-   "score": 2.693,
-   "title": "Italy north power at €150/MWh, the lowest since our records began on 17 Nov 2026"
-  },
-  {
    "type": "reservoirs",
    "topic": "power",
    "score": 2.665,
    "title": "Norway's reservoirs 57.4% full, 10.7 points below normal"
   },
   {
+   "type": "price_low",
+   "topic": "power",
+   "score": 1.531,
+   "title": "Italy north power at €152/MWh, 29% below normal"
+  },
+  {
    "type": "gas_storage",
    "topic": "gas",
-   "score": 1.063,
-   "title": "EU gas storage 54.4% full, drawing down slower than usual"
+   "score": 1.039,
+   "title": "EU gas storage 54.3% full, drawing down slower than usual"
+  },
+  {
+   "type": "lng",
+   "topic": "gas",
+   "score": 1.032,
+   "title": "LNG into Europe at 4,931 GWh a day, 11% below normal"
   },
   {
    "type": "brent",
@@ -284,12 +274,6 @@
    "topic": "oil",
    "score": 0.892,
    "title": "US crude stocks rose 5.0 million barrels"
-  },
-  {
-   "type": "lng",
-   "topic": "gas",
-   "score": 0.615,
-   "title": "LNG into Europe at 5,181 GWh a day, 6% below normal"
   }
  ]
 }

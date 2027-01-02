@@ -1,0 +1,279 @@
+{
+ "schemaVersion": 1,
+ "date": "2027-01-02",
+ "generated": "2027-01-02T06:26:32Z",
+ "method": "Scored against each series' own normal; written from fixed templates, no AI model.",
+ "stories": [
+  {
+   "type": "chokepoint",
+   "topic": "world",
+   "score": 4.0,
+   "title": "Strait of Hormuz: 17 transits in a week, against 420 a year ago",
+   "detail": "IMF PortWatch estimates 17 ship transits (4 tankers) from 21 Dec to 27 Dec, from AIS ship positions; the same week a year earlier had 420.",
+   "source": "Source: IMF PortWatch (portwatch.imf.org), estimates from AIS ship positions, adapted by Nordl",
+   "sourceUrl": "https://portwatch.imf.org/",
+   "asOf": "2026-12-27",
+   "ageNote": "as of 27 Dec · 6 d ago",
+   "estimate": true,
+   "link": {
+    "href": "#overview",
+    "scroll": "ov2w-choke",
+    "label": "Chokepoints"
+   },
+   "spark": {
+    "values": [
+     2,
+     3,
+     7,
+     1,
+     1,
+     6,
+     0,
+     2,
+     2,
+     8,
+     1,
+     12,
+     1,
+     1,
+     2,
+     1,
+     5,
+     1,
+     2,
+     7,
+     2,
+     6,
+     3,
+     3,
+     2,
+     2,
+     1,
+     4,
+     2,
+     3
+    ],
+    "normal": 60.0,
+    "unit": "transits a day",
+    "from": null,
+    "to": "2026-12-27"
+   },
+   "value": 17,
+   "normal": 420.0,
+   "chokepoint": "Strait of Hormuz",
+   "rank": 1
+  },
+  {
+   "type": "reservoirs",
+   "topic": "power",
+   "score": 2.665,
+   "title": "Norway's reservoirs 57.4% full, 10.7 points below normal",
+   "detail": "In week 52 Norway's reservoirs hold 50.2 TWh. Normal for the week is 68.0%, NVE's own median; NO2 is furthest off at 45.4% (median 72.1%).",
+   "source": "NVE reservoir statistics (magasinstatistikk)",
+   "sourceUrl": "https://biapi.nve.no/magasinstatistikk/",
+   "asOf": "2026-12-27",
+   "ageNote": "as of 27 Dec · 6 d ago",
+   "estimate": false,
+   "link": {
+    "href": "#hydro",
+    "label": "Hydro reservoirs"
+   },
+   "value": 57.36,
+   "normal": 68.02,
+   "week": 52,
+   "rank": 2
+  },
+  {
+   "type": "price_low",
+   "topic": "power",
+   "score": 1.531,
+   "title": "Italy north power at €152/MWh, 29% below normal",
+   "detail": "The day-ahead average for 2 Jan is €152/MWh against a 30-day normal of €215/MWh; the cheapest hour is €124/MWh at 00:00 UTC.",
+   "source": "Day-ahead prices: ENTSO-E Transparency Platform",
+   "sourceUrl": "https://stocks.nordl.dev/data/entsoe-prices-v1.json",
+   "asOf": "2027-01-02",
+   "ageNote": null,
+   "estimate": false,
+   "link": {
+    "href": "#overview",
+    "view": "europe",
+    "layer": "price",
+    "label": "Price map at 00:00 UTC",
+    "hour": "2027-01-02T00:00:00Z"
+   },
+   "spark": {
+    "values": [
+     327.7,
+     320.6,
+     244.72,
+     240.07,
+     255.81,
+     255.47,
+     244.6,
+     243.28,
+     235.28,
+     217.55,
+     210.33,
+     235.34,
+     231.23,
+     240.03,
+     220.39,
+     202.08,
+     187.56,
+     188.81,
+     197.26,
+     187.97,
+     191.1,
+     184.35,
+     175.86,
+     153.95,
+     176.64,
+     180.7,
+     191.97,
+     190.36,
+     171.99,
+     150.42,
+     151.79
+    ],
+    "normal": 215.11,
+    "unit": "€/MWh",
+    "from": "2026-12-03",
+    "to": "2027-01-02"
+   },
+   "zone": "IT-North",
+   "value": 151.79,
+   "normal": 215.11,
+   "record": false,
+   "rank": 3
+  },
+  {
+   "type": "gas_storage",
+   "topic": "gas",
+   "score": 1.039,
+   "title": "EU gas storage 54.3% full, drawing down slower than usual",
+   "detail": "On gas day 1 Jan Europe's storage changed by −0.08 points to 54.3% (615 TWh); the 30-day average change is −0.32 points a day.",
+   "source": "GIE AGSI",
+   "sourceUrl": "https://agsi.gie.eu/",
+   "asOf": "2027-01-01",
+   "ageNote": "as of 1 Jan · 30 h ago",
+   "estimate": false,
+   "link": {
+    "href": "#overview",
+    "view": "europe",
+    "layer": "gas",
+    "scroll": "ov2-gas",
+    "label": "Gas chart"
+   },
+   "spark": {
+    "values": [
+     -0.62,
+     -0.77,
+     -0.64,
+     -0.56,
+     -0.54,
+     -0.7,
+     -0.66,
+     -0.54,
+     -0.42,
+     -0.39,
+     -0.35,
+     -0.23,
+     -0.35,
+     -0.31,
+     -0.27,
+     -0.33,
+     -0.34,
+     -0.14,
+     -0.17,
+     -0.3,
+     -0.29,
+     -0.17,
+     0.0,
+     0.05,
+     0.04,
+     -0.04,
+     -0.1,
+     -0.13,
+     -0.11,
+     -0.09,
+     -0.08
+    ],
+    "normal": -0.316,
+    "unit": "points a day",
+    "from": "2026-12-02",
+    "to": "2027-01-01"
+   },
+   "value": -0.08,
+   "normal": -0.316,
+   "rank": 4
+  },
+  {
+   "type": "tomorrow",
+   "topic": "tomorrow",
+   "score": 0.0,
+   "title": "Tomorrow's prices come after the noon auction",
+   "detail": "Day-ahead prices for 3 Jan are published around 12:45 CET; this briefing adds them at 12:50 UTC.",
+   "source": "Nord Pool day-ahead auction",
+   "sourceUrl": null,
+   "asOf": null,
+   "ageNote": null,
+   "estimate": false,
+   "link": {
+    "href": "#day",
+    "label": "Hourly prices"
+   },
+   "pending": true,
+   "rank": 5
+  }
+ ],
+ "skipped": [
+  {
+   "type": "negative_prices",
+   "reason": "no prices below zero"
+  }
+ ],
+ "candidates": [
+  {
+   "type": "chokepoint",
+   "topic": "world",
+   "score": 4.0,
+   "title": "Strait of Hormuz: 17 transits in a week, against 420 a year ago"
+  },
+  {
+   "type": "reservoirs",
+   "topic": "power",
+   "score": 2.665,
+   "title": "Norway's reservoirs 57.4% full, 10.7 points below normal"
+  },
+  {
+   "type": "price_low",
+   "topic": "power",
+   "score": 1.531,
+   "title": "Italy north power at €152/MWh, 29% below normal"
+  },
+  {
+   "type": "gas_storage",
+   "topic": "gas",
+   "score": 1.039,
+   "title": "EU gas storage 54.3% full, drawing down slower than usual"
+  },
+  {
+   "type": "lng",
+   "topic": "gas",
+   "score": 1.032,
+   "title": "LNG into Europe at 4,931 GWh a day, 11% below normal"
+  },
+  {
+   "type": "brent",
+   "topic": "oil",
+   "score": 1.029,
+   "title": "Brent at $88.09, 5% below its 30-day average"
+  },
+  {
+   "type": "us_crude",
+   "topic": "oil",
+   "score": 0.892,
+   "title": "US crude stocks rose 5.0 million barrels"
+  }
+ ]
+}
