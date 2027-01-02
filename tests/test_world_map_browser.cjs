@@ -79,7 +79,7 @@ function offered(eg, now) {
       const up = () => p.waitForFunction(() => window.__wm && window.__wm.getLayer('models3d') && document.querySelector('[data-reset]'), null, {timeout: 60000});
       await p.goto(base + 'map.html'); await up(); await p.waitForTimeout(1500);
       assert.deepEqual(await mine(), ['grid', 'plants']);
-      assert.deepEqual(asked.filter(u => /\/data\/(?!world-map\/tiles-v1)/.test(u)), [], 'no layer data before it is asked for');
+      assert.deepEqual(asked.filter(u => /\/data\/(?!world-map\/tiles-v1|atlas-world-(land|borders)-)/.test(u)), [], 'no layer data before it is asked for');
       assert.ok(asked.filter(u => /\/fonts\//.test(u)).length <= 5, 'fonts ' + asked.filter(u => /\/fonts\//.test(u)).length);
       if (width < 760) await p.locator('.wm-panel-toggle').click();
       // a ready-made view takes the place of the one before; what the visitor ticked stays; all can be cleared, one can be removed, and the device remembers it

@@ -47,6 +47,8 @@ const onPage = () => {
         const l = m.querySourceFeatures('price').filter(f => 'eur' in f.properties).map(f => f.properties), has = z => l.some(x => x.zone === z); return has('FI') && has('SE3') && l.map(x => x.zone + ' ' + x.label + ' ' + x.src).sort().filter((x, i, a) => x !== a[i - 1]); }, null, { timeout: 60000 })).jsonValue();
       assert.deepEqual(shown, ['FI €91 first', 'SE3 €92 second'], 'one price a zone');
       assert.equal(await p.locator('.wm-row[data-on=price] .wm-n').textContent(), '2');
+      // when OpenFreeMap is slow the map starts on simple outlines, without numbers: what is measured here needs its letters
+      await p.waitForFunction(() => window.__wm.getSource('openmaptiles') && document.querySelector('#wmSat').hidden && window.__wm.getLayer('price-label'), null, { timeout: 60000 });
       for (const theme of ['dark', 'relief']) {
         if (theme !== 'dark') { await p.evaluate(() => { window.__styled = false; window.__wm.once('style.load', () => { window.__styled = true; }); }); await p.locator('[data-base=relief]').click(); await p.waitForFunction(() => window.__styled, null, { timeout: 60000 }); }      // a new style builds the layers again
         await p.waitForFunction(() => window.__wm && window.__wm.getLayer('price-label') && window.__wm.getSource('price'), null, { timeout: 60000 });

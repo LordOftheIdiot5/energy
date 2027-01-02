@@ -176,6 +176,7 @@ button, input, select { font: inherit; color: inherit; }
 .wm-timed .wm-sat { bottom: 100px; }
 @media (max-width: 760px), (max-width: 1020px) and (max-height: 500px) and (pointer: coarse) {
   .wm-sat, .wm-closed .wm-sat, .wm-timed .wm-sat { left: 10px; right: 62px; bottom: 12px; margin: 0; }
+  .wm-detail .wm-sat.wm-away { display: none; }   /* the map is low while details are open: the line about the background comes back after them */
   /* a finger needs about 40 pixels; the bars keep their height */
   .wm-top { padding-block: 5px; }
   .wm-top .wm-btn, .wm-mode button, .wm-sat .wm-btn { min-height: 38px; }
