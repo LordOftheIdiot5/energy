@@ -846,7 +846,8 @@
   const s2 = { off: 0, seen: false, slow: false, miss: 0, wait: 0, quit: 0 }, s2On = () => st.base === 'satellite' && Date.now() > s2.off && !simulated();
   const baseStyle = () => { const b = BASES[st.base]; if (st.base !== 'satellite' || Date.now() > s2.off) return b; const { s2: _, ...sources } = b.sources; return { ...b, sources, layers: b.layers.filter(l => l.id !== 's2') }; };
   // the background as chosen; what the map says while it does not come is shown in the same place as the notes on the satellite picture (map-start.js)
-  let back = null, away = '';
+  // on a phone it waits until the credits have had their first seconds: both stand in the same place
+  let back = null, away = '', credits = false;
   const drawBase = (options = {}) => { const s = baseStyle(); back.show(s, typeof s === 'string' ? options : { ...options, transformStyle: latin }); };
   const s2Calm = () => { clearTimeout(s2.wait); clearTimeout(s2.quit); s2.wait = s2.quit = 0; };
   function s2Stop() { s2Calm(); if (!map.getSource('s2')) return; s2.off = Date.now() + 600000; if (map.getLayer('s2')) map.removeLayer('s2'); map.removeSource('s2'); satNote(); }
@@ -859,7 +860,7 @@
   }
   function satNote() {
     const n = $('#wmSat'), z = map.getZoom(), sharp = s2On(), end = sharp ? S2.end : SAT.end, soft = sharp && s2.seen ? S2.soft : SAT.soft;
-    let t = st.base === 'satellite' ? '' : away;
+    let t = st.base === 'satellite' || credits ? '' : away;
     if (st.base === 'satellite' && z >= S2.from) t = z >= end ? 'No satellite picture this close.' + (sharp || simulated() ? '' : ' The sharper pictures do not answer now.')
       : sharp && s2.seen ? 'Satellite pictures from 2016' + (z >= soft ? `, coarse this close: one dot is ${S2.dot}.` : '') : sharp && s2.slow ? 'The sharper pictures are slow to come. Until then this one is coarse.'
       : !sharp && !simulated() ? `The sharper pictures do not answer now. This one is coarse: one dot is ${SAT.dot}.` : z >= soft ? `The satellite picture is coarse here: one dot is ${SAT.dot}.` : '';
@@ -914,12 +915,12 @@
     // full height, and the browser reports no change afterwards because the room is half again: look once more in the next frame
     map.on('resize', () => requestAnimationFrame(() => { const c = map.getCanvas(), b = map.getContainer(); if (b.clientWidth && b.clientHeight && (c.clientWidth !== b.clientWidth || c.clientHeight !== b.clientHeight)) { map.resize(); map.triggerRepaint(); } }));
     // Desktop starts with the credits folded. A phone shows them until the map is touched, or for five seconds: that is what OpenStreetMap asks for. The i button opens them again
-    if (phone.matches) { const foldCredits = () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a && !asked) a.classList.remove('maplibregl-compact-show'); };
+    if (phone.matches) { credits = true; const foldCredits = () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a && !asked) a.classList.remove('maplibregl-compact-show'); credits = false; satNote(); };
       map.getCanvasContainer().addEventListener('pointerdown', foldCredits, { once: true }); const seen = () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a && a.textContent.includes('OpenStreetMap')) { map.off('sourcedata', seen); setTimeout(foldCredits, 5000); } };
       map.on('sourcedata', seen); }
     if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
     // without map-start.js the map starts as it always did: with its background, or not at all
-    back = window.NordlMapStart ? NordlMapStart(map, { get, change: s => latin(null, s), say: t => { away = t; satNote(); } }) : { show: (style, options) => map.setStyle(style, { ...options, transformStyle: latin }) };
+    back = window.NordlMapStart ? NordlMapStart(map, { get, change: s => latin(null, s), say: t => { away = t; satNote(); if (t && credits) setTimeout(() => { credits = false; satNote(); }, 9000); } }) : { show: (style, options) => map.setStyle(style, { ...options, transformStyle: latin }) };
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); rim(); }); map.on('move', rim); map.on('resize', rim);
     // The browser may take the graphics away (little memory, a computer that slept) and give them back empty: build the map again, or it stays blank
     if (window.NordlMapLost) NordlMapLost.watch(map, () => drawBase({ diff: false }));
