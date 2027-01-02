@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated": "2027-01-02T01:24:21+00:00",
+ "generated": "2027-01-02T01:44:59+00:00",
  "notice": "Own versioned collection of cleared open-source observations; revisions retained. day-ahead prices from Energinet or ENTSO-E where Energy-Charts gave none, and from Hva koster strommen and Elpriset just nu for their zones, each row with its source; GIE AGSI included with mandatory attribution; GB, Yahoo and unchecked sources excluded.",
  "partitions": [
   {
@@ -37,6 +37,13 @@
    "rows": 638,
    "path": "archive/entsoe-series/2026-12.json",
    "sha256": "6571a4bbe624064feaf6618cc9ec79087caaf3e5474e491e021abb294e0c4d79"
+  },
+  {
+   "kind": "entsoe-series",
+   "month": "2027-01",
+   "rows": 20,
+   "path": "archive/entsoe-series/2027-01.json",
+   "sha256": "bcfa092370ab47b09c3d906119ed7e41a4821c1515ff98879e7f4610dc09ddb3"
   },
   {
    "kind": "gas-storage",
@@ -90,9 +97,9 @@
   {
    "kind": "weather-forecast",
    "month": "2027-01",
-   "rows": 386,
+   "rows": 391,
    "path": "archive/weather-forecast/2027-01.json",
-   "sha256": "94e0cdfa18b2a386da9cfb3022cd6e0b9dae4ecbe190c0cdf49c590fb3d64863"
+   "sha256": "d38bb00ca55b00b2decba32d2b32b581191927308fcbe73064ee5bf4c4e9490d"
   }
  ]
 }
