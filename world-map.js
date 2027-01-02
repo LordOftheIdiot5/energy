@@ -918,7 +918,8 @@
       map.getCanvasContainer().addEventListener('pointerdown', foldCredits, { once: true }); const seen = () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a && a.textContent.includes('OpenStreetMap')) { map.off('sourcedata', seen); setTimeout(foldCredits, 5000); } };
       map.on('sourcedata', seen); }
     if (!phone.matches) map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
-    back = NordlMapStart(map, { get, change: s => latin(null, s), say: t => { away = t; satNote(); } });
+    // without map-start.js the map starts as it always did: with its background, or not at all
+    back = window.NordlMapStart ? NordlMapStart(map, { get, change: s => latin(null, s), say: t => { away = t; satNote(); } }) : { show: (style, options) => map.setStyle(style, { ...options, transformStyle: latin }) };
     map.on('style.load', () => { map.setProjection({ type: st.proj }); addOverlays(); rim(); }); map.on('move', rim); map.on('resize', rim);
     // The browser may take the graphics away (little memory, a computer that slept) and give them back empty: build the map again, or it stays blank
     if (window.NordlMapLost) NordlMapLost.watch(map, () => drawBase({ diff: false }));
